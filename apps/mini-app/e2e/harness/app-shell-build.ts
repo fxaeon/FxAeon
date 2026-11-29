@@ -16,8 +16,8 @@ const esbuild = createRequire(tsxPackage)('esbuild') as {
   build: (options: Record<string, unknown>) => Promise<{ outputFiles: Array<{ path: string; text: string }> }>;
 };
 const postcss = appRequire('postcss') as (plugins: unknown[]) => { process: (css: string, options: Record<string, unknown>) => Promise<{ css: string }> };
-const tailwindcss = appRequire('tailwindcss') as (config: unknown) => unknown;
-const autoprefixer = appRequire('autoprefixer') as () => unknown;
+const tailwindcss = appRequire('@tailwindcss/postcss') as () => unknown;
+
 
 export const LAB_ORIGIN = 'http://shell.lab';
 
@@ -152,9 +152,8 @@ export async function buildAppShellLab(): Promise<{ script: string; css: string;
   const script = result.outputFiles.find((file) => file.path.endsWith('.js'))?.text;
   const modules = result.outputFiles.find((file) => file.path.endsWith('.css'))?.text ?? '';
   if (!script) throw new Error('The app shell lab bundle was not emitted.');
-  const tailwindConfig = appRequire(resolve(appRoot, 'tailwind.config.js'));
-  const globals = await postcss([tailwindcss({ ...tailwindConfig, content: [resolve(src, '**/*.{ts,tsx}'), resolve(appRoot, 'e2e/harness/app-shell-*.{ts,tsx}')] }), autoprefixer()])
-    .process(`${readFileSync(resolve(src, 'app/globals.css'), 'utf8')}\n${readFileSync(resolve(src, 'app/product-shell.css'), 'utf8')}`, { from: resolve(src, 'app/globals.css') });
+  const globals = await postcss([tailwindcss()])
+    .process(`@source "../../e2e/harness/app-shell-*.{ts,tsx}";\n${readFileSync(resolve(src, 'app/globals.css'), 'utf8')}\n${readFileSync(resolve(src, 'app/product-shell.css'), 'utf8')}`, { from: resolve(src, 'app/globals.css') });
   const font = "@font-face{font-family:Inter;src:url('/inter.woff2') format('woff2');font-weight:100 900;font-display:block}:root{--font-sans:Inter}body{font-family:Inter,sans-serif}";
   // As in layout.tsx: the shell initializer runs in <head> before the first paint.
   const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'

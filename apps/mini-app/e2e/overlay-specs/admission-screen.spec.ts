@@ -1,9 +1,13 @@
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import type { AdmissionAction, AdmissionScreenProps, AdmissionScreenState } from '../../src/components/admission/AdmissionScreen';
 
 const app = resolve(__dirname, '../..');
+const appRequire = createRequire(resolve(app, 'package.json'));
+const postcss = appRequire('postcss') as (plugins: unknown[]) => { process: (css: string, options: { from: string }) => Promise<{ css: string }> };
+const tailwind = appRequire('@tailwindcss/postcss') as () => unknown;
 const esbuild = createRequire(createRequire(resolve(app, 'package.json')).resolve('tsx/package.json'))('esbuild') as {
   build: (options: Record<string, unknown>) => Promise<{
     outputFiles: Array<{ path: string; text: string }>;
@@ -21,7 +25,6 @@ test.beforeAll(async () => {
     stdin: { contents: `
       import React from 'react';
       import {createRoot} from 'react-dom/client';
-      import './src/app/globals.css';
       import {AdmissionScreen} from './src/components/admission/AdmissionScreen';
       const root = createRoot(document.getElementById('root'));
       let props = {state:'full',email:'',supportHref:'mailto:help@example.com'};
@@ -39,7 +42,9 @@ test.beforeAll(async () => {
   });
   expect(Object.keys(bundle.metafile.inputs).join('\n')).not.toMatch(/@privy|telegramAdmission|PrivyClientProvider|lib\/telegram/);
   script = bundle.outputFiles.find(file => file.path.endsWith('.js'))!.text;
-  css = bundle.outputFiles.find(file => file.path.endsWith('.css'))!.text;
+  const globalsPath = resolve(app, 'src/app/globals.css');
+  const globals = await postcss([tailwind()]).process(readFileSync(globalsPath, 'utf8'), { from: globalsPath });
+  css = globals.css + (bundle.outputFiles.find(file => file.path.endsWith('.css'))?.text ?? '');
 });
 
 async function mount(page: Page) {

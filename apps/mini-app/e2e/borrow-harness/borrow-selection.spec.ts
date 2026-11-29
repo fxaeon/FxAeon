@@ -84,7 +84,7 @@ async function buildHarness(styled = false): Promise<{ script: string; css: stri
   let css = result.outputFiles.find(file => file.path.endsWith('.css'))?.text ?? '';
   if (styled) {
     const appRequire = createRequire(resolve(root, 'apps/mini-app/package.json'));
-    const globals = await appRequire('postcss')([appRequire('tailwindcss')({ config: resolve(root, 'apps/mini-app/tailwind.config.js') }), appRequire('autoprefixer')()])
+    const globals = await appRequire('postcss')([appRequire('@tailwindcss/postcss')()])
       .process(readFileSync(resolve(src, 'app/globals.css'), 'utf8'), { from: resolve(src, 'app/globals.css') });
     const font = readFileSync(resolve(root, 'apps/mini-app/e2e/harness/assets/inter-latin.woff2')).toString('base64');
     css = `${globals.css}\n${css}\n@font-face{font-family:BorrowFixtureInter;src:url(data:font/woff2;base64,${font});font-weight:100 900}:root{--font-sans:BorrowFixtureInter}body{font-family:BorrowFixtureInter,system-ui,sans-serif}`;

@@ -10,8 +10,8 @@ const tsxPackage = require.resolve('tsx/package.json', { paths: [resolve(root, '
 const esbuild = createRequire(tsxPackage)('esbuild') as { build: (options: Record<string, unknown>) => Promise<{ outputFiles: Array<{ path: string; text: string }> }> };
 const appRequire = createRequire(resolve(root, 'apps/mini-app/package.json'));
 const postcss = appRequire('postcss') as (plugins: unknown[]) => { process: (css: string, options: Record<string, unknown>) => Promise<{ css: string }> };
-const tailwind = appRequire('tailwindcss') as (options: { config: string }) => unknown;
-const autoprefixer = appRequire('autoprefixer') as () => unknown;
+const tailwind = appRequire('@tailwindcss/postcss') as () => unknown;
+
 const entry = resolve(root, 'apps/mini-app/e2e/harness/action-review-entry.tsx');
 const src = resolve(root, 'apps/mini-app/src');
 
@@ -264,7 +264,7 @@ export async function buildHarness(bridgeDelivery = false): Promise<{ script: st
       },
     }],
   });
-  const generatedGlobals = await postcss([tailwind({ config: resolve(root, 'apps/mini-app/tailwind.config.js') }), autoprefixer()])
+  const generatedGlobals = await postcss([tailwind()])
     .process(readFileSync(resolve(src, 'app/globals.css'), 'utf8'), { from: resolve(src, 'app/globals.css') });
   const productShell = readFileSync(resolve(src, 'app/product-shell.css'), 'utf8');
   // A local production build can supply Next's compiled Inter font for exact

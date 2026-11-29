@@ -74,21 +74,7 @@ follow-redirects is pinned to 1.16.2 for GHSA-mrwp-f3q8-3g9p.
 
 The typed ESLint tooling's minimatch 10.2.6 dependency is replaced by 11.0.1 for [GHSA-g3hv-75wg-m249](https://github.com/isaacs/minimatch/security/advisories/GHSA-g3hv-75wg-m249). The older ESLint consumers retain their separate 3.1.5 API generation. The registry's broader version range still reports that version, but it predates the affected optimization pass; the gate verifies its absence on the active consumer paths and tests the amplification pattern. This is a tooling dependency; the finding remains visible in audit output, with no advisory suppression.
 
-`zod@3.22.4` consumers are moved to `3.25.76` with a narrowly scoped
-backport for [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5).
-The vulnerable behavior is retained in the upstream Zod 3 line, so the patch
-limits work for oversized arrays and sets before visiting their elements.
-Removing native React-auth also removes its standalone Zod 4 dependency and
-patch. Zod 3 remains through `viem`, the f(x) SDK and Wagmi: SDK removal does not
-fix its advisory. The guard checks those active consumer resolution paths,
-the patched package hashes and bounded array, set and map regressions,
-including asynchronous parsing and valid-input compatibility.
-
-For the Zod 3 bundled Zod 4 implementation, the early bound applies to leading
-default size checks. A user-supplied `when` callback opts out of the early check
-so it continues to observe transformed values with its original semantics.
-No early guard is added to unbounded or minimum-only schemas. This is a local,
-reviewed backport, not an upstream Zod 3 release.
+Zod is pinned to the upstream fixed version 4.6.7 for [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5). The old Zod 3 backport and audit exception are removed. ABItype 1.0.8 is overridden to 1.3.0 to support Zod 4. AppKit wallet declares Zod 3, so wallet behavior needs explicit compatibility verification when updating these overrides.
 
 Undici is pinned to `7.30.1` for [GHSA-xjj6-f33q-929c](https://github.com/advisories/GHSA-xjj6-f33q-929c)
 and the related advisories addressed by that release. The existing
@@ -96,7 +82,4 @@ minimum-release-age exclusions remain scoped to the named Miniflare and Wrangler
 versions; Undici 7.30.1 meets the release-age policy independently, and the
 exclusions do not suppress audit findings.
 
-The Zod audit exception expires on 7 November 2026. Replace it with a published
-fix and remove its patch, override and gate helper when a compatible upstream
-release becomes available. The Undici override should also be reviewed against
-the refreshed Wrangler/Miniflare dependency graph.
+The Undici override should be reviewed against the refreshed Wrangler/Miniflare dependency graph.

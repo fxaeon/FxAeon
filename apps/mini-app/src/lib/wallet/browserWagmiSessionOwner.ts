@@ -119,7 +119,7 @@ export type Candidate = {
 };
 type Slot = Candidate & {
   facade: ReturnType<typeof providerFacade>; validation?: InjectedWalletSession;
-  selectedAddress?: string; phase: 'candidate' | 'active' | 'retired'; revision: number;
+  selectedAddress?: string; phase: 'candidate' | 'active' | 'retired'; revision: number; chainRevision: number;
   attemptSignal?: AbortSignal; abort: () => void; unwatch?: () => void;
   ownsAttempt: () => boolean; exactProvider: () => RawProvider | undefined;
   reconciling?: boolean; reconcilePromise?: Promise<void>; refreshAbort?: AbortController; accountAccessRevoked?: boolean; localCoreReset?: boolean;
@@ -264,6 +264,7 @@ export function createBrowserWagmiSessionOwner(options: {
           && signingLease.epoch === writeEpoch
           && slot.validation?.validation?.isCurrent() === true)),
       onEvent: (event, args) => {
+        if (slot && event === 'chainChanged') slot.chainRevision += 1;
         if (slot && (event === 'disconnect' || (event === 'accountsChanged' && !validWalletAccounts(args[0]).length))) slot.accountAccessRevoked = true;
         if (slot && active === slot && event === 'accountsChanged' && display
           && !validWalletAccounts(args[0]).some((account) => equal(account, display!.address))) display = undefined;
@@ -299,7 +300,7 @@ export function createBrowserWagmiSessionOwner(options: {
       client({ chain }) { return options.clientForChain(chain.id) as Client<Transport, typeof chain>; },
     });
     const slot: Slot = { selection, config, connector: config.connectors[0], facade, mode,
-      phase: 'candidate', revision: 0, selectedAddress: args.preferredAddress, reconciling: mode === 'restore',
+      phase: 'candidate', revision: 0, chainRevision: 0, selectedAddress: args.preferredAddress, reconciling: mode === 'restore',
       attemptSignal: args.signal, ownsAttempt: args.ownsAttempt, exactProvider: args.exactProvider,
       abort: () => retire(slot), ownedListeners: facade.ownedListeners, ownedSubscribers: facade.ownedSubscribers, ready: undefined as never };
     pending = slot; slots.set(slot, slot);
@@ -383,22 +384,25 @@ export function createBrowserWagmiSessionOwner(options: {
       if (transaction.from !== undefined && (typeof transaction.from !== 'string' || !equal(transaction.from, value.address))) throw new Error('Transaction sender does not match the active wallet.');
       if (signingLease) throw new Error('A wallet request is already pending.');
       const revision = slot.revision;
+      const chainRevision = slot.chainRevision;
       const epoch = writeEpoch;
+      const networkChanged = () => current(slot) && epoch === writeEpoch && chainRevision !== slot.chainRevision;
+      const networkError = () => new Error('The wallet network changed before signing. Review the transaction and try again.');
       const client = await getWalletClient(slot.config, {
         connector: slot.connector, account: value.address as Address, chainId: value.chainId,
       }).catch((error: unknown) => {
         // Wagmi catches a chain change during its own provider read before
         // our retained validation runs. Keep that rejection fail-closed and
         // present the same actionable message as our other signing guards.
-        if (error instanceof ConnectorChainMismatchError) {
-          throw new Error('The wallet network changed before signing. Review the transaction and try again.');
-        }
+        if (networkChanged() || error instanceof ConnectorChainMismatchError) throw networkError();
         throw error;
       });
+      if (networkChanged()) throw networkError();
       if (!current(slot) || epoch !== writeEpoch || revision !== slot.revision || projection !== value) throw cancelled();
       const fresh = await readInjectedWalletSession(slot.facade.provider, {
         requestAccounts: false, preferredAddress: value.address, retainGuard: true,
       });
+      if (networkChanged()) { fresh?.validation?.dispose(); throw networkError(); }
       if (!fresh?.validation?.isCurrent() || fresh.chainId !== expectedChainId || !current(slot)
         || epoch !== writeEpoch || revision !== slot.revision || projection !== value) { fresh?.validation?.dispose(); throw cancelled(); }
       if (signingLease) { fresh.validation.dispose(); throw new Error('A wallet request is already pending.'); }

@@ -12,8 +12,8 @@ const appRequire = createRequire(resolve(appRoot, 'package.json'));
 const tsxPackage = require.resolve('tsx/package.json', { paths: [appRoot] });
 const esbuild = createRequire(tsxPackage)('esbuild');
 const postcss = appRequire('postcss');
-const tailwindcss = appRequire('tailwindcss');
-const autoprefixer = appRequire('autoprefixer');
+const tailwindcss = appRequire('@tailwindcss/postcss');
+
 const entry = resolve(here, 'ui-state-lab-entry.tsx');
 const src = resolve(appRoot, 'src');
 const globalsCss = resolve(src, 'app/globals.css');
@@ -50,11 +50,9 @@ export async function buildUiStateLabBundle() {
   const modules = result.outputFiles.find((file) => file.path.endsWith('.css'))?.text ?? '';
   if (!script) throw new Error('The UI state lab JavaScript bundle was not emitted.');
   const [globalSource, productSource] = await Promise.all([readFile(globalsCss, 'utf8'), readFile(productCss, 'utf8')]);
-  const tailwindConfig = appRequire(resolve(appRoot, 'tailwind.config.js'));
-  tailwindConfig.content = [resolve(src, '**/*.{js,ts,jsx,tsx,mdx}')];
-  const globals = await postcss([tailwindcss(tailwindConfig), autoprefixer]).process(
+  const globals = await postcss([tailwindcss()]).process(
     `${globalSource}\n${productSource}`,
-    { from: resolve(appRoot, 'e2e/state-lab-global.css') },
+    { from: globalsCss },
   );
   const fontAsset = await readFile(interFont);
   const fontCss = `@font-face{font-family:Inter;src:url('/state-lab-font.woff2') format('woff2');font-style:normal;font-weight:100 900;font-display:swap}`;
