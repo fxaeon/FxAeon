@@ -5,6 +5,9 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 const app = resolve(__dirname, '../..');
+const appRequire = createRequire(resolve(app, 'package.json'));
+const postcss = appRequire('postcss') as (plugins: unknown[]) => { process: (css: string, options: { from: string }) => Promise<{ css: string }> };
+const tailwind = appRequire('@tailwindcss/postcss') as () => unknown;
 const fixtureFont = readFileSync(resolve(app, 'src/app/fonts/inter-latin.woff2')).toString('base64');
 const fixtureFontCss = `@font-face{font-family:FixtureInter;src:url(data:font/woff2;base64,${fixtureFont}) format('woff2');font-style:normal;font-weight:100 900;font-display:block}html{--font-sans:FixtureInter}`;
 const esbuild = createRequire(createRequire(resolve(app, 'package.json')).resolve('tsx/package.json'))('esbuild') as {
@@ -45,7 +48,6 @@ test.beforeAll(async () => {
       import ConnectWalletButton from './src/components/ConnectWalletButton';
       import {recordPendingHash} from './src/lib/fx/journal';
       import ApprovalPage from './src/app/wallet-approval/page';import InvitePage from './src/app/invite/page';
-      import './src/app/globals.css';
       window.client={ceremonies:[],reads:[],results:[],links:[],deferAuth:false};
       window.Telegram={WebApp:{initData:window.fixtureLaunchData||'user=%7B%22id%22%3A12345%7D&hash=fixture',platform:window.fixturePlatform||'tdesktop',close:()=>{},openLink:url=>window.client.links.push(url),requestWriteAccess:cb=>cb(true)}};
       if(window.fixtureDelayedBridge){const telegram=window.Telegram;delete window.Telegram;window.fixtureBridgeWait=new Promise(resolve=>{window.client.timeoutBridge=()=>resolve(null);window.client.releaseBridge=()=>{window.Telegram=telegram;resolve(telegram.WebApp)}})}
@@ -62,7 +64,9 @@ test.beforeAll(async () => {
     } }],
   });
   script = result.outputFiles.find(file => file.path.endsWith('.js'))!.text;
-  css = result.outputFiles.find(file => file.path.endsWith('.css'))!.text;
+  const globalsPath = resolve(app, 'src/app/globals.css');
+  const globals = await postcss([tailwind()]).process(readFileSync(globalsPath, 'utf8'), { from: globalsPath });
+  css = globals.css + (result.outputFiles.find(file => file.path.endsWith('.css'))?.text ?? '');
 });
 
 type Fixture = { statusError?: string; launchData?: string; state?: string; wallet?: { id: string; address: string }; hasCredential?: boolean; statusAfterFirst?: { state: string; hasCredential: boolean }; completeHandoff?: boolean; failHandoff?: boolean; cohortFull?: boolean; telegramWriteAllowed?: boolean; tamper?: boolean; mobile?: boolean; delayedBridge?: boolean; failComplete?: boolean; substituteHandoff?: boolean; registerHandoff?: boolean; durableReceipt?: boolean; deferStatus?: Promise<void>; deferRecovery?: Promise<void>; failStatus?: boolean; deferSignOptions?: Promise<void>; deferJoin?: Promise<void>; deferHandoff?: Promise<void>; completionProof?: 'rejected' | 'empty' | 'wrong-id'; expireComplete?: boolean; loseAck?: boolean; emailDelivery?: { state: string; retryAfterMs: number | null } };

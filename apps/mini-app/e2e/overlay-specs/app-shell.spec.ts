@@ -45,13 +45,13 @@ async function expectScreenReaderOnlyMoreHeading(page: Page) {
   const geometry = await heading.evaluate(element => {
     const rect = element.getBoundingClientRect();
     const style = getComputedStyle(element);
-    return { width: rect.width, height: rect.height, position: style.position, overflow: style.overflow, clip: style.clip };
+    return { width: rect.width, height: rect.height, position: style.position, overflow: style.overflow, clip: style.clip, clipPath: style.clipPath };
   });
   expect(geometry.width).toBeLessThanOrEqual(1);
   expect(geometry.height).toBeLessThanOrEqual(1);
   expect(geometry.position).toBe('absolute');
   expect(geometry.overflow).toBe('hidden');
-  expect(geometry.clip).not.toBe('auto');
+  expect(geometry.clip !== 'auto' || geometry.clipPath !== 'none').toBe(true);
 }
 
 async function expectSidebarFits(page: Page, expectedWidth: number) {
