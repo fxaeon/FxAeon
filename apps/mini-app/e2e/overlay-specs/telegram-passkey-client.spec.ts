@@ -459,7 +459,8 @@ test('short phone keeps passkey setup reachable and cancellation returns to the 
   await page.setViewportSize({ width: 320, height: 568 });
   const { requests } = await mount(page, '/', { state: 'approved', hasCredential: false, mobile: true });
   await expect.poll(() => requests.some(r => r.action === 'handoff/create')).toBe(true);
-  await expect(page.getByRole('heading', { name: 'Welcome to FxAeon.' })).toBeVisible();
+  const invitation = page.getByRole('heading', { name: 'You’re invited.', exact: true });
+  await expect(invitation).toBeVisible();
   await expect(page.getByText('Opens your browser for passkey setup.')).toBeVisible();
   const primary = page.getByRole('button', { name: 'Set up my wallet' });
   const back = page.getByRole('button', { name: 'Set up later' });
@@ -468,14 +469,22 @@ test('short phone keeps passkey setup reachable and cancellation returns to the 
   await expect(primary).toBeFocused();
   expect(await primary.evaluate(element => getComputedStyle(element).outlineStyle)).not.toBe('none');
   for (const control of [primary, back]) {
-    await control.scrollIntoViewIfNeeded();
+    await expect(control).toBeInViewport({ ratio: 1 });
     const box = await control.boundingBox();
     expect(box!.height).toBeGreaterThanOrEqual(44);
-    await control.focus();
-    await expect(control).toBeFocused();
   }
-  await back.click();
-  await expect(page.getByRole('heading', { name: 'Welcome to FxAeon.' })).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(back).toBeFocused();
+  await primary.click();
+  await expect(page.getByRole('status')).toContainText('Complete setup in your browser');
+  const stop = page.getByRole('button', { name: 'Stop waiting', exact: true });
+  await stop.scrollIntoViewIfNeeded();
+  await expect(stop).toBeInViewport({ ratio: 1 });
+  await stop.click();
+  await expect(invitation).toBeVisible();
+  await expect(primary).toBeEnabled();
+  expect(await readClient(page, 'links')).toHaveLength(1);
+  expect(await readClient(page, 'ceremonies')).toEqual([]);
   expect(requests.some(request => request.action === 'register/complete')).toBe(false);
 });
 
@@ -525,18 +534,25 @@ test('onboarding browser and live setup fixture captures', async ({ page }) => {
 
 test('email remains reachable as the Telegram viewport shrinks', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  await mount(page, '/', { state: 'waiting', hasCredential: false });
+  const { requests } = await mount(page, '/', { state: 'waiting', hasCredential: false, mobile: true });
   await page.getByRole('button', { name: 'Add email address', exact: true }).click();
   const email = page.getByRole('textbox', { name: 'Email address' });
   await email.fill('person@example.com');
   await page.setViewportSize({ width: 320, height: 300 });
-  const submit = page.getByRole('button', { name: 'Send confirmation link' });
-  await submit.scrollIntoViewIfNeeded();
-  await expect(submit).toBeInViewport();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  await email.focus();
+  // Telegram can report a smaller usable area than the WebView while typing.
+  await page.evaluate(() => document.documentElement.style.setProperty('--tg-viewport-height', '240px'));
+  await expect(page.getByRole('main')).toHaveCSS('height', '240px');
   await expect(email).toBeFocused();
   await expect(email).toHaveValue('person@example.com');
+  const submit = page.getByRole('button', { name: 'Send confirmation link' });
+  await page.keyboard.press('Tab');
+  await expect(submit).toBeFocused();
+  await submit.scrollIntoViewIfNeeded();
+  await expect(submit).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await submit.click();
+  await expect(page.getByRole('heading', { name: 'Confirmation requested.' })).toBeVisible();
+  expect(requests.filter(request => request.action === 'email/request').map(request => request.email)).toEqual(['person@example.com']);
 });
 
 test('signed launch status starts before the bridge resolves and late mobile bridge preserves browser setup', async ({ page }) => {
@@ -639,16 +655,26 @@ test('without launch data status waits for the bridge and does not send an empty
 });
 
 test('Join posts immediately without a permission prompt and waits for the server before claiming enrollment', async ({ page }) => {
-  let joined!: () => void;
-  const deferJoin = new Promise<void>(resolve => { joined = resolve; });
-  const { requests } = await mount(page, '/', { state: 'new', hasCredential: false, deferJoin });
-  await page.getByRole('button', { name: 'Join the waitlist', exact: true }).click();
-  await expect.poll(() => requests.filter(r => r.action === 'join').length).toBe(1);
-  await expect(page.getByRole('heading', { name: 'Join early access.' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Join the waitlist', exact: true })).toBeDisabled();
-  expect(requests.some(r => r.action === 'notify')).toBe(false);
-  joined();
+  const join = heldResponse();
+  const { requests } = await mount(page, '/', { state: 'new', hasCredential: false, deferJoin: join.promise });
+  await page.evaluate(() => {
+    const fixture = (window as any).client;
+    fixture.permissionPrompts = 0;
+    (window as any).Telegram.WebApp.requestWriteAccess = (callback: (allowed: boolean) => void) => {
+      fixture.permissionPrompts++;
+      callback(true);
+    };
+  });
+  const button = page.getByRole('button', { name: 'Join the waitlist', exact: true });
+  try {
+    await button.click();
+    await expect.poll(() => requests.filter(r => r.action === 'join').length).toBe(1);
+    await expect(page.getByRole('heading', { name: 'Join early access.' })).toBeVisible();
+    await expect(button).toBeDisabled();
+  } finally { join.release(); }
   await expect(page.getByRole('heading', { name: 'You’re on the waitlist.' })).toBeVisible();
+  expect(await readClient(page, 'permissionPrompts')).toBe(0);
+  expect(requests.some(r => r.action === 'notify')).toBe(false);
   expect(requests.filter(r => r.action === 'join')).toHaveLength(1);
 });
 

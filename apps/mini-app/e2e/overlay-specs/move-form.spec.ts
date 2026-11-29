@@ -80,7 +80,9 @@ for (const width of [320, 390, 768, 1440]) test(`Move form keeps amount, quote p
   await expect(summary.getByText('1,000 fxUSD', { exact: true })).toBeVisible();
   await expect(summary.getByText('3.5 fxUSD', { exact: true })).toBeVisible();
   const [sendBox, receiveBox, summaryBox] = await Promise.all([source.boundingBox(), received.boundingBox(), summary.boundingBox()]);
-  expect(sendBox!.height).toBeCloseTo(110, -1);
+  // The 44px shortcut targets move to a second header row only at 320px;
+  // keep the compact single-row geometry at wider phone sizes.
+  expect(sendBox!.height).toBeCloseTo(width < 375 ? 136 : 110, -1);
   expect(receiveBox!.height).toBeCloseTo(93, -1);
   expect(receiveBox!.y - (sendBox!.y + sendBox!.height)).toBeCloseTo(width < 375 ? 34 : 14, 0);
   if (width >= 900) {
