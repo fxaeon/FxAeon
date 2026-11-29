@@ -79,8 +79,8 @@
 .presets button:hover, .presets button[aria-pressed='true'] { color: var(--mint-text); }
 .presets button[aria-pressed='true'] { font-weight: 650; }
 @media (max-width: 359px) {
-  .presets button:nth-child(2), .presets button:nth-child(5) { display: none; }
+  .presets button:is(:nth-child(2), :nth-child(5)):not(:last-child) { display: none; }
 }
 @media (max-width: 299px) {
-  .presets button:nth-child(4) { display: none; }
+  .presets button:nth-child(4):not(:last-child) { display: none; }
 }

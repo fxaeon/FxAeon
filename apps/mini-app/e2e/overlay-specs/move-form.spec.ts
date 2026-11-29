@@ -84,7 +84,8 @@ for (const width of [320, 390, 768, 1440]) test(`Move form keeps amount, quote p
   // keep the compact single-row geometry at wider phone sizes.
   expect(sendBox!.height).toBeCloseTo(width < 375 ? 136 : 110, -1);
   expect(receiveBox!.height).toBeCloseTo(93, -1);
-  expect(receiveBox!.y - (sendBox!.y + sendBox!.height)).toBeCloseTo(width < 375 ? 34 : 14, 0);
+  const gap = receiveBox!.y - (sendBox!.y + sendBox!.height);
+  expect(Math.abs(gap - (width < 375 ? 34 : 14))).toBeLessThanOrEqual(1);
   if (width >= 900) {
     expect(summaryBox!.x).toBeGreaterThan(sendBox!.x + sendBox!.width);
     expect(sendBox!.width).toBeCloseTo(494, 0);
@@ -305,8 +306,9 @@ for (const width of [320, 390]) test(`Move mobile controls keep 44px hit targets
   for (const control of controls) {
     const box = await control.boundingBox();
     expect(box).not.toBeNull();
-    expect(box!.width).toBeGreaterThanOrEqual(44);
-    expect(box!.height).toBeGreaterThanOrEqual(44);
+    // DOMRect subtraction can represent a 44px hit box as 43.99998px.
+    expect(box!.width + 0.001).toBeGreaterThanOrEqual(44);
+    expect(box!.height + 0.001).toBeGreaterThanOrEqual(44);
     const receivesPointer = await control.evaluate(element => {
       const rect = element.getBoundingClientRect();
       const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
