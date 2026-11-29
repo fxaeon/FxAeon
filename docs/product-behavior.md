@@ -147,12 +147,9 @@ A bridge source receipt does not establish destination delivery. Move matches th
 
 Phone reviews retain reachable decisions above navigation, with internal scrolling where needed. Desktop content can use natural page height. Controls keep complete 44px targets; amount/value disclosures support keyboard and touch, and focus remains visible.
 
-The mobile top bar and bottom navigation remain below 840px. Desktop uses an
-icon rail from 840px through 1199px; at 1200px and wider the rail starts
-expanded and can collapse to icons, with the choice retained for the session.
-On hover-capable desktops, a collapsed rail reveals its labels while the pointer
-is over it and returns to the saved state on exit. This temporary reveal overlays
-content rather than moving it; keyboard focus can also reveal the labels.
+The five product tabs sit in the phone dock below 840px and in the desktop
+header from 840px. Workspace search opens from the desktop header or with
+Ctrl+K or Command+K. A result opens its product or account page.
 The mobile More directory is a modal menu; its heading is visually hidden but
 remains available to assistive technology.
 
@@ -183,7 +180,7 @@ download or loading message. Opening and closing it preserves the mounted form
 and its scroll position.
 
 Desktop page gutters are part of the main scroll surface. Clicking either side
-of the centered content preserves wheel and keyboard scrolling; sidebar and
+of the centered content preserves wheel and keyboard scrolling. Header and
 modal interactions remain isolated from the page beneath them.
 
 ## Estimates before connection
@@ -239,12 +236,6 @@ window refreshes discovery. Occupied, partial, failed and changed-wallet states
 retain their prior refresh behavior; manual and post-confirmation reads bypass
 the gate. This reduces redundant reads without delaying transaction completion
 refreshes.
-
-When a collapsed desktop rail reveals on hover or keyboard focus at wide desktop
-sizes, its toggle returns beside the brand to the same coordinates used by the
-pinned-expanded rail. The brand and destination icons remain fixed, and transient
-reveal does not move content or replace the saved preference. The toggle retains
-its 44px target and respects reduced motion.
 
 ## Compact review follow-up — 2026-10-27
 

@@ -160,7 +160,9 @@ test('unconfigured archive reads leave the real Earn form usable', async ({ page
   const history = page.getByRole('region', { name: 'fxSAVE performance' });
   const amount = page.getByRole('textbox', { name: 'Amount in fxUSD', exact: true });
   await expect(amount).toBeVisible();
-  expect(await history.evaluate(node => node.getBoundingClientRect().bottom)).toBeLessThan(await amount.evaluate(node => node.getBoundingClientRect().top));
+  expect(await amount.evaluate(node => node.getBoundingClientRect().bottom)).toBeLessThan(await history.evaluate(node => node.getBoundingClientRect().top));
   await history.scrollIntoViewIfNeeded();
   await expect(history.getByText('Yield history unavailable')).toBeVisible();
+  await amount.fill('12.5');
+  await expect(amount).toHaveValue('12.5');
 });

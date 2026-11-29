@@ -391,12 +391,15 @@ function SupportedValueCard({ displayTotalUsd, loading, refreshing, onRefresh, o
   onSelectActivity?: () => void;
 }) {
   const formattedTotal = displayTotalUsd === null ? null : formatUsd(displayTotalUsd);
-  return <section aria-label="Portfolio balance" className={`${presentation.valueCard} ${balancePresentation.hero}`}>
+  return <section aria-labelledby="portfolio-balance-label" className={`${presentation.valueCard} ${balancePresentation.hero}`}>
     <div className={presentation.valueTop}>
-      <p className={`${presentation.valueNumber} ${balancePresentation.value}`} data-portfolio-value data-value-size={formattedTotal && formattedTotal.length > 16 ? 'extended' : formattedTotal && formattedTotal.length > 12 ? 'long' : undefined}>{formattedTotal !== null
-        ? <SplitFigure value={formattedTotal} fractionClassName={balancePresentation.fraction} />
-        : loading ? <MissingValue width="xl" status="loading" label="Loading portfolio value" />
-          : <MissingValue width="xl" status="unavailable" label="Portfolio value unavailable" />}</p>
+      <div className={presentation.balance}>
+        <p id="portfolio-balance-label" className={presentation.valueLabel}>Portfolio balance</p>
+        <p className={`${presentation.valueNumber} ${balancePresentation.value}`} data-portfolio-value data-value-size={formattedTotal && formattedTotal.length > 16 ? 'extended' : formattedTotal && formattedTotal.length > 12 ? 'long' : undefined}>{formattedTotal !== null
+          ? <SplitFigure value={formattedTotal} fractionClassName={balancePresentation.fraction} />
+          : loading ? <MissingValue width="xl" status="loading" label="Loading portfolio value" />
+            : <MissingValue width="xl" status="unavailable" label="Portfolio value unavailable" />}</p>
+      </div>
       <button type="button" aria-label="Refresh portfolio balances and positions" aria-busy={refreshing} title="Refresh balances and positions" disabled={refreshing || !onRefresh} onClick={onRefresh}>
         <RefreshCw size={18} className={refreshing ? 'animate-spin' : ''} aria-hidden="true" />
       </button>
@@ -407,7 +410,7 @@ function SupportedValueCard({ displayTotalUsd, loading, refreshing, onRefresh, o
 
 function QuickActions({ onActivity }: { onActivity?: () => void }) {
   const actions: { href: string; label: string; icon: LucideIcon }[] = [
-    { href: '/send', label: 'Send', icon: ArrowUpFromLine },
+    { href: '/move', label: 'Bridge', icon: ArrowUpFromLine },
     { href: '/qr', label: 'Receive', icon: ArrowDownToLine },
     { href: '/trade', label: 'Trade', icon: CandlestickChart },
   ];
@@ -433,9 +436,9 @@ function MoreActions({ onActivity }: { onActivity?: () => void }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useOverlayDialog<HTMLDivElement>({ open, onClose: () => setOpen(false), triggerRef, initialFocusRef: closeRef });
   const actions = [
+    { href: '/send', label: 'Send', icon: ArrowUpFromLine },
     { href: '/earn', label: 'Earn', icon: PiggyBank },
     { href: '/borrow', label: 'Borrow', icon: CircleDollarSign },
-    { href: '/move', label: 'Move', icon: ArrowDownToLine },
   ];
   return <>
     <button ref={triggerRef} type="button" className={presentation.quickAction} onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open}>

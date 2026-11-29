@@ -61,7 +61,7 @@ const mocks: Record<string, string> = {
     export function useRouter() { return { push(href) { lab.navigate(href); }, replace(href) { lab.navigate(href, true); }, back() { window.history.back(); } }; }`,
   'next/link': `import React from 'react'; ${store}
     export default function Link({ href, children, onClick, prefetch, ...props }) {
-      return React.createElement('a', { href, ...props, onClick(event) {
+      return React.createElement('a', { href, ...props, 'data-lab-prefetch-disabled': prefetch === false ? '' : undefined, onClick(event) {
         onClick?.(event);
         if (event.defaultPrevented || /^https?:/.test(href)) return;
         event.preventDefault();

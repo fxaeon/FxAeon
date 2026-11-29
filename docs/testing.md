@@ -82,8 +82,8 @@ Do not reuse output after changing source or build configuration. `E2E_REUSE_SER
 Keep tests for exact amounts, contextual help, quote expiry, approvals, wallet-session changes, footer clearance, long values, narrow screens, keyboard dismissal, and enlarged text. Primary review actions retain at least 48px height; recipient copy controls retain 36px targets. Compact review terms and inline form metrics use 24px info targets with non-overlap and center-hit checks. The recipient is directly copyable without expanding a disclosure; tests verify the complete address reaches the clipboard. Review cards omit execution disclosures; amounts, costs and risk stay visible. The complete review must fit initially without scrolling at 390×500 and 320×568 as well as normal phone and desktop sizes. Enlarged text remains independently scrollable. Synthetic provider tests do not validate real emitted lazy chunks; add an artifact/consumer smoke when changing module partitioning.
 
 For shell navigation changes, check the mobile bottom tabs and More dialog,
-the desktop icon rail at 840–1199px, and the expanded/collapsed rail at
-1200px and wider, including its session preference. The More dialog's heading
+the five desktop product links from 840px, and keyboard search. Verify
+that the wallet and More stay reachable at the breakpoint. The More dialog's heading
 is visually hidden and must remain available to assistive technology. Check that
 hover and keyboard label reveal preserve the collapsed content inset and saved
 preference. Wallet picker regressions cover long detected lists at desktop and

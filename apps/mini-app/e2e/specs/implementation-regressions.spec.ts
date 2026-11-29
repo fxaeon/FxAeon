@@ -34,7 +34,7 @@ test.describe('implementation regressions', () => {
         const actions = page.getByRole('region', { name: 'Actions', exact: true });
         await expect(actions.getByRole('link')).toHaveCount(3);
         await expect(actions.getByRole('button')).toHaveCount(1);
-        for (const [label, href] of [['Send', '/send'], ['Receive', '/qr'], ['Trade', '/trade']] as const) {
+        for (const [label, href] of [['Bridge', '/move'], ['Receive', '/qr'], ['Trade', '/trade']] as const) {
           const action = actions.getByRole('link', { name: label, exact: true });
           await expect(action).toBeVisible();
           await expectReachable(action, viewport.height);
@@ -44,7 +44,7 @@ test.describe('implementation regressions', () => {
           await page.goBack({ waitUntil: 'domcontentloaded' });
         }
         const more = actions.getByRole('button', { name: 'More', exact: true });
-        for (const [label, href] of [['Earn', '/earn'], ['Borrow', '/borrow'], ['Move', '/move']] as const) {
+        for (const [label, href] of [['Send', '/send'], ['Earn', '/earn'], ['Borrow', '/borrow']] as const) {
           await expect(more).toHaveAttribute('aria-expanded', 'false');
           await expectReachable(more, viewport.height);
           await more.click();
@@ -84,6 +84,8 @@ test.describe('implementation regressions', () => {
         await expect(page.getByRole('tabpanel', { name: 'Activity', exact: true })).toBeVisible();
         await expect(recent).toHaveCount(1);
         await expect(recent).toBeVisible();
+        // The loading skeleton also has a history link. Measure the connected panel after it replaces the skeleton.
+        await expect(recent).not.toHaveAttribute('aria-busy', 'true');
         await expect(recent.getByRole('heading', { name: 'History', exact: true })).toBeVisible();
         const allHistory = recent.getByRole('link', { name: 'View all history', exact: true });
         await expect(allHistory).toHaveAttribute('href', '/history');
@@ -111,7 +113,13 @@ test.describe('implementation regressions', () => {
       const input = page.locator('input[aria-label^="Collateral in "], input[aria-label^="Collateral to add in "]');
       await expect(input).toHaveCount(1);
       await expect(input).toBeVisible();
-      await expect(page.getByRole('radio', { name: 'New position', exact: true })).toHaveAttribute('aria-checked', 'true');
+      const positions = page.getByRole('button', { name: 'Your positions', exact: true });
+      await positions.click();
+      await expect(page.getByRole('region', { name: 'Your borrowing positions', exact: true })).toBeVisible();
+      await expect(input).toHaveCount(0);
+      await page.getByRole('button', { name: 'Back to Borrow', exact: true }).click();
+      await expect(input).toHaveCount(1);
+      await expect(input).toBeVisible();
       assertNoBackendRequests(requests);
     });
   });

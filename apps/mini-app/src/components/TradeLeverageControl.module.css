@@ -1,0 +1,86 @@
+.control {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0 4px;
+}
+.control [data-leverage-field] { display: contents; }
+.control [data-leverage-field] > :first-child { grid-area: 1 / 1; }
+.control [data-leverage-field] > :nth-child(2) { grid-area: 2 / 1; }
+.control [data-leverage-field] > [role='alert'] { grid-row: 4; }
+.control :global(.range-control) {
+  width: 92px;
+  height: 44px;
+  min-height: 44px;
+  flex-basis: 92px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--input);
+  box-shadow: none;
+}
+.control :global(.range-control:focus-within) { border-color: var(--focus-ring); }
+.control :global(.range-control.field-error) { border-color: var(--danger); }
+.control :global(.range-control .field-control) {
+  height: 44px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  font-size: 16px;
+  line-height: 1;
+}
+.control :global(.range-control > span) { font-size: 14px; color: var(--mint-text); }
+.control [data-leverage-bounds] { display: none; }
+.control div:has(> input[type='range']) { min-height: 44px; }
+.control[data-exposure] label { align-self: start; }
+.control[data-exposure] [data-leverage-field] > :first-child > :first-child { align-self: start; }
+.estimate {
+  grid-area: 1 / 1;
+  align-self: end;
+  justify-self: start;
+  max-width: calc(100% - 100px);
+  overflow: hidden;
+  color: var(--mut);
+  font-size: 11.5px;
+  line-height: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.presets {
+  position: relative;
+  grid-row: 3;
+  height: 44px;
+  margin-inline: 22px; /* Leave half a hit target at both ends of the track. */
+}
+.presets button {
+  position: absolute;
+  top: 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 3px 2px 0;
+  transform: translateX(-50%);
+  border-radius: 5px;
+  color: var(--mut);
+  font-size: 11px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.presets button::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 1px;
+  height: 3px;
+  background: currentColor;
+  opacity: .5;
+}
+.presets button:hover, .presets button[aria-pressed='true'] { color: var(--mint-text); }
+.presets button[aria-pressed='true'] { font-weight: 650; }
+@media (max-width: 359px) {
+  .presets button:is(:nth-child(2), :nth-child(5)):not(:last-child) { display: none; }
+}
+@media (max-width: 299px) {
+  .presets button:nth-child(4):not(:last-child) { display: none; }
+}

@@ -1,3 +1,4 @@
+import { FX_SAVE_TOKEN_ADDRESS } from '../../src/lib/fxSaveApy';
 import { createRequire } from 'node:module';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -23,7 +24,7 @@ const mocks: Record<string, string> = {
   '@/components/MissingValue': `export const MissingValue = () => <span>Unavailable</span>; export const ValueOrSkeleton = ({value}) => <span>{value}</span>;`,
   '@/components/PriceProvider': `export const useUsdPrices = () => ({status:'ready',prices:{fxUSDBasePool:1,fxUSD:1},refresh:async () => {}});`,
   '@/lib/displayPrices': `export const freshDisplayPrices = snapshot => snapshot.prices;`,
-  '@/lib/fxSaveApy': `export const fetchFxSaveApy = async () => ({apy:6.25,observedAt:Date.now()});`,
+  '@/lib/fxSaveApy': `export const FX_SAVE_TOKEN_ADDRESS = ${JSON.stringify(FX_SAVE_TOKEN_ADDRESS)}; export const fetchFxSaveApy = async () => ({apy:6.25,observedAt:Date.now()});`,
   '@/lib/telegram': `export const haptic = () => {}; export const openExternalLink = () => false;`,
   '@/lib/fx/gasFeePolicy': `export const fetchGasTierQuotes = async (chainId) => { globalThis.__settingsGasReads = (globalThis.__settingsGasReads ?? 0) + 1; if (globalThis.__settingsGasFailure) throw new Error('Fixture gas rates unavailable'); const price = globalThis.__settingsGasPriceWei ?? 1n; return {chainId,fetchedAt:Date.now(),validUntil:Date.now()+30000,tiers:{standard:{gasPriceWei:price},fast:{gasPriceWei:price*2n},rapid:{gasPriceWei:price*3n}}}; };`,
   '@/lib/wallet': `import React from 'react'; export const usePrivyWallet = () => { const [connected,setConnected] = React.useState(globalThis.__earnWalletConnected !== false); React.useEffect(() => { const update = () => setConnected(globalThis.__earnWalletConnected !== false); window.addEventListener('earn-wallet-change',update); return () => window.removeEventListener('earn-wallet-change',update); },[]); return {address:connected ? '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' : undefined,chainId:connected ? 1 : undefined,isEmbedded:true}; };`,
@@ -119,6 +120,7 @@ test('disconnected Earn keeps share-denominated vault assets in details, not the
   const overview = page.getByRole('region', { name: 'Your fxSAVE earnings', exact: true });
   await expect(overview.getByText('Vault holdings', { exact: true })).toBeVisible();
   await expect(overview.locator('small').filter({ hasText: 'fxSP' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Vault terms', exact: true }).click();
   const details = page.getByRole('region', { name: 'Vault details & transparency', exact: true });
   const assets = details.locator('dl > div').filter({ hasText: 'Underlying vault assets' });
   await expect(assets).toContainText('1,000 fxSP');
@@ -322,6 +324,7 @@ test('withdrawals compare the exact fxSAVE balance, and vault details read in th
   await expect(page.getByRole('button',{name:'Review withdrawal',exact:true})).toBeEnabled();
   await amount.fill('600.12345679');
   await expect(page.locator('.reviewTrigger').getByRole('button', { name: 'Insufficient fxSAVE', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Vault terms', exact: true }).click();
   const vault=page.getByRole('region',{name:'Vault details & transparency'});
   // fxSAVE's harvester ratio has 1e9 precision: 100000 is 0.01%, not 0%.
   await expect(vault).toContainText('Harvester ratio0.01%');
@@ -448,7 +451,8 @@ test('Earn summary keeps two normal columns and separates enlarged APY and balan
   }
 });
 
-test('Earn places performance before the primary decision with matching DOM order', async ({ page }, info) => {
+test('Earn keeps the decision before its detail tabs on phones and beside the summary on desktop', async ({ page }, info) => {
+  test.setTimeout(90_000);
   for (const viewport of [{ width: 320, height: 568 }, { width: 393, height: 852 }, { width: 1024, height: 900 }, { width: 1280, height: 900 }]) {
     const { width, height } = viewport;
     await page.setViewportSize(viewport);
@@ -459,23 +463,18 @@ test('Earn places performance before the primary decision with matching DOM orde
     const history = page.getByRole('region', { name: 'fxSAVE performance' });
     const [summaryBox, formBox, historyBox] = await Promise.all([summary.boundingBox(), form.boundingBox(), history.boundingBox()]);
     expect(summaryBox).not.toBeNull(); expect(formBox).not.toBeNull(); expect(historyBox).not.toBeNull();
-    if (width >= 840) {
-      expect(Math.abs(historyBox!.x - summaryBox!.x)).toBeLessThanOrEqual(2);
-      expect(historyBox!.y).toBeGreaterThanOrEqual(summaryBox!.y + summaryBox!.height - 1);
-      expect(historyBox!.y - (summaryBox!.y + summaryBox!.height)).toBeLessThanOrEqual(32);
-    } else {
-      expect(historyBox!.y).toBeGreaterThanOrEqual(summaryBox!.y + summaryBox!.height - 1);
-      expect(historyBox!.y + historyBox!.height).toBeLessThanOrEqual(formBox!.y + 1);
-      const order = await page.evaluate(() => {
-        const history = document.querySelector('[aria-label="fxSAVE performance"]')!;
-        const form = document.querySelector('[data-flow-stage]')!;
-        return Boolean(history.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING);
-      });
-      expect(order).toBe(true);
-    }
+    if (width < 840) expect(historyBox!.y).toBeGreaterThanOrEqual(formBox!.y + formBox!.height - 1);
+    else expect(historyBox!.y).toBeGreaterThanOrEqual(summaryBox!.y + summaryBox!.height - 1);
+    const order = await page.evaluate(() => {
+      const history = document.querySelector('[aria-label="fxSAVE performance"]')!;
+      const form = document.querySelector('[data-flow-stage]')!;
+      return Boolean(form.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+    expect(order).toBe(true);
     if (width >= 840) {
       expect(Math.abs(summaryBox!.y - formBox!.y)).toBeLessThanOrEqual(2);
       expect(summaryBox!.x + summaryBox!.width).toBeLessThanOrEqual(formBox!.x);
+      expect(Math.abs(historyBox!.x - summaryBox!.x)).toBeLessThanOrEqual(2);
     } else {
       expect(summaryBox!.y + summaryBox!.height).toBeLessThanOrEqual(formBox!.y + 1);
     }
@@ -493,7 +492,7 @@ test('Earn places performance before the primary decision with matching DOM orde
       await amount.scrollIntoViewIfNeeded();
       await expect(amount).toBeInViewport();
       const primary = page.locator('.reviewTrigger .button-primary');
-      await primary.scrollIntoViewIfNeeded();
+      await primary.evaluate(element => element.scrollIntoView({ block: 'center' }));
       const clearance = await page.evaluate(() => {
         const button = document.querySelector<HTMLElement>('.reviewTrigger .button-primary')!;
         const navigation = document.querySelector<HTMLElement>('nav.mobile-tabbar[aria-label="Primary navigation"]')!;
@@ -508,7 +507,10 @@ test('Earn places performance before the primary decision with matching DOM orde
       const methods = page.getByRole('group', { name: 'Withdrawal method' });
       const instant = methods.getByRole('radio', { name: 'Instant 1% fee', exact: true });
       await expect(instant).toBeVisible();
-      await instant.check();
+      const instantCard = methods.locator('label').filter({ hasText: 'Instant' });
+      await instantCard.evaluate(element => element.scrollIntoView({ block: 'center' }));
+      await instantCard.click();
+      await expect(instant).toBeChecked();
       await page.screenshot({ path: info.outputPath(`earn-withdraw-${width}x${height}.png`), animations: 'disabled', fullPage: true });
       const targets = await methods.locator('label').evaluateAll(labels => labels.map(label => label.getBoundingClientRect().height));
       expect(targets.every(target => target >= 44)).toBe(true);
@@ -524,7 +526,8 @@ test('desktop Earn review remains one focused row', async ({ page }) => {
   await mount(page);
   const layout = page.locator('[class*="vaultLayout"][data-review="true"]');
   await expect(page.getByRole('region', { name: 'Earn review' })).toBeVisible();
-  await expect(layout).toHaveCSS('row-gap', '0px');
+  await expect(layout).toHaveCSS('grid-template-rows', /^\d+(?:\.\d+)?px$/);
+  await expect(page.getByRole('group', { name: 'Earn details' })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'fxSAVE performance' })).toHaveCount(0);
 });
 

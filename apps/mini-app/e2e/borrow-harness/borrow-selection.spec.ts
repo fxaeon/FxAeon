@@ -157,6 +157,9 @@ test('collateral sensitivity illustrates entered amounts without changing borrow
   await mount(page);
   await changeSnapshot(page, harness => { harness.prices = { ETH: 2400, fxUSD: 1 }; });
   const sensitivity = page.getByRole('region', { name: 'Collateral sensitivity', exact: true });
+  const details = page.getByRole('group', { name: 'Borrow details', exact: true });
+  await expect(details.getByRole('button', { name: 'Rate history' })).toHaveAttribute('aria-pressed', 'true');
+  await details.getByRole('button', { name: 'Risk & terms' }).click();
   await expect(sensitivity).toHaveCount(0);
   await expect(sensitivity.getByRole('slider')).toHaveCount(0);
   await page.getByLabel('Collateral', { exact: true }).fill('1');
@@ -284,7 +287,8 @@ test('new-position planning remains available while existing-position discovery 
     };
   });
   const workspace = page.getByTestId('borrow-workspace-card');
-  await expect(workspace.getByText('Positions are temporarily unavailable')).toHaveCount(0);
+  const unavailable = page.getByRole('status').filter({ hasText: 'Couldn’t load positions' });
+  await expect(unavailable).toHaveCount(0);
   await workspace.getByLabel('Collateral', { exact: true }).fill('1');
   await workspace.getByLabel('fxUSD to borrow').fill('10');
   await workspace.getByRole('button', { name: 'Review borrowing' }).click();
@@ -293,8 +297,8 @@ test('new-position planning remains available while existing-position discovery 
     return { planners: h.plannerCount, walletRequests: h.walletRequestCount };
   });
   expect(counters).toEqual({ planners: 1, walletRequests: 1 });
-  await workspace.getByRole('button', { name: 'Your positions' }).click();
-  await expect(workspace.getByRole('status')).toContainText('Couldn’t load positions');
+  await page.getByRole('button', { name: 'Your positions', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Your borrowing positions' }).getByRole('status')).toContainText('Couldn’t load positions');
 });
 
 test('mounted Borrow page prevents review planning and wallet requests when selection becomes stale', async ({ page }) => {
@@ -822,7 +826,7 @@ test('styled Borrow outcome rows stay compact and wrap at 320px with 200% text',
       expect(overviewBox!.x + overviewBox!.width).toBeLessThanOrEqual(formBox!.x);
       expect(Math.abs(historyBox!.x - overviewBox!.x)).toBeLessThanOrEqual(2);
       expect(historyBox!.y).toBeGreaterThanOrEqual(overviewBox!.y + overviewBox!.height - 1);
-      expect(historyBox!.y - (overviewBox!.y + overviewBox!.height)).toBeLessThanOrEqual(32);
+      await expect(page.getByRole('group', { name: 'Borrow details' }).getByRole('button', { name: 'Rate history' })).toHaveAttribute('aria-pressed', 'true');
     }
     await page.screenshot({ path: info.outputPath(`borrow-funding-status-${width}.png`), animations: 'disabled' });
     await enlargeFormText(page);

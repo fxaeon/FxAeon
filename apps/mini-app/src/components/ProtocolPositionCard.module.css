@@ -285,6 +285,9 @@
   .identityLine:first-child { flex-wrap: wrap; }
   .positionValueNumber { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 }
+@container (max-width: 400px) {
+  .facts .fact:has(.factUnit) { grid-column: 1 / -1; padding-inline: 0; border-left: 0; }
+}
 @container (max-width: 240px) {
   .facts { grid-template-columns: minmax(0, 1fr); }
   .fact:nth-child(n) { padding-inline: 0; border-left: 0; }

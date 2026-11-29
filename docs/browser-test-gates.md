@@ -33,12 +33,9 @@ Built-route checks exercise exported metadata, navigation, form reachability, ov
 
 The app-shell overlay suite checks the mobile More dialog, its accessible
 visually-hidden heading, focus handling and resize dismissal. Desktop checks
-cover the icon rail at 840px and 1024px, expansion at 1280px, collapse and
-reexpansion, session preferences across routes and reload, accessible link
-names and current destinations, and content clearance without overflow. The
-visible sidebar toggle must retain a 44px target and uniquely control its own
-visible navigation. Transient hover/focus expansion must not move the content or
-overwrite the saved preference, and it must retract after pointer/focus exit.
+cover the centered product links, keyboard search, current route, content
+gutters and clearance between the wordmark, navigation and wallet. Loading
+and hydrated headers use the same geometry.
 
 Earn form gates cover the compact three-method withdrawal row at 320/390px,
 Instant-only output selection, and absence of token-only outcome rows. Funding

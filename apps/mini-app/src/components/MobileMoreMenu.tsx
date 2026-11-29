@@ -5,6 +5,7 @@ import { ActionRow, PageHeading } from '@/components/ProductUI';
 import { AccountWorkspace } from '@/components/ProductLayout';
 import { TransactionSettings } from '@/components/TransactionSettings';
 import styles from '@/app/more/More.module.css';
+import { WorkspaceSearch } from './WorkspaceSearch';
 
 /** The mobile directory is an overlay, so a partially completed page stays
  * mounted behind it. The standalone /more route remains available on desktop. */
@@ -23,6 +24,7 @@ export default function MobileMoreMenu() {
       <section className={styles.group} aria-labelledby="mobile-more-resources">
         <h2 id="mobile-more-resources">Resources</h2>
         <div className={styles.links}>
+          <WorkspaceSearch fromMenu />
           <ActionRow icon={BookOpen} title="FxAeon docs" href="/docs" />
           <ActionRow icon={BookOpen} title="Protocol docs" href="https://fxprotocol.gitbook.io/fx-docs" external />
           <ActionRow icon={MessageCircleQuestionMark} title="Feedback & reports" href="mailto:support@fxaeon.com" />

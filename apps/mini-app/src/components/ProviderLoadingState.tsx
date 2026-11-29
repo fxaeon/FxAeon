@@ -3,16 +3,10 @@
 import { useLayoutEffect, type CSSProperties } from 'react';
 import { usePathname } from 'next/navigation';
 import {
-  ArrowLeftRight,
-  CandlestickChart,
   ChevronDown,
-  CircleDollarSign,
-  Home,
   Menu,
-  PiggyBank,
   RefreshCw,
   Search,
-  type LucideIcon,
 } from 'lucide-react';
 import FxLogo from '@/components/FxLogo';
 import { PageHeading } from '@/components/ProductUI';
@@ -25,7 +19,7 @@ import activity from './WalletActivity.module.css';
 import account from '@/app/AccountWorkspace.module.css';
 import history from '@/app/history/History.module.css';
 import filter from './FilterSelect.module.css';
-import { DesktopSidebar } from './DesktopSidebar';
+import { DesktopMore, DesktopNavigation, isTabActive, MORE_TAB, TABS } from './WorkspaceNavigation';
 
 /*
  * The first paint, before the wallet providers load. It draws the app shell
@@ -36,16 +30,6 @@ import { DesktopSidebar } from './DesktopSidebar';
  * Presentation only: wallet initialization must not be needed to paint it, so
  * it imports styles and icons, never the page or its data modules.
  */
-const TABS: { href: string; labelKey: string; icon: LucideIcon; also?: string[] }[] = [
-  // Mirrors the dock in ui.tsx.
-  { href: '/', labelKey: 'nav.home', icon: Home, also: ['/portfolio'] },
-  { href: '/trade', labelKey: 'nav.trade', icon: CandlestickChart, also: ['/positions'] },
-  { href: '/earn', labelKey: 'nav.earn', icon: PiggyBank },
-  { href: '/borrow', labelKey: 'nav.borrow', icon: CircleDollarSign },
-  { href: '/move', labelKey: 'nav.move', icon: ArrowLeftRight },
-];
-const MORE_TAB = { href: '/more', labelKey: 'nav.more', also: ['/settings', '/history', '/qr', '/send', '/docs'] };
-
 const UTILITY_ROUTES = ['/more', '/settings', '/history', '/qr', '/send'];
 
 let fallbackOnScreen = false;
@@ -67,7 +51,6 @@ export function ProviderLoadingState() {
   }, []);
   return <div data-product-ui="v2" data-portfolio-state={portfolioRoute ? 'unknown' : undefined} className="app-shell app-shell-tabs" role="status" aria-label="Loading FxAeon" aria-busy="true">
     <span className="sr-only">Loading FxAeon</span>
-    <DesktopSidebar pathname={pathname} loading />
     <div className="app-workspace" data-route={pathname} aria-hidden="true" inert>
       <ShellTopBar pathname={pathname} />
       {/* Shares .app-content's geometry but not the live page's scroll or card class names, which tests and scripts look up. */}
@@ -113,21 +96,20 @@ function HistorySilhouette() {
   </div>;
 }
 
-function isActive(pathname: string, href: string, also?: string[]) {
-  return pathname === href || Boolean(also?.some((prefix) => pathname.startsWith(prefix)));
-}
-
 /** The real top bar's geometry: mark, wordmark, and wallet control. */
 function ShellTopBar({ pathname }: { pathname: string }) {
   return <div className="app-topbar">
     <a className="mobile-brand flex items-center gap-2.5"><FxLogo size={32} /><span className="brand-wordmark">FxAeon</span></a>
+    <DesktopNavigation pathname={pathname} loading />
     <span className="app-topbar-actions">
+      <span className="desktop-utility"><Search size={20} /></span>
       <span className={control.control}>
         <span className={control.identityPlaceholder}>
           <span className={`skeleton ${control.placeholderName}`} />
         </span>
       </span>
-      <button type="button" disabled tabIndex={-1} aria-label="More menu" data-mobile-more className={navigation.mobileMore} aria-current={isActive(pathname, MORE_TAB.href, MORE_TAB.also) ? 'page' : undefined}><Menu size={21} aria-hidden="true" /></button>
+      <DesktopMore pathname={pathname} loading />
+      <button type="button" disabled tabIndex={-1} aria-label="More menu" data-mobile-more className={navigation.mobileMore} aria-current={isTabActive(pathname, MORE_TAB.href, MORE_TAB.also) ? 'page' : undefined}><Menu size={21} aria-hidden="true" /></button>
     </span>
   </div>;
 }
@@ -135,7 +117,7 @@ function ShellTopBar({ pathname }: { pathname: string }) {
 /** The phone dock, with its highlight already on the current route. */
 function ShellDock({ pathname }: { pathname: string }) {
   const t = useT();
-  const activeIndex = TABS.findIndex(({ href, also }) => isActive(pathname, href, also));
+  const activeIndex = TABS.findIndex(({ href, also }) => isTabActive(pathname, href, also));
   return <div className="mobile-tabbar pointer-events-none fixed inset-x-0 bottom-0 z-40" aria-hidden="true" inert>
     <div className="tabbar-safe mx-auto w-full max-w-[520px]">
       <div className="tabbar" data-active-tab={activeIndex < 0 ? 'none' : String(activeIndex)}

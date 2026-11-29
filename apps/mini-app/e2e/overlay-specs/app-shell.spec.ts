@@ -54,244 +54,170 @@ async function expectScreenReaderOnlyMoreHeading(page: Page) {
   expect(geometry.clip !== 'auto' || geometry.clipPath !== 'none').toBe(true);
 }
 
-async function expectSidebarFits(page: Page, expectedWidth: number) {
-  await expect.poll(() => page.locator('[data-desktop-sidebar]').evaluate(element => element.getBoundingClientRect().width)).toBe(expectedWidth);
-  const geometry = await page.locator('[data-desktop-sidebar]').evaluate(element => {
-    const rect = element.getBoundingClientRect();
-    const content = document.querySelector('[data-shell-content]')!.getBoundingClientRect();
-    return { width: rect.width, right: rect.right, contentLeft: content.left, contentRight: content.right,
-      viewport: innerWidth, pageOverflow: document.documentElement.scrollWidth - innerWidth,
-      sidebarOverflow: element.scrollWidth - element.clientWidth };
-  });
-  expect(geometry.width).toBe(expectedWidth);
-  expect(geometry.contentLeft).toBeGreaterThanOrEqual(geometry.right);
-  expect(geometry.contentRight).toBeLessThanOrEqual(geometry.viewport + 1);
-  expect(geometry.pageOverflow).toBeLessThanOrEqual(1);
-  expect(geometry.sidebarOverflow).toBeLessThanOrEqual(1);
-}
+const PRODUCT_LINKS = ['Portfolio', 'Trade', 'Earn', 'Borrow', 'Move'];
+const PRODUCT_ROUTES = ['/', '/trade', '/earn', '/borrow', '/move'];
 
-async function expectSidebarToggleControlsOwnNav(page: Page) {
-  const sidebar = page.locator('[data-desktop-sidebar]');
-  const toggle = sidebar.getByRole('button', { name: /^(Collapse|Expand) navigation$/ });
-  await expect(toggle).toBeVisible();
-  const target = await toggle.evaluate(element => {
-    const rect = element.getBoundingClientRect();
-    const id = element.getAttribute('aria-controls');
-    const matches = id ? [...document.querySelectorAll('[id]')].filter(candidate => candidate.id === id) : [];
-    const nav = matches[0] as HTMLElement | undefined;
-    return { width: rect.width, height: rect.height, targets: matches.length,
-      ownNav: Boolean(nav?.matches('nav[aria-label="Primary navigation"]') && element.closest('[data-desktop-sidebar]')?.contains(nav)),
-      visible: Boolean(nav && nav.getBoundingClientRect().width > 0 && getComputedStyle(nav).display !== 'none') };
-  });
-  expect(target.width).toBeGreaterThanOrEqual(44);
-  expect(target.height).toBeGreaterThanOrEqual(44);
-  expect(target.targets).toBe(1);
-  expect(target.ownNav).toBe(true);
-  expect(target.visible).toBe(true);
-}
+test('desktop header fits its product links and actions from the 840px breakpoint', async ({ page }, info) => {
+  await open(page, { width: 839 });
+  await setLab(page, { wallet: STATES[2][1] });
+  const header = page.locator('header.app-topbar');
+  const nav = header.getByRole('navigation', { name: 'Primary navigation', exact: true });
+  const actions = header.locator('.app-topbar-actions');
+  const more = actions.getByRole('link', { name: 'More', exact: true });
+  const search = actions.getByRole('button', { name: 'Search workspace', exact: true });
+  const wallet = actions.getByRole('button', { name: 'Open wallet profile', exact: true });
+  const mobileMore = header.getByRole('button', { name: 'Open menu', exact: true });
 
-test('desktop sidebar uses an accessible compact rail at 840px and 1024px', async ({ page }) => {
-  await open(page, { width: 840 });
-  await setLab(page, { wallet: STATES[1][1] });
-  const sidebar = page.locator('[data-desktop-sidebar]');
-  const nav = sidebar.getByRole('navigation', { name: 'Primary navigation', exact: true });
-  for (const width of [840, 1024]) {
-    await page.setViewportSize({ width, height: 844 });
-    await page.mouse.move(width - 20, 800);
-    await expect(sidebar).toHaveAttribute('data-sidebar-expanded', 'false');
-    await expectSidebarFits(page, 72);
-    await expect(sidebar.getByRole('button', { name: 'Expand navigation', exact: true })).toBeHidden();
-    await expect(page.locator('nav.mobile-tabbar')).toBeHidden();
-    for (const [path, label] of [['/portfolio', 'Portfolio'], ['/positions', 'Trade'], ['/earn', 'Earn'], ['/borrow', 'Borrow'], ['/move', 'Move'], ['/settings', 'More']] as const) {
-      await setLab(page, { path });
-      const link = nav.getByRole('link', { name: label, exact: true });
-      await expect(link).toBeVisible();
-      await expect(link).toHaveAttribute('aria-current', 'page');
-      await expect(link).toHaveAttribute('title', label);
-      await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
-      await expect(link.locator('span')).toBeHidden();
-    }
-    await expect(nav.getByRole('link')).toHaveCount(6);
-  }
-});
+  await expect(nav).toBeHidden();
+  await expect(more).toBeHidden();
+  await expect(search).toBeHidden();
+  await expect(mobileMore).toBeVisible();
+  await expect(page.locator('nav.mobile-tabbar')).toBeVisible();
 
-test('desktop sidebar collapses and reexpands with session preference retained across routes and reload', async ({ page }) => {
-  await open(page, { width: 1280 });
-  await setLab(page, { wallet: STATES[1][1] });
-  const sidebar = page.locator('[data-desktop-sidebar]');
-  const nav = sidebar.getByRole('navigation', { name: 'Primary navigation', exact: true });
-  await expect(sidebar).toHaveAttribute('data-sidebar-expanded', 'true');
-  await expectSidebarFits(page, 224);
-  await expectSidebarToggleControlsOwnNav(page);
-  for (const name of ['Portfolio', 'Trade', 'Earn', 'Borrow', 'Move', 'More']) await expect(nav.getByRole('link', { name, exact: true }).locator('span')).toBeVisible();
-  await sidebar.getByRole('button', { name: 'Collapse navigation', exact: true }).click();
-  await page.mouse.move(600, 800);
-  await expect(sidebar).toHaveAttribute('data-sidebar-expanded', 'false');
-  await expectSidebarFits(page, 72);
-  await expectSidebarToggleControlsOwnNav(page);
-  await nav.getByRole('link', { name: 'Trade', exact: true }).click();
-  await expect(page).toHaveURL(`${LAB_ORIGIN}/trade`);
-  await expect(nav.getByRole('link', { name: 'Trade', exact: true })).toHaveAttribute('aria-current', 'page');
-  await expect(sidebar).toHaveAttribute('data-sidebar-expanded', 'false');
-  await page.reload();
-  await page.mouse.move(600, 800);
-  await expect(sidebar).toHaveAttribute('data-sidebar-expanded', 'false');
-  await expectSidebarFits(page, 72);
-  await sidebar.getByRole('button', { name: 'Expand navigation', exact: true }).click();
-  await expect(sidebar).toHaveAttribute('data-sidebar-expanded', 'true');
-  await expectSidebarFits(page, 224);
-  await expectSidebarToggleControlsOwnNav(page);
-  await nav.getByRole('link', { name: 'More', exact: true }).click();
-  await expect(page).toHaveURL(`${LAB_ORIGIN}/more`);
-  await expect(sidebar).toHaveAttribute('data-sidebar-expanded', 'true');
-  await expect(nav.getByRole('link', { name: 'More', exact: true })).toHaveAttribute('aria-current', 'page');
-  await page.setViewportSize({ width: 1024, height: 844 });
-  await page.mouse.move(1000, 800);
-  await expect(sidebar).toHaveAttribute('data-sidebar-expanded', 'false');
-  await expectSidebarFits(page, 72);
-  await page.setViewportSize({ width: 1280, height: 844 });
-  await expect(sidebar).toHaveAttribute('data-sidebar-expanded', 'true');
-  await expectSidebarFits(page, 224);
-});
-
-test('hover reveal returns the desktop toggle beside the brand without moving navigation icons', async ({ page }) => {
-  await open(page, { width: 1280 });
-  await setLab(page, { wallet: STATES[1][1] });
-  const sidebar = page.locator('[data-desktop-sidebar]');
-  const pinnedToggle = sidebar.getByRole('button', { name: 'Collapse navigation', exact: true });
-  const pinnedRect = await pinnedToggle.boundingBox();
-  expect(pinnedRect).not.toBeNull();
-
-  await pinnedToggle.click();
-  await page.mouse.move(600, 800);
-  await expect(sidebar).toHaveAttribute('data-sidebar-expanded', 'false');
-  const collapsedToggle = sidebar.getByRole('button', { name: 'Expand navigation', exact: true });
-  await expect.poll(async () => (await collapsedToggle.boundingBox())?.y ?? 0).toBeGreaterThan(pinnedRect!.y + pinnedRect!.height);
-  const collapsedRect = await collapsedToggle.boundingBox();
-  expect(collapsedRect).not.toBeNull();
-
-  const iconRects = await sidebar.evaluate(element => [...element.querySelectorAll('a[aria-label="FxAeon portfolio"] svg, .desktop-navigation a svg')].map(icon => {
-    const rect = icon.getBoundingClientRect();
-    return { left: rect.left, top: rect.top };
-  }));
-  await sidebar.hover({ position: { x: 36, y: 120 } });
-  await expect.poll(() => sidebar.evaluate(element => element.getBoundingClientRect().width)).toBe(224);
-  await expect(collapsedToggle).toBeVisible();
-  const hoverRect = await collapsedToggle.boundingBox();
-  expect(hoverRect).not.toBeNull();
-  expect(hoverRect!.x).toBeCloseTo(pinnedRect!.x, 0);
-  expect(hoverRect!.y).toBeCloseTo(pinnedRect!.y, 0);
-  expect(hoverRect!.width).toBeGreaterThanOrEqual(44);
-  expect(hoverRect!.height).toBeGreaterThanOrEqual(44);
-  const wordmark = await sidebar.getByRole('link', { name: 'FxAeon portfolio' }).locator('span').boundingBox();
-  expect(wordmark).not.toBeNull();
-  expect(wordmark!.x + wordmark!.width + 8).toBeLessThanOrEqual(hoverRect!.x);
-  const hoverIcons = await sidebar.evaluate(element => [...element.querySelectorAll('a[aria-label="FxAeon portfolio"] svg, .desktop-navigation a svg')].map(icon => {
-    const rect = icon.getBoundingClientRect();
-    return { left: rect.left, top: rect.top };
-  }));
-  expect(hoverIcons).toHaveLength(iconRects.length);
-  hoverIcons.forEach((rect, index) => {
-    expect(Math.abs(rect.left - iconRects[index].left)).toBeLessThanOrEqual(1);
-    expect(Math.abs(rect.top - iconRects[index].top)).toBeLessThanOrEqual(1);
-  });
-
-  await collapsedToggle.click();
-  await expect(sidebar).toHaveAttribute('data-sidebar-expanded', 'true');
-  await expectSidebarFits(page, 224);
-  const clickedRect = await sidebar.getByRole('button', { name: 'Collapse navigation', exact: true }).boundingBox();
-  expect(clickedRect).not.toBeNull();
-  expect(clickedRect!.x).toBeCloseTo(pinnedRect!.x, 0);
-  expect(clickedRect!.y).toBeCloseTo(pinnedRect!.y, 0);
-  expect(await page.evaluate(() => sessionStorage.getItem('fxaeon:sidebar-expanded'))).toBe('true');
-});
-
-test('collapsed desktop rails reveal on hover without moving content or changing the saved preference', async ({ page }) => {
-  await open(page, { width: 840, initScript: "sessionStorage.setItem('fxaeon:sidebar-expanded','false')" });
-  await setLab(page, { wallet: STATES[1][1] });
-  const sidebar = page.locator('[data-desktop-sidebar]');
-  const portfolio = sidebar.getByRole('link', { name: 'Portfolio', exact: true });
   for (const width of [840, 1024, 1280]) {
     await page.setViewportSize({ width, height: 844 });
-    await page.mouse.move(width - 20, 800);
-    await expectSidebarFits(page, 72);
-    const before = await page.locator('[data-shell-content]').boundingBox();
-    const iconRects = await sidebar.evaluate(element => [...element.querySelectorAll('a[aria-label="FxAeon portfolio"] svg, .desktop-navigation a svg')].map(icon => {
-      const rect = icon.getBoundingClientRect();
-      return { left: rect.left, top: rect.top };
-    }));
-    await sidebar.hover({ position: { x: 36, y: 120 } });
-    await expect.poll(() => sidebar.evaluate(element => element.getBoundingClientRect().width)).toBe(224);
-    await expect(portfolio.locator('span')).toBeVisible();
-    await expect.poll(() => sidebar.evaluate((element, before) => {
-      const after = [...element.querySelectorAll('a[aria-label="FxAeon portfolio"] svg, .desktop-navigation a svg')].map(icon => {
-        const rect = icon.getBoundingClientRect();
-        return { left: rect.left, top: rect.top };
-      });
-      return after.length === before.length && after.every((rect, index) => Math.abs(rect.left - before[index].left) <= 1 && Math.abs(rect.top - before[index].top) <= 1);
-    }, iconRects)).toBe(true);
-    const brandLabel = await sidebar.getByRole('link', { name: 'FxAeon portfolio' }).locator('span').boundingBox();
-    const sidebarBox = await sidebar.boundingBox();
-    expect(brandLabel).not.toBeNull();
-    expect(sidebarBox).not.toBeNull();
-    expect(brandLabel!.x + brandLabel!.width).toBeLessThanOrEqual(sidebarBox!.x + sidebarBox!.width + 1);
-    await expect(sidebar).toHaveAttribute('data-sidebar-expanded', 'false');
-    expect(await page.locator('[data-shell-content]').boundingBox()).toEqual(before);
-    expect(await page.evaluate(() => sessionStorage.getItem('fxaeon:sidebar-expanded'))).toBe('false');
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-    await page.mouse.move(width - 20, 800);
-    const closeSamples = await sidebar.evaluate(async (element, before) => {
-      const samples: Array<Array<{ left: number; top: number }>> = [];
-      const capture = () => [...element.querySelectorAll('a[aria-label="FxAeon portfolio"] svg, .desktop-navigation a svg')].map(icon => {
-        const rect = icon.getBoundingClientRect();
-        return { left: rect.left, top: rect.top };
-      });
-      const started = performance.now();
-      await new Promise<void>(resolve => {
-        const frame = () => {
-          samples.push(capture());
-          if (performance.now() - started >= 220) resolve();
-          else requestAnimationFrame(frame);
-        };
-        requestAnimationFrame(frame);
-      });
-      return samples.every(sample => sample.length === before.length && sample.every((rect, index) => Math.abs(rect.left - before[index].left) <= 1 && Math.abs(rect.top - before[index].top) <= 1));
-    }, iconRects);
-    expect(closeSamples).toBe(true);
-    await expectSidebarFits(page, 72);
-    await expect(portfolio.locator('span')).toBeHidden();
+    await expect(nav).toHaveClass(/desktop-navigation/);
+    await expect(nav).toBeVisible();
+    await expect(nav.getByRole('link')).toHaveText(PRODUCT_LINKS);
+    expect(await nav.getByRole('link').evaluateAll(links => links.map(link => link.getAttribute('href')))).toEqual(PRODUCT_ROUTES);
+    await expect(more).toHaveAttribute('aria-label', 'More');
+    await expect(more).toHaveAttribute('href', '/more');
+    await expect(mobileMore).toBeHidden();
+    await expect(page.locator('nav.mobile-tabbar')).toBeHidden();
+    for (const [label, target] of [['More', more], ['Search workspace', search], ['Wallet', wallet]] as const) {
+      await expect(target).toBeVisible();
+      const box = (await target.boundingBox())!;
+      expect(Math.min(box.height, box.width), label).toBeGreaterThanOrEqual(44);
+      expect(box.x, label).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, label).toBeLessThanOrEqual(width + 1);
+    }
+    const geometry = await header.evaluate(element => {
+      const brand = element.querySelector('.mobile-brand')!.getBoundingClientRect();
+      const nav = element.querySelector('.desktop-navigation')!;
+      const links = nav.getBoundingClientRect();
+      const actions = element.querySelector('.app-topbar-actions')!.getBoundingClientRect();
+      return {
+        brandRight: brand.right, navLeft: links.left, navRight: links.right, actionsLeft: actions.left,
+        headerOverflow: element.scrollWidth - element.clientWidth,
+        pageOverflow: document.documentElement.scrollWidth - innerWidth,
+        minLinkTarget: Math.min(...Array.from(nav.querySelectorAll('a'), link => {
+          const { height, width } = link.getBoundingClientRect();
+          return Math.min(height, width);
+        })),
+      };
+    });
+    expect(geometry.brandRight).toBeLessThanOrEqual(geometry.navLeft);
+    expect(geometry.navRight).toBeLessThanOrEqual(geometry.actionsLeft);
+    expect(geometry.headerOverflow).toBeLessThanOrEqual(1);
+    expect(geometry.pageOverflow).toBeLessThanOrEqual(1);
+    expect(geometry.minLinkTarget).toBeGreaterThanOrEqual(44);
+    if (width === 840) await page.screenshot({ path: info.outputPath('desktop-header-840.png'), animations: 'disabled' });
   }
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await sidebar.hover({ position: { x: 36, y: 120 } });
-  await expect(portfolio.locator('span')).toBeVisible();
-  await page.mouse.move(1200, 800);
-  await expectSidebarFits(page, 72);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(sidebar).toBeHidden();
-  await expect(page.locator('nav.mobile-tabbar')).toBeVisible();
+
+  await page.setViewportSize({ width: 839, height: 844 });
+  await expect(nav).toBeHidden();
+  await expect(mobileMore).toBeVisible();
 });
 
-test('keyboard focus reveals collapsed navigation labels and mouse leave never collapses a saved expanded sidebar', async ({ page }) => {
-  await open(page, { width: 1280, initScript: "sessionStorage.setItem('fxaeon:sidebar-expanded','false')" });
-  await setLab(page, { wallet: STATES[1][1] });
-  await page.mouse.move(1200, 800);
-  const sidebar = page.locator('[data-desktop-sidebar]');
-  const trade = sidebar.getByRole('link', { name: 'Trade', exact: true });
-  await page.keyboard.press('Tab');
+test('desktop header links support keyboard navigation and track the active route', async ({ page }) => {
+  await open(page, { width: 1280 });
+  const header = page.locator('header.app-topbar');
+  const nav = header.locator('.desktop-navigation');
+  const current = nav.locator('[aria-current="page"]');
+  const more = header.locator('.app-topbar-actions').getByRole('link', { name: 'More', exact: true });
+  await expect(current).toHaveText('Portfolio');
+  await nav.getByRole('link', { name: 'Portfolio', exact: true }).focus();
+  for (const name of PRODUCT_LINKS.slice(1)) {
+    await page.keyboard.press('Tab');
+    await expect(nav.getByRole('link', { name, exact: true })).toBeFocused();
+  }
+  await page.keyboard.press('Shift+Tab');
+  await expect(nav.getByRole('link', { name: 'Borrow', exact: true })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(LAB_ORIGIN + '/borrow');
+  await expect(current).toHaveText('Borrow');
+
+  await more.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(LAB_ORIGIN + '/more');
+  await expect(more).toHaveAttribute('aria-current', 'page');
+  await expect(current).toHaveCount(0);
+  await page.reload();
+  await expect(more).toHaveAttribute('aria-current', 'page');
+  await setLab(page, { path: '/positions' });
+  await expect(current).toHaveText('Trade');
+  await expect(more).not.toHaveAttribute('aria-current');
+  for (const [path, label] of [['/earn', 'Earn'], ['/move', 'Move']] as const) {
+    await setLab(page, { path });
+    await expect(current).toHaveText(label);
+  }
+  await setLab(page, { path: '/settings' });
+  await expect(more).toHaveAttribute('aria-current', 'page');
+  await expect(current).toHaveCount(0);
+});
+
+test('desktop fallback shows the active destination with inert links and prefetch disabled', async ({ page }) => {
+  await open(page, { width: 840 });
+  await setLab(page, { path: '/positions', outline: true });
+  const loading = page.getByRole('status', { name: 'Loading FxAeon', exact: true });
+  const workspace = loading.locator('.app-workspace');
+  const nav = workspace.locator('.app-topbar .desktop-navigation');
+  const more = workspace.locator('.app-topbar-actions a[aria-label="More"]');
+  const trade = nav.locator('a[href="/trade"]');
+  await expect(workspace).toHaveAttribute('inert', '');
+  await expect(nav).toBeVisible();
+  await expect(nav.locator('a')).toHaveText(PRODUCT_LINKS);
+  await expect(trade).toHaveAttribute('aria-current', 'page');
+  await expect(more).toBeVisible();
+  await expect(nav.locator('a[data-lab-prefetch-disabled]')).toHaveCount(PRODUCT_ROUTES.length);
+  await expect(more).toHaveAttribute('data-lab-prefetch-disabled', '');
   await trade.focus();
-  await expect(trade).toBeFocused();
-  await expect(trade.locator('span')).toBeVisible();
-  await expect.poll(() => sidebar.evaluate(element => element.getBoundingClientRect().width)).toBe(224);
-  await page.mouse.move(1200, 800);
-  await expect(trade.locator('span')).toBeVisible();
-  await page.getByRole('button', { name: 'Connect wallet', exact: true }).focus();
-  await expectSidebarFits(page, 72);
-  await sidebar.getByRole('button', { name: 'Expand navigation', exact: true }).click();
-  await page.mouse.move(1200, 800);
-  await expect(sidebar).toHaveAttribute('data-sidebar-expanded', 'true');
-  await expectSidebarFits(page, 224);
-  await expect(trade.locator('span')).toBeVisible();
-  expect(await page.evaluate(() => sessionStorage.getItem('fxaeon:sidebar-expanded'))).toBe('true');
+  await expect(trade).not.toBeFocused();
+  const box = (await trade.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page).toHaveURL(LAB_ORIGIN + '/');
+
+  await setLab(page, { outline: false });
+  const liveTrade = page.locator('header.app-topbar .desktop-navigation').getByRole('link', { name: 'Trade', exact: true });
+  await expect(liveTrade).toHaveAttribute('aria-current', 'page');
+  await expect(liveTrade).not.toHaveAttribute('data-lab-prefetch-disabled');
+});
+
+test('phone menu search returns to the menu or navigates to a product', async ({ page }) => {
+  await open(page, { width: 320, height: 640 });
+  const menu = page.getByRole('button', { name: 'Open menu', exact: true });
+  await menu.click();
+  const trigger = page.getByRole('button', { name: 'Search workspace', exact: true });
+  await trigger.click();
+  const search = page.getByRole('dialog', { name: 'Search workspace', exact: true });
+  await expect(search.getByRole('textbox')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await search.getByRole('textbox').fill('savings');
+  await search.getByRole('link', { name: 'Earn', exact: true }).click();
+  await expect(page).toHaveURL(/\/earn$/);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('Ctrl+K focuses workspace search and Escape closes it', async ({ page }) => {
+  await open(page, { width: 1280 });
+  const header = page.locator('header.app-topbar');
+  const trigger = header.locator('.app-topbar-actions').getByRole('button', { name: 'Search workspace', exact: true });
+  const brand = header.getByRole('link', { name: 'FxAeon portfolio', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Search workspace', exact: true });
+  await expect(trigger).toBeVisible();
+  await brand.press('Control+k');
+  const search = dialog.getByRole('textbox', { name: 'Search workspace', exact: true });
+  await expect(search).toBeFocused();
+  await search.fill('leverage');
+  const trade = dialog.getByRole('link', { name: 'Trade', exact: true });
+  await expect(trade).toBeVisible();
+  await expect(trade).toHaveAttribute('href', '/trade');
+  await expect(dialog.getByRole('link')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(brand).toBeFocused();
 });
 
 test('mobile menu keeps its More heading accessible without a visible title row at 320px and 390px', async ({ page }) => {
@@ -316,7 +242,7 @@ test('More groups and navigation stay usable at phone and desktop widths', async
     if (width < 840) {
       await page.getByRole('button', { name: 'Open menu', exact: true }).click();
     } else {
-      await setLab(page, { path: '/more' });
+      await page.locator('.app-topbar-actions').getByRole('link', { name: 'More', exact: true }).click();
     }
     const directory = page.locator('[data-utility-directory]:visible');
     for (const name of ['Account', 'Resources']) await expect(directory.getByRole('heading', { name, exact: true })).toBeVisible();
@@ -902,7 +828,7 @@ async function shellLayout(page: Page) {
       const box = element.getBoundingClientRect();
       return [box.left, box.top, box.width, box.height].map((value) => Math.round(value));
     };
-    const control = '.app-topbar-actions > span:first-child';
+    const control = '.app-topbar-actions > span:not(.desktop-utility)';
     return {
       brand: rect('.app-topbar > a'),
       control: rect(control),
@@ -971,17 +897,6 @@ test('Borrow has its own tab and More stays reachable through the full mobile na
     await setLab(page, { path });
     await expect(more).toHaveAttribute('data-active', 'true');
     await expect(dock.locator('[aria-current="page"]')).toHaveCount(0);
-  }
-  for (const width of [840, 1280]) {
-    await page.setViewportSize({ width, height: 844 });
-    await setLab(page, { path: '/borrow' });
-    const desktop = page.locator('.desktop-navigation');
-    await expect(desktop).toBeVisible();
-    await expect(more).toBeHidden();
-    await expect(desktop.getByRole('link')).toHaveText(['Portfolio', 'Trade', 'Earn', 'Borrow', 'Move', 'More']);
-    await expect(desktop.locator('[aria-current="page"]')).toHaveText('Borrow');
-    await setLab(page, { path: '/settings' });
-    await expect(desktop.locator('[aria-current="page"]')).toHaveText('More');
   }
 });
 
@@ -1162,7 +1077,7 @@ for (const [path, readableWidth, childWidth] of [['/trade', 1120, 1120], ['/more
     await open(page, {width: 1920, height: 480});
     await setLab(page, {path, wallet: STATES[2][1]});
     const main = page.locator('[data-shell-content]');
-    const sidebar = page.locator('[data-desktop-sidebar]');
+    const header = page.locator('header.app-topbar');
     await expect(main.locator(path === '/more' ? '[data-utility-directory]' : path === '/trade' ? '.trade-workspace' : ':scope > div')).toBeVisible();
     await expect.poll(() => main.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
     const geometry = await main.evaluate(element => {
@@ -1170,19 +1085,18 @@ for (const [path, readableWidth, childWidth] of [['/trade', 1120, 1120], ['/more
       const style = getComputedStyle(element);
       const left = rect.left + parseFloat(style.paddingLeft);
       const right = rect.right - parseFloat(style.paddingRight);
-      const sidebar = document.querySelector('[data-desktop-sidebar]')!.getBoundingClientRect();
       const child = element.querySelector('.trade-workspace, [data-product-layout="account"], :scope > div')!.getBoundingClientRect();
       return {left, right, mainLeft: rect.left, mainRight: rect.right,
-        y: rect.top + 100, sidebarRight: sidebar.right, width: right - left,
+        y: rect.top + 100, viewport: innerWidth, width: right - left,
         childWidth: child.width,
         childCenter: child.x + child.width / 2};
     });
     expect(geometry.width).toBe(readableWidth);
     expect(geometry.childWidth).toBe(childWidth);
-    expect(geometry.childCenter).toBe((geometry.sidebarRight + 1920) / 2);
-    expect(geometry.mainLeft).toBe(geometry.sidebarRight);
-    expect(geometry.mainRight).toBe(1920);
-    expect((geometry.left + geometry.right) / 2).toBe((geometry.sidebarRight + 1920) / 2);
+    expect(geometry.childCenter).toBe(geometry.viewport / 2);
+    expect(geometry.mainLeft).toBe(0);
+    expect(geometry.mainRight).toBe(geometry.viewport);
+    expect((geometry.left + geometry.right) / 2).toBe(geometry.viewport / 2);
     for (const x of [(geometry.mainLeft + geometry.left) / 2, (geometry.right + geometry.mainRight) / 2]) {
       await main.evaluate(element => { element.scrollTop = 0; });
       await page.mouse.click(x, geometry.y);
@@ -1197,12 +1111,12 @@ for (const [path, readableWidth, childWidth] of [['/trade', 1120, 1120], ['/more
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
     }
     await main.evaluate(element => { element.scrollTop = 0; });
-    const sidebarBox = await sidebar.boundingBox();
-    await page.mouse.move(sidebarBox!.x + sidebarBox!.width / 2, sidebarBox!.y + 100);
+    const headerBox = (await header.boundingBox())!;
+    await page.mouse.move(headerBox.x + headerBox.width / 2, headerBox.y + headerBox.height / 2);
     await page.mouse.wheel(0, 240);
     await page.waitForTimeout(250);
     expect(await main.evaluate(element => element.scrollTop)).toBe(0);
-    await sidebar.getByRole('link', {name: 'Trade', exact: true}).focus();
+    await header.locator('.desktop-navigation').getByRole('link', {name: 'Trade', exact: true}).focus();
     await page.keyboard.press('PageDown');
     await page.waitForTimeout(200);
     expect(await main.evaluate(element => element.scrollTop)).toBe(0);

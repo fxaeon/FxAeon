@@ -63,7 +63,7 @@ test('the Move page preserves execution through its destination-chain switch and
   await expect(page.locator('html[data-harness-ready="true"]')).toHaveCount(1);
   const amount = page.getByRole('textbox', { name: 'Amount', exact: true });
   await amount.fill('12');
-  await page.getByRole('button', { name: 'Send fxUSD to Base' }).click();
+  await page.getByRole('button', { name: 'Review bridge' }).click();
   await page.getByRole('button', { name: 'Confirm transfer' }).click();
   const progress = page.getByRole('heading', { name: 'Bridge execution in progress' });
   await expect(progress).toBeVisible();
@@ -112,7 +112,7 @@ test('the recipient row is a status, and the developer disclosure reads as exper
     harness.rerender?.();
   });
   await expect(page.getByText('Not connected', { exact: true })).toHaveCount(0);
-  await expect(page.getByText('Recipient', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Recipient', { exact: true })).toBeVisible();
   await expect(page.getByText('Connect wallet', { exact: true })).toHaveCount(0);
   const setRecipient = page.getByRole('button', { name: 'Set recipient', exact: true });
   await expect(setRecipient).toBeVisible();
@@ -121,7 +121,11 @@ test('the recipient row is a status, and the developer disclosure reads as exper
   await setRecipient.click();
   await expect(page.getByText('Recipient', { exact: true })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Destination wallet' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Use your wallet', exact: true })).toHaveAttribute('aria-expanded', 'true');
+  const useWallet = page.getByRole('button', { name: 'Use your wallet', exact: true });
+  await expect(useWallet).toBeVisible();
+  await useWallet.click();
+  await expect(page.getByRole('textbox', { name: 'Destination wallet' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Set recipient', exact: true })).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('disconnected Move shows canonical amount and fee estimates without wallet-dependent reads', async ({ page }) => {

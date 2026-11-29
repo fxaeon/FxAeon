@@ -29,7 +29,7 @@ async function expectHeaderToFit(page: Page, width: number): Promise<void> {
   expect(brand).not.toBeNull();
   expect(group).not.toBeNull();
   expect(Math.abs((brand!.y + brand!.height / 2) - (group!.y + group!.height / 2))).toBeLessThan(5);
-  for (const control of await header.locator('button').all()) {
+  for (const control of await header.getByRole('button').all()) {
     const target = await control.boundingBox();
     expect(target).not.toBeNull();
     expect(target!.height).toBeGreaterThanOrEqual(44);

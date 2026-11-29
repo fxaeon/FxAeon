@@ -194,6 +194,8 @@ test('form review actions remain reachable with 200% text in dark appearance', a
               && label.right > shortcuts.left + 1 && label.left < shortcuts.right - 1
               && label.bottom > shortcuts.top + 1 && label.top < shortcuts.bottom - 1),
             shortcutsEscapeSurface: Boolean(shortcuts && surfaceRect && (shortcuts.left < surfaceRect.left + 1 || shortcuts.right > surfaceRect.right - 1)),
+            surfaceBounds: surfaceRect && { left: surfaceRect.left, right: surfaceRect.right, width: surfaceRect.width },
+            shortcutsBounds: shortcuts && { left: shortcuts.left, right: shortcuts.right, width: shortcuts.width },
           };
         }),
       };
@@ -205,7 +207,7 @@ test('form review actions remain reachable with 200% text in dark appearance', a
       expect(field.surfaceOverflow, `${route} amount surface must not clip horizontally (${enlargedText ? '200% text' : 'default text'})`).toBe(false);
       expect(field.usdOverflow, `${route} balance metadata must not clip (${enlargedText ? '200% text' : 'default text'})`).toBe(false);
       expect(field.labelOverlapsShortcuts, `${route} amount label must not overlap shortcuts (${enlargedText ? '200% text' : 'default text'})`).toBe(false);
-      expect(field.shortcutsEscapeSurface, `${route} amount shortcuts must stay within the amount surface (${enlargedText ? '200% text' : 'default text'})`).toBe(false);
+      expect(field.shortcutsEscapeSurface, `${route} amount shortcuts must stay within the amount surface (${enlargedText ? '200% text' : 'default text'}): ${JSON.stringify(field)}`).toBe(false);
     }
     expect(geometry.left, `${route} review action must fit the viewport`).toBeGreaterThanOrEqual(-1);
     expect(geometry.right, `${route} review action must fit the viewport`).toBeLessThanOrEqual(geometry.viewportWidth + 1);

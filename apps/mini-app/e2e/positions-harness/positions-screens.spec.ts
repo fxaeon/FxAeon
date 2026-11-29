@@ -631,6 +631,14 @@ test('screenshots: the list, a position for Add and for Close, and the wide view
       const details = page.locator('[data-position-details="ETH:long:2033"]');
       await details.locator('summary').click();
       await expect(details.locator('[data-position-cost-basis="entry"]')).toBeVisible();
+      await expect(details.getByText('9.176999662367526796', { exact: false })).toBeVisible();
+      const amounts = details.locator('dt').filter({ hasText: /^(Collateral|Debt)$/ }).locator('..');
+      expect(await amounts.count()).toBe(2);
+      for (const amount of await amounts.all()) {
+        const box = await amount.boundingBox();
+        const grid = await amount.locator('..').boundingBox();
+        expect(box!.width).toBeGreaterThan(grid!.width * 0.95);
+      }
       await details.screenshot({ path: resolve(screenshotDir!, `positions-${theme}-${width}-details.png`), animations: 'disabled' });
       await details.locator('summary').click();
       await actions(page).getByRole('radio', { name: 'Close', exact: true }).click();
@@ -643,5 +651,7 @@ test('screenshots: the list, a position for Add and for Close, and the wide view
     await page.screenshot({ path: resolve(screenshotDir!, `positions-${theme}-1280-wide.png`), animations: 'disabled' });
     await page.locator('[data-position-key="ETH:long:2033"]').click();
     await page.screenshot({ path: resolve(screenshotDir!, `positions-${theme}-1280-manage.png`), animations: 'disabled' });
+    await page.locator('[data-position-details="ETH:long:2033"] summary').click();
+    await page.screenshot({ path: resolve(screenshotDir!, `positions-${theme}-1280-expanded.png`), animations: 'disabled' });
   }
 });

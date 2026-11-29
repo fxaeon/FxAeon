@@ -18,7 +18,7 @@ const mocks: Record<string, string> = {
   '@/components/ui': `export const AppShell=({children})=><main className="move-fixture-shell">{children}</main>;export const Card=({children,className,...props})=><section className={'ui-card '+className} {...props}>{children}</section>;`,
   '@/components/ProductSections': `export const MoveSections=()=>null;`,
   '@/components/PriceProvider': `export const useUsdPrices=()=>({status:'ready',prices:{fxUSD:1,fxUSDBasePool:1.04,ETH:2500},updatedAt:Date.now(),refresh:async()=>{}});`,
-  '@/components/WalletDataProvider': `const refresh=async()=>{};export const useMoveBalances=()=>({status:'ready',data:{balances:{fxUSD:{status:'ready',amount:'1000'},fxSAVE:{status:'ready',amount:'200'}}},refresh});export const useWalletBalances=useMoveBalances;`,
+  '@/components/WalletDataProvider': `const refresh=async()=>{};export const useMoveBalances=({chainId})=>({status:'ready',data:{balances:{fxUSD:{status:'ready',amount:chainId===1?'1000':'3.5'},fxSAVE:{status:'ready',amount:chainId===1?'200':'0.0125'}}},refresh});export const useWalletBalances=useMoveBalances;`,
   '@/lib/wallet': `export const usePrivyWallet=()=>({...globalThis.__moveForm.wallet,sendTransaction:()=>{throw new Error('No transactions in this fixture');}});`,
   '@/lib/telegram': `export const haptic=()=>{};export const openExternalLink=()=>false;`,
   '@/lib/fx/gasFeePolicy': `export const fetchGasTierQuotes=async()=>({tiers:{standard:{gasPriceWei:1n},fast:{gasPriceWei:2n},rapid:{gasPriceWei:3n}}});`,
@@ -69,11 +69,31 @@ async function mount(page: Page, width: number, disconnected = false) {
 async function noOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 }
-for (const width of [320, 390, 1280]) test(`Move form keeps amount, quote precision and route changes coherent at ${width}px`, async ({ page }, info) => {
+for (const width of [320, 390, 768, 1440]) test(`Move form keeps amount, quote precision and route changes coherent at ${width}px`, async ({ page }, info) => {
   await mount(page, width);
   const received = page.getByRole('region', { name: 'Receive assets' });
   await expect(received.getByText('—', { exact: true })).toHaveCount(0);
   await expect(received.getByText('0.00', { exact: true })).toBeVisible();
+  const source = page.getByRole('region', { name: 'Send assets' });
+  const summary = page.getByRole('region', { name: 'Wallet balances by network' });
+  await expect(summary).toContainText('Your fxUSD');
+  await expect(summary.getByText('1,000 fxUSD', { exact: true })).toBeVisible();
+  await expect(summary.getByText('3.5 fxUSD', { exact: true })).toBeVisible();
+  const [sendBox, receiveBox, summaryBox] = await Promise.all([source.boundingBox(), received.boundingBox(), summary.boundingBox()]);
+  // The 44px shortcut targets move to a second header row only at 320px;
+  // keep the compact single-row geometry at wider phone sizes.
+  expect(sendBox!.height).toBeCloseTo(width < 375 ? 136 : 110, -1);
+  expect(receiveBox!.height).toBeCloseTo(93, -1);
+  const gap = receiveBox!.y - (sendBox!.y + sendBox!.height);
+  expect(Math.abs(gap - (width < 375 ? 34 : 14))).toBeLessThanOrEqual(1);
+  if (width >= 900) {
+    expect(summaryBox!.x).toBeGreaterThan(sendBox!.x + sendBox!.width);
+    expect(sendBox!.width).toBeCloseTo(494, 0);
+  } else {
+    const action = await page.locator('.reviewTrigger button').boundingBox();
+    expect(summaryBox!.y).toBeGreaterThan(action!.y + action!.height);
+    if (width === 768) expect(sendBox!.width).toBe(440);
+  }
   await noOverflow(page);
   await page.screenshot({ path: info.outputPath('empty.png') });
   await page.getByRole('textbox', { name: 'Amount in fxUSD', exact: true }).fill('100');
@@ -87,7 +107,8 @@ for (const width of [320, 390, 1280]) test(`Move form keeps amount, quote precis
   expect(await figure.evaluate(element => element.getBoundingClientRect().height < parseFloat(getComputedStyle(element).fontSize) * 1.5)).toBe(true);
   const balance = await page.getByRole('region', { name: 'Send assets' }).getByText('Available:', { exact: false }).boundingBox();
   const reverse = await page.getByRole('button', { name: /Reverse route to Ethereum/ }).boundingBox();
-  expect(balance && reverse && balance.y + balance.height <= reverse.y).toBeTruthy();
+  expect(balance && reverse).toBeTruthy();
+  expect(balance!.y + balance!.height <= reverse!.y || balance!.x >= reverse!.x + reverse!.width).toBe(true);
   await page.getByRole('textbox', { name: 'Amount in fxUSD', exact: true }).press('Tab');
   await page.screenshot({ path: info.outputPath('quoted.png') });
   if (width === 320) {
@@ -101,9 +122,12 @@ for (const width of [320, 390, 1280]) test(`Move form keeps amount, quote precis
   await page.getByRole('button', { name: /Reverse route to Ethereum/ }).click();
   await expect(page.getByRole('textbox', { name: 'Amount in fxUSD', exact: true })).toHaveValue('');
   await expect(page.getByRole('region', { name: 'Send assets' })).toContainText('Base');
-  await page.getByRole('button', { name: 'Asset', exact: true }).click();
-  await page.getByRole('option', { name: /fxSAVE/ }).click();
+  await page.getByRole('combobox', { name: 'Bridge asset' }).selectOption('fxSAVE');
   await expect(page.getByRole('textbox', { name: 'Amount in fxSAVE', exact: true })).toBeVisible();
+  await expect(summary).toContainText('Your fxSAVE');
+  await expect(summary.getByText('0.0125 fxSAVE', { exact: true })).toBeVisible();
+  await source.getByRole('button', { name: 'Use 100% of available balance' }).click();
+  await expect(source.getByRole('textbox')).toHaveValue('0.0125');
   await noOverflow(page);
 });
 
@@ -193,13 +217,15 @@ test('Move current asset is a no-op and real asset changes retain recipient whil
   await page.getByRole('textbox', {name: 'Amount in fxUSD', exact: true}).fill('100');
   await page.getByRole('button', {name: 'Change', exact: true}).click();
   await page.getByRole('textbox', {name: 'Destination wallet', exact: true}).fill(recipient);
-  await page.getByRole('button', {name: 'Asset', exact: true}).click();
-  await page.getByRole('option', {name: /fxUSD/}).click();
+  await page.getByRole('combobox', { name: 'Bridge asset' }).selectOption('fxUSD');
   await expect(page.getByRole('textbox', {name: 'Amount in fxUSD', exact: true})).toHaveValue('100');
   await expect(page.getByRole('textbox', {name: 'Destination wallet', exact: true})).toHaveValue(recipient);
-  await expect(page.getByRole('button', {name: 'Asset', exact: true})).toHaveAttribute('aria-expanded', 'false');
-  await page.getByRole('button', {name: 'Asset', exact: true}).click();
-  await page.getByRole('option', {name: /fxSAVE/}).click();
+  await expect(page.getByRole('region', {name: 'Receive assets'})).toContainText('Recipient receives');
+  await page.getByRole('button', {name: 'Done', exact: true}).click();
+  await expect(page.getByRole('region', {name: 'Transfer recipient'}).getByText(recipient, {exact: true})).toBeVisible();
+  await page.getByRole('button', {name: 'Edit', exact: true}).click();
+  await expect(page.getByRole('combobox', { name: 'Bridge asset' })).toHaveValue('fxUSD');
+  await page.getByRole('combobox', { name: 'Bridge asset' }).selectOption('fxSAVE');
   await expect(page.getByRole('textbox', {name: 'Amount in fxSAVE', exact: true})).toHaveValue('');
   await expect(page.getByRole('textbox', {name: 'Destination wallet', exact: true})).toHaveValue(recipient);
   await expect(page.getByRole('region', {name: 'Receive assets'}).getByText('0.00', {exact: true})).toBeVisible();
@@ -220,8 +246,7 @@ for (const width of [320, 390]) test(`Move shared shortcuts use selected token b
   // from their token balances by the shared Max control.
   await shortcuts.getByRole('button', { name: 'Use 100% of available balance', exact: true }).click();
   await expect(input).toHaveValue('1000');
-  await page.getByRole('button', { name: 'Asset', exact: true }).click();
-  await page.getByRole('option', { name: /fxSAVE/ }).click();
+  await page.getByRole('combobox', { name: 'Bridge asset' }).selectOption('fxSAVE');
   const shares = page.getByRole('textbox', { name: 'Amount in fxSAVE', exact: true });
   await shortcuts.getByRole('button', { name: '25%', exact: true }).click();
   await expect(shares).toHaveValue('50');
@@ -240,6 +265,23 @@ for (const width of [320, 390]) test(`Move shared shortcuts use selected token b
   await max.focus();
   await expect(max).toBeFocused();
   await noOverflow(page);
+  const fieldGeometry = await page.locator('[data-amount-field]').evaluate(field => ({
+    width: field.clientWidth,
+    scrollWidth: field.scrollWidth,
+    surface: field.querySelector<HTMLElement>('.amount-control')!.getBoundingClientRect(),
+    shortcuts: [...field.querySelectorAll<HTMLElement>('[role="group"] button')].map(button => {
+      const rect = button.getBoundingClientRect();
+      return { width: rect.width, height: rect.height, left: rect.left, right: rect.right };
+    }),
+  }));
+  expect(fieldGeometry.scrollWidth, 'Move amount field must not create internal horizontal overflow').toBeLessThanOrEqual(fieldGeometry.width + 1);
+  expect(fieldGeometry.shortcuts).toHaveLength(4);
+  for (const target of fieldGeometry.shortcuts) {
+    expect(target.width).toBeGreaterThanOrEqual(44);
+    expect(target.height).toBeGreaterThanOrEqual(44);
+    expect(target.left).toBeGreaterThanOrEqual(fieldGeometry.surface.left - 1);
+    expect(target.right).toBeLessThanOrEqual(fieldGeometry.surface.right + 1);
+  }
   const targets = await shortcuts.getByRole('button').evaluateAll(buttons => buttons.map(button => ({ width: button.getBoundingClientRect().width, height: button.getBoundingClientRect().height })));
   expect(targets).toHaveLength(4);
   for (const target of targets) { expect(target.width).toBeGreaterThanOrEqual(44); expect(target.height).toBeGreaterThanOrEqual(44); }
@@ -252,4 +294,32 @@ test('Move disconnected shortcuts remain visible and disabled despite cached bal
   for (const button of await shortcuts.getByRole('button').all()) await expect(button).toBeDisabled();
   await expect(page.getByRole('textbox', { name: 'Amount in fxUSD', exact: true })).toHaveValue('');
   await noOverflow(page);
+});
+
+for (const width of [320, 390]) test(`Move mobile controls keep 44px hit targets at ${width}px`, async ({ page }) => {
+  await mount(page, width);
+  const controls = [
+    page.locator('button[class*="routeSwap"]'),
+    page.locator('[class*="assetPicker"] select'),
+    page.getByRole('button', { name: 'Change', exact: true }),
+  ];
+  for (const control of controls) {
+    const box = await control.boundingBox();
+    expect(box).not.toBeNull();
+    // DOMRect subtraction can represent a 44px hit box as 43.99998px.
+    expect(box!.width + 0.001).toBeGreaterThanOrEqual(44);
+    expect(box!.height + 0.001).toBeGreaterThanOrEqual(44);
+    const receivesPointer = await control.evaluate(element => {
+      const rect = element.getBoundingClientRect();
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      return hit === element || Boolean(hit && element.contains(hit));
+    });
+    expect(receivesPointer).toBe(true);
+  }
+
+  await page.getByRole('button', { name: 'Change', exact: true }).click();
+  const useWallet = page.getByRole('button', { name: 'Use your wallet', exact: true });
+  const selfBox = await useWallet.boundingBox();
+  expect(selfBox!.width).toBeGreaterThanOrEqual(44);
+  expect(selfBox!.height).toBeGreaterThanOrEqual(44);
 });
