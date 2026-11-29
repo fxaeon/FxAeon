@@ -32,9 +32,7 @@ test.beforeAll(async () => {
   });
   script = bundle.outputFiles.find((file: { path: string }) => file.path.endsWith('.js')).text;
   const source = (await Promise.all(['globals.css', 'product-shell.css'].map(file => readFile(resolve(app, 'src/app', file), 'utf8')))).join('\n');
-  const config = appRequire(resolve(app, 'tailwind.config.js'));
-  config.content = [resolve(app, 'src/**/*.{ts,tsx}')];
-  const globalCss = await appRequire('postcss')([appRequire('tailwindcss')(config), appRequire('autoprefixer')]).process(source, { from: resolve(app, 'src/app/globals.css') });
+  const globalCss = await appRequire('postcss')([appRequire('@tailwindcss/postcss')()]).process(source, { from: resolve(app, 'src/app/globals.css') });
   css = `${globalCss.css}\n${bundle.outputFiles.find((file: { path: string }) => file.path.endsWith('.css')).text}`;
 });
 

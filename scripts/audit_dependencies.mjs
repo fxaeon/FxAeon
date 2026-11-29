@@ -3,14 +3,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-// Temporary, version-bound mitigations for upstream findings with reviewed local backports.
-// See docs/security.md for rationale, scope, and re-review dates.
-// Do not suppress the registry finding unless every affected consumer resolves
-// to the reviewed backport and its public APIs pass the attack regressions.
 const root = resolve(import.meta.dirname, '..');
-assert.ok(Date.now() < Date.parse('2026-11-07T00:00:00Z'), 'Re-review the temporary Zod backport');
 assert.ok(!/ignoreGhsas|ignoreCves/.test(readFileSync(resolve(root, 'pnpm-workspace.yaml'), 'utf8')), 'Do not persist global audit exceptions');
-await import('./verify_zod_security_backport.mjs');
 await import('./verify_minimatch_security.mjs');
 assert.ok(process.env.npm_execpath, 'Run this gate through pnpm run audit:all');
 // --ignore writes a persistent workspace exception in pnpm 11. Read the raw
@@ -27,13 +21,7 @@ const advisories = Object.values(report.advisories);
 assert.ok(result.status === 0 || advisories.length > 0, 'Audit failed without an advisory report');
 let failed = false;
 for (const advisory of advisories) {
-  const zodMitigated = advisory.github_advisory_id === 'GHSA-mrhx-c7xc-m3w5'
-    && advisory.module_name === 'zod'
-    && advisory.severity === 'high'
-    && advisory.findings?.length > 0
-    && advisory.findings.every((finding) => finding.version === '3.25.76');
-  const verified = zodMitigated;
-  console.log(`[audit] ${verified ? 'Verified local mitigation' : advisory.severity}: ${advisory.github_advisory_id} ${advisory.module_name} — ${advisory.title}`);
-  if (!verified && !['info', 'low', 'moderate'].includes(advisory.severity)) failed = true;
+  console.log(`[audit] ${advisory.severity}: ${advisory.github_advisory_id} ${advisory.module_name} — ${advisory.title}`);
+  if (!['info', 'low', 'moderate'].includes(advisory.severity)) failed = true;
 }
 process.exit(failed ? 1 : 0);

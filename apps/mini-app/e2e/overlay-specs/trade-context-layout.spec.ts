@@ -7,8 +7,8 @@ const app = resolve(__dirname, '../..');
 const req = createRequire(resolve(app, 'package.json'));
 const esbuild = createRequire(req.resolve('tsx/package.json'))('esbuild');
 const postcss = req('postcss');
-const tailwind = req('tailwindcss');
-const autoprefixer = req('autoprefixer');
+const tailwind = req('@tailwindcss/postcss');
+
 const mocks: Record<string, string> = {
   'next/link': `export default ({href,children,...props})=><a href={href} {...props}>{children}</a>;`,
   '@/components/PriceProvider': `export const useLiveMarketQuote=()=>({isFresh:true,status:'ready',quote:{price:2400}}); export const useUsdPrices=()=>({status:'ready',prices:{ETH:2400,fxUSD:1},updatedAt:Date.now()});`,
@@ -33,7 +33,7 @@ test.beforeAll(async () => {
       build.onLoad({ filter: /.*/, namespace: 'fixture' }, ({ path }: { path: string }) => ({ contents: mocks[path], loader: 'tsx', resolveDir: app }));
     } }],
   });
-  const globals = await postcss([tailwind({ config: resolve(app, 'tailwind.config.js') }), autoprefixer()]).process(readFileSync(resolve(app, 'src/app/globals.css'), 'utf8'), { from: resolve(app, 'src/app/globals.css') });
+  const globals = await postcss([tailwind()]).process(readFileSync(resolve(app, 'src/app/globals.css'), 'utf8'), { from: resolve(app, 'src/app/globals.css') });
   const font = readFileSync(resolve(app, 'e2e/harness/assets/inter-latin.woff2')).toString('base64');
   bundle = { script: result.outputFiles.find((file: { path: string }) => file.path.endsWith('.js')).text,
     css: `${globals.css}\n${result.outputFiles.find((file: { path: string }) => file.path.endsWith('.css')).text}\n@font-face{font-family:FixtureInter;src:url(data:font/woff2;base64,${font});font-weight:100 900}:root{--font-sans:FixtureInter}body{padding:16px;background:var(--bg);color:var(--text);font-family:FixtureInter,sans-serif}#root{max-width:1000px;margin:auto}` };

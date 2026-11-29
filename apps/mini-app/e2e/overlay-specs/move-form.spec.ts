@@ -8,8 +8,8 @@ const app = resolve(__dirname, '../..');
 const req = createRequire(resolve(app, 'package.json'));
 const esbuild = createRequire(req.resolve('tsx/package.json'))('esbuild');
 const postcss = req('postcss');
-const tailwind = req('tailwindcss');
-const autoprefixer = req('autoprefixer');
+const tailwind = req('@tailwindcss/postcss');
+
 // Real Move form, amount entry, asset picker, settings, CSS and local marks.
 // Wallet/market data and the review boundary are fixtures; nothing is sent.
 const mocks: Record<string, string> = {
@@ -41,7 +41,7 @@ test.beforeAll(async () => {
       build.onLoad({ filter: /.*/, namespace: 'fixture' }, ({ path }: { path: string }) => ({ contents: mocks[path], loader: 'tsx', resolveDir: app }));
     } }],
   });
-  const globals = await postcss([tailwind({ config: resolve(app, 'tailwind.config.js') }), autoprefixer()]).process(readFileSync(resolve(app, 'src/app/globals.css'), 'utf8'), { from: resolve(app, 'src/app/globals.css') });
+  const globals = await postcss([tailwind()]).process(readFileSync(resolve(app, 'src/app/globals.css'), 'utf8'), { from: resolve(app, 'src/app/globals.css') });
   bundle = { script: result.outputFiles.find((file: { path: string }) => file.path.endsWith('.js')).text,
     css: `${globals.css}\n${readFileSync(resolve(app, 'src/app/product-shell.css'), 'utf8')}\n${result.outputFiles.find((file: { path: string }) => file.path.endsWith('.css')).text}\n@font-face{font-family:MoveInter;src:url('/fixture-font.woff2');font-weight:100 900}:root{--font-sans:MoveInter}body{font-family:MoveInter,system-ui,sans-serif}.move-fixture-shell{padding:24px 16px 80px}.reviewTrigger{margin-top:12px}.reviewTrigger button{width:100%}` };
 });

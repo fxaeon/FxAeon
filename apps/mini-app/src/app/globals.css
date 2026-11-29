@@ -1,6 +1,11 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss" source(none);
+@source "../";
+@config "../../tailwind.config.js";
+
+/* Keep the v3 default border color for components that only set a width. */
+@layer base {
+  *, ::before, ::after, ::backdrop, ::file-selector-button { border-color: var(--color-gray-200, currentColor); }
+}
 
 @font-face {
   font-family: Manrope;

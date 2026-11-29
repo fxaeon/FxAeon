@@ -15,7 +15,7 @@ const zod = {
 };
 for (const [name, advisories, code] of [
   ['braces advisories no longer have a blanket exception', [known], 1],
-  ['the verified remaining Zod 3 backport is permitted', [zod], 0],
+  ['a vulnerable Zod version remains blocking', [zod], 1],
   ['a Zod finding for an unverified version remains blocking', [{ ...zod, findings: [{ version: '3.22.4' }] }], 1],
   ['a different Zod advisory remains blocking', [{ ...zod, github_advisory_id: 'GHSA-other' }], 1],
   ['a same-name non-Zod module does not use the Zod exception', [{ ...zod, module_name: 'other' }], 1],
