@@ -34,10 +34,21 @@
 @media (min-width: 840px) {
   [data-product-ui='v2'] .app-content { scroll-padding-bottom: 0; }
   [data-product-ui='v2'].app-shell-tabs .app-workspace[data-route] > .utility-content { max-width: none; }
-}
-@media (min-width: 1000px) {
-  [data-product-ui='v2'] .app-topbar { border: 0; border-radius: 0; padding: 12px var(--shell-inline-padding) 20px; background: transparent; }
-  [data-product-ui='v2'] .desktop-navigation { background: transparent; border: 0; padding: 2px; }
+  [data-product-ui='v2'] .app-topbar {
+    display: grid;
+    grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+    padding: 8px var(--shell-inline-padding);
+  }
+  .app-topbar > .mobile-brand { justify-self: start; }
+  .app-topbar-actions { justify-self: end; }
+  [data-product-ui='v2'] .desktop-navigation { margin: 0; padding: 3px; background: var(--surface); }
+  .desktop-navigation a { min-width: 44px; border-radius: var(--radius-full); }
+  .desktop-navigation a:hover, .desktop-navigation a[aria-current='page'] { background: var(--surface-2); }
+  .app-topbar-actions .desktop-utility {
+    display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0;
+    color: var(--mut); border-radius: var(--radius-full);
+  }
+  .desktop-utility:hover, .desktop-utility[aria-current='page'] { color: var(--text); background: var(--surface); }
 }
 @media (max-width: 760px) {
   [data-product-ui='v2'] .app-topbar { min-height: 56px; padding-block: 5px; gap: 8px; }

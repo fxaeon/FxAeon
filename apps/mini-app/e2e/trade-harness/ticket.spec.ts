@@ -404,10 +404,11 @@ test.describe('the leverage slider uses its live minimum and maximum', () => {
         };
       }), { message: `${side} ${width}px: slider target fits its ticket after resize` })
         .toEqual({ minTouchTarget: true, widthRatio: true, noOverflow: true });
-      // The range ends and the split caption share one row, inside the ticket.
+      // The compact ticket uses preset stops below the slider in place of the
+      // former visible range caption. Keep that row inside the card.
       // Read once the resize has settled: a slow runner can measure mid-layout.
       await expect.poll(async () => {
-        const bounds = (await page.locator('[data-leverage-bounds]').boundingBox())!;
+        const bounds = (await page.getByRole('group', { name: 'Leverage presets' }).boundingBox())!;
         const settled = (await page.locator('.trade-ticket').boundingBox())!;
         return {
           insideLeft: bounds.x >= settled.x - 0.5,

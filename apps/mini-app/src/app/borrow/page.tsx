@@ -16,6 +16,7 @@ import { BorrowPositionCard, BorrowPositionManager, BorrowPositionsState } from 
 import { freshDisplayPrices } from '@/lib/displayPrices';
 import { withReadDeadline } from '@/lib/fx/readFacade';
 import { borrowFundingDisplay } from '@/lib/fx/borrowFunding';
+import { MarketDetailTabs } from '@/components/MarketDetailTabs';
 import { BorrowFundingHistory } from '@/components/BorrowFundingHistory';
 import { useBorrowFundingRate } from '@/lib/fx/useBorrowFundingRate';
 import { calculateVerifiedNativeMax } from '@/lib/fx/nativeMax';
@@ -34,7 +35,7 @@ import { ActionReview, type ActionReviewStage } from '@/components/ActionReview'
 import { useProtocolPositions } from '@/components/ProtocolPositionProvider';
 import { ProtocolPositionNotice } from '@/components/ProtocolPositionCard';
 import { ConfirmedPositionCards } from '@/components/ConfirmedPositionCards';
-import { AmountField, Segmented, TokenSelect, useWalletTokenBalances } from '@/components/ProtocolForm';
+import { AmountField, TokenSelect, useWalletTokenBalances } from '@/components/ProtocolForm';
 import { useUsdPrices } from '@/components/PriceProvider';
 import {
   planDepositAndMint,
@@ -652,12 +653,12 @@ export default function BorrowPage() {
   const actionEditor = <div className={presentation.editor}>
     {!newPosition && <h2 className="sr-only">{actionTitle}</h2>}
     {/* Collateral first: the borrowing limit below is computed from it. */}
-    {showDeposit && <AmountField compact label={newPosition ? 'Collateral' : 'Collateral to add'} symbol={token} value={deposit}
+    {showDeposit && <AmountField compact label={newPosition ? 'Collateral' : 'Collateral to add'} labelContent={newPosition ? 'Supply collateral' : undefined} symbol={token} value={deposit}
       onChange={(value) => { cancelNativeMax(); setDeposit(value); }} allowZero maxDecimals={tokenDecimals(token)}
-      balanceState={balanceStateFor(token)} tokenSelector={picker} showPercentages={newPosition}
+      balanceState={balanceStateFor(token)} tokenSelector={picker} showPercentages={newPosition} showShortcuts={newPosition || undefined}
       maxAmount={token === 'ETH' ? null : undefined} onMax={token === 'ETH' ? nativeMax.resolveMax : undefined}
       maxPending={token === 'ETH' && nativeMax.pending} constraintError={token === 'ETH' ? nativeMax.error : undefined} />}
-    {showMint && <AmountField compact label={newPosition ? 'fxUSD to borrow' : 'Additional fxUSD to borrow'} symbol="fxUSD" value={mint}
+    {showMint && <AmountField compact label={newPosition ? 'fxUSD to borrow' : 'Additional fxUSD to borrow'} labelContent={newPosition ? 'Borrow fxUSD' : undefined} symbol="fxUSD" value={mint}
       onChange={setMint} allowZero maxDecimals={18} showPercentages={false} showMax={Boolean(capacity && capacity.maxAdditional > 0n)}
       maxLabel="Use borrowing maximum"
       maxAmount={capacity && capacity.maxAdditional > 0n ? formatUnits(borrowMaximumPreset(capacity.maxAdditional, capacity.minAdditional), 18) : null}
@@ -747,31 +748,36 @@ export default function BorrowPage() {
         </BorrowPositionManager>}
       </> : <>
       <div className={presentation.layout} data-review={!inputStage}>
-      {inputStage && <section className={presentation.overview} aria-label="fxUSD borrowing overview">
-        <div className={presentation.vaultIdentity}>
-          <TokenIcon symbol="fxUSD" size={48} />
-          <div><h2 ref={overviewHeadingRef} tabIndex={-1}>Borrow fxUSD</h2><p>ETH or BTC collateral</p></div>
-          <span className={presentation.network}><ChainIcon chainId={1} size={16} />Ethereum</span>
+      {inputStage && <header className={presentation.vaultIdentity}>
+        <div className={presentation.titleRow}>
+          <h2 ref={overviewHeadingRef} tabIndex={-1} aria-label="Borrow fxUSD">
+            <TokenIcon symbol="fxUSD" size={32} />fxUSD <span>/</span> <TokenIcon symbol={symbol} size={32} />{symbol}
+          </h2>
+          <div className={presentation.marketActions}>
+            <button type="button" onClick={() => chooseView('positions')}>Your positions</button>
+            <TransactionSettings scope="Borrow" />
+          </div>
         </div>
+        <span className={presentation.network}><ChainIcon chainId={1} size={14} />Ethereum</span>
+      </header>}
+      {inputStage && <section className={presentation.overview} aria-label="fxUSD borrowing overview">
         <dl className={presentation.metrics}>
           <div><dt><MetricLabel minimalHelp label={fundingStatusLabel} visualLabel={fundingDisplay ? <>Funding status: <span className={fundingDisplay.status === 'On' ? presentation.fundingStatusOn : presentation.fundingStatusOff}>{fundingDisplay.status.toUpperCase()}</span></> : undefined} definition="borrowRate" help={fundingDisplay?.title ?? (funding.status !== 'loading' ? <>The current funding rate could not be verified. <a href="https://fx.aladdin.club/v2/fxmint" target="_blank" rel="noopener noreferrer">View funding on f(x)<span className="sr-only"> (opens in a new tab)</span></a>.</> : undefined)} /></dt><dd className={fundingDisplay ? presentation.fundingValue : presentation.rateUnavailable}>{fundingDisplay?.value ?? (funding.status === 'loading' ? <MissingValue width="md" status="loading" label="Loading funding rate" /> : <MissingValue width="md" status="unavailable" label="Funding rate unavailable" />)}</dd>{fundingDisplay && funding.rate?.netRatio === undefined ? <small role="status">Gross charge</small> : null}</div>
           <div><dt><MetricLabel minimalHelp label="Pool maximum LTV" help="The protocol ceiling is not the form’s borrowing limit. The form reserves a buffer for the SDK range and display-price differences; the reviewed route and simulation determine whether the action can proceed." /></dt><dd>{debtRange ? `${(Number(debtRange.max / 10n ** 15n) / 10).toFixed(1)}%` : limitPending ? <MissingValue width="md" status="loading" label="Loading pool maximum LTV" /> : <MissingValue width="md" status="unavailable" label="Pool maximum LTV unavailable" />}</dd>{!debtRange && !limitPending && <>{retryLimit}</>}</div>
         </dl>
       </section>}
       <ProductSurface className={presentation.card} data-testid="borrow-workspace-card">
-      {inputStage && <div className={presentation.viewTabs}>
-        <Segmented value={view} onChange={chooseView} ariaLabel="Borrow workspace" options={[
-          { value: 'new', label: 'New position' }, { value: 'positions', label: 'Your positions' },
-        ]} />
-        <TransactionSettings scope="Borrow" />
-      </div>}
       {review}
       </ProductSurface>
       {/* A limit, so rounded down to the tenth of a percent. */}
       {inputStage && <div className={presentation.details}>
-          <BorrowFundingHistory market={limitMarket} />
-        <BorrowSensitivity debt={debtAfter} collateralUsd={collateralAfterUsd} limitBps={limitBps} />
-        <BorrowSections ltvLimit={debtRange ? `${(Number(debtRange.max / 10n ** 15n) / 10).toFixed(1)}%` : 'Unavailable'} />
+        <MarketDetailTabs label="Borrow details" sections={[
+          { label: 'Rate history', content: <BorrowFundingHistory market={limitMarket} /> },
+          { label: 'Risk & terms', content: <div className={presentation.termsCard}>
+            <BorrowSections ltvLimit={debtRange ? `${(Number(debtRange.max / 10n ** 15n) / 10).toFixed(1)}%` : 'Unavailable'} />
+            <BorrowSensitivity debt={debtAfter} collateralUsd={collateralAfterUsd} limitBps={limitBps} />
+          </div> },
+        ]} />
       </div>}
       </div>
       </>}

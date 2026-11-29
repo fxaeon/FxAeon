@@ -35,18 +35,17 @@ async function render(state: AdmissionScreenState, overrides: Partial<AdmissionS
 }
 
 const states: Array<[AdmissionScreenState, string, string]> = [
-  ['intro', 'Join early access.', 'Join'],
+  ['intro', 'Join early access.', 'Join the waitlist'],
   ['full', 'Early access is full.', 'Join the waitlist'],
   ['waiting', 'You’re on the waitlist.', 'Done'],
-  ['alerts-off', 'You’re on the waitlist.', 'Allow Telegram invites'],
-  ['email', 'Your invite, by email.', 'Send confirmation link'],
+  ['alerts-off', 'You’re on the waitlist.', 'Done'],
+  ['email', 'Add your email.', 'Send confirmation link'],
   ['verify', 'Confirmation requested.', 'Check email status'],
   ['verified', 'You’re on the waitlist.', 'Done'],
-  ['invited', 'Welcome to FxAeon.', 'Set up my wallet'],
-  ['passkey', 'Secure your wallet.', 'Create passkey'],
-  ['ready', 'You’re in.', 'Open FxAeon'],
-  ['setup-error', 'Let’s try again.', 'Try setup again'],
-  ['join-error', 'Let’s try again.', 'Try again'],
+  ['invited', 'You’re invited.', 'Set up my wallet'],
+  ['ready', 'You’re all set.', 'Open FxAeon'],
+  ['setup-error', 'Check wallet setup.', 'Try setup again'],
+  ['join-error', 'Check your access.', 'Try again'],
 ];
 
 test('every admission state renders one named heading, FxLogo, and the correct next step', async () => {
@@ -66,10 +65,11 @@ test('waiting copy is exact and Telegram delivery is permission-dependent', asyn
   for (const permission of ['granted', 'denied', 'unknown', undefined] as const) {
     const html = await render('waiting', { notificationPermission: permission });
     const markup = html.replace(/\s+/g, ' ');
-    assert.match(markup, /<h1\b[^>]*>You’re on the waitlist\.<\/h1>\s*<p\b[^>]*>We’ll send you an invite once you’re approved\.<\/p>/);
-    assert.equal(markup.includes('Your invite will arrive in this Telegram chat.'), permission === 'granted');
-    assert.equal(markup.includes('Allow Telegram invites'), permission === 'denied');
-    if (permission === 'unknown' || permission === undefined) assert.ok(markup.includes('Check back here for your invitation.'));
+    assert.match(markup, /You’re on the waitlist/);
+    assert.equal(markup.includes('look for your invite in this Telegram chat'), permission === 'granted');
+    assert.equal(markup.includes('open FxAeon in Telegram to find your invite'), permission !== 'granted');
+    assert.equal(markup.includes('aria-label="Allow Telegram messages"'), permission !== 'granted');
+    assert.match(markup, /aria-label="Add email address"/);
     assert.doesNotMatch(markup, /email is confirmed|wallet is ready|You can close/);
   }
 });

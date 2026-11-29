@@ -7,14 +7,7 @@
 import { forwardRef, ReactNode, useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type HTMLAttributes, type MouseEventHandler } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import {
-  Home,
-  CandlestickChart,
-  PiggyBank,
-  ArrowLeftRight,
-  CircleDollarSign,
-  LucideIcon,
-} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { haptic } from '@/lib/telegram';
 import { useT } from '@/lib/i18n';
 import FxLogo from '@/components/FxLogo';
@@ -27,7 +20,8 @@ import { useOverlayDialog } from '@/lib/useOverlayDialog';
 import headerWalletControl from '@/components/HeaderWalletControl.module.css';
 import navigation from '@/components/ShellNavigation.module.css';
 import { routeScrollMemory } from '@/lib/routeScroll';
-import { DesktopSidebar } from '@/components/DesktopSidebar';
+import { DesktopMore, DesktopNavigation, isTabActive, MORE_TAB, TABS } from '@/components/WorkspaceNavigation';
+import { WorkspaceSearch } from '@/components/WorkspaceSearch';
 import MobileMoreMenu from '@/components/MobileMoreMenu';
 
 /* ------------------------------------------------------------------ shell */
@@ -225,7 +219,6 @@ export function AppShell({
       {mobileMoreOpen
         ? <button type="button" className="skip-link" onClick={() => document.getElementById('mobile-more-menu')?.focus()}>Skip to main content</button>
         : <a href="#main-content" className="skip-link">Skip to main content</a>}
-      {tabs && <DesktopSidebar pathname={pathname} />}
       <div className="app-workspace" data-route={pathname ?? ''}>
         {tabs && (
           <header className="app-topbar">
@@ -233,8 +226,11 @@ export function AppShell({
               <FxLogo size={32} />
               <span className="brand-wordmark">FxAeon</span>
             </Link>
+            <DesktopNavigation pathname={pathname} />
             <span className="app-topbar-actions">
+              <WorkspaceSearch />
               <HeaderWalletControl />
+              <DesktopMore pathname={pathname} />
               <MobileMoreToggle ref={mobileMoreTriggerRef} open={mobileMoreOpen} onToggle={toggleMobileMore} />
             </span>
           </header>
@@ -292,19 +288,6 @@ function HeaderWallet() {
       <span className="sr-only">{timedOut ? 'Wallet unavailable' : 'Loading wallet'}</span>
     </span>
   );
-}
-
-const TABS: { href: string; labelKey: string; icon: LucideIcon; also?: string[] }[] = [
-  { href: '/', labelKey: 'nav.home', icon: Home, also: ['/portfolio'] },
-  { href: '/trade', labelKey: 'nav.trade', icon: CandlestickChart, also: ['/positions'] },
-  { href: '/earn', labelKey: 'nav.earn', icon: PiggyBank },
-  { href: '/borrow', labelKey: 'nav.borrow', icon: CircleDollarSign },
-  { href: '/move', labelKey: 'nav.move', icon: ArrowLeftRight },
-];
-const MORE_TAB = { href: '/more', labelKey: 'nav.more', also: ['/settings', '/history', '/qr', '/send', '/docs'] };
-
-function isTabActive(pathname: string | null, href: string, also?: string[]) {
-  return pathname === href || Boolean(also?.some((prefix) => pathname?.startsWith(prefix)));
 }
 
 const MobileMoreToggle = forwardRef<HTMLButtonElement, { open: boolean; onToggle: () => void }>(function MobileMoreToggle({ open, onToggle }, ref) {

@@ -1,0 +1,23 @@
+.backdrop {
+  position: fixed; inset: 0; z-index: 85; display: grid; justify-items: center; align-content: start;
+  padding: max(16px, 12dvh) 16px 16px; background: var(--overlay, rgb(0 0 0 / 64%));
+}
+.panel {
+  width: min(440px, 100%); max-height: 80dvh; overflow-y: auto; overscroll-behavior: contain;
+  padding: 8px; border-radius: 20px; background: var(--surface); box-shadow: var(--elevation-2);
+}
+.entry { display: flex; align-items: center; gap: 10px; padding-left: 12px; color: var(--mut); }
+.entry input { flex: 1; min-width: 0; height: 48px; border: 0; background: transparent; color: var(--text); font: inherit; }
+.entry button { display: grid; width: 44px; height: 44px; place-items: center; border: 0; border-radius: 50%; color: var(--mut); background: transparent; }
+.results { margin-top: 4px; }
+.results a { display: flex; min-height: 44px; align-items: center; justify-content: space-between; padding: 0 12px; border-radius: 10px; color: var(--text); font-size: 15px; }
+.results a svg { color: var(--mut); }
+.results a:hover, .results a:focus-visible, .entry button:hover { background: var(--surface-2); }
+.results p { margin: 12px; color: var(--mut); }
+
+.menuTrigger { display: flex; width: 100%; align-items: center; text-align: left; color: var(--text); }
+@media (max-width: 839px) {
+  .backdrop { align-content: start; padding: max(12px, env(safe-area-inset-top)) 12px; }
+  .panel { max-height: calc(100dvh - 32px); }
+  .entry input { font-size: 16px; }
+}

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { startRegistration, startAuthentication, WebAuthnAbortService } from '@simplewebauthn/browser';
 import FxLogo from '@/components/FxLogo';
+import { AdmissionLayout } from '@/components/admission/AdmissionLayout';
 import { WalletApprovalDetails } from '@/components/admission/WalletApprovalDetails';
 import { miniappAccess, consumeApprovalTicket, forgetAccessToken, verifyChallengeCommitment, telegramReturnUrl, accessErrorMessage, isSignResult, isWalletResult,
   verifySigningChallenge, validateApprovalTransaction, type HandoffRead, type MiniappTransaction } from '@/lib/miniappAccess';
@@ -109,17 +110,15 @@ export default function WalletApprovalPage() {
     <a href={telegramReturnUrl()} referrerPolicy="no-referrer">Return to Telegram</a>
   </div></main>;
 
-  return <main className={admission.screen} aria-labelledby="approval-title"><div className={admission.panel}>
-    <header className={admission.header}><FxLogo size={32} /></header>
-    <div className={admission.content}><div className={admission.copy}><div className={admission.message}>
-    <h1 id="approval-title" className={admission.title}>{done ? 'Wallet ready.' : request?.kind === 'register' ? 'Set up your passkey.' : 'Wallet approval.'}</h1>
-    {!done && request?.kind === 'register' && <p className={admission.lead}>Keep your passkey synced or backed up so you can use it again.</p>}
-    </div>
-    </div><div className={admission.actions} aria-busy={busy}>
+  return <AdmissionLayout state={done ? 'ready' : request ? 'passkey' : 'approval'}
+    mark={done ? 'check' : request ? 'key' : 'sealed'} titleId="approval-title" busy={busy}
+    title={done ? 'Wallet ready.' : request ? 'Set up your passkey.' : 'Wallet approval.'}
+    lead={done ? 'Return to FxAeon in Telegram to use your wallet.'
+      : request && !closed && !submitted.current ? 'Keep your passkey synced or backed up so you can use it again.' : undefined}>
     {busy && <p role="status">{request ? 'Waiting for approval…' : 'Checking approval…'}</p>}
     {error && <p role="alert">{error}</p>}
     {request && !done && !closed && !submitted.current && <button className={admission.primary} disabled={busy} onClick={() => void approve()}>Create passkey</button>}
     {!done && !closed && request && <button className={admission.secondary} onClick={() => void cancel()}>Cancel</button>}
     <a className={done || closed || (!busy && !request) ? admission.primary : `${admission.secondary} ${admission.tertiary}`} href={telegramReturnUrl()} referrerPolicy="no-referrer">Return to Telegram</a>
-  </div></div></div></main>;
+  </AdmissionLayout>;
 }

@@ -51,6 +51,9 @@ import { useRefreshAction } from '@/lib/useRefreshAction';
 import TokenIcon, { ChainIcon } from '@/components/TokenIcon';
 import { MobileFlowSheet } from '@/components/MobileFlowSheet';
 import { MetricLabel } from '@/components/InfoHelp';
+import { MarketDetailTabs } from '@/components/MarketDetailTabs';
+import { FxSaveActivity } from '@/components/FxSaveActivity';
+import { FX_SAVE_TOKEN_ADDRESS } from '@/lib/fxSaveApy';
 import { FxSaveHistory } from '@/components/FxSaveHistory';
 import { createEarnEstimateGuard, quotePublicFxSaveDeposit } from '@/lib/earnPublicEstimate';
 
@@ -595,12 +598,24 @@ export default function EarnPage() {
       <ActionWorkspace className={presentation.workspace} density="compact">
         <PageHeading title="Earn" />
         <div className={presentation.vaultLayout} data-review={!inputStage || mode === 'claim'} data-claim-flow={mode === 'claim'}>
+        {(inputStage || mode === 'claim') && <header className={presentation.vaultIdentity} data-claim-background={mode === 'claim'}>
+          <div className={presentation.titleRow}>
+            <TokenIcon symbol="fxSAVE" size={32} /><h2>fxSAVE</h2>
+            {wallet.address && <button type="button" disabled={loading || refreshAction.refreshing} onClick={() => void refreshEarn()} aria-label="Refresh fxSAVE state" className={presentation.refresh}>
+              <RefreshCw size={16} aria-hidden="true" className={loading || refreshAction.refreshing ? 'animate-spin' : ''} />
+            </button>}
+          </div>
+          <div className={presentation.metadata}>
+            <a href={`https://etherscan.io/address/${FX_SAVE_TOKEN_ADDRESS}`} title={FX_SAVE_TOKEN_ADDRESS} target="_blank" rel="noopener noreferrer">0x7743…fc39<ExternalLink size={12} aria-hidden="true" /></a>
+            <span><ChainIcon chainId={1} size={14} />Ethereum</span>
+            <span><TokenIcon symbol="fxUSD" size={14} />f(x) Stability Pool</span>
+          </div>
+        </header>}
         {(inputStage || mode === 'claim') && <div ref={earningsSummaryRef} tabIndex={-1} role="region" aria-label="Your fxSAVE earnings" className={presentation.summarySlot} data-claim-background={mode === 'claim'}>
-        <SavingsSummary data={walletData} loading={loading || refreshAction.refreshing} balanceLoading={readPending.balance} connected={Boolean(wallet.address)} onRefresh={refreshEarn}
+        <SavingsSummary data={walletData} loading={loading || refreshAction.refreshing} balanceLoading={readPending.balance} connected={Boolean(wallet.address)}
           readWarnings={activeReadWarnings} config={config} fxSaveApy={fxSaveApy} fxSaveApyStatus={fxSaveApyStatus}
           onClaim={() => changeMode('claim')} claimTriggerRef={claimTriggerRef} />
         </div>}
-        {inputStage && mode !== 'claim' && <div className={presentation.historySlot}><FxSaveHistory /></div>}
         <EarnClaimSheet mode={mode} stage={reviewStage} onClose={() => changeMode('withdraw')} triggerRef={claimTriggerRef}>
         <ProductSurface data-result-container className={presentation.panel} data-flow-stage={reviewStage} data-claim-flow={mode === 'claim'}>
           <ActionReview
@@ -648,10 +663,17 @@ export default function EarnPage() {
         </ProductSurface>
         </EarnClaimSheet>
         {inputStage && mode !== 'claim' && <div className={presentation.vaultInfo}>
-          <EarnSections cooldown={config && !readWarnings.includes('vault configuration') ? formatCooldown(config.cooldownPeriodSeconds) : null} instantFee={config && !readWarnings.includes('vault configuration') ? formatRatio(config.instantRedeemFeeRatio) : null}
-            vaultStatus={readWarnings.includes('vault configuration') ? 'unavailable' : 'loading'} showWithdrawalTerms
-            termsNotice={<VaultTermsStatus loading={readPending.config} onRetry={() => void load(true)} />} />
-          <VaultDetails config={readWarnings.includes('vault configuration') ? null : config} />
+          <MarketDetailTabs label="Earn details" sections={[
+            { label: 'Yield history', content: <FxSaveHistory /> },
+            { label: 'Vault terms', content: <div className={presentation.termsCard}>
+              <EarnSections cooldown={config && !readWarnings.includes('vault configuration') ? formatCooldown(config.cooldownPeriodSeconds) : null}
+                instantFee={config && !readWarnings.includes('vault configuration') ? formatRatio(config.instantRedeemFeeRatio) : null}
+                vaultStatus={readWarnings.includes('vault configuration') ? 'unavailable' : 'loading'} showWithdrawalTerms
+                termsNotice={<VaultTermsStatus loading={readPending.config} onRetry={() => void load(true)} />} />
+              <VaultDetails config={readWarnings.includes('vault configuration') ? null : config} />
+            </div> },
+            { label: 'Vault activity', content: <FxSaveActivity /> },
+          ]} />
         </div>}
         </div>
       </ActionWorkspace>
@@ -681,8 +703,8 @@ type SaveData = {
   claimable: Awaited<ReturnType<ReturnType<typeof getFxReadFacade>['getFxSaveClaimable']>> | null;
 };
 
-function SavingsSummary({ data, loading, balanceLoading = loading, connected, onRefresh, readWarnings, config, fxSaveApy, fxSaveApyStatus, onClaim, claimTriggerRef }: {
-  data: SaveData | null; loading: boolean; connected: boolean; onRefresh: () => Promise<void>; readWarnings: readonly string[];
+function SavingsSummary({ data, loading, balanceLoading = loading, connected, readWarnings, config, fxSaveApy, fxSaveApyStatus, onClaim, claimTriggerRef }: {
+  data: SaveData | null; loading: boolean; connected: boolean; readWarnings: readonly string[];
   balanceLoading?: boolean;
   config: SaveConfig | null;
   fxSaveApy: FxSaveApyResponse | null; fxSaveApyStatus: 'loading' | 'ready' | 'unavailable'; onClaim: () => void;
@@ -704,14 +726,6 @@ function SavingsSummary({ data, loading, balanceLoading = loading, connected, on
   const withdrawalTask = selectWalletTasks({ walletAddress: data?.walletAddress ?? '', transactions: [], claimable: claimUnavailable ? null : data?.claimable })
     .find((task) => task.kind === 'withdrawal');
   return <div className={presentation.overview}>
-    <div className={presentation.vaultIdentity}>
-      <TokenIcon symbol="fxSAVE" size={48} />
-      <div><h2>fxSAVE</h2><p>Stability Pool vault</p></div>
-      <span className={presentation.network}><ChainIcon chainId={1} size={16} />Ethereum</span>
-      {connected && <button type="button" disabled={loading} onClick={() => void onRefresh()} aria-label="Refresh fxSAVE state" className={presentation.refresh}>
-        <RefreshCw size={16} aria-hidden="true" className={loading ? 'animate-spin' : ''} />
-      </button>}
-    </div>
     <div className={presentation.balanceTop}>
       <div className={presentation.rate}>
         <small><MetricLabel minimalHelp label="APY" definition="fxSaveApy" /></small>
@@ -798,8 +812,7 @@ function EarnActionEditor({ mode, token, onTokenChange, amount, onAmountChange, 
     options={mode === 'deposit' ? ['fxUSD', 'usdc', 'fxUSDBasePool'] as const : ['fxUSD', 'usdc'] as const} onChange={onTokenChange} balances={balances} balanceStatus={walletData ? balanceStatus : 'disconnected'} />;
   return <div className={presentation.editor}>
     {mode === 'deposit' && <>
-      {/* "Amount", as on Withdraw, Trade and Move: the Deposit tab above already names the action. */}
-      <AmountField label="Amount" symbol={labelToken(token)} value={amount} onChange={onAmountChange}
+      <AmountField label="Amount" labelContent="Deposit" symbol={labelToken(token)} value={amount} onChange={onAmountChange}
         compact showShortcuts maxDecimals={token === 'usdc' ? 6 : 18} balanceState={amountBalance} tokenSelector={picker} />
       {zeroExternalBalance && <p className={presentation.fundingGuide}>
         <Link href="/qr">Receive assets on Ethereum</Link> or choose an asset with a balance.
@@ -810,7 +823,7 @@ function EarnActionEditor({ mode, token, onTokenChange, amount, onAmountChange, 
       </section>}
     </>}
     {mode === 'withdraw' && <>
-      <AmountField label="Amount" symbol="fxSAVE" value={shares} onChange={onSharesChange}
+      <AmountField label="Amount" labelContent="Withdraw" symbol="fxSAVE" value={shares} onChange={onSharesChange}
         compact showShortcuts balanceState={shareBalance} allowAll maxDecimals={18} />
       {zeroShareBalance && <p className={presentation.fundingGuide}><button type="button" onClick={onDeposit}>Switch to Deposit</button> to use fxUSD, USDC, or fxSP.</p>}
       <div className={presentation.withdrawOptions}>

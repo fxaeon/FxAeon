@@ -1,33 +1,35 @@
-.workspace { width: min(100%, 1080px); margin-inline: auto; padding-block: 16px; }
+.workspace { width: min(100%, 568px); margin-inline: auto; padding-block: 8px 24px; }
 .workspace .panel { grid-area: action; min-width: 0; padding: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
 .panel :global(.sticky-action) { position: static; }
 .panel :global(.sticky-action)::before { display: none; }
-.vaultLayout { display: grid; grid-template-areas: 'summary' 'history' 'action' 'information'; gap: 12px; align-items: start; }
+.vaultLayout { display: grid; grid-template-areas: 'identity' 'summary' 'action' 'information'; gap: 12px; align-items: start; }
 .vaultLayout[data-review='true'] { width: min(100%, 480px); min-width: 0; margin-inline: auto; grid-template-areas: 'action'; grid-template-columns: minmax(0, 1fr); }
 .summarySlot { grid-area: summary; min-width: 0; }
-.historySlot { grid-area: history; min-width: 0; }
-.summarySlot[data-claim-background='true'] { display: none; }
+.summarySlot[data-claim-background='true'], .vaultIdentity[data-claim-background='true'] { display: none; }
 /* A mobile claim portal is no longer below .workspace, so keep its existing
    transparent surface styling local rather than nesting a second card. */
 .panel[data-claim-flow='true'] { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
 .panel[data-claim-flow='true'] > :global([data-review-surface]) { display: flex; flex-direction: column; min-height: 0; }
-.vaultIdentity { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding-bottom: 20px; }
-.vaultIdentity > div { min-width: 0; flex: 1 1 160px; }
-.vaultIdentity h2 { margin: 0; font-family: var(--font-sans), sans-serif; font-size: 36px; line-height: 1.15; font-weight: 600; }
-.vaultIdentity p { margin: 3px 0 0; color: var(--mut); font-size: 14px; line-height: 1.5; }
-.network { margin-left: auto; display: flex; flex: 0 0 auto; align-items: center; gap: 6px; color: var(--mut); font-size: 13px; }
+.vaultIdentity { grid-area: identity; min-width: 0; }
+.titleRow, .metadata, .metadata > * { display: flex; align-items: center; }
+.titleRow { gap: 10px; min-height: 32px; }
+.titleRow h2 { margin: 0; font-size: 26px; font-weight: 500; line-height: 1.2; }
+.titleRow .refresh { margin-left: auto; }
+.metadata { flex-wrap: wrap; gap: 0 14px; color: var(--mut); font-size: 12px; }
+.metadata > * { min-height: 30px; gap: 5px; }
+.metadata a:hover { color: var(--text); }
 /* Financial figures sit directly on the canvas; only the action owns a card. */
-.overview { grid-area: summary; display: flex; min-width: 0; flex-direction: column; padding: 4px 0 16px; border-bottom: 0; }
-.balanceTop { display: flex; flex-wrap: wrap; min-width: 0; align-items: start; gap: 12px; }
+.overview { grid-area: summary; display: flex; min-width: 0; flex-direction: column; padding: 0; border-bottom: 0; }
+.balanceTop { display: flex; flex-wrap: wrap; min-width: 0; max-width: 464px; align-items: start; gap: 12px; }
 /* Keep the two figures together at normal size, then let either intrinsic
    text width move its column onto a full row when text is enlarged. */
 .balanceTop > .rate, .balanceTop > .balanceCopy { flex: 1 1 auto; width: max-content; min-width: calc((100% - 12px) / 2); max-width: 100%; }
 .balanceCopy { min-width: 0; flex: 1; }
 .balanceCopy > p { min-height: 0; margin: 0 0 2px; color: var(--mut); font-size: 14px; font-weight: 400; }
-.balanceCopy h2 { letter-spacing: normal; max-width: 100%; margin: 0 0 3px; color: var(--text); font-family: var(--font-sans), sans-serif; font-size: clamp(30px, 3.5vw, 38px); line-height: 1.15; font-variant-numeric: tabular-nums; font-weight: 500; overflow-wrap: anywhere; }
+.balanceCopy h2 { letter-spacing: normal; max-width: 100%; margin: 0 0 3px; color: var(--text); font-family: var(--font-sans), sans-serif; font-size: clamp(24px, 3vw, 28px); line-height: 1.15; font-variant-numeric: tabular-nums; font-weight: 500; overflow-wrap: anywhere; }
 .balanceCopy small { display: block; max-width: 100%; overflow-wrap: anywhere; color: var(--mut); font-size: var(--fs-caption); line-height: 1.5; }
 .rate { min-width: 0; padding: 0; border: 0; background: transparent; }
-.rate > strong { font-style: normal; letter-spacing: normal; display: block; max-width: 100%; font-size: clamp(30px, 3.5vw, 38px); line-height: 1.15; color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.rate > strong { font-style: normal; letter-spacing: normal; display: block; max-width: 100%; font-size: clamp(24px, 3vw, 28px); line-height: 1.15; color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .rate > small { display: block; min-height: 0; margin-bottom: 2px; color: var(--mut); font-size: 14px; font-weight: 400; }
 .vaultHoldings { display: grid; gap: 0; margin: 14px 0 0; font-size: var(--fs-small); }
 .vaultHoldings > div { display: flex; min-height: 24px; justify-content: space-between; align-items: center; gap: 8px; }
@@ -36,27 +38,35 @@
 .vaultHoldings :global([data-info-help-trigger]), .balanceCopy :global([data-info-help-trigger]), .rate :global([data-info-help-trigger]), .estimateRow :global([data-info-help-trigger]) { width: 24px; min-width: 24px; height: 24px; min-height: 24px; }
 .vaultHoldings dt > :global(span), .estimateRow > div > span > :global(span) { display: flex; flex-wrap: wrap; align-items: center; }
 .vaultInfo { grid-area: information; min-width: 0; }
-.vaultInfo > :global([aria-label='fxSAVE details']) { margin: 0; padding: 0; }
-.vaultInfo > details { margin-top: 0; }
-.vaultInfo :global(h2) { font-family: var(--font-sans), sans-serif; }
-.vaultInfo > :global([aria-label='fxSAVE details']) > :global(details) { padding-block: 8px; }
-.vaultInfo > :global([aria-label='fxSAVE details']) :global(details > summary) { min-height: 44px; }
+.termsCard, .activityCard { min-width: 0; padding: 15px; background: var(--surface); border-radius: 16px; }
+.termsCard > :global([aria-label='fxSAVE details']) { width: 100%; margin: 0; padding: 0; }
+.termsCard > details { margin: 0; }
+.activityCard header, .activityCard li, .activityCard [role='status'] { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.activityCard h3 { margin: 0; font-size: 15px; font-weight: 550; }
+.activityCard p, .activityCard small { color: var(--mut); font-size: 12px; }
+.activityCard small { display: block; }
+.activityCard ul { padding: 0; list-style: none; }
+.activityCard li { border-top: 1px solid var(--line); min-height: 48px; font-size: 13px; }
+.activityCard strong { margin-left: auto; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.activityCard a, .activityCard button { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; color: var(--mint-text, var(--mint)); font-size: 12px; }
+.activityCard li a { justify-content: center; min-width: 44px; }
 .refresh { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; margin: 0; color: var(--mut); border-radius: 50%; transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease; }
 .refresh:hover { color: var(--text); background: var(--surface-2); }
 /* Deposit/Withdraw with the settings gear at the right of the same row, first in the card. */
 .actionTabs { display: flex; min-width: 0; align-items: center; gap: 8px; margin: 0 0 8px; }
 .actionTabs > :first-child { min-width: 0; flex: 1 1 auto; }
 .editor { display: flex; min-width: 0; flex-direction: column; gap: 8px; }
-.workspace .panel :global(.amount-control) { padding: 14px; border-radius: 22px; --amount-max-size: 40px; }
+.workspace .panel :global(.amount-control) { padding: 6px 14px; border-radius: 16px; --amount-max-size: 32px; }
 .workspace .panel[data-flow-stage] :global(.amount-control) { background: var(--surface); --amount-ring: none; }
 .workspace .panel :global(.amount-control button[aria-haspopup="dialog"]) { background: var(--surface-2); }
 .actionTabs :global(.segmented) { border: 0; border-radius: 16px; background: var(--surface); }
 .workspace .panel .actionTabs :global(.segmented[data-thumb])::before { border-radius: 12px; background: var(--surface-2); box-shadow: none; }
-.actionTabs :global(.segmented-option) { min-height: 44px; border-radius: 12px; font-weight: 500; }
+.actionTabs :global(.segmented-option) { min-height: 36px; border-radius: 9px; font-weight: 550; }
 .actionTabs :global(button[aria-label^='Transaction settings']) { min-width: 44px; min-height: 44px; padding: 0; border-color: transparent; border-radius: 12px; background: transparent; box-shadow: none; }
 .actionTabs :global(button[aria-label^='Transaction settings']:hover) { background: var(--surface-2); }
 .panel :global(.reviewTrigger .button-primary) { min-height: 52px; border-radius: 26px; }
-.outcome { display: grid; gap: 4px; min-width: 0; margin-top: 0; padding-top: 2px; }
+.panel :global(.reviewTrigger) { scroll-margin-bottom: 92px; }
+.outcome { display: grid; gap: 4px; min-width: 0; padding: 8px 15px; border-radius: 15px; background: var(--surface); }
 .outcomeRow { display: flex; align-items: center; justify-content: space-between; min-width: 0; gap: 8px; font-size: 12px; line-height: 1.35; }
 .outcomeRow > span { color: var(--mut); }
 .outcomeRow > strong { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-weight: 500; text-align: right; }
@@ -123,50 +133,27 @@
 .back { display: flex; align-items: center; gap: 8px; min-height: 44px; color: var(--mut); font-size: var(--fs-small); font-weight: 600; }
 
 @media (max-width: 600px) {
-  .vaultLayout[data-claim-flow='true'] { grid-template-areas: 'summary' 'action'; }
-  .summarySlot[data-claim-background='true'] { display: block; }
+  .vaultLayout[data-claim-flow='true'] { grid-template-areas: 'identity' 'summary' 'action'; }
+  .summarySlot[data-claim-background='true'], .vaultIdentity[data-claim-background='true'] { display: block; }
   .claimHeading { display: none; }
 }
 
 @media (min-width: 840px) {
-  .workspace { min-height: 100%; justify-content: flex-start; padding-block: 36px; }
-  .vaultLayout { grid-template-columns: minmax(0, 1fr) minmax(0, 420px); grid-template-rows: auto auto; grid-template-areas: 'summary action' 'history information'; column-gap: 48px; row-gap: 20px; }
-  .vaultLayout:not([data-review='true']) { grid-template-areas: 'summary action' 'history action' 'information action'; grid-template-rows: auto auto auto; row-gap: 20px; align-content: start; }
-  .vaultLayout[data-review='true'] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; row-gap: 0; justify-content: center; }
-  .overview { padding-bottom: 0; }
-  .workspace { --page-sections-width: 100%; }
-  .vaultInfo > div { width: 100%; margin-top: 0; }
-  .historySlot > section { margin: 0; padding-top: 0; }
+  .workspace { min-height: 100%; width: min(100%, 1056px); justify-content: flex-start; padding-block: 16px 32px; --page-sections-width: 100%; }
+  .vaultLayout:not([data-review='true']) {
+    grid-template-columns: minmax(0, 1fr) minmax(330px, 38%);
+    grid-template-areas: 'identity identity' 'summary action' 'information action';
+    grid-template-rows: auto max-content auto; column-gap: 28px; row-gap: 16px;
+  }
 }
-
 @media (max-width: 640px) {
   .workspace { gap: 8px; }
-  .vaultLayout { gap: 10px; }
-  .overview { padding: 6px 0 0; }
-  .vaultIdentity { padding-bottom: 12px; gap: 9px; }
-  .vaultIdentity h2 { font-size: 28px; }
-  .vaultIdentity > img { width: 40px !important; height: 40px !important; }
-  .vaultIdentity > div { flex-basis: 110px; }
-  .vaultIdentity p { font-size: 12px; }
-  .network { font-size: 12px; }
-  .workspace > :global(header), .workspace > :global(nav) { margin-bottom: 0; }
-  .workspace .panel :global(.amount-control) { padding: 12px; border-radius: 20px; }
-  .actionTabs { margin-bottom: 8px; }
-  .editor { gap: 8px; }
-  .panel > [role='status'] { margin-block: 8px; }
-  .balanceTop { gap: 12px; }
-  .rate { padding: 0; }
+  .vaultLayout { row-gap: 14px; }
   .rate > small, .balanceCopy > p { font-size: 12px; }
-  .rate > strong, .balanceCopy h2 { font-size: 30px; }
-  .vaultHoldings { margin-top: 8px; padding-top: 6px; }
+  .vaultHoldings { margin-top: 4px; }
   .withdrawOptions :global(label) { min-height: 52px; padding: 6px; }
   .withdrawOptions :global(fieldset) { gap: 6px; }
 }
-
-@media (min-width: 1200px) {
-  .vaultLayout:not([data-review='true']) { column-gap: 40px; }
-}
-
 .outcome { container-type: inline-size; }
 @container (max-width: 220px) {
   .estimateRow > div, .outcomeRow { flex-wrap: wrap; row-gap: 0; }

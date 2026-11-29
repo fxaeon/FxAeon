@@ -7,7 +7,8 @@
 
 .recipient { display: flex; min-width: 0; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 8px; font-size: 15px; }
 .recipientLabel { color: var(--mut); }
-.recipientPreview { min-width: 0; color: var(--text); font-family: var(--font-mono, ui-monospace, monospace); font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.recipientPreview { min-width: 0; color: var(--text); font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; line-height: 1.35; white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; }
+.recipientPreview > span { display: block; }
 .recipientCopy { display: inline-flex; min-height: 36px; max-width: 100%; align-items: center; justify-content: flex-end; gap: 6px; margin-left: auto; border-radius: 6px; color: var(--mut); font-size: inherit; }
 .recipientCopy > svg { flex-shrink: 0; }
 .recipientCopy:hover { color: var(--text); }

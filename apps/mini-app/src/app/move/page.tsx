@@ -7,11 +7,11 @@ import { reviewHelpDefinition } from '@/components/review/reviewHelp';
 import { AmountCounterpart, FeeUsd, InlineAmount, useAmountInUnit } from '@/components/review/AmountUsd';
 import { ReviewFactValue } from '@/components/review/ReviewFactValue';
 import { readableReviewAmount } from '@/components/review/reviewHierarchy';
-import { groupDigits } from '@/lib/amount';
+import { formatBalanceDecimal, groupDigits } from '@/lib/amount';
 import { isReviewInputStage } from '@/components/review/actionReviewTypes';
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { AlertTriangle, ArrowLeftRight, Code2, UserRound } from 'lucide-react';
+import { AlertTriangle, ArrowLeftRight, ChevronDown, Code2, Pencil, UserRound } from 'lucide-react';
 import { formatUnits, isAddress, type Address } from 'viem';
 import { amountBlocker } from '@/lib/formBlockers';
 import { TransactionSettings } from '@/components/TransactionSettings';
@@ -21,7 +21,7 @@ import { PageHeading } from '@/components/ProductUI';
 import { MissingValue } from '@/components/MissingValue';
 import { ActionWorkspace } from '@/components/ProductLayout';
 import { ActionReview, type ActionReviewStage } from '@/components/ActionReview';
-import { AmountField, TokenSelect, type TokenBalanceView } from '@/components/ProtocolForm';
+import { AmountField, type TokenBalanceView } from '@/components/ProtocolForm';
 import { useMoveBalances } from '@/components/WalletDataProvider';
 import {
   asFxSdkRpcTransport,
@@ -43,6 +43,7 @@ import {
   validateAdvancedBridgeContracts,
   type FxChainId,
 } from '@/lib/fx';
+import { CANONICAL_MOVE_ASSETS, type CanonicalMoveAsset as BridgeAsset } from '@/lib/moveBalances';
 import { configuredRpcUrls } from '@/lib/fx/config';
 import { getRpcTransport } from '@/lib/fx/clients';
 import { BRIDGE_PREVIEW_TTL, fetchBridgePreview, fetchCanonicalBridgeEstimate, isFreshBridgePreview, readBridgeReceiptEstimate, type BridgePreview } from '@/lib/fx/bridgePreview';
@@ -76,7 +77,6 @@ const OFT_TOKEN_ABI = [{
 }] as const;
 
 type Direction = 'ethereum_to_base' | 'base_to_ethereum';
-type BridgeAsset = 'fxUSD' | 'fxSAVE';
 // Kept in draft compatibility so old signature-required links remain safe;
 // the user-facing bridge starts with canonical routes and exposes Advanced OFT
 // only after the explicit expert disclosure is opened.
@@ -196,6 +196,8 @@ export default function MovePage() {
   const recipientError = customRecipient && recipientInput.trim()
     ? (!isAddress(recipientInput.trim()) || /^0x0{40}$/i.test(recipientInput.trim()) ? 'Enter a valid, non-zero destination address.' : undefined)
     : undefined;
+  const externalRecipient = customRecipient && Boolean(recipientValue) && !recipientError
+    && recipientValue.toLowerCase() !== wallet.address?.toLowerCase();
   const previewRecipientKey = customRecipient ? recipientInput.trim().toLowerCase() : wallet.address?.toLowerCase() ?? 'disconnected-default';
   const previewKey = `${wallet.address?.toLowerCase() ?? 'disconnected'}:${sourceChainId}:${destinationChainId}:${token}:${amountWei}:${previewRecipientKey}:${advanced}:${previewRevision}`;
   const preview = previewState?.key === previewKey && previewState.status === 'ready' && isFreshBridgePreview(previewState.data) ? previewState.data : undefined;
@@ -379,14 +381,16 @@ export default function MovePage() {
     if (wallet.chainId !== undefined) lastConnectedChainRef.current = wallet.chainId;
   }, [resetBridgeContext, reviewStage, wallet.address, wallet.chainId]);
 
-  const balanceQuery = useMoveBalances({ address: wallet.address, chainId: sourceChainId, enabled: !advanced });
+  const ethereumBalances = useMoveBalances({ address: wallet.address, chainId: 1, enabled: !advanced });
+  const baseBalances = useMoveBalances({ address: wallet.address, chainId: 8453, enabled: !advanced });
+  const balanceQuery = sourceChainId === 1 ? ethereumBalances : baseBalances;
   const moveBalances = !advanced ? balanceQuery.data?.balances : undefined;
-  const moveBalanceStatusForPicker = !advanced && wallet.address
+  const sourceBalanceStatus = !advanced && wallet.address
     ? (balanceQuery.status === 'idle' ? 'loading' : balanceQuery.status)
     : undefined;
   const moveBalanceState: TokenBalanceView | undefined = !wallet.address ? { status: 'disconnected' }
     : advanced ? advancedBalance : moveBalances?.[token]
-      ?? (moveBalanceStatusForPicker ? { status: moveBalanceStatusForPicker } : undefined);
+      ?? (sourceBalanceStatus ? { status: sourceBalanceStatus } : undefined);
 
   // Custom OFTs do not have a canonical asset identity for the shared wallet
   // cache. Read the validated source OFT's underlying token directly, scoped
@@ -583,8 +587,8 @@ export default function MovePage() {
           data-flow-stage={reviewStage}
           className={`${styles.focusCard} ${styles.moveCard} ${moveStyles.moveCard} p-5`}
         >
-          {isReviewInputStage(reviewStage) && <>
-          <div className={moveStyles.cardHead}><span>Bridge{advanced && <small className={moveStyles.modeBadge}>Custom route</small>}</span>
+          {isReviewInputStage(reviewStage) && (
+          <div className={moveStyles.cardHead}><h2>Bridge{advanced && <small className={moveStyles.modeBadge}>Custom route</small>}</h2>
             <TransactionSettings scope="Move" chainId={sourceChainId}>
               <section className={moveStyles.expertSettings} aria-label="Custom bridge contracts">
                 <label className={moveStyles.expertToggle}><Code2 size={16} aria-hidden="true" /><span>Expert mode · custom contracts</span>
@@ -599,17 +603,24 @@ export default function MovePage() {
               </section>
             </TransactionSettings>
           </div>
-          </>}
+          )}
           <ActionReview
             key={reviewRevision}
             surface="content"
-            editor={<>
+            editor={
           <div className={`${styles.moveFormFields} ${moveStyles.moveFormFields}`}>
             <section className={moveStyles.sourcePanel} aria-label="Send assets">
               <AmountField compact label="Amount" symbol={advanced ? 'OFT' : token} value={amount} onChange={setAmount}
                 labelContent={<NetworkField label="Send" name={sourceName} chainId={sourceChainId} />}
                 maxDecimals={18} balanceState={moveBalanceState} showUnitPrice={false} showShortcuts
-                tokenSelector={!advanced ? <TokenSelect compact label="Asset" value={token} options={['fxUSD', 'fxSAVE'] as const} onChange={changeToken} balances={moveBalances} balanceStatus={wallet.address ? moveBalanceStatusForPicker : 'disconnected'} /> : undefined} />
+                tokenSelector={advanced ? undefined : (
+                  <span className={moveStyles.assetPicker}>
+                    <TokenIcon symbol={token} size={18} /><strong>{token}</strong><ChevronDown size={14} aria-hidden="true" />
+                    <select aria-label="Bridge asset" value={token} onChange={event => changeToken(event.target.value as BridgeAsset)}>
+                      {CANONICAL_MOVE_ASSETS.map(asset => <option key={asset} value={asset}>{asset}</option>)}
+                    </select>
+                  </span>
+                )} />
             </section>
             <button
               type="button"
@@ -621,69 +632,33 @@ export default function MovePage() {
               <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
             </button>
             <section className={moveStyles.destinationPanel} aria-label="Receive assets">
-            <NetworkField label="Receive" name={destinationName} chainId={destinationChainId} />
+            <NetworkField label={externalRecipient ? 'Recipient receives' : 'You receive'} name={destinationName} chainId={destinationChainId} />
               <div className={moveStyles.receiveLine}>
                 {preview?.estimatedReceived !== undefined ? <div className={moveStyles.receiveValue}>
                   <ReceiveFigure amount={formatUnits(preview.estimatedReceived, 18)} display={receiveDisplay} token={token} />
                 </div> : <ReceiveAmountPlaceholder amount={amount} loading={quotePending} />}
-                <span className={moveStyles.receiveAsset}>{!advanced && <TokenIcon symbol={token} size={24} />}<strong>{advanced ? 'Custom token' : token}</strong></span>
+                <span className={moveStyles.receiveAsset}>{!advanced && <TokenIcon symbol={token} size={18} />}<strong>{advanced ? 'Custom token' : token}</strong></span>
               </div>
               {quotePending ? <p className={moveStyles.receiveCaption} aria-hidden="true"><span className={moveStyles.receiveCaptionPlaceholder} /></p> : <p className={moveStyles.receiveCaption} role="status">
-                {!amountWei ? 'Enter an amount to preview' : preview?.estimatedReceived !== undefined ? <AmountCounterpart amount={formatUnits(preview.estimatedReceived, 18)} symbol={token} token={`${receiveDisplay} ${token}`} />
+                {!amountWei ? (!advanced && /^[0.]*$/.test(amount) ? <AmountCounterpart amount="0" symbol={token} token={`0 ${token}`} /> : null) : preview?.estimatedReceived !== undefined ? <AmountCounterpart amount={formatUnits(preview.estimatedReceived, 18)} symbol={token} token={`${receiveDisplay} ${token}`} />
                   : advanced ? 'Custom route checked at review'
                   : recipientError ? 'Check the destination address' : customRecipient && !recipientInput.trim() ? 'Enter a recipient to preview'
                   : previewStatus === 'expired' ? 'Quote expired. Refresh below' : null}
               </p>}
             </section>
-            {amountWei && !advanced && (!customRecipient || (isAddress(recipientInput.trim()) && !/^0x0{40}$/i.test(recipientInput.trim()))) && <section className={moveStyles.quoteSummary} aria-label="Bridge quote">
-              <div className={moveStyles.quoteHeading}><span>Bridge quote</span>
-                <button type="button" aria-label="Refresh quote" disabled={quotePending} onClick={() => setPreviewRevision(value => value + 1)}>Refresh</button>
-              </div>
-              <dl>
-                <QuoteRow label="Minimum received" value={preview ? `${displayBridgeAmount(preview.minimumReceived)} ${token}` : ''} title={preview ? `${formatUnits(preview.minimumReceived, 18)} ${token}` : undefined} pending={quotePending}
-                  priced={preview ? { amount: formatUnits(preview.minimumReceived, 18), symbol: token } : undefined} />
-                <QuoteRow label="Bridge fee" value={preview ? `${displayBridgeAmount(preview.nativeFee)} ETH` : ''} title={preview ? `${formatUnits(preview.nativeFee, 18)} ETH` : undefined} pending={quotePending} />
-              </dl>
-            </section>}
             {Boolean(amountWei) && nativeShortfall && <p className={moveStyles.gasNote} data-shortfall role="alert">
               {preview?.sourceGas !== undefined
                 ? `Add ETH on ${sourceName}. Your balance does not cover the bridge fee and required network fees.`
                 : `Add ETH on ${sourceName}. Your balance does not cover the bridge fee; transaction gas is also required.`}
             </p>}
 
-            <div className={moveStyles.recipientSection}>
-              <div className={moveStyles.recipientHeading}>
-                {(customRecipient || wallet.address) && <div className={moveStyles.recipientIdentity}><UserRound size={15} aria-hidden="true" /><span>{customRecipient ? 'Recipient' : 'Your wallet'}</span>
-                  {!customRecipient && wallet.address && <span className={moveStyles.recipientAddress} title={wallet.address}>{`${wallet.address.slice(0, 6)}…${wallet.address.slice(-4)}`}</span>}
-                </div>}
-                <button
-                  type="button"
-                  onClick={changeRecipientMode}
-                  className={moveStyles.recipientChange}
-                  aria-expanded={customRecipient}
-                  aria-controls="move-recipient-address"
-                >
-                  {customRecipient ? 'Use your wallet' : wallet.address ? 'Change' : 'Set recipient'}
-                </button>
-              </div>
-              <div id="move-recipient-address" hidden={!customRecipient}>
-                {customRecipient && <AddressField
-                  label="Destination wallet"
-                  value={recipientInput}
-                  onChange={setRecipientInput}
-                  placeholder="0x… destination wallet"
-                  error={recipientError}
-                />}
-              </div>
-            </div>
-
-
-
+            <MoveRecipient walletAddress={wallet.address} custom={customRecipient} value={recipientInput}
+              onChange={setRecipientInput} onToggleMode={changeRecipientMode} error={recipientError} destinationName={destinationName} />
           </div>
-            </>}
+            }
             planBuilder={planBuilder}
             blocker={reviewBlocker}
-            label={`Send ${advanced ? 'custom token' : token} to ${destinationName}`}
+            label="Review bridge"
             operationLabel={`Send ${advanced ? 'custom token' : token} to ${destinationName}`}
             draftActionKey={draftActionKey}
             draftState={draftState}
@@ -693,16 +668,84 @@ export default function MovePage() {
               try {
                 await rereadBridgeState();
               } finally {
-                if (!advanced) await balanceQuery.refresh();
+                if (!advanced) await Promise.all([ethereumBalances.refresh(), baseBalances.refresh()]);
               }
             }}
           />
         </Card>
         </div>
-        {isReviewInputStage(reviewStage) && <MoveSections sourceChainId={sourceChainId} custom={advanced} />}
+        {isReviewInputStage(reviewStage) && <aside className={moveStyles.routeBrief} aria-label="Route details">
+          {!advanced && <section aria-label="Wallet balances by network">
+            <h2>Your {token}</h2>
+            <dl className={moveStyles.balanceList}>
+              <NetworkBalance chainId={1} token={token} connected={Boolean(wallet.address)} query={ethereumBalances} />
+              <NetworkBalance chainId={8453} token={token} connected={Boolean(wallet.address)} query={baseBalances} />
+            </dl>
+            <p className={moveStyles.method}>Via LayerZero OFT</p>
+          </section>}
+            {amountWei && !advanced && recipientCanEstimate && <section className={moveStyles.quoteSummary} aria-label="Bridge quote">
+              <div className={moveStyles.quoteHeading}><span>Bridge quote</span>
+                <button type="button" aria-label="Refresh quote" disabled={quotePending || reviewStage !== 'input'} onClick={() => setPreviewRevision(value => value + 1)}>Refresh</button>
+              </div>
+              <dl>
+                <QuoteRow label="Minimum received" value={preview ? `${displayBridgeAmount(preview.minimumReceived)} ${token}` : ''} title={preview ? `${formatUnits(preview.minimumReceived, 18)} ${token}` : undefined} pending={quotePending}
+                  priced={preview ? { amount: formatUnits(preview.minimumReceived, 18), symbol: token } : undefined} />
+                <QuoteRow label="Bridge fee" value={preview ? `${displayBridgeAmount(preview.nativeFee)} ETH` : ''} title={preview ? `${formatUnits(preview.nativeFee, 18)} ETH` : undefined} pending={quotePending} />
+              </dl>
+            </section>}
+          <MoveSections sourceChainId={sourceChainId} custom={advanced} />
+        </aside>}
       </ActionWorkspace>
     </AppShell>
   );
+}
+
+function NetworkBalance({ chainId, token, connected, query }: {
+  chainId: FxChainId; token: BridgeAsset; connected: boolean; query: ReturnType<typeof useMoveBalances>;
+}) {
+  const balance = query.data?.balances[token];
+  const chain = chainId === 1 ? 'Ethereum' : 'Base';
+  const pending = connected && !balance && (query.status === 'loading' || query.status === 'idle');
+  return <div>
+    <dt><ChainIcon chainId={chainId} size={18} />{chain}</dt>
+    <dd>{connected && balance?.status === 'ready'
+      ? <span title={`${balance.amount} ${token}`}>{formatBalanceDecimal(balance.amount, 8)} {token}</span>
+      : <MissingValue width="md" status={pending ? 'loading' : 'unavailable'} label={connected
+        ? `${chain} balance ${pending ? 'loading' : 'unavailable'}` : `Connect wallet to see ${chain} balance`} />}</dd>
+  </div>;
+}
+
+function MoveRecipient({ walletAddress, custom, value, error, destinationName, onChange, onToggleMode }: {
+  walletAddress?: string; custom: boolean; value: string; error?: string; destinationName: string;
+  onChange: (value: string) => void; onToggleMode: () => void;
+}) {
+  const [collapsed, setCollapsed] = useState(false);
+  const expanded = custom && !collapsed;
+  const customAddress = custom && value.trim();
+  const ownWallet = !custom || Boolean(walletAddress && customAddress && customAddress.toLowerCase() === walletAddress.toLowerCase());
+  const description = ownWallet ? 'Your wallet' : customAddress || 'Enter address';
+  return <section className={moveStyles.recipientSection} aria-label="Transfer recipient">
+    <div className={moveStyles.recipientHeading}>
+      <span className={moveStyles.recipientMark}><UserRound size={14} aria-hidden="true" /></span>
+      <div className={moveStyles.recipientIdentity}>
+        <small>Recipient</small>
+        <strong title={ownWallet ? walletAddress : undefined}>{description}</strong>
+        {ownWallet && walletAddress && <span className={moveStyles.recipientAddress}>{walletAddress.slice(0, 6)}…{walletAddress.slice(-4)}</span>}
+      </div>
+      <button type="button" className={moveStyles.recipientChange} aria-expanded={expanded} aria-controls="move-recipient-address"
+        disabled={expanded && (!customAddress || Boolean(error))}
+        onClick={() => { if (custom) setCollapsed(expanded); else onToggleMode(); }}>
+        <Pencil size={12} aria-hidden="true" />{expanded ? 'Done' : custom ? 'Edit' : walletAddress ? 'Change' : 'Set recipient'}
+      </button>
+    </div>
+    <div id="move-recipient-address" hidden={!expanded}>
+      {expanded && <div className={moveStyles.recipientEditor}>
+        <AddressField label="Destination wallet" hint={destinationName} value={value} onChange={onChange}
+          placeholder="0x… destination address" error={error} />
+        <button type="button" className={moveStyles.selfButton} onClick={onToggleMode}>Use your wallet</button>
+      </div>}
+    </div>
+  </section>;
 }
 
 function AdvancedAddressFields({
@@ -763,13 +806,13 @@ function AddressField({ label, hint, value, onChange, placeholder, error }: { la
         {hint && <span className="text-[11px] text-[var(--mut-2)]">{hint}</span>}
       </span>
       {/* Phones must not capitalise or correct a hex address while it is typed or pasted. */}
-      <input aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} inputMode="text" className="min-h-[56px] w-full rounded-2xl border border-[var(--line)] bg-[var(--input)] px-3 font-mono text-[16px] outline-none focus:border-mint" />
+      <input aria-label={label} aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} inputMode="text" className="min-h-[56px] w-full rounded-2xl border border-[var(--line)] bg-[var(--input)] px-3 font-mono text-[16px] outline-none focus:border-mint" />
       {error && <span id={errorId} role="alert" className={moveStyles.fieldError}>{error}</span>}
     </label>
   );
 }
 
-function NetworkField({ label, name, chainId }: { label: 'Send' | 'Receive'; name: string; chainId: FxChainId }) {
+function NetworkField({ label, name, chainId }: { label: 'Send' | 'You receive' | 'Recipient receives'; name: string; chainId: FxChainId }) {
   return (
     <span className={moveStyles.routeNode}>
       <span>{label}</span>

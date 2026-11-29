@@ -34,7 +34,7 @@ test.describe('implementation regressions', () => {
         const actions = page.getByRole('region', { name: 'Actions', exact: true });
         await expect(actions.getByRole('link')).toHaveCount(3);
         await expect(actions.getByRole('button')).toHaveCount(1);
-        for (const [label, href] of [['Send', '/send'], ['Receive', '/qr'], ['Trade', '/trade']] as const) {
+        for (const [label, href] of [['Bridge', '/move'], ['Receive', '/qr'], ['Trade', '/trade']] as const) {
           const action = actions.getByRole('link', { name: label, exact: true });
           await expect(action).toBeVisible();
           await expectReachable(action, viewport.height);
@@ -44,7 +44,7 @@ test.describe('implementation regressions', () => {
           await page.goBack({ waitUntil: 'domcontentloaded' });
         }
         const more = actions.getByRole('button', { name: 'More', exact: true });
-        for (const [label, href] of [['Earn', '/earn'], ['Borrow', '/borrow'], ['Move', '/move']] as const) {
+        for (const [label, href] of [['Send', '/send'], ['Earn', '/earn'], ['Borrow', '/borrow']] as const) {
           await expect(more).toHaveAttribute('aria-expanded', 'false');
           await expectReachable(more, viewport.height);
           await more.click();

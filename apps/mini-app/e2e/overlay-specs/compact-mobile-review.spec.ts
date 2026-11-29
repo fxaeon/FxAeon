@@ -165,7 +165,7 @@ for (const kind of ['trade', 'borrow', 'earn-instant', 'earn-queue', 'earn-depos
       const recipient = review.locator('[data-review-fact="Recipient"]');
       const copyRecipient = recipient.getByRole('button', { name: 'Copy recipient address: 0x00000000000000000000000000000000000000aa', exact: true });
       await expect(copyRecipient).toBeVisible();
-      await expect(copyRecipient).toHaveText('0x0000…00aa');
+      await expect(copyRecipient).toHaveText('0x00000000000000000000000000000000000000aa');
       await expect(recipient.locator('details, summary')).toHaveCount(0);
       await page.evaluate(() => {
         const h = (globalThis as typeof globalThis & { __actionReviewHarness: any }).__actionReviewHarness;

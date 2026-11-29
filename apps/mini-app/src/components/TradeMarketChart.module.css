@@ -1,0 +1,23 @@
+.marketChart { min-width: 0; padding: 14px; border-radius: 20px; background: var(--surface); }
+.marketChart::before { display: none; }
+.marketChart :global(.market-chart-header) { display: flex; align-items: center; justify-content: space-between; min-width: 0; gap: 10px; padding: 0 0 10px; border: 0; }
+.marketChart :global(.market-chart-market-switch) { min-width: 0; }
+.marketChart :global(.market-chart-market-switch .segmented) { width: fit-content; border: 0; border-radius: 999px; background: var(--bg-raised); padding: 3px; }
+.marketChart :global(.market-chart-market-switch .segmented-option) { min-height: 36px; min-width: 68px; border-radius: 999px; padding: 4px 8px; font-size: 12px; }
+.marketChart :global(.market-chart-market-switch .market-option-icon) { display: inline-flex; }
+.quote { flex: 0 0 auto; min-width: 0; text-align: right; }
+.quote :global(.text-display) { font-size: clamp(22px, 3vw, 29px); line-height: 1.1; font-weight: 600; }
+.controls { display: flex; align-items: center; justify-content: space-between; min-width: 0; gap: 8px; color: var(--mut); font-size: 11px; }
+.controls :global(.market-chart-toggle) { display: inline-flex; flex: 0 0 auto; width: auto; min-height: 44px; padding-inline: 12px; font-size: 12px; }
+.marketChart :global(.market-chart-frame) { min-height: 168px; background: transparent; }
+.marketChart :global(.market-chart-graphic), .marketChart :global(.market-chart-frame > .market-chart-skeleton) { height: 168px; min-height: 168px; }
+.chartNote { margin: 3px 0 0; color: var(--mut-2); font-size: 11px; }
+.marketChart :global(.market-chart-footer) { padding: 8px 0 0; }
+.marketChart :global(.chart-range-tabs) { min-width: 0; }
+.marketChart :global(.chart-range-tabs button) { min-width: 40px; min-height: 36px; padding-inline: 7px; font-size: 12px; }
+@media (max-width: 899px) { .marketChart[data-mobile-expanded='false'] :global(.market-chart-content) { display: none; } }
+@media (max-width: 360px) {
+  .marketChart { padding-inline: 8px; }
+  .marketChart :global(.market-chart-market-switch .segmented-option) { min-width: 58px; }
+  .quote :global(.text-display) { font-size: 21px; }
+}

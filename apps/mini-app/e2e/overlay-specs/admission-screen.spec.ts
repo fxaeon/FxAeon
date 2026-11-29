@@ -62,15 +62,14 @@ async function show(page: Page, props: Partial<AdmissionScreenProps>) {
 const actions = (page: Page) => page.evaluate(() => (globalThis as Harness).admission.actions);
 
 const cases: Array<[AdmissionScreenState, string | null, AdmissionAction | null, string?, AdmissionAction?]> = [
-  ['intro', 'Join', 'join', 'Use FxAeon on the web', 'open-web'],
+  ['intro', 'Join the waitlist', 'join', 'Use FxAeon on the web', 'open-web'],
   ['full', 'Join the waitlist', 'join', 'Use FxAeon on the web', 'open-web'],
-  ['waiting', 'Done', 'done', 'Get an email invite', 'add-email'],
-  ['alerts-off', 'Allow Telegram invites', 'allow-notifications', 'Use email instead', 'add-email'],
+  ['waiting', 'Done', 'done'],
+  ['alerts-off', 'Done', 'done'],
   ['email', 'Send confirmation link', 'submit-email', 'Skip for now', 'back-to-waitlist'],
   ['verify', 'Check email status', 'check-email-status', 'Back to the waitlist', 'back-to-waitlist'],
-  ['verified', 'Done', 'done', 'Change email', 'add-email'],
+  ['verified', 'Done', 'done'],
   ['invited', 'Set up my wallet', 'setup-wallet', 'Set up later', 'defer-setup'],
-  ['passkey', 'Create passkey', 'create-passkey', 'Back', 'back-to-invitation'],
   ['ready', 'Open FxAeon', 'open-app'],
   ['setup-error', 'Try setup again', 'retry-setup', 'Set up later', 'defer-setup'],
   ['join-error', 'Try again', 'retry-join', 'Use FxAeon on the web', 'open-web'],
@@ -89,7 +88,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
         expect(await page.getByRole('main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
         const background = await page.getByRole('main').evaluate(el => getComputedStyle(el).backgroundColor);
-        expect(background).toBe('rgb(11, 13, 16)');
+        expect(background).toBe('rgb(8, 8, 8)');
         for (const control of await page.locator('button, input, footer a').all()) {
           await control.scrollIntoViewIfNeeded();
           const box = (await control.boundingBox())!;
@@ -151,11 +150,14 @@ test('notification permission changes delivery copy and the available action', a
   await mount(page);
   await show(page, { state: 'waiting', notificationPermission: 'unknown' });
   await expect(page.getByText('Your invite will arrive in this Telegram chat.')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Allow Telegram messages' })).toBeVisible();
   await show(page, { state: 'waiting', notificationPermission: 'granted' });
-  await expect(page.getByText('Your invite will arrive in this Telegram chat.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Allow Telegram messages' })).toHaveCount(0);
+  await expect(page.getByText('Telegram messages On')).toBeVisible();
+  await expect(page.getByText('look for your invite in this Telegram chat.')).toBeVisible();
   await show(page, { state: 'waiting', notificationPermission: 'denied' });
-  await expect(page.getByText('Your invite will arrive in this Telegram chat.')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Allow Telegram invites' }).click();
+  await expect(page.getByRole('button', { name: 'Allow Telegram messages' })).toBeVisible();
+  await page.getByRole('button', { name: 'Allow Telegram messages' }).click();
   expect(await actions(page)).toEqual(['allow-notifications']);
   await expect(page.getByRole('main')).toHaveAttribute('data-admission-state', 'alerts-off');
 });

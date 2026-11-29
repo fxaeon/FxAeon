@@ -20,11 +20,11 @@ test.describe('Earn entry and honest unavailable state', () => {
       const history = document.querySelector<HTMLElement>('[aria-label="fxSAVE performance"]');
       const panel = document.querySelector<HTMLElement>('[data-result-container]');
       const navigation = document.querySelector<HTMLElement>('nav.mobile-tabbar[aria-label="Primary navigation"]');
-      if (!amount || !history || !panel || !navigation) throw new Error('Earn summary, performance, amount, and navigation must be mounted');
+      if (!amount || !history || !panel || !navigation) throw new Error('Earn details, amount, and navigation must be mounted');
       return { amountTop: amount.getBoundingClientRect().top, navTop: navigation.getBoundingClientRect().top,
-        historyBottom: history.getBoundingClientRect().bottom, panelTop: panel.getBoundingClientRect().top };
+        historyTop: history.getBoundingClientRect().top, panelBottom: panel.getBoundingClientRect().bottom };
     });
-    expect(geometry.historyBottom, 'Performance is visible before the editor').toBeLessThanOrEqual(geometry.panelTop + 1);
+    expect(geometry.historyTop, 'Performance details follow the editor').toBeGreaterThanOrEqual(geometry.panelBottom - 1);
     expect(geometry.amountTop, 'The deposit amount remains in the first phone viewport').toBeLessThanOrEqual(geometry.navTop + 1);
   });
 

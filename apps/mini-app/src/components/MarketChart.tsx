@@ -16,7 +16,7 @@ import { formatScrubTime, localTimeShiftSeconds, scrubChangePercent, type ChartS
 import { Segmented } from '@/components/ProtocolForm';
 import { ValueOrSkeleton } from '@/components/MissingValue';
 import { RollingFigure } from '@/components/RollingFigure';
-import styles from '@/components/trade-surfaces.module.css';
+import styles from './TradeMarketChart.module.css';
 import miniCard from '@/components/MarketMiniCard.module.css';
 
 type HistoryState = { status: 'loading' | 'ready' | 'unavailable'; snapshot: MarketHistorySnapshot | null };
@@ -32,9 +32,9 @@ const RADIO_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', '
 
 /** Device-local display preference only; it never reaches protocol state. */
 function useChartStyle(): [ChartStyle, (style: ChartStyle) => void] {
-  const [style, setStyle] = useState<ChartStyle>('line');
+  const [style, setStyle] = useState<ChartStyle>('candles');
   useEffect(() => {
-    try { if (window.localStorage.getItem(CHART_STYLE_KEY) === 'candles') setStyle('candles'); } catch { /* storage unavailable */ }
+    try { if (window.localStorage.getItem(CHART_STYLE_KEY) === 'line') setStyle('line'); } catch { /* storage unavailable */ }
   }, []);
   const update = useCallback((next: ChartStyle) => {
     setStyle(next);
@@ -146,8 +146,9 @@ export function TradeMarketChart({ market, onMarketChange }: { market: MarketSym
   // matchMedia has not resolved yet and the collapsed chart must stay cold.
   const [isMobile, setIsMobile] = useState<boolean | null>(null);
   const [mobileExpanded, setMobileExpanded] = useState(false);
+  const [desktopExpanded, setDesktopExpanded] = useState(true);
   const chartId = useId();
-  const expanded = isMobile === false || (isMobile === true && mobileExpanded);
+  const expanded = isMobile === false ? desktopExpanded : isMobile === true && mobileExpanded;
   const history = useLiveCandles(market, range, expanded);
   const { prices, status: priceStatus } = useUsdPrices();
   const live = useLiveMarketQuote(market);
@@ -172,12 +173,12 @@ export function TradeMarketChart({ market, onMarketChange }: { market: MarketSym
   useEffect(() => {
     // Treat compact tablets as mobile-first as well. The chart stays cold
     // until explicitly expanded below the desktop two-column breakpoint.
-    const media = window.matchMedia('(max-width: 839px)');
+    const media = window.matchMedia('(max-width: 899px)');
     const update = () => {
       // Read the viewport directly: resize can fire before matchMedia has
       // delivered its change event, and the stale value would collapse a
       // chart that should remain expanded when returning from desktop.
-      const next = window.innerWidth <= 839;
+      const next = window.innerWidth < 900;
       setIsMobile(next);
     };
     update();
@@ -190,8 +191,9 @@ export function TradeMarketChart({ market, onMarketChange }: { market: MarketSym
   }, []);
   return <section className={`${styles.marketChart} market-chart-panel`} data-mobile-expanded={expanded} data-scrubbing={scrub ? true : undefined} aria-label={`${market} market chart`}>
     <header className="market-chart-header">
-      <div className="flex min-w-0 items-center gap-3"><span className="market-chart-token"><TokenIcon symbol={market === 'BTC' ? 'WBTC' : 'ETH'} size={34} /></span><div className="min-w-0"><span className="micro-label text-[11px] text-mut">Market</span><h2 className="truncate text-[18px] font-semibold">{market} / USD</h2></div></div>
-      <div className="shrink-0 text-right">{scrub ? <>
+      <h2 className="sr-only">{market} / USD</h2>
+      {onMarketChange && <div className="market-chart-market-switch"><Segmented value={market} onChange={onMarketChange} ariaLabel="Market" options={[{ value: 'ETH', label: 'ETH', ariaLabel: 'ETH', icon: <TokenIcon symbol="ETH" size={20} /> }, { value: 'BTC', label: 'BTC', ariaLabel: 'BTC', icon: <TokenIcon symbol="WBTC" size={20} /> }]} /></div>}
+      <div className={styles.quote}>{scrub ? <>
         {/* A scrub reading follows the finger, so it never rolls digits. */}
         <p className="text-display text-[24px] font-semibold tabular-nums" data-scrub-price>{formatUsdPrice(scrub.price)}</p>
         <p className={`mt-1 inline-flex items-center gap-1 text-[11px] font-semibold ${scrub.changePercent === null ? 'text-mut' : scrubRising ? 'text-success' : 'text-danger'}`} data-scrub-time>
@@ -200,16 +202,22 @@ export function TradeMarketChart({ market, onMarketChange }: { market: MarketSym
         </p>
       </> : <><p className="text-display text-[24px] font-semibold tabular-nums"><ValueOrSkeleton value={formatUsdPrice(price) === '—' ? '—' : <RollingFigure value={formatUsdPrice(price)} />} width="lg" status={priceValueStatus} label={priceValueStatus === 'loading' ? 'Market price loading' : 'Market price unavailable'} /></p><p className={`mt-1 inline-flex items-center gap-1 text-[11px] font-semibold ${change === undefined ? 'text-mut' : positive ? 'text-success' : 'text-danger'}`}><ValueOrSkeleton value={change === undefined ? '—' : <><span aria-hidden="true">{positive ? '↗' : '↘'}</span>{positive ? '+' : ''}{change.toFixed(2)}% {statsPeriod}</>} width="md" status={changeStatus} label={`${statsPeriodLabel} change ${changeStatus === 'loading' ? 'loading' : 'unavailable'}`} /></p></>}</div>
     </header>
-    <div className="market-chart-instrument-meta">
+    <div className="sr-only">
       <dl className="market-chart-stats"><div><dt>{statsPeriod} high</dt><dd><ValueOrSkeleton value={formatUsdPrice(high)} width="lg" status={changeStatus} label={`${statsPeriodLabel} high ${changeStatus === 'loading' ? 'loading' : 'unavailable'}`} /></dd></div><div><dt>{statsPeriod} low</dt><dd><ValueOrSkeleton value={formatUsdPrice(low)} width="lg" status={changeStatus} label={`${statsPeriodLabel} low ${changeStatus === 'loading' ? 'loading' : 'unavailable'}`} /></dd></div></dl>
     </div>
-    {onMarketChange && <div className="market-chart-market-switch"><Segmented value={market} onChange={onMarketChange} ariaLabel="Market" options={[{ value: 'ETH', label: 'ETH', sub: 'Ethereum', ariaLabel: 'ETH', icon: <TokenIcon symbol="ETH" size={20} /> }, { value: 'BTC', label: 'BTC', sub: 'Wrapped BTC', ariaLabel: 'BTC', icon: <TokenIcon symbol="WBTC" size={20} /> }]} /></div>}
-    <button type="button" className="market-chart-toggle" aria-expanded={expanded} aria-controls={chartId} aria-disabled={isMobile === null || undefined} disabled={isMobile === null} onClick={() => { setMobileExpanded((value) => !value); haptic('selection'); }}><BarChart3 className="h-4 w-4" aria-hidden="true" /><span>{expanded ? 'Hide chart' : 'Show chart'}</span><ChevronDown className={`h-4 w-4 transition-transform ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" /></button>
+    <div className={styles.controls}>
+      <span>{scrub ? 'USD · Selected bar' : live.isFresh ? 'USD · Live quote' : 'Quoted in USD'}</span>
+      <button type="button" className="market-chart-toggle" aria-expanded={expanded} aria-controls={chartId} aria-disabled={isMobile === null || undefined} disabled={isMobile === null} onClick={() => { (isMobile ? setMobileExpanded : setDesktopExpanded)(value => !value); haptic('selection'); }}><BarChart3 className="h-4 w-4" aria-hidden="true" /><span>{expanded ? 'Hide chart' : 'Show chart'}</span><ChevronDown className={`h-4 w-4 transition-transform ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" /></button>
+    </div>
     <div id={chartId} className="market-chart-content" hidden={!expanded}><div className="market-chart-frame">
       {history.status === 'loading' && <ChartSkeleton />}
       {history.status === 'unavailable' && <div className="market-chart-empty" role="status" aria-live="polite"><BarChart3 className="h-5 w-5 shrink-0 text-mut" aria-hidden="true" /><span><strong>Chart couldn’t load</strong><small>Price history for this range is unavailable right now.</small></span><button type="button" onClick={history.retry} className="glass-press flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold text-mint"><RefreshCw className="h-4 w-4" aria-hidden="true" />Retry</button></div>}
-      {history.status === 'ready' && history.snapshot && <LazyPriceChart snapshot={history.snapshot} chartStyle={chartStyle} onScrub={setScrub} />}
-    </div><footer className="market-chart-footer">
+      {history.status === 'ready' && historyStats && <LazyPriceChart snapshot={historyStats} chartStyle={chartStyle} onScrub={setScrub} />}
+    </div>
+    {historyStats?.candles.length ? <p className={styles.chartNote}>
+      {historyStats.source === 'coinbase' ? 'Coinbase' : 'CoinGecko'} · Latest bar <time dateTime={new Date(historyStats.candles.at(-1)!.time * 1000).toISOString()}>{new Date(historyStats.candles.at(-1)!.time * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC</time>
+    </p> : null}
+    <footer className="market-chart-footer">
       <div role="radiogroup" aria-label="Chart range" className="chart-range-tabs" data-thumb="" style={{ '--seg-index': RANGE_OPTIONS.indexOf(range), '--seg-count': RANGE_OPTIONS.length } as CSSProperties}>{RANGE_OPTIONS.map((option) => <button key={option} type="button" role="radio" aria-checked={range === option} tabIndex={range === option ? 0 : -1} onClick={() => { setRange(option); haptic('selection'); }} onKeyDown={(event) => moveRadio(event, RANGE_OPTIONS, option, setRange)} className={range === option ? 'chart-range-active' : ''}>{option}</button>)}</div>
       <div role="radiogroup" aria-label="Chart style" className="chart-range-tabs chart-style-tabs" data-thumb="" style={{ '--seg-index': CHART_STYLES.indexOf(chartStyle), '--seg-count': CHART_STYLES.length } as CSSProperties}>{CHART_STYLES.map((option) => { const Icon = option === 'line' ? ChartLine : ChartCandlestick; return <button key={option} type="button" role="radio" aria-checked={chartStyle === option} aria-label={CHART_STYLE_LABELS[option]} title={CHART_STYLE_LABELS[option]} tabIndex={chartStyle === option ? 0 : -1} onClick={() => { setChartStyle(option); haptic('selection'); }} onKeyDown={(event) => moveRadio(event, CHART_STYLES, option, setChartStyle)} className={chartStyle === option ? 'chart-range-active' : ''}><Icon aria-hidden="true" /></button>; })}</div>
     </footer></div>
@@ -273,7 +281,7 @@ function chartOptions(theme: ChartTheme, module: ChartModule): DeepPartial<TimeC
   return {
     layout: { background: { color: 'transparent' }, textColor: theme.axis, fontFamily: theme.font, fontSize: 11 },
     localization: { priceFormatter: formatPrice, tickmarksPriceFormatter: formatTickmarks },
-    grid: { vertLines: { visible: false }, horzLines: { visible: false } },
+    grid: { vertLines: { visible: false }, horzLines: { color: withAlpha(theme.axis, 0.17) } },
     // The bottom margin keeps the line clear of the attribution mark; the fill fades beneath it.
     rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.14, bottom: 0.24 } },
     timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false, rightOffset: 2, fixLeftEdge: true },

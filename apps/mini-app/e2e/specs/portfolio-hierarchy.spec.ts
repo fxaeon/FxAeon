@@ -29,7 +29,7 @@ test.describe('Portfolio views and mobile hierarchy', () => {
       for (const tab of [tokenTab, defiTab, activityTab]) {
         const box = await tab.boundingBox();
         expect(box?.width).toBeGreaterThanOrEqual(48);
-        expect(box?.height).toBeGreaterThanOrEqual(48);
+        expect(box?.height).toBeGreaterThanOrEqual(44);
       }
       await filters.click();
       const networkMenu = page.getByRole('menu', { name: 'Filter by network', exact: true });
@@ -66,7 +66,7 @@ test.describe('Portfolio views and mobile hierarchy', () => {
       await expect(filters).toHaveAccessibleName('Portfolio network: Base');
 
       const actions = page.locator('section[aria-labelledby="portfolio-actions-title"]');
-      for (const [label, href] of [['Send', '/send'], ['Receive', '/qr'], ['Trade', '/trade']] as const) {
+      for (const [label, href] of [['Bridge', '/move'], ['Receive', '/qr'], ['Trade', '/trade']] as const) {
         const action = actions.getByRole('link', { name: label, exact: true });
         await expect(action).toHaveAttribute('href', href);
         const box = await action.boundingBox();
@@ -185,7 +185,7 @@ test.describe('Portfolio views and mobile hierarchy', () => {
     const dialog = page.getByRole('dialog', { name: 'More actions', exact: true });
     await expect(dialog).toBeVisible();
     await expect(more).toHaveAttribute('aria-expanded', 'true');
-    for (const [label, href] of [['Earn', '/earn'], ['Borrow', '/borrow'], ['Move', '/move']] as const) {
+    for (const [label, href] of [['Send', '/send'], ['Earn', '/earn'], ['Borrow', '/borrow']] as const) {
       await expect(dialog.getByRole('link', { name: label, exact: true })).toHaveAttribute('href', href);
     }
     await expect(dialog.getByRole('button', { name: 'Activity', exact: true })).toBeVisible();

@@ -6,11 +6,11 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Check, ChevronDown, ChevronRight, Coins, Layers2, Search } from 'lucide-react';
-import { AssetListSkeleton, AssetNetworkIcon, AssetQuantity, displayAssetSymbol, networkLabel } from '@/components/AssetPresentation';
+import { AssetIcon, AssetListSkeleton, AssetQuantity, displayAssetSymbol, networkLabel } from '@/components/AssetPresentation';
 export { AssetIcon, AssetNetworkIcon, AssetQuantity, displayAssetSymbol, networkLabel } from '@/components/AssetPresentation';
 import { filterSupportedWalletAssets, summarizeWalletAssets, type WalletAsset, type WalletAssetSnapshot } from '@/lib/walletAssets';
 import { ValueOrSkeleton } from '@/components/MissingValue';
-import { formatUsd } from '@/lib/prices';
+import { formatUsd, formatUsdPrice } from '@/lib/prices';
 import { WalletAssetModal } from '@/components/WalletAssetDetails';
 import { ChainIcon } from '@/components/TokenIcon';
 import { isLowValuePortfolioAsset } from './portfolioAssetGroups';
@@ -142,20 +142,38 @@ export function PortfolioAssets({ snapshot, loading, pricesLoading = false, netw
   const retryAction = onRefresh && <button type="button" onClick={onRefresh} disabled={refreshing} aria-busy={refreshing}>{refreshing ? 'Refreshing…' : 'Try again'}</button>;
   const unavailableState = <div className={styles.empty}><Coins size={24} aria-hidden="true" /><p><strong>Couldn’t load balances</strong></p>{retryAction}</div>;
   const where = network === 'all' ? '' : ` on ${networkLabel(network)}`;
-  const assetRows = (rows: readonly WalletAsset[]) => <ul className={styles.assetList}>{rows.map((asset) => <li key={asset.id}>
-    <button type="button" className={styles.assetRow} onClick={() => { if (snapshot) setSelection({ wallet: snapshot.walletAddress, id: asset.id }); }} aria-label={`View ${displayAssetSymbol(asset.symbol)} on ${networkLabel(asset.chainId)}`}
-      aria-describedby={`${assetDescriptionId}-${encodeURIComponent(asset.id)}-quantity ${assetDescriptionId}-${encodeURIComponent(asset.id)}-value`}>
-      <AssetNetworkIcon asset={asset} size={42} />
-      <span className={styles.assetIdentity}><strong>{displayAssetSymbol(asset.symbol)}</strong><span id={`${assetDescriptionId}-${encodeURIComponent(asset.id)}-quantity`}><AssetQuantity asset={asset} compact /></span></span>
-      <span className={styles.assetValue} id={`${assetDescriptionId}-${encodeURIComponent(asset.id)}-value`}><ValueOrSkeleton value={formatUsd(asset.usdValue)} width="sm" status={loading || pricesLoading ? 'loading' : 'unavailable'} label={loading || pricesLoading ? 'Loading holding value' : 'Holding value unavailable'} /></span>
-      <ChevronRight className={styles.rowArrow} size={15} aria-hidden="true" />
-    </button>
-  </li>)}</ul>;
-  return <section className={`${styles.assets} ${styles.ledgerSurface}`} aria-labelledby="portfolio-assets-heading">
+  const assetRows = (rows: readonly WalletAsset[]) => <ul className={styles.assetList}>{rows.map((asset) => {
+    const rowId = `${assetDescriptionId}-${encodeURIComponent(asset.id)}`;
+    const symbol = displayAssetSymbol(asset.symbol);
+    const chain = networkLabel(asset.chainId);
+    return <li key={asset.id}>
+      <button type="button" className={styles.assetRow} onClick={() => { if (snapshot) setSelection({ wallet: snapshot.walletAddress, id: asset.id }); }}
+        aria-label={`View ${symbol} on ${chain}`} aria-describedby={`${rowId}-quantity ${rowId}-value ${rowId}-price`}>
+        <span className={styles.assetIdentity}>
+          <AssetIcon asset={asset} size={42} />
+          <span><strong>{symbol}</strong><small>{chain}</small></span>
+        </span>
+        <span className={styles.unitPrice} id={`${rowId}-price`}>
+          <span className="sr-only">Unit price </span>
+          <ValueOrSkeleton value={formatUsdPrice(asset.priceStatus === 'fresh' ? asset.priceUsd : null)}
+            width="sm" status={pricesLoading ? 'loading' : 'unavailable'} label={pricesLoading ? 'Loading unit price' : 'Unit price unavailable'} />
+        </span>
+        <span className={styles.quantity} id={`${rowId}-quantity`}><AssetQuantity asset={asset} compact /></span>
+        <span className={styles.assetValue}>
+          <span id={`${rowId}-value`}><ValueOrSkeleton value={formatUsd(asset.usdValue)} width="sm" status={loading || pricesLoading ? 'loading' : 'unavailable'} label={loading || pricesLoading ? 'Loading holding value' : 'Holding value unavailable'} /></span>
+          <ChevronRight className={styles.rowArrow} size={14} aria-hidden="true" />
+        </span>
+      </button>
+    </li>;
+  })}</ul>;
+  return <section className={styles.assets} aria-labelledby="portfolio-assets-heading">
     <h2 id="portfolio-assets-heading" className="sr-only">Wallet assets</h2>
     {onNetworkChange && <div className={styles.sectionHeading}><PortfolioNetworkTabs value={network} onChange={onNetworkChange} /></div>}
     {!showAssetLoading && showSearch && <label data-focus-field className={styles.search}><Search size={18} aria-hidden="true" /><span className="sr-only">Search assets</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search assets" autoComplete="off" /></label>}
     {!showAssetLoading && needsStatus && <div className={styles.status} role="status"><span>{statusLabel}</span>{!loading && assets.length > 0 && retryAction}</div>}
+    {(assets.length > 0 || showAssetLoading || (loading && !snapshot)) && <div className={styles.columnLabels} aria-hidden="true">
+      <span>Asset</span><span>Unit price</span><span>Balance</span><span>Value</span>
+    </div>}
     {loading && !snapshot ? <AssetListSkeleton />
       : !snapshot ? unavailableState
       : showAssetLoading ? <AssetListSkeleton />

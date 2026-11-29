@@ -277,15 +277,15 @@ test('direct fxSP redemption keeps no-cooldown terms visible outside optional es
   assert.doesNotMatch(html, /data-help="[^"]*no cooldown|24h/);
 });
 
-test('Earn keeps zero-balance guidance concise and puts performance before the editor', () => {
+test('Earn keeps zero-balance guidance concise and keeps the editor before historical detail on phones', () => {
   const deposit = editor('fxUSD', false, config, 'deposit', true);
   assert.match(deposit, /Receive assets on Ethereum/);
   assert.doesNotMatch(deposit, /No fxUSD available/);
   const withdraw = editor('fxUSD', false, config, 'withdraw', true);
   assert.match(withdraw, /Switch to Deposit/);
   assert.doesNotMatch(withdraw, /No fxSAVE yet/);
-  assert.ok(pageText.indexOf('className={presentation.historySlot}') < pageText.indexOf('<EarnClaimSheet'), 'DOM reading order follows chart-before-form order');
-  assert.match(css, /grid-template-areas: 'summary' 'history' 'action' 'information'/);
+  assert.ok(pageText.indexOf('<EarnClaimSheet') >= 0 && pageText.indexOf('<MarketDetailTabs') > pageText.indexOf('<EarnClaimSheet'), 'The action precedes historical detail in DOM reading order');
+  assert.match(css, /grid-template-areas: 'identity' 'summary' 'action' 'information'/);
   const analyticsCss = source('../src/components/ProductAnalytics.module.css');
   assert.match(analyticsCss, /\.earnHistory \.plot \{ height: 120px; \}/);
   assert.match(analyticsCss, /@media \(max-width: 359px\) \{ \.earnHistory \.plot \{ height: 108px; \} \}/);

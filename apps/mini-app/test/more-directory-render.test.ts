@@ -34,17 +34,17 @@ after(() => {
 const unexpected = () => { throw new Error('Directory rendering must not navigate or request accounts'); };
 const router: AppRouterInstance = { bfcacheId: 'more-directory-test', back: unexpected, forward: unexpected, refresh: unexpected, push: unexpected, replace: unexpected, prefetch: unexpected };
 const render = () => renderToStaticMarkup(React.createElement(AppRouterContext.Provider, { value: router }, React.createElement(MobileMoreMenu)));
-test('the directory groups all six real options under concise account and resource headings', () => {
+test('the phone directory groups account controls, workspace search and resource links', () => {
   const html = render();
   assert.deepEqual([...html.matchAll(/<strong>(.*?)<\/strong>/g)].map(match => match[1]),
-    ['Wallet &amp; account', 'History', 'Transaction settings', 'FxAeon docs', 'Protocol docs', 'Feedback &amp; reports']);
+    ['Wallet &amp; account', 'History', 'Transaction settings', 'Search workspace', 'FxAeon docs', 'Protocol docs', 'Feedback &amp; reports']);
   assert.doesNotMatch(html, /<small|Account &amp; preferences|Help &amp; resources/);
   assert.match(html, /0\.5%/);
   assert.match(html, /aria-labelledby="mobile-more-account"/);
   assert.match(html, /<h2 id="mobile-more-account">Account<\/h2>/);
   assert.match(html, /aria-labelledby="mobile-more-resources"/);
   assert.match(html, /<h2 id="mobile-more-resources">Resources<\/h2>/);
-  assert.doesNotMatch(html, /Search|Manage Accounts|Security &amp; Privacy|Connected Apps/);
+  assert.doesNotMatch(html, /Manage Accounts|Security &amp; Privacy|Connected Apps/);
 });
 test('directory destinations, external-link disclosure and settings button semantics are retained', () => {
   const html = render();

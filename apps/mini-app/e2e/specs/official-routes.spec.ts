@@ -438,15 +438,21 @@ test.describe("market price context", () => {
     assertNoBackendRequests(requests);
   });
 
-  test("shows the desktop chart by default and keeps its disclosure state correct across resizing", async ({ page, requests }) => {
+  test("shows the desktop chart by default and keeps its disclosure state correct across resizing", async ({ page, requests }, info) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto("/trade", { waitUntil: "domcontentloaded" });
     const chartContent = page.locator(".market-chart-content");
     const toggle = page.locator(".market-chart-toggle");
     await expect(page.locator(".market-chart-panel")).toHaveAttribute("data-mobile-expanded", "true", { timeout: 15_000 });
     await expect(page.getByRole("slider", { name: /^ETH 1D USD price chart/ })).toBeVisible({ timeout: 15_000 });
-    await expect(toggle).toBeHidden();
+    await expect(toggle).toBeVisible();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await page.screenshot({ path: info.outputPath('trade-desktop-chart.png'), animations: 'disabled' });
+    await toggle.click();
+    await expect(chartContent).toBeHidden();
+    await toggle.click();
+    await expect(chartContent).toBeVisible();
 
     await page.setViewportSize({ width: 640, height: 844 });
     await expect(toggle).toBeVisible();
@@ -456,15 +462,17 @@ test.describe("market price context", () => {
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await expect(chartContent).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: info.outputPath('trade-phone-chart.png'), animations: 'disabled' });
 
     await page.setViewportSize({ width: 768, height: 844 });
     await expect(toggle).toBeVisible();
     await expect(toggle).toHaveText("Hide chart");
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await expect(chartContent).toBeVisible();
-    await page.setViewportSize({ width: 840, height: 844 });
+    await page.setViewportSize({ width: 900, height: 844 });
     await expect(chartContent).toBeVisible();
-    await expect(toggle).toBeHidden();
+    await expect(toggle).toBeVisible();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(toggle).toHaveText("Hide chart");

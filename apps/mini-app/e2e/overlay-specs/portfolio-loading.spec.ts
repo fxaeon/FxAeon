@@ -186,6 +186,24 @@ test('account and network changes retire old totals and ignore late account read
   await expect(page.locator('[data-portfolio-state="connected-empty"]')).toBeVisible();
 });
 
+test('holding identity starts at the row inset and value leads quantity on phones', async ({ page }) => {
+  await open(page, 'loaded');
+  for (const width of [320, 393, 840]) {
+    await page.setViewportSize({ width, height: 844 });
+    const row = page.getByRole('button', { name: 'View USDC on Ethereum', exact: true });
+    const geometry = await row.evaluate(button => {
+      const [identity, , quantity, value] = Array.from(button.children, child => child.getBoundingClientRect());
+      const rect = button.getBoundingClientRect();
+      return { inset: identity.left - rect.left, separation: value.left - identity.right,
+        order: quantity.top - value.bottom, right: rect.right - value.right };
+    });
+    expect(geometry.inset).toBeCloseTo(12, 0);
+    expect(geometry.separation).toBeGreaterThanOrEqual(0);
+    expect(geometry.order).toBeGreaterThanOrEqual(0);
+    expect(geometry.right).toBeCloseTo(12, 0);
+  }
+});
+
 test('captures deterministic phone wallet readiness for review', async ({ page }) => {
   const directory = process.env.PORTFOLIO_READINESS_SCREENSHOTS_DIR;
   test.skip(!directory, 'set PORTFOLIO_READINESS_SCREENSHOTS_DIR to keep screenshots');
@@ -514,6 +532,43 @@ test('a settled empty Positions section is compact while loading and read failur
   await expect(unavailable.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
 });
 
+test('wallet holdings reflow from stacked mobile values to aligned desktop columns', async ({ page }, info) => {
+  await open(page, 'loaded');
+  const balance = page.getByRole('region', { name: 'Portfolio balance' });
+  const assets = page.getByRole('region', { name: 'Wallet assets' });
+  const eth = assets.getByRole('button', { name: 'View ETH on Ethereum', exact: true });
+  const box = async (item: Locator) => {
+    await expect(item).toBeVisible();
+    return (await item.boundingBox())!;
+  };
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: width === 320 ? 568 : width === 1440 ? 900 : 844 });
+    const figure = await box(balance.locator('[data-portfolio-value]'));
+    const bridge = await box(balance.getByRole('link', { name: 'Bridge' }));
+    const quantity = await box(eth.locator('[id$="-quantity"]'));
+    const worth = await box(eth.getByText('$3,000.00', { exact: true }));
+    await expect(eth.locator('[id$="-quantity"]')).toHaveText('1.25 ETH');
+    await expect(eth.getByText('Ethereum', { exact: true })).toBeVisible();
+    const price = eth.locator('[id$="-price"]');
+    await page.screenshot({ path: info.outputPath(`portfolio-${width}.png`), animations: 'disabled' });
+    if (width < 900) {
+      expect(bridge.y).toBeGreaterThanOrEqual(figure.y + figure.height);
+      expect(quantity.y).toBeGreaterThanOrEqual(worth.y + worth.height);
+      expect(Math.abs(quantity.x + quantity.width - worth.x - worth.width)).toBeLessThanOrEqual(1);
+      await expect(price).toBeHidden();
+    } else {
+      expect(bridge.x).toBeGreaterThan(figure.x + figure.width);
+      expect(bridge.y).toBeLessThan(figure.y + figure.height);
+      const quote = await box(price);
+      await expect(price).toContainText('$2,400.00');
+      expect(quote.x + quote.width).toBeLessThan(quantity.x);
+      expect(quantity.x + quantity.width).toBeLessThan(worth.x);
+      const label = await box(assets.getByText('Balance', { exact: true }));
+      expect(Math.abs(quantity.x + quantity.width - label.x - label.width)).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
 test('the Portfolio network menu filters seeded rows and the balance headline preserves one cent', async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 1400 });
   await open(page, 'loaded');
@@ -556,7 +611,7 @@ test('reduced motion leaves Portfolio placeholders still', async ({ page }) => {
   }));
   expect(styles.length).toBeGreaterThan(10);
   expect(new Set(styles)).toEqual(new Set(['none|none']));
-  const light = await page.evaluate(() => getComputedStyle(document.querySelector('section[aria-label="Portfolio balance"]')!, '::before').animationName);
+  const light = await page.getByRole('region', { name: 'Portfolio balance', exact: true }).evaluate(node => getComputedStyle(node, '::before').animationName);
   expect(light).toBe('none');
 });
 

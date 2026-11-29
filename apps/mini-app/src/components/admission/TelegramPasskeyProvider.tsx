@@ -21,6 +21,7 @@ import WalletRouteProviders from '@/components/WalletRouteProviders';
 import { ProviderLoadingState } from '@/components/ProviderLoadingState';
 import FxLogo from '@/components/FxLogo';
 import { AdmissionScreen, type AdmissionAction, type AdmissionScreenState } from './AdmissionScreen';
+import { AdmissionLayout } from './AdmissionLayout';
 import { WalletApprovalDetails } from './WalletApprovalDetails';
 import styles from '@/app/wallet-approval/WalletApproval.module.css';
 import admissionStyles from './AdmissionScreen.module.css';
@@ -96,7 +97,7 @@ export default function TelegramPasskeyProvider({ children }: { children: ReactN
 function TelegramPasskeySession({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [view, setView] = useState<'checking' | AdmissionScreenState>('checking');
+  const [view, setView] = useState<'checking' | 'passkey' | AdmissionScreenState>('checking');
   const [status, setStatus] = useState<MiniappAccessStatus>();
   const [session, setSession] = useState<MiniappWallet>();
   const [chainId, setChainId] = useState<FxChainId>(1);
@@ -600,12 +601,9 @@ function TelegramPasskeySession({ children }: { children: ReactNode }) {
       <button className={styles.secondary} onClick={invalidate}>{browserPending ? 'Stop waiting' : 'Cancel'}</button>
     </dialog>}
   </FxWalletContext.Provider>;
-  if (view === 'passkey') return <main className={admissionStyles.screen} aria-labelledby="passkey-setup-title"><div className={admissionStyles.panel}>
-    <header className={admissionStyles.header}><FxLogo size={32} /></header>
-    <div className={admissionStyles.content}><div className={admissionStyles.copy}><div className={admissionStyles.message}>
-    <h1 id="passkey-setup-title" className={admissionStyles.title}>Secure your wallet.</h1>
-    <p className={admissionStyles.lead}>{status?.hasCredential ? 'Your passkey is registered. Finish setting up your wallet.' : 'Create a passkey with your fingerprint, face, or device PIN.'}</p>
-    </div></div><div className={admissionStyles.actions} aria-busy={busy}>
+  if (view === 'passkey') return <AdmissionLayout state="passkey" mark="key" titleId="passkey-setup-title"
+    title="Secure your wallet." busy={busy}
+    lead={status?.hasCredential ? 'Your passkey is registered. Finish setting up your wallet.' : 'Use your fingerprint, face recognition or device PIN to create a passkey.'}>
     {!status?.hasCredential && <p className={admissionStyles.detail}>Keep your passkey synced or backed up so you can use it again.</p>}
     {error && <p role="alert">{error}</p>}{browserPending && <p role="status">Complete setup in your browser. Waiting up to five minutes.</p>}
     {!bridgeReady && <p role="status">Checking Telegram…</p>}
@@ -614,7 +612,7 @@ function TelegramPasskeySession({ children }: { children: ReactNode }) {
       {!mobile && !status?.hasCredential && <button className={admissionStyles.secondary} disabled={busy || !bridgeReady} onClick={() => void setupWallet(true)}>Continue in browser</button>}
     </>}
     <button className={admissionStyles.secondary} onClick={() => { invalidate(); warmAttempt.current = generation.current; setView('invited'); }}>{browserPending ? 'Stop waiting' : 'Back'}</button>
-  </div></div></div></main>;
+  </AdmissionLayout>;
   const common = { notificationPermission: status?.telegramNotify ? 'granted' as const : status ? 'denied' as const : 'unknown' as const,
     emailDelivery: emailDelivery?.state, busy, error, onAction: (action: AdmissionAction) => { void act(action); },
     ...(view === 'invited' ? {

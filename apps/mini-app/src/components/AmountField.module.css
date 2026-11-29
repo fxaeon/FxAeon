@@ -123,7 +123,8 @@
 /* Narrow phones keep a short label and its presets on one line; a longer label
    still wraps the presets beneath it. Each preset keeps its 44px tap target. */
 @media (max-width: 359px) {
-  .labelRow { flex-wrap: wrap; column-gap: 4px; }
+  .labelRow { flex-wrap: wrap; column-gap: 2px; }
+  .field[data-compact] .labelRow > label { font-size: var(--fs-caption); }
   .shortcuts button > span { padding-block: 4px; }
 }
 

@@ -665,7 +665,7 @@ details[open] > summary .disclosure-closed-only { display: none; }
   font-size: 20px;
   font-weight: 680;
 }
-.desktop-navigation { display: none; }
+.desktop-navigation, .desktop-utility { display: none; }
 .utility-content { max-width: 560px; }
 .app-content.utility-content > .page-header { max-width: 560px; margin-inline: auto; }
 
@@ -1951,17 +1951,6 @@ input[type='range'].lever:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3p
   .app-topbar .brand-wordmark { display: none; }
   .desktop-navigation { margin-left: 0; }
   .desktop-navigation a { padding-inline: 10px; }
-}
-
-/* The desktop rail owns navigation; wallet controls keep their own top-right
-   lane. Compact widths automatically preserve room for transaction forms. */
-@media (min-width: 840px) {
-  .app-shell.app-shell-tabs:has([data-desktop-sidebar]) { --desktop-sidebar-width: 72px; padding-left: var(--desktop-sidebar-width); }
-  .app-topbar > .mobile-brand { display: none; }
-  .app-shell:has([data-desktop-sidebar]) .app-topbar { justify-content: flex-end; }
-}
-@media (min-width: 1200px) {
-  .app-shell.app-shell-tabs:has([data-desktop-sidebar]:not([data-sidebar-expanded='false'])) { --desktop-sidebar-width: 224px; }
 }
 
 @media (max-width: 640px) {

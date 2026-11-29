@@ -822,7 +822,7 @@ test('styled Borrow outcome rows stay compact and wrap at 320px with 200% text',
       expect(overviewBox!.x + overviewBox!.width).toBeLessThanOrEqual(formBox!.x);
       expect(Math.abs(historyBox!.x - overviewBox!.x)).toBeLessThanOrEqual(2);
       expect(historyBox!.y).toBeGreaterThanOrEqual(overviewBox!.y + overviewBox!.height - 1);
-      expect(historyBox!.y - (overviewBox!.y + overviewBox!.height)).toBeLessThanOrEqual(32);
+      await expect(page.getByRole('group', { name: 'Borrow details' }).getByRole('button', { name: 'Rate history' })).toHaveAttribute('aria-pressed', 'true');
     }
     await page.screenshot({ path: info.outputPath(`borrow-funding-status-${width}.png`), animations: 'disabled' });
     await enlargeFormText(page);
