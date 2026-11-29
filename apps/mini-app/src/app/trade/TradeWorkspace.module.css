@@ -23,7 +23,7 @@
 .ticket :global(.sticky-action-sentinel) { margin-top: -8px; }
 @media (min-width: 900px) {
   .layout:not([data-review]) { grid-template-columns: minmax(0, 1fr) minmax(340px, 390px); grid-template-areas: 'market order' 'context order'; gap: 16px 28px; }
-  .order { position: sticky; top: 88px; }
+  .order { position: sticky; top: 0; }
 }
 @media (max-width: 899px) {
   .workspace { width: min(100%, 620px); }

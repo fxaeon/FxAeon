@@ -18,7 +18,7 @@
 .sourcePanel:has(input:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .sourcePanel :global([data-focus-field]):has(input:focus-visible) { outline: none; }
 .moveCard .sourcePanel :global(.amount-control) > div:has(label) { min-height: 26px; gap: 8px 5px; }
-.moveCard .sourcePanel :global(.amount-control) [role='group'] { margin: -9px -2px -9px auto; }
+.moveCard .sourcePanel :global(.amount-control) [role='group'] { margin: -9px 1px -9px 0; margin-left: auto; }
 .moveCard .sourcePanel [role='group'] button { font-size: 11px; }
 .moveCard .sourcePanel [role='group'] button > span { padding: 3px 6px; line-height: 14px; }
 .sourcePanel [role='group'] button:not(:hover):not([data-selected]):enabled > span { background: var(--surface-2); }
@@ -59,7 +59,7 @@
 .recipientIdentity { display: flex; flex: 1; min-width: 0; flex-wrap: wrap; align-items: baseline; gap: 1px 6px; font-size: 13px; line-height: 1.35; }
 .recipientIdentity small, .recipientAddress { color: var(--mut); font-size: 11px; }
 .recipientIdentity strong { min-width: 0; font-weight: 550; overflow-wrap: anywhere; }
-.recipientChange, .selfButton { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 34px; padding: 0 11px; border-radius: 999px; background: var(--surface-2); font-size: 12px; font-weight: 550; }
+.recipientChange, .selfButton { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 0 11px; border-radius: 999px; background: var(--surface-2); font-size: 12px; font-weight: 550; }
 .recipientChange { position: relative; flex: none; }
 .recipientChange::before { content: ''; position: absolute; inset: -5px 0; }
 .recipientChange:disabled { color: var(--mut); }
@@ -94,7 +94,7 @@
   .recipientIdentity small { flex-basis: 100%; }
 }
 @media (max-width: 374px) {
-  .moveCard .sourcePanel [role='group'] button { min-width: clamp(32px, calc(24vw - 44.8px), 44px); }
+  .moveCard .sourcePanel [role='group'] button { min-width: 44px; }
   .moveCard .sourcePanel [role='group'] button > span { padding-inline: 3px; }
   .routeSwap { margin-block: -5px; }
   .routeNode, .routeIdentity { gap: 4px; }

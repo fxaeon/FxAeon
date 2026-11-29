@@ -11,8 +11,8 @@
 .control [data-leverage-field] > [role='alert'] { grid-row: 4; }
 .control :global(.range-control) {
   width: 92px;
-  height: 34px;
-  min-height: 34px;
+  height: 44px;
+  min-height: 44px;
   flex-basis: 92px;
   border: 1px solid transparent;
   border-radius: 10px;
@@ -22,8 +22,8 @@
 .control :global(.range-control:focus-within) { border-color: var(--focus-ring); }
 .control :global(.range-control.field-error) { border-color: var(--danger); }
 .control :global(.range-control .field-control) {
-  height: 32px;
-  min-height: 32px;
+  height: 44px;
+  min-height: 44px;
   border: 0;
   background: transparent;
   font-size: 16px;
@@ -50,14 +50,14 @@
 .presets {
   position: relative;
   grid-row: 3;
-  height: 20px;
-  margin-inline: 13px; /* Same inset as the thumb centres on LeverageSplitRange. */
+  height: 44px;
+  margin-inline: 22px; /* Leave half a hit target at both ends of the track. */
 }
 .presets button {
   position: absolute;
   top: 0;
-  min-width: 26px;
-  min-height: 24px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 3px 2px 0;
   transform: translateX(-50%);
   border-radius: 5px;
@@ -78,3 +78,9 @@
 }
 .presets button:hover, .presets button[aria-pressed='true'] { color: var(--mint-text); }
 .presets button[aria-pressed='true'] { font-weight: 650; }
+@media (max-width: 359px) {
+  .presets button:nth-child(2), .presets button:nth-child(5) { display: none; }
+}
+@media (max-width: 299px) {
+  .presets button:nth-child(4) { display: none; }
+}

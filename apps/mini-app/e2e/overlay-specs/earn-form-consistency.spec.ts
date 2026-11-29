@@ -120,6 +120,7 @@ test('disconnected Earn keeps share-denominated vault assets in details, not the
   const overview = page.getByRole('region', { name: 'Your fxSAVE earnings', exact: true });
   await expect(overview.getByText('Vault holdings', { exact: true })).toBeVisible();
   await expect(overview.locator('small').filter({ hasText: 'fxSP' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Vault terms', exact: true }).click();
   const details = page.getByRole('region', { name: 'Vault details & transparency', exact: true });
   const assets = details.locator('dl > div').filter({ hasText: 'Underlying vault assets' });
   await expect(assets).toContainText('1,000 fxSP');
@@ -323,6 +324,7 @@ test('withdrawals compare the exact fxSAVE balance, and vault details read in th
   await expect(page.getByRole('button',{name:'Review withdrawal',exact:true})).toBeEnabled();
   await amount.fill('600.12345679');
   await expect(page.locator('.reviewTrigger').getByRole('button', { name: 'Insufficient fxSAVE', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Vault terms', exact: true }).click();
   const vault=page.getByRole('region',{name:'Vault details & transparency'});
   // fxSAVE's harvester ratio has 1e9 precision: 100000 is 0.01%, not 0%.
   await expect(vault).toContainText('Harvester ratio0.01%');
@@ -524,7 +526,8 @@ test('desktop Earn review remains one focused row', async ({ page }) => {
   await mount(page);
   const layout = page.locator('[class*="vaultLayout"][data-review="true"]');
   await expect(page.getByRole('region', { name: 'Earn review' })).toBeVisible();
-  await expect(layout).toHaveCSS('row-gap', '0px');
+  await expect(layout).toHaveCSS('grid-template-rows', /^\d+(?:\.\d+)?px$/);
+  await expect(page.getByRole('group', { name: 'Earn details' })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'fxSAVE performance' })).toHaveCount(0);
 });
 

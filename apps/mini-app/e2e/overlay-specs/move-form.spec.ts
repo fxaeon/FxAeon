@@ -262,9 +262,26 @@ for (const width of [320, 390]) test(`Move shared shortcuts use selected token b
   await max.focus();
   await expect(max).toBeFocused();
   await noOverflow(page);
+  const fieldGeometry = await page.locator('[data-amount-field]').evaluate(field => ({
+    width: field.clientWidth,
+    scrollWidth: field.scrollWidth,
+    surface: field.querySelector<HTMLElement>('.amount-control')!.getBoundingClientRect(),
+    shortcuts: [...field.querySelectorAll<HTMLElement>('[role="group"] button')].map(button => {
+      const rect = button.getBoundingClientRect();
+      return { width: rect.width, height: rect.height, left: rect.left, right: rect.right };
+    }),
+  }));
+  expect(fieldGeometry.scrollWidth, 'Move amount field must not create internal horizontal overflow').toBeLessThanOrEqual(fieldGeometry.width + 1);
+  expect(fieldGeometry.shortcuts).toHaveLength(4);
+  for (const target of fieldGeometry.shortcuts) {
+    expect(target.width).toBeGreaterThanOrEqual(44);
+    expect(target.height).toBeGreaterThanOrEqual(44);
+    expect(target.left).toBeGreaterThanOrEqual(fieldGeometry.surface.left - 1);
+    expect(target.right).toBeLessThanOrEqual(fieldGeometry.surface.right + 1);
+  }
   const targets = await shortcuts.getByRole('button').evaluateAll(buttons => buttons.map(button => ({ width: button.getBoundingClientRect().width, height: button.getBoundingClientRect().height })));
   expect(targets).toHaveLength(4);
-  for (const target of targets) { expect(target.width).toBeGreaterThanOrEqual(width < 375 ? 32 : 44); expect(target.height).toBeGreaterThanOrEqual(44); }
+  for (const target of targets) { expect(target.width).toBeGreaterThanOrEqual(44); expect(target.height).toBeGreaterThanOrEqual(44); }
 });
 
 test('Move disconnected shortcuts remain visible and disabled despite cached balances', async ({ page }) => {
@@ -274,4 +291,31 @@ test('Move disconnected shortcuts remain visible and disabled despite cached bal
   for (const button of await shortcuts.getByRole('button').all()) await expect(button).toBeDisabled();
   await expect(page.getByRole('textbox', { name: 'Amount in fxUSD', exact: true })).toHaveValue('');
   await noOverflow(page);
+});
+
+for (const width of [320, 390]) test(`Move mobile controls keep 44px hit targets at ${width}px`, async ({ page }) => {
+  await mount(page, width);
+  const controls = [
+    page.locator('button[class*="routeSwap"]'),
+    page.locator('[class*="assetPicker"] select'),
+    page.getByRole('button', { name: 'Change', exact: true }),
+  ];
+  for (const control of controls) {
+    const box = await control.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+    const receivesPointer = await control.evaluate(element => {
+      const rect = element.getBoundingClientRect();
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      return hit === element || Boolean(hit && element.contains(hit));
+    });
+    expect(receivesPointer).toBe(true);
+  }
+
+  await page.getByRole('button', { name: 'Change', exact: true }).click();
+  const useWallet = page.getByRole('button', { name: 'Use your wallet', exact: true });
+  const selfBox = await useWallet.boundingBox();
+  expect(selfBox!.width).toBeGreaterThanOrEqual(44);
+  expect(selfBox!.height).toBeGreaterThanOrEqual(44);
 });

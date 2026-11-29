@@ -526,7 +526,7 @@ test('onboarding browser and live setup fixture captures', async ({ page }) => {
 test('email remains reachable as the Telegram viewport shrinks', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await mount(page, '/', { state: 'waiting', hasCredential: false });
-  await page.getByRole('button', { name: 'Use email instead' }).click();
+  await page.getByRole('button', { name: 'Add email address', exact: true }).click();
   const email = page.getByRole('textbox', { name: 'Email address' });
   await email.fill('person@example.com');
   await page.setViewportSize({ width: 320, height: 300 });
@@ -642,10 +642,10 @@ test('Join posts immediately without a permission prompt and waits for the serve
   let joined!: () => void;
   const deferJoin = new Promise<void>(resolve => { joined = resolve; });
   const { requests } = await mount(page, '/', { state: 'new', hasCredential: false, deferJoin });
-  await page.getByRole('button', { name: 'Join', exact: true }).click();
+  await page.getByRole('button', { name: 'Join the waitlist', exact: true }).click();
   await expect.poll(() => requests.filter(r => r.action === 'join').length).toBe(1);
   await expect(page.getByRole('heading', { name: 'Join early access.' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Join', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Join the waitlist', exact: true })).toBeDisabled();
   expect(requests.some(r => r.action === 'notify')).toBe(false);
   joined();
   await expect(page.getByRole('heading', { name: 'You’re on the waitlist.' })).toBeVisible();
@@ -663,8 +663,8 @@ test('Telegram permission preserves receiver and user gesture, then persists onl
       callback(true);
     };
   });
-  await page.getByRole('button', { name: 'Allow Telegram invites' }).click();
-  await expect(page.getByText('Your invite will arrive in this Telegram chat.')).toBeVisible();
+  await page.getByRole('button', { name: 'Allow Telegram messages', exact: true }).click();
+  await expect(page.getByText('Once you’re approved, look for your invite in this Telegram chat.')).toBeVisible();
   expect(await readClient(page, 'permissionGesture')).toBe(true);
   expect(requests.filter(r => r.action === 'notify')).toEqual([{ action: 'notify', allowed: true, launchData: 'user=%7B%22id%22%3A12345%7D&hash=fixture' }]);
   expect(requests.some(r => r.action === 'register/options')).toBe(false);
@@ -679,8 +679,8 @@ test('Telegram event-only permission works and duplicate callback cannot overwri
     app.offEvent = () => { handler = undefined; (window as any).client.permissionCleaned = true; };
     app.requestWriteAccess = (callback: (allowed: boolean) => void) => { handler?.({ status: 'allowed' }); callback(false); };
   });
-  await page.getByRole('button', { name: 'Allow Telegram invites' }).click();
-  await expect(page.getByText('Your invite will arrive in this Telegram chat.')).toBeVisible();
+  await page.getByRole('button', { name: 'Allow Telegram messages', exact: true }).click();
+  await expect(page.getByText('Once you’re approved, look for your invite in this Telegram chat.')).toBeVisible();
   expect(requests.filter(r => r.action === 'notify').map(r => r.allowed)).toEqual([true]);
   expect(await readClient(page, 'permissionCleaned')).toBe(true);
 });
@@ -691,9 +691,9 @@ test('unsupported Telegram permission shows an actionable message and never clai
     (window as any).Telegram.WebApp.isVersionAtLeast = () => false;
     (window as any).Telegram.WebApp.initDataUnsafe = { user: { allows_write_to_pm: true } };
   });
-  await page.getByRole('button', { name: 'Allow Telegram invites' }).click();
+  await page.getByRole('button', { name: 'Allow Telegram messages', exact: true }).click();
   await expect(page.getByRole('alert')).toHaveText('Update Telegram to allow invites, or use email instead.');
-  await expect(page.getByText('Your invite will arrive in this Telegram chat.')).toHaveCount(0);
+  await expect(page.getByText('Once you’re approved, look for your invite in this Telegram chat.')).toHaveCount(0);
   expect(requests.some(r => r.action === 'notify')).toBe(false);
 });
 
@@ -703,8 +703,8 @@ test('server-verified existing write permission skips the native prompt only aft
     (window as any).Telegram.WebApp.requestWriteAccess = () => { throw new Error('Existing grant must not prompt again'); };
   });
   expect(requests.some(r => r.action === 'notify')).toBe(false);
-  await page.getByRole('button', { name: 'Allow Telegram invites' }).click();
-  await expect(page.getByText('Your invite will arrive in this Telegram chat.')).toBeVisible();
+  await page.getByRole('button', { name: 'Allow Telegram messages', exact: true }).click();
+  await expect(page.getByText('Once you’re approved, look for your invite in this Telegram chat.')).toBeVisible();
   expect(requests.filter(r => r.action === 'notify').map(r => r.allowed)).toEqual([true]);
   await expect(page.getByRole('heading', { name: 'You’re on the waitlist.' })).toBeVisible();
   expect(requests.some(r => r.action === 'register/options')).toBe(false);
@@ -712,18 +712,18 @@ test('server-verified existing write permission skips the native prompt only aft
 
 test('a verified write grant from another Telegram launch cannot skip the native permission check', async ({ page }) => {
   const { requests } = await mount(page, '/', { state: 'waiting', hasCredential: false, telegramWriteAllowed: true });
-  await expect(page.getByRole('button', { name: 'Allow Telegram invites' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Allow Telegram messages', exact: true })).toBeVisible();
   await page.evaluate(() => {
     (window as any).Telegram.WebApp.initData = 'user=%7B%22id%22%3A67890%7D&hash=another-fixture';
     (window as any).Telegram.WebApp.requestWriteAccess = (callback: (allowed: boolean) => void) => {
       (window as any).client.changedLaunchPrompt = true; callback(false);
     };
   });
-  await page.getByRole('button', { name: 'Allow Telegram invites' }).click();
+  await page.getByRole('button', { name: 'Allow Telegram messages', exact: true }).click();
   await expect.poll(() => readClient(page, 'changedLaunchPrompt')).toBe(true);
   await expect.poll(() => requests.filter(r => r.action === 'notify').length).toBe(1);
   expect(requests.find(r => r.action === 'notify')).toMatchObject({ allowed: false, launchData: 'user=%7B%22id%22%3A67890%7D&hash=another-fixture' });
-  await expect(page.getByText('Your invite will arrive in this Telegram chat.')).toHaveCount(0);
+  await expect(page.getByText('Once you’re approved, look for your invite in this Telegram chat.')).toHaveCount(0);
 });
 
 for (const [delivery, heading] of [
@@ -732,7 +732,7 @@ for (const [delivery, heading] of [
 ] as const) test(`email ${delivery} is presented truthfully and retry is explicit`, async ({ page }) => {
   const { requests } = await mount(page, '/', { state: 'waiting', hasCredential: false,
     ...(delivery === 'unknown' ? {} : { emailDelivery: { state: delivery, retryAfterMs: delivery === 'pending' ? 1000 : null } }) });
-  await page.getByRole('button', { name: 'Use email instead' }).click();
+  await page.getByRole('button', { name: 'Add email address', exact: true }).click();
   await page.getByLabel('Email address', { exact: true }).fill('person@example.com');
   await page.getByRole('button', { name: 'Send confirmation link' }).click();
   await expect(page.getByRole('heading', { name: heading })).toBeVisible();
