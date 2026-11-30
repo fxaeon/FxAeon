@@ -266,25 +266,29 @@ test('phone sheet keeps its title and close control visible while the directory 
 test('More groups and navigation stay usable at phone and desktop widths', async ({ page }, info) => {
   await open(page, { width: 320 });
   await setLab(page, { wallet: STATES[2][1] });
-  for (const [width, height] of [[320, 844], [390, 844], [575, 686], [1280, 844]]) {
+  for (const [width, height] of [[320, 844], [361, 844], [390, 844], [575, 686], [1280, 844]]) {
     await page.setViewportSize({ width, height });
     if (width < 840) {
       await page.getByRole('button', { name: 'Open menu', exact: true }).click();
     } else {
       await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'More', exact: true }).click();
     }
-    const directory = page.locator('[data-utility-directory]:visible');
+    const menu = page.getByRole('dialog', { name: 'More menu', exact: true });
+    await expect(menu).toBeVisible();
+    // The sheet translates on entry. Its bottom inset is a settled-layout measurement.
+    await menu.evaluate(async element => { await Promise.all(element.getAnimations().map(animation => animation.finished)); });
+    const directory = menu.locator('[data-utility-directory]');
     for (const name of ['Account', 'Resources']) await expect(directory.getByRole('heading', { name, exact: true })).toBeVisible();
     for (const row of await directory.locator('a, button').all()) {
       const box = await row.boundingBox();
       expect(box).not.toBeNull();
-      expect(box!.height).toBeGreaterThanOrEqual(44);
-      expect(box!.height).toBeLessThanOrEqual(48);
+      const label = await row.getAttribute('aria-label') ?? await row.innerText();
+      expect(box!.height, `${label} touch target at ${width}px`).toBeGreaterThanOrEqual(44);
+      expect(box!.height, `${label} row height at ${width}px`).toBeLessThanOrEqual(48);
       expect(box!.x).toBeGreaterThanOrEqual(0);
       expect(box!.x + box!.width).toBeLessThanOrEqual(width + 1);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-    const menu = page.getByRole('dialog', { name: 'More menu', exact: true });
     const sheet = (await menu.boundingBox())!;
     const last = (await menu.getByRole('link', { name: /Feedback/ }).boundingBox())!;
     expect(sheet.y + sheet.height - last.y - last.height).toBeGreaterThanOrEqual(24);
@@ -304,6 +308,29 @@ test('More groups and navigation stay usable at phone and desktop widths', async
     }
     await close.click();
   }
+});
+
+test('More settings title and slippage stay readable at double text size on a phone', async ({ page }) => {
+  await open(page, { width: 320 });
+  await page.getByRole('button', { name: 'Open menu' }).click();
+  const settings = page.getByRole('button', { name: 'Transaction settings, 0.5% slippage', exact: true });
+  const labels = ['Transaction settings', '0.5% slippage'].map(label => settings.getByText(label, { exact: true }));
+  const fontSize = (element: Element) => parseFloat(getComputedStyle(element).fontSize);
+  const originalSizes = await Promise.all(labels.map(label => label.evaluate(fontSize)));
+  await page.addStyleTag({ content: ':root { font-size: 200%; }' });
+  for (const [index, label] of labels.entries()) {
+    expect(await label.evaluate(fontSize)).toBe(originalSizes[index] * 2);
+    const fits = await label.evaluate(element => {
+      const row = element.closest('button')!.getBoundingClientRect();
+      const text = document.createRange();
+      text.selectNodeContents(element);
+      const bounds = text.getBoundingClientRect();
+      return bounds.left >= row.left && bounds.right <= row.right && bounds.top >= row.top && bounds.bottom <= row.bottom;
+    });
+    expect(fits, `${await label.innerText()} fits inside the settings button`).toBe(true);
+  }
+  await settings.press('Enter');
+  await expect(page.getByRole('dialog', { name: 'Transaction settings', exact: true })).toBeVisible();
 });
 
 test('network and wallet have separate surfaces and stay within the dark topbar', async ({ page }) => {

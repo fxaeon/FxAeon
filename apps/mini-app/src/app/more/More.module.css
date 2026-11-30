@@ -8,13 +8,14 @@
 .group h2 { margin: 0 12px 4px; color: var(--mut); font-size: 13px; font-weight: 600; }
 .directory .links > :is(a, button) { min-height: 46px; padding: 8px 12px; gap: 12px; border: 0; border-radius: 10px; background: transparent; }
 .directory .links > :is(a, button) > svg:first-child { box-sizing: content-box; flex: 0 0 20px; width: 20px; height: 20px; padding: 0; border-radius: 0; background: transparent; color: var(--mut); }
-.directory .links > :is(a, button) strong { font-size: 15px; font-weight: 500; line-height: 1.4; }
-.directory .links > :is(a, button) > span:nth-last-child(2):not(:first-of-type) { font-size: 13px; }
+.directory .links > :is(a, button) strong { font-size: 0.9375rem; font-weight: 500; line-height: 1.4; }
+/* Leave room for the settings summary to flow below its title. */
+.directory .links > button[aria-haspopup='dialog'] { padding-block: 4px; }
 .directory .links > :is(a, button) > svg:last-child { color: var(--mut-2); }
 .directory .links > :is(a, button):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -3px; }
 .directory .links > :is(a, button):active { background: var(--surface-3); }
 @media (hover: hover) { .directory .links > :is(a, button):hover { background: var(--surface-3); } }
 @media (max-width: 360px) {
   .directory .links > :is(a, button) { gap: 10px; }
-  .directory .links > :is(a, button) strong { font-size: 14px; }
+  .directory .links > :is(a, button) strong { font-size: 0.875rem; }
 }

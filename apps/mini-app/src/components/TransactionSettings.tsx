@@ -80,7 +80,14 @@ export function TransactionSettings({ slippage = false, slippagePercent, onSlipp
     onDone={() => doneRef.current?.() ?? true}
     placement={presentation === 'row' ? 'center' : 'anchor'}
     triggerClassName={presentation === 'row' ? styles.rowTrigger : undefined}
-    triggerContent={presentation === 'row' ? <><SlidersHorizontal size={20} aria-hidden="true" /><span className={styles.rowCopy}><strong>Transaction settings</strong></span><span className={styles.rowValue}>{summary}</span><ChevronRight size={18} aria-hidden="true" /></> : undefined}>
+    triggerContent={presentation === 'row' ? <>
+      <SlidersHorizontal size={20} aria-hidden="true" />
+      <span className={styles.rowCopy}>
+        <strong>Transaction settings</strong>
+        <span className={styles.rowValue}>{summary}</span>
+      </span>
+      <ChevronRight size={18} aria-hidden="true" />
+    </> : undefined}>
     <div className={styles.context}><ChainIcon chainId={chainId} size={18} /><span>{chainId === 8453 ? 'Base' : 'Ethereum'}</span>{!walletSetsFees && <><span>·</span><span>App-managed fees</span></>}</div>
     <TransactionSettingsPanel doneRef={doneRef} chainId={chainId} slippage={slippage} percent={percent} tier={tier} walletSetsFees={walletSetsFees} controlledSlippage={slippagePercent !== undefined} onSlippageChange={onSlippageChange} />
     {children}
