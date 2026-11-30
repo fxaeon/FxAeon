@@ -16,7 +16,7 @@
 .identity strong { font-size: 16px; font-weight: 600; }
 .identity small, .metric { color: var(--mut); font-size: 13px; line-height: 1.4; }
 .identity small { margin-top: 2px; }
-.metric { text-align: right; max-width: 13ch; font-variant-numeric: tabular-nums; }
+.metric { text-align: right; max-width: 17ch; font-variant-numeric: tabular-nums; }
 .product:is(:hover, :focus-visible) { background: var(--surface); }
 .explore :is(a, button):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 @media (min-width: 840px) {

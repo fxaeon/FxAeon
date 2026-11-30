@@ -13,8 +13,8 @@
 .description strong, .menuTrigger strong { font-size: 15px; font-weight: 550; }
 .description small { margin-left: auto; text-align: right; color: var(--mut); font-size: 13px; }
 .mark { width: 32px; flex: none; display: grid; place-items: center; color: var(--mut); }
-.results a:hover, .results a:focus-visible, .heading button:hover { background: var(--surface-2); }
-.results p { margin: 16px 8px; color: var(--mut); }
+.results a[aria-selected="true"], .results a:hover, .results a:focus-visible, .heading button:hover { background: var(--surface-2); }
+.panel > p { margin: 16px 8px; color: var(--mut); }
 .menuTrigger { display: flex; gap: 12px; min-height: 52px; width: 100%; align-items: center; padding: 8px 12px; border-radius: 12px; background: var(--surface); text-align: left; color: var(--text); }
 .menuTrigger svg { color: var(--mut); flex: none; }
 .menuTrigger svg:last-child { margin-left: auto; }

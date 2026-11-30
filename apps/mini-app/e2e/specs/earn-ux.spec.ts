@@ -112,7 +112,7 @@ test.describe('connected Earn summary at normal phone width', () => {
     await expect(page.getByRole('button', { name: 'Open wallet profile', exact: true })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(/^(?:Your fxSAVE value|Last verified fxSAVE value|fxSAVE balance)$/)).toBeVisible();
     await expect(page.getByText('Last verified position value', { exact: true })).toHaveCount(0);
-    await expect(page.getByRole('status', { name: 'fxSAVE balance' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('status', { name: 'fxSAVE balance unavailable' })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('region', { name: 'Your fxSAVE earnings' }).getByRole('button', { name: 'View yield history' })).toBeVisible();
     // MetricLabel nests the label with its help trigger. The nearest div is
     // the complete rate group, including the independently rendered value.

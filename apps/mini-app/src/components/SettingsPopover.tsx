@@ -7,10 +7,11 @@ import { useOverlayDialog } from '@/lib/useOverlayDialog';
 import { useExitPresence } from '@/lib/useExitPresence';
 import styles from './SettingsPopover.module.css';
 
-export function SettingsPopover({ summary, chip, children, title = 'Transaction settings', triggerContent, triggerClassName, placement = 'anchor', onDone }: { summary: string; chip?: string | null; children: ReactNode; title?: string; triggerContent?: ReactNode; triggerClassName?: string; placement?: 'anchor' | 'center'; onDone?: () => boolean }) {
+export function SettingsPopover({ summary, chip, children, title = 'Transaction settings', triggerContent, triggerClassName, placement = 'anchor', onDone, requested = false }: { requested?: boolean; summary: string; chip?: string | null; children: ReactNode; title?: string; triggerContent?: ReactNode; triggerClassName?: string; placement?: 'anchor' | 'center'; onDone?: () => boolean }) {
   const [open, setOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
+  useEffect(() => { if (requested) setOpen(true); }, [requested]);
   const [position, setPosition] = useState<CSSProperties>({ visibility: 'hidden' });
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);

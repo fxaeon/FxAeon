@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
 import { BookOpen, ChevronRight, Clock3, Home, Search, SlidersHorizontal, Wallet, X, type LucideIcon } from 'lucide-react';
@@ -26,18 +26,22 @@ const destinations: Destination[] = [
   { href: '/settings', label: 'Wallet & account', detail: 'Wallet preferences', terms: 'profile settings', icon: Wallet },
   { href: '/', label: 'Portfolio', detail: 'Token balances', terms: 'wallet assets holdings positions', icon: Home },
   { href: '/history', label: 'Activity', detail: 'Wallet history', terms: 'transactions receipts', icon: Clock3 },
-  { href: '/more#transaction-settings', label: 'Transaction settings', detail: 'Maximum slippage', terms: 'trade preferences fees', icon: SlidersHorizontal },
+  { href: '/more?panel=transaction', label: 'Transaction settings', detail: 'Maximum slippage', terms: 'trade preferences fees', icon: SlidersHorizontal },
   { href: '/docs', label: 'FxAeon docs', detail: 'Guides and protocol resources', terms: 'documentation audits help', icon: BookOpen },
 ];
 
 export function WorkspaceSearch({ fromMenu = false, onNavigate }: { fromMenu?: boolean; onNavigate?: () => void }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [active, setActive] = useState(-1);
+  const listId = useId();
+  const list = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const panel = useOverlayDialog<HTMLDivElement>({ open, onClose: () => setOpen(false), triggerRef: trigger, initialFocusRef: input });
   function show() {
     setQuery('');
+    setActive(-1);
     setOpen(true);
   }
   useEffect(() => {
@@ -71,36 +75,47 @@ export function WorkspaceSearch({ fromMenu = false, onNavigate }: { fromMenu?: b
     <button type="button" ref={trigger} className={fromMenu ? styles.menuTrigger : 'desktop-utility'} aria-label="Search workspace" aria-haspopup="dialog"
       aria-keyshortcuts="Control+k Meta+k" title="Search workspace" onClick={show}><Search size={20} aria-hidden="true" />{fromMenu && <><strong>Search workspace</strong><ChevronRight size={16} aria-hidden="true" /></>}</button>
     {open && createPortal(<div className={styles.backdrop} onClick={event => { if (event.target === event.currentTarget) setOpen(false); }}>
-      <div ref={panel} className={styles.panel} role="dialog" aria-modal="true" aria-label="Search workspace" onKeyDown={event => {
-        const links = Array.from(event.currentTarget.querySelectorAll<HTMLAnchorElement>('a[href]'));
-        const current = links.indexOf(document.activeElement as HTMLAnchorElement);
-        if (event.target === input.current && event.key === 'Enter' && links.length) {
-          event.preventDefault();
-          links[0].click();
-        } else if (links.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
-          event.preventDefault();
-          if (event.key === 'ArrowDown') links[(current + 1) % links.length].focus();
-          else if (current === 0) input.current?.focus();
-          else links[current < 0 ? links.length - 1 : current - 1].focus();
-        }
-      }}>
+      <div ref={panel} className={styles.panel} role="dialog" aria-modal="true" aria-label="Search workspace">
         <header className={styles.heading}><h2>Search workspace</h2>
           <button type="button" aria-label="Close search" onClick={() => setOpen(false)}><X size={18} aria-hidden="true" /></button>
         </header>
         <div className={styles.entry}>
           <Search size={19} aria-hidden="true" />
-          <input ref={input} aria-label="Search workspace" placeholder="Asset, market or action" autoComplete="off" spellCheck={false}
-            value={query} onChange={event => setQuery(event.target.value)} />
+          <input ref={input} role="combobox" aria-label="Search workspace" aria-autocomplete="list" aria-expanded="true"
+            aria-controls={listId} aria-activedescendant={results[active] ? `${listId}-${active}` : undefined} placeholder="Asset, market or action" autoComplete="off" spellCheck={false}
+            value={query} onChange={event => {
+              setQuery(event.target.value);
+              setActive(event.target.value.trim() ? 0 : -1);
+              list.current?.scrollTo({ top: 0 });
+            }} onKeyDown={event => {
+              if (!results.length || event.nativeEvent.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                list.current?.querySelectorAll<HTMLAnchorElement>('[role="option"]')[Math.max(0, active)]?.click();
+                return;
+              }
+              const last = results.length - 1;
+              let next: number;
+              if (event.key === 'ArrowDown') next = Math.min(active + 1, last);
+              else if (event.key === 'ArrowUp') next = active < 0 ? last : Math.max(0, active - 1);
+              else if (!query && event.key === 'Home') next = 0;
+              else if (!query && event.key === 'End') next = last;
+              else return;
+              event.preventDefault();
+              setActive(next);
+              list.current?.children[next]?.scrollIntoView({ block: 'nearest' });
+            }} />
         </div>
-        <div className={styles.results}>
-          {results.map(({ href, label, detail, token, icon: Icon }) => <Link key={href} href={href} prefetch={false}
+        <div ref={list} id={listId} role="listbox" aria-label="Destinations" className={styles.results}>
+          {results.map(({ href, label, detail, token, icon: Icon }, index) => <Link key={href} href={href} prefetch={false}
+            id={`${listId}-${index}`} role="option" tabIndex={-1} aria-selected={active === index}
             onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { setOpen(false); onNavigate?.(); } }}>
             <span className={styles.mark} aria-hidden="true">{Icon ? <Icon size={21} /> : <TokenIcon symbol={token} size={30} />}</span>
             <span className={styles.description}><strong>{label}</strong><small>{detail}</small></span>
           </Link>)}
-          {!results.length && <p>No results. Try an asset or product name.</p>}
-          <span role="status" className="sr-only">{results.length} {results.length === 1 ? 'destination' : 'destinations'}</span>
         </div>
+        {!results.length && <p>No results. Try an asset or product name.</p>}
+        <span role="status" className="sr-only">{results.length} {results.length === 1 ? 'destination' : 'destinations'}</span>
       </div>
     </div>, document.body)}
   </>;

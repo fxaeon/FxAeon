@@ -192,12 +192,12 @@ test('phone menu search returns to the menu or navigates to a product', async ({
   const trigger = page.getByRole('button', { name: 'Search workspace', exact: true });
   await trigger.click();
   const search = page.getByRole('dialog', { name: 'Search workspace', exact: true });
-  await expect(search.getByRole('textbox')).toBeFocused();
+  await expect(search.getByRole('combobox')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(trigger).toBeFocused();
   await trigger.click();
-  await search.getByRole('textbox').fill('savings');
-  await search.getByRole('link', { name: 'Earn fxSAVE vault', exact: true }).click();
+  await search.getByRole('combobox').fill('savings');
+  await search.getByRole('option', { name: 'Earn fxSAVE vault', exact: true }).click();
   await expect(page).toHaveURL(/\/earn$/);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
@@ -210,16 +210,32 @@ test('Ctrl+K focuses workspace search and Escape closes it', async ({ page }) =>
   const dialog = page.getByRole('dialog', { name: 'Search workspace', exact: true });
   await expect(trigger).toBeVisible();
   await brand.press('Control+k');
-  const search = dialog.getByRole('textbox', { name: 'Search workspace', exact: true });
+  const search = dialog.getByRole('combobox', { name: 'Search workspace', exact: true });
   await expect(search).toBeFocused();
   await search.fill('leverage');
-  const trade = dialog.getByRole('link', { name: 'Trade BTC Leveraged market', exact: true });
+  const trade = dialog.getByRole('option', { name: 'Trade BTC Leveraged market', exact: true });
   await expect(trade).toBeVisible();
   await expect(trade).toHaveAttribute('href', '/trade?market=BTC');
-  await expect(dialog.getByRole('link')).toHaveCount(2);
+  await expect(dialog.getByRole('option')).toHaveCount(2);
+  await search.press('ArrowDown');
+  await expect(search).toBeFocused();
+  await expect(trade).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(brand).toBeFocused();
+});
+
+test('search opens transaction settings without another menu tap', async ({ page }) => {
+  await open(page, { width: 1280 });
+  await page.getByRole('button', { name: 'Search workspace', exact: true }).click();
+  const search = page.getByRole('combobox', { name: 'Search workspace' });
+  await search.fill('slippage');
+  await search.press('Enter');
+  const settings = page.getByRole('dialog', { name: 'Transaction settings', exact: true });
+  await expect(settings).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(settings).toHaveCount(0);
+  await expect(page).toHaveURL(LAB_ORIGIN + '/more');
 });
 
 test('mobile menu keeps its More heading accessible without a visible title row at 320px and 390px', async ({ page }) => {

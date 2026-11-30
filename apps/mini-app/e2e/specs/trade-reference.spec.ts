@@ -10,8 +10,8 @@ test('Workspace Search can select ETH and BTC on the mounted Trade route', async
     await page.getByRole('textbox', { name: /^Amount in/ }).fill('0.25');
     await page.getByRole('button', { name: 'Search workspace' }).click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('textbox').fill('Trade ' + market);
-    await dialog.getByRole('link', { name: new RegExp('Trade ' + market) }).click();
+    await dialog.getByRole('combobox').fill('Trade ' + market);
+    await dialog.getByRole('option', { name: new RegExp('Trade ' + market) }).click();
     await expect(page).toHaveURL(new RegExp('market=' + market + '$'));
     await expect(page.getByRole('radio', { name: market, exact: true })).toBeChecked();
     await expect(page.getByRole('textbox', { name: 'Amount in ' + (market === 'ETH' ? 'ETH' : 'WBTC') })).toBeEmpty();

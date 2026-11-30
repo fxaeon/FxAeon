@@ -29,7 +29,7 @@ const mocks: Record<string, string> = {
     })) : key === 'fxsave-block-date' ? end : Array.from({length:range+31},(_,i)=>({timestamp:end-(range+30-i)*day,price:1+i*0.0002}));
     return {data,isSuccess:true,isPending:false,isError:false,isFetching:false,refetch:async()=>({})};
   };`,
-  '@/components/TokenIcon': `export default () => <span />; export const ChainIcon = () => <span aria-hidden="true" />;`,
+  '@/components/TokenIcon': `export { default, ChainIcon } from 'real:components/TokenIcon';`,
   '@/components/MissingValue': `export const MissingValue = () => <span>Unavailable</span>; export const ValueOrSkeleton = ({value}) => <span>{value}</span>;`,
   '@/components/PriceProvider': `export const useUsdPrices = () => ({status:'ready',prices:{fxUSDBasePool:1,fxUSD:1},refresh:async () => {}});`,
   '@/lib/displayPrices': `export const freshDisplayPrices = snapshot => snapshot.prices;`,
@@ -99,6 +99,7 @@ test.beforeAll(async () => {
 
 async function mount(page:Page,resume=true,slippage='2',mode:'withdraw'|'deposit'='withdraw',fixture:{token?:string;instant?:boolean;shares?:string;noExternal?:boolean;configFailure?:boolean}={}) {
   await page.route('http://earn.test/**',route => route.fulfill({body:'<!doctype html><html><head></head><body><div id="root"></div></body></html>',contentType:'text/html'}));
+  await page.route(/\/token-icons\/[a-z0-9-]+\.(?:png|svg)$/, route => route.fulfill({ path: resolve(root, 'public', new URL(route.request().url()).pathname.slice(1)) }));
   const shares = fixture.shares !== undefined ? `fixtureShares=${fixture.shares}` : '';
   const external = [fixture.noExternal ? 'fixtureNoExternal=1' : '', fixture.configFailure ? 'fixtureConfigFailure=1' : ''].filter(Boolean).join('&');
   await page.goto(`http://earn.test/earn${resume ? `?fxDraft=fixture${mode === 'deposit' ? '&fixtureMode=deposit' : ''}${slippage === '2' ? '' : `&fixtureSlippage=${slippage}`}${fixture.token ? `&fixtureToken=${fixture.token}` : ''}${fixture.instant === false ? '&fixtureInstant=false' : ''}${shares ? `&${shares}` : ''}${external ? `&${external}` : ''}` : shares || external ? `?${[shares, external].filter(Boolean).join('&')}` : ''}`);
@@ -968,7 +969,7 @@ for (const width of [320, 390]) {
     await expect(radios.nth(1)).toBeChecked();
     await expect(page.getByLabel('Earn asset', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Earn asset', { exact: true }).locator('option')).toHaveText(['fxUSD', 'usdc']);
-    await expect(page.getByRole('region', { name: 'Withdrawal outcome', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Withdrawal outcome', exact: true })).toContainText('Estimated payout');
     await page.getByRole('radio', { name: /^fxSP/ }).locator('..').click();
     await expect(page.getByLabel('Earn asset', { exact: true })).toHaveCount(0);
     await expect(page.locator('html')).toHaveJSProperty('scrollWidth', width);
@@ -985,4 +986,51 @@ test('Instant receive-asset edits preserve exact shares and require a new review
   await expect(page.getByRole('region', { name: 'Earn review' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Review withdrawal', exact: true }).click();
   expect(await latestPlan(page)).toMatchObject({tokenOut: 'usdc', instant: true, amount: '10000000000000000001', slippage: 0.291});
+});
+
+test('Earn detail navigation preserves the editor across history, terms and filtered activity', async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mount(page, false, '2', 'deposit');
+  const amount = page.getByLabel('Amount in fxUSD', { exact: true });
+  await amount.fill('12');
+  await expect(page.getByRole('region', { name: 'Deposit outcome' })).toContainText('24 fxSAVE');
+  const history = page.getByRole('region', { name: 'fxSAVE performance' });
+  await expect(history.getByRole('group', { name: 'Chart dates' }).locator('span')).toHaveCount(5);
+  await expect(page.getByRole('region', { name: 'Yield breakdown' }).locator('dd')).toHaveText([/^[\d.]+%$/, /^[\d.]+%$/, /^[\d.]+%$/]);
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.screenshot({ path: info.outputPath(`earn-input-${width}.png`), animations: 'disabled' });
+  }
+  await page.getByRole('button', { name: 'Vault terms', exact: true }).click();
+  await expect(page.getByText('1 fxSAVE ≈ 1 fxSP')).toBeVisible();
+  for (const [trigger, title] of [['Risk disclosures', 'Protocol risks'], ['Audit reports', 'Protocol audits & docs']]) {
+    const button = page.getByRole('button', { name: trigger });
+    await button.click();
+    await expect(page.getByRole('dialog', { name: title })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(button).toBeFocused();
+  }
+  await page.getByRole('button', { name: 'Vault activity', exact: true }).click();
+  const activity = page.getByRole('region', { name: 'Vault share activity' });
+  await expect(activity.locator('tbody tr')).toHaveCount(4);
+  await activity.getByRole('button', { name: 'Next page' }).click();
+  await expect(activity.locator('tbody tr')).toHaveCount(3);
+  await activity.getByRole('button', { name: 'Burn', exact: true }).click();
+  await expect(activity.locator('tbody tr')).toHaveCount(2);
+  await expect(activity.getByRole('button', { name: 'Previous page' })).toBeDisabled();
+  await activity.getByRole('button', { name: 'All transactions' }).click();
+  const sheet = page.getByRole('dialog', { name: 'All transactions' });
+  await expect(sheet.getByRole('link', { name: 'Full transfer history on Etherscan' })).toHaveAttribute('href', `https://etherscan.io/token/${FX_SAVE_TOKEN_ADDRESS}`);
+  await page.screenshot({ path: info.outputPath('earn-transactions.png'), animations: 'disabled' });
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'View yield history' }).click();
+  await history.getByRole('button', { name: 'Share value' }).click();
+  await history.getByRole('button', { name: '90D' }).click();
+  const slider = history.getByRole('slider');
+  await slider.focus();
+  await slider.press('Home');
+  await expect(slider).toHaveAttribute('aria-valuenow', '0');
+  await expect(slider).toHaveAttribute('aria-valuetext', /per fxSAVE/);
+  await expect(amount).toHaveValue('12');
+  expect(await latestPlan(page)).toBeUndefined();
 });

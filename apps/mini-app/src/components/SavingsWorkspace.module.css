@@ -235,3 +235,5 @@
   .chartHeader { flex-direction: column; }
   .historyCard, .activityCard, .termsCard, .breakdown { padding: 16px 15px; }
 }
+
+.vaultHoldings dd small { display: block; }

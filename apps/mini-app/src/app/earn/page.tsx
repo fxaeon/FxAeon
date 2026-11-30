@@ -50,7 +50,7 @@ import { useFxSaveClaimable } from '@/components/WalletDataProvider';
 import { useRefreshAction } from '@/lib/useRefreshAction';
 import TokenIcon, { ChainIcon } from '@/components/TokenIcon';
 import { MobileFlowSheet } from '@/components/MobileFlowSheet';
-import { MetricLabel } from '@/components/InfoHelp';
+import { InfoHelp, MetricLabel } from '@/components/InfoHelp';
 import tabStyles from '@/components/MarketDetailTabs.module.css';
 import { VaultAddress, VaultRiskNotice } from './VaultControls';
 import { FxSaveActivity } from '@/components/FxSaveActivity';
@@ -738,7 +738,7 @@ function SavingsSummary({ data, loading, balanceLoading = loading, connected, re
   return <div className={presentation.overview}>
     <div className={presentation.balanceTop}>
       <div className={presentation.rate}>
-        <small><button type="button" onClick={onHistory} aria-label="View yield history" aria-controls="earn-detail-0">Net APY ↪</button></small>
+        <small><button type="button" onClick={onHistory} aria-label="View yield history" aria-controls="earn-detail-0">Net APY ↪</button><InfoHelp label="APY" definition="fxSaveApy" minimal /></small>
         <strong>{fxSaveApy && fxSaveApyStatus === 'ready'
           ? <ValueOrSkeleton value={`${fxSaveApy.apy.toFixed(2)}%`} width="sm" label="fxSAVE APY" />
           : <MissingValue width="sm" status={fxSaveApyStatus === 'loading' ? 'loading' : 'unavailable'} label={fxSaveApyStatus === 'loading' ? 'Loading fxSAVE APY' : 'fxSAVE APY unavailable'} />}</strong>

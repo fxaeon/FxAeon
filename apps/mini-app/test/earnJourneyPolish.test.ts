@@ -65,7 +65,7 @@ const ValueOrSkeleton = ({ value }: { value: React.ReactNode }) => React.createE
 function evaluate<T>(code: string, bindings: object = {}): T {
   const js = transformSync(code, { target: 'es2020', loader: 'tsx', jsx: 'transform', jsxFactory: 'React.createElement', jsxFragment: 'React.Fragment', format: 'cjs' }).code;
   return runInNewContext(js, {
-    React, Check, ExternalLink, Info, RefreshCw, MetricLabel, TokenIcon, ChainIcon, MissingValue, ValueOrSkeleton,
+    React, Check, ExternalLink, Info, RefreshCw, InfoHelp: () => null, MetricLabel, TokenIcon, ChainIcon, MissingValue, ValueOrSkeleton,
     freshDisplayPrices, fxSaveShareUsdValue, fxSaveUsdValue, fxSaveVaultUsdValue, normalizedFxSaveAssetsWei,
     claimAvailability, selectWalletTasks, formatUsd, formatUnits, presentation, styles: {},
     // Without a price provider an amount renders only its token text.

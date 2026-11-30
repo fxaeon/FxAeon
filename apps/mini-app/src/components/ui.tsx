@@ -24,7 +24,7 @@ import navigation from '@/components/ShellNavigation.module.css';
 import { routeScrollMemory } from '@/lib/routeScroll';
 import { DesktopMore, DesktopNavigation, isTabActive, MORE_TAB, TABS } from '@/components/WorkspaceNavigation';
 import { WorkspaceSearch } from '@/components/WorkspaceSearch';
-import MobileMoreMenu from '@/components/MobileMoreMenu';
+import WorkspaceDirectory from '@/components/WorkspaceDirectory';
 
 /* ------------------------------------------------------------------ shell */
 
@@ -235,7 +235,7 @@ export function AppShell({
         <button ref={menuClose} type="button" className={navigation.closeMenu} onClick={() => setMobileMoreOpen(false)} aria-label="Close menu">
           <X size={19} aria-hidden="true" />
         </button>
-        <MobileMoreMenu onNavigate={() => setMobileMoreOpen(false)} />
+        <WorkspaceDirectory onNavigate={() => setMobileMoreOpen(false)} />
       </section>
     </div>, document.body)}
     </>
