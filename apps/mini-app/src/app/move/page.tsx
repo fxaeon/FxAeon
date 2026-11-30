@@ -712,7 +712,7 @@ export default function MovePage() {
           </div>
             }
             planBuilder={planBuilder}
-            disabled={recipientDraft !== null}
+            disabled={wallet.authenticated && Boolean(wallet.address) && recipientDraft !== null}
             blocker={reviewBlocker}
             label="Review bridge"
             operationLabel={`Send ${advanced ? 'custom token' : token} to ${destinationName}`}

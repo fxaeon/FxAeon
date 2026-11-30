@@ -43,11 +43,16 @@
 .card :global(.sticky-action)::before { display: none; }
 @media (min-width: 840px) {
   .workspace { min-height: 100%; width: min(100%, 1056px); justify-content: flex-start; padding-block: 16px 32px; }
+  .workspace[data-view='new'] { container: borrow / inline-size; }
+}
+/* Keep room for both overview metrics before placing the editor beside them. */
+@container borrow (min-width: 678px) {
   .layout:not([data-review='true']) {
-    grid-template-columns: minmax(0, 1fr) minmax(330px, 38%);
+    grid-template-columns: minmax(320px, 1fr) minmax(330px, 400px);
     grid-template-areas: 'identity .' 'overview action' 'details action';
     grid-template-rows: auto max-content auto; column-gap: 28px; row-gap: 16px;
   }
+  .layout[data-review='false'] .card { position: sticky; top: 16px; }
 }
 .termsCard { min-width: 0; padding: 15px; border-radius: 16px; background: var(--surface); }
 .termsCard > :global([aria-label='Borrowing details']) { margin: 0; width: 100%; }
@@ -211,10 +216,6 @@
 .rateComponents { margin-top: 6px; border-top: 1px solid var(--line); }
 .rateComponents summary { min-height: 44px; padding: 12px 0; cursor: pointer; color: var(--text); font-size: 13px; }
 .riskNote { margin: 8px 0; color: var(--mut); font-size: 13px; line-height: 1.55; }
-@media (min-width: 840px) {
-  .layout:not([data-review='true']) { grid-template-columns: minmax(0, 1.32fr) minmax(330px, 400px); }
-  .layout[data-review='false'] .card { position: sticky; top: 16px; }
-}
 @media (max-width: 600px) {
   .chartCard, .termsCard { padding: 14px; }
 }

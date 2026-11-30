@@ -168,6 +168,48 @@ test.describe('cohesive responsive design', () => {
     assertNoBackendRequests(requests);
   });
 
+  test.describe('with the desktop sidebar pinned open', () => {
+    test.use({ isMobile: false, hasTouch: false });
+
+    for (const width of [902, 960]) {
+      test(`Trade keeps BTC and Hide chart clickable at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto('/trade', { waitUntil: 'domcontentloaded' });
+        await page.getByRole('button', { name: 'Expand navigation' }).click();
+        await expect(page.getByRole('button', { name: 'Collapse navigation' })).toHaveAttribute('aria-expanded', 'true');
+
+        const hideChart = page.getByRole('button', { name: 'Hide chart', exact: true });
+        await expect(hideChart).toBeVisible();
+        const btc = page.getByRole('radiogroup', { name: 'Market', exact: true }).getByRole('radio', { name: 'BTC', exact: true });
+        await btc.click();
+        await expect(btc).toBeChecked();
+        const chart = page.getByRole('region', { name: 'BTC market chart', exact: true });
+        await expect(chart.locator('.market-chart-content')).toBeVisible();
+        await hideChart.click();
+        await expect(chart.locator('.market-chart-content')).toBeHidden();
+        expect((await chart.boundingBox())!.width).toBeGreaterThanOrEqual(320);
+      });
+    }
+
+    test('Borrow keeps both overview help controls clickable at 840px', async ({ page }) => {
+      await page.setViewportSize({ width: 840, height: 900 });
+      await page.goto('/borrow', { waitUntil: 'domcontentloaded' });
+      await page.getByRole('button', { name: 'Expand navigation' }).click();
+      await expect(page.getByRole('button', { name: 'Collapse navigation' })).toHaveAttribute('aria-expanded', 'true');
+
+      const overview = page.getByRole('region', { name: 'fxUSD borrowing overview' });
+      for (const label of ['Funding status', 'Pool maximum LTV']) {
+        const trigger = overview.getByRole('button', { name: `About ${label}`, exact: true });
+        await trigger.click();
+        const help = page.getByRole('dialog', { name: label, exact: true });
+        await expect(help).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(help).toBeHidden();
+      }
+      expect((await overview.boundingBox())!.width).toBeGreaterThanOrEqual(320);
+    });
+  });
+
   test('collapsed mobile charts stay cold until explicitly expanded', async ({ page, requests }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/trade', { waitUntil: 'domcontentloaded' });

@@ -10,7 +10,11 @@
 .layout:not([data-review]) { grid-template-areas: 'market' 'order' 'context'; }
 .layout[data-review] { grid-template-areas: 'order'; width: min(100%, 480px); margin-inline: auto; }
 @media (min-width: 900px) {
-  .layout:not([data-review]) { grid-template-columns: minmax(0, 1fr) minmax(360px, 400px); grid-template-areas: 'market order' 'context order'; gap: 14px 28px; }
+  .workspace { container: trade / inline-size; }
+}
+/* Allow for the market switch and chart toggle, the gap, and the ticket. */
+@container trade (min-width: 772px) {
+  .layout:not([data-review]) { grid-template-columns: minmax(384px, 1fr) minmax(360px, 400px); grid-template-areas: 'market order' 'context order'; gap: 14px 28px; }
   .order { position: sticky; top: 0; }
 }
 @media (max-width: 899px) {

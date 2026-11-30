@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeftRight } from 'lucide-react';
 import { DecimalInput } from '@/components/DecimalInput';
 import { MissingValue } from '@/components/MissingValue';
@@ -43,7 +43,15 @@ export function MoveAmountField({ amount, onChange, symbol, balance, network, as
 }) {
   const id = useId();
   const input = useRef<HTMLDivElement>(null);
+  const selectOnUnitChange = useRef(false);
   const [unit, toggle] = useAmountUnit();
+  useLayoutEffect(() => {
+    if (!selectOnUnitChange.current) return;
+    selectOnUnitChange.current = false;
+    const field = input.current?.querySelector('input');
+    field?.focus();
+    field?.select();
+  }, [unit]);
   const prices = useUsdPrices();
   const key = priceKeyForSymbol(symbol);
   const price = key ? freshDisplayPrices(prices)[key] : undefined;
@@ -109,7 +117,7 @@ export function MoveAmountField({ amount, onChange, symbol, balance, network, as
     <div className={styles.entryFooter}>
       {price !== undefined && worth ? <button type="button" data-unit-swap={dollars ? 'token' : 'usd'} aria-pressed={dollars}
         aria-label={dollars ? `Enter amount in ${symbol}` : 'Enter amount in US dollars'}
-        onClick={() => { haptic('selection'); toggle(); requestAnimationFrame(() => { const field = input.current?.querySelector('input'); field?.focus(); field?.select(); }); }}>
+        onClick={() => { haptic('selection'); selectOnUnitChange.current = true; toggle(); }}>
         <span data-amount-usd>{dollars ? `${formatBalanceDecimal(amount || '0')} ${symbol}` : worth.estimate}</span>
         <ArrowLeftRight size={12} aria-hidden="true" />
       </button> : <span data-amount-usd>{worth?.estimate ?? <MissingValue width="sm" status={prices.status === 'loading' ? 'loading' : 'unavailable'} label={prices.status === 'loading' ? 'Loading USD value' : 'USD value unavailable'} />}</span>}
