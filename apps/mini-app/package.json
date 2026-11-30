@@ -35,14 +35,14 @@
     "qrcode.react": "4.2.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "viem": "2.57.16",
+    "viem": "2.58.8",
     "wagmi": "3.7.11"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.0",
+    "@playwright/test": "1.65.1",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "26.6.6",
-    "@types/react": "19.3.0",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "autoprefixer": "10.6.2",
     "postcss": "8.5.32",
