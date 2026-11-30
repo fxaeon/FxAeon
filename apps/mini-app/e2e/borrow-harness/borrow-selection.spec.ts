@@ -580,7 +580,7 @@ test('failed pool reads publish no guessed maximum and retry recovers after work
   const borrow = page.getByLabel('fxUSD to borrow', { exact: true });
   await borrow.fill('1');
   await expect(page.locator('[data-hint="fxUSD to borrow"]')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Use borrowing maximum' })).toBeDisabled();
+  await expect(page.getByRole('group', { name: 'Target loan-to-value' })).toHaveCount(0);
   await expect(page.getByRole('meter')).toHaveCount(0);
   // Manual input can still reach the authoritative SDK review; an old pool
   // minimum must not reject it before that review runs.
@@ -608,7 +608,7 @@ test('a live range with a one-hundred-percent ceiling is rejected instead of bec
   await changeSnapshot(page, harness => { harness.prices = { ETH: 2400, fxUSD: 1 }; });
   await page.getByLabel('Collateral', { exact: true }).fill('1');
   await expect(page.locator('[data-hint="fxUSD to borrow"]')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Use borrowing maximum' })).toBeDisabled();
+  await expect(page.getByRole('group', { name: 'Target loan-to-value' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Retry borrowing limit' })).toBeEnabled();
 });
 
@@ -646,7 +646,7 @@ test('a late pool read cannot publish the previous market limit', async ({ page 
   });
   await page.getByLabel('Collateral', { exact: true }).fill('1');
   await expect(page.locator('[data-hint="fxUSD to borrow"]')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Use borrowing maximum' })).toBeDisabled();
+  await expect(page.getByRole('group', { name: 'Target loan-to-value' })).toHaveCount(0);
   await expect(page.getByRole('meter')).toHaveCount(0);
 });
 
