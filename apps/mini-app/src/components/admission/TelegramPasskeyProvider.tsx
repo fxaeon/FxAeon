@@ -21,7 +21,6 @@ import WalletRouteProviders from '@/components/WalletRouteProviders';
 import { ProviderLoadingState } from '@/components/ProviderLoadingState';
 import FxLogo from '@/components/FxLogo';
 import { AdmissionScreen, type AdmissionAction, type AdmissionScreenState } from './AdmissionScreen';
-import { AdmissionLayout } from './AdmissionLayout';
 import { WalletApprovalDetails } from './WalletApprovalDetails';
 import styles from '@/app/wallet-approval/WalletApproval.module.css';
 import admissionStyles from './AdmissionScreen.module.css';
@@ -97,7 +96,7 @@ export default function TelegramPasskeyProvider({ children }: { children: ReactN
 function TelegramPasskeySession({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [view, setView] = useState<'checking' | 'passkey' | AdmissionScreenState>('checking');
+  const [view, setView] = useState<'checking' | AdmissionScreenState>('checking');
   const [status, setStatus] = useState<MiniappAccessStatus>();
   const [session, setSession] = useState<MiniappWallet>();
   const [chainId, setChainId] = useState<FxChainId>(1);
@@ -105,6 +104,8 @@ function TelegramPasskeySession({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [email, setEmail] = useState('');
+  const [lastRequestedEmail, setLastRequestedEmail] = useState('');
+  const [notice, setNotice] = useState('');
   const [emailDelivery, setEmailDelivery] = useState<EmailDelivery>();
   const [opened, setOpened] = useState(false);
   const [disconnected, setDisconnected] = useState(false);
@@ -141,6 +142,7 @@ function TelegramPasskeySession({ children }: { children: ReactNode }) {
     const operation = { generation: generation.current, controller: new AbortController(), launchData: currentTelegramLaunchData() };
     active.current = operation;
     if (!background) setBusy(true);
+    setNotice('');
     setError('');
     return operation;
   }, []);
@@ -457,7 +459,7 @@ function TelegramPasskeySession({ children }: { children: ReactNode }) {
       applyStatus({ ...current, state: 'ready', hasCredential: true, wallet }, true);
       if (pathname === '/login' || pathname === '/login/') router.replace('/');
     } catch (cause) {
-      if (mounted.current && operation.generation === generation.current) { if (!warm) setView('setup-error'); setError(accessErrorMessage(cause)); }
+      if (mounted.current && operation.generation === generation.current) { setView('setup-error'); setError(accessErrorMessage(cause)); }
     } finally { if (mounted.current && operation.generation === generation.current) setPreparingSetup(false); finish(operation); }
   };
 
@@ -501,7 +503,10 @@ function TelegramPasskeySession({ children }: { children: ReactNode }) {
   }, [acknowledgeTransaction, busy, recovery]);
 
   const act = async (action: AdmissionAction) => {
-    if (action === 'defer-setup') { invalidate(); warmAttempt.current = generation.current; getWebApp()?.close(); return; }
+    if (action === 'defer-setup') {
+      invalidate(); setError(''); setNotice(''); setView('deferred');
+      return;
+    }
     if (action === 'setup-wallet' && preparedHandoffRef.current) {
       if (preparedHandoffRef.current.open()) { setBusy(true); setView('passkey'); }
       return;
@@ -511,12 +516,19 @@ function TelegramPasskeySession({ children }: { children: ReactNode }) {
       const useBrowser = browserForPasskey(false);
       if (useBrowser === null) return;
       if (useBrowser && !statusRef.current?.hasCredential) { setView('invited'); warmAttempt.current = generation.current; void setupWallet(true, true); }
-      else void setupWallet(false);
+      else { setView('passkey'); void setupWallet(false); }
       return;
     }
-    if (action === 'add-email') { setView('email'); setError(''); return; }
+    if (action === 'back-to-invitation' || action === 'check-invitation') {
+      await refresh(false).then(() => {
+        if (action === 'check-invitation' && statusRef.current?.state === 'waiting') setNotice('Still on the waitlist.');
+      }).catch(() => undefined);
+      return;
+    }
+    if (action === 'add-email') { setEmail(lastRequestedEmail); setView('email'); setError(''); setNotice(''); return; }
     if (action === 'back-to-waitlist') { await refresh(false).catch(() => undefined); return; }
     if (action === 'open-app') {
+      if (disconnected) await refresh(false, true).catch(() => undefined);
       if (sessionRef.current) { setOpened(true); if (pathname === '/login' || pathname === '/login/') router.replace('/'); }
       return;
     }
@@ -528,7 +540,7 @@ function TelegramPasskeySession({ children }: { children: ReactNode }) {
       const options = { signal: operation.controller.signal, launchData: operation.launchData };
       if (action === 'submit-email') {
         const result = await miniappAccess('email/request', { email: email.trim() }, options);
-        assertOperation(operation); setEmailDelivery(result.delivery); setView(result.delivery?.state === 'verified' ? 'verified' : 'verify');
+        assertOperation(operation); setLastRequestedEmail(email.trim()); setEmailDelivery(result.delivery); setView(result.delivery?.state === 'verified' ? 'verified' : 'verify');
       } else if (action === 'retry-email') {
         const result = await miniappAccess('email/retry', {}, options);
         assertOperation(operation); setEmailDelivery(result.delivery); setView(result.delivery?.state === 'verified' ? 'verified' : 'verify');
@@ -539,11 +551,11 @@ function TelegramPasskeySession({ children }: { children: ReactNode }) {
       } else if (action === 'join') {
         const next = await miniappAccess('join', { notify: statusRef.current?.telegramNotify === true }, options);
         assertOperation(operation); applyStatus(next);
-      } else if (action === 'allow-notifications') {
+      } else if (action === 'allow-notifications' || action === 'disable-notifications') {
         // Only the authenticated API may supply an existing permission grant.
         // The explicit click still persists this user's notification preference.
-        const allowed = (statusLaunch.current === operation.launchData && statusRef.current?.telegramWriteAllowed === true)
-          || await requestTelegramWriteAccess(getWebApp(), { signal: operation.controller.signal });
+        const allowed = action === 'allow-notifications' && ((statusLaunch.current === operation.launchData && statusRef.current?.telegramWriteAllowed === true)
+          || await requestTelegramWriteAccess(getWebApp(), { signal: operation.controller.signal }));
         assertOperation(operation);
         const next = await miniappAccess('notify', { allowed }, options);
         assertOperation(operation); applyStatus(next);
@@ -601,9 +613,8 @@ function TelegramPasskeySession({ children }: { children: ReactNode }) {
       <button className={styles.secondary} onClick={invalidate}>{browserPending ? 'Stop waiting' : 'Cancel'}</button>
     </dialog>}
   </FxWalletContext.Provider>;
-  if (view === 'passkey') return <AdmissionLayout state="passkey" mark="key" titleId="passkey-setup-title"
-    title="Secure your wallet." busy={busy}
-    lead={status?.hasCredential ? 'Your passkey is registered. Finish setting up your wallet.' : 'Use your fingerprint, face recognition or device PIN to create a passkey.'}>
+  if (view === 'passkey') return <AdmissionScreen state="passkey" busy={busy} credentialRegistered={Boolean(status?.hasCredential)}
+    onAction={action => { void act(action); }}>
     {!status?.hasCredential && <p className={admissionStyles.detail}>Keep your passkey synced or backed up so you can use it again.</p>}
     {error && <p role="alert">{error}</p>}{browserPending && <p role="status">Complete setup in your browser. Waiting up to five minutes.</p>}
     {!bridgeReady && <p role="status">Checking Telegram…</p>}
@@ -612,9 +623,9 @@ function TelegramPasskeySession({ children }: { children: ReactNode }) {
       {!mobile && !status?.hasCredential && <button className={admissionStyles.secondary} disabled={busy || !bridgeReady} onClick={() => void setupWallet(true)}>Continue in browser</button>}
     </>}
     <button className={admissionStyles.secondary} onClick={() => { invalidate(); warmAttempt.current = generation.current; setView('invited'); }}>{browserPending ? 'Stop waiting' : 'Back'}</button>
-  </AdmissionLayout>;
+  </AdmissionScreen>;
   const common = { notificationPermission: status?.telegramNotify ? 'granted' as const : status ? 'denied' as const : 'unknown' as const,
-    emailDelivery: emailDelivery?.state, busy, error, onAction: (action: AdmissionAction) => { void act(action); },
+    emailDelivery: emailDelivery?.state, lastRequestedEmail, statusMessage: notice, busy, error, onAction: (action: AdmissionAction) => { void act(action); },
     ...(view === 'invited' ? {
       primaryDisabled: !bridgeReady || preparingSetup, primaryLabel: error && mobile && !preparingSetup ? 'Try again' : undefined,
       statusMessage: !bridgeReady ? 'Checking Telegram…' : preparingSetup ? 'Preparing secure setup…' : undefined,

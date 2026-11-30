@@ -404,7 +404,16 @@ test.describe('the leverage slider uses its live minimum and maximum', () => {
         };
       }), { message: `${side} ${width}px: slider target fits its ticket after resize` })
         .toEqual({ minTouchTarget: true, widthRatio: true, noOverflow: true });
-      // The compact ticket uses 44px preset targets below the slider in place
+      const presets = page.getByRole('group', { name: 'Leverage presets' }).getByRole('button');
+      const trackBox = await track(page);
+      for (const preset of await presets.all()) {
+        const value = Number((await preset.innerText()).replace('×', ''));
+        const box = (await preset.boundingBox())!;
+        const min = Number(await slider(page).getAttribute('min'));
+        const max = Number(await slider(page).getAttribute('max'));
+        expect(Math.abs((box.x + box.width / 2) - trackBox.at(leverageTrackPosition(value, min, max)))).toBeLessThan(1);
+      }
+      // The compact ticket uses a separate preset row below the 44px slider in place
       // of the former visible range caption. Keep that row inside the card.
       // Read once the resize has settled: a slow runner can measure mid-layout.
       await expect.poll(async () => {
@@ -413,7 +422,7 @@ test.describe('the leverage slider uses its live minimum and maximum', () => {
         return {
           insideLeft: bounds.x >= settled.x - 0.5,
           insideRight: bounds.x + bounds.width <= settled.x + settled.width + 0.5,
-          targetHeight: bounds.height >= 44,
+          targetHeight: bounds.height >= 24,
         };
       }, { message: `${side} ${width}px: the preset row stays inside the ticket` })
         .toEqual({ insideLeft: true, insideRight: true, targetHeight: true });
@@ -554,7 +563,7 @@ test.describe('the leverage slider uses its live minimum and maximum', () => {
     const thumb = slider(page).locator('..').locator('span[aria-hidden="true"]');
     const tick = slider(page).locator('..').locator(':scope > div[aria-hidden="true"]').nth(1).locator('i').first();
     await expect(tick).toBeAttached();
-    expect(await thumb.evaluate((element) => getComputedStyle(element).transitionProperty)).toContain('left');
+    expect(await thumb.evaluate((element) => getComputedStyle(element).transitionProperty)).toContain('margin-left');
     expect(await tick.evaluate((element) => getComputedStyle(element).transitionProperty)).toContain('opacity');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     // The app's reduced-motion reset leaves transitions at 0.01ms: instant, never a glide or a fade.

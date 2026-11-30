@@ -1,5 +1,5 @@
 .root { min-width: 0; color: var(--text); }
-.workspace { width: min(100%, 1080px); margin-inline: auto; gap: 12px; }
+.workspace { width: min(100%, 1056px); margin-inline: auto; gap: 12px; }
 .heading { align-items: center; margin: 0; }
 .heading > :first-child { flex-shrink: 0; }
 .layout { display: grid; min-width: 0; gap: 12px; align-items: start; }
@@ -9,25 +9,31 @@
 .context { grid-area: context; }
 .layout:not([data-review]) { grid-template-areas: 'market' 'order' 'context'; }
 .layout[data-review] { grid-template-areas: 'order'; width: min(100%, 480px); margin-inline: auto; }
-.ticket { display: flex; flex-direction: column; min-width: 0; gap: 8px; padding: 12px 14px !important; border: 0 !important; border-radius: 20px !important; background: var(--surface) !important; box-shadow: none !important; }
-.sides { min-width: 0; margin-bottom: 12px; }
-.sides :global(.segmented) { padding: 4px; border-radius: 14px; background: var(--bg-raised); }
-.sides :global(.segmented-option) { min-height: 44px; border-radius: 11px; padding-block: 5px; }
+.ticket { display: flex; flex-direction: column; min-width: 0; gap: 8px; padding: 12px !important; border: 1px solid transparent !important; border-radius: 20px !important; background: var(--surface) !important; box-shadow: none !important; }
+.sides { min-width: 0; margin-bottom: 8px; }
+.sides :global(.segmented) { padding: 4px; border-radius: 999px; border: 0; background: var(--surface-2); }
+.sides :global(.segmented-option) { min-height: 44px; border-radius: 999px; padding-block: 3px; }
 .sides :global(.segmented-option > span:first-child) { font-size: 14px; }
 .sides :global(.segmented-option > span + span) { font-size: 11px; }
 .fields { display: flex; min-width: 0; flex-direction: column; gap: 8px; }
-.ticket :global(.amount-control) { padding: 8px 13px; border: 0; border-radius: 14px; background: var(--bg-raised); --amount-max-size: 27px; }
+.ticket :global(.amount-control) { padding: 8px 13px 6px; border: 0; border-radius: 14px; background: var(--bg-raised); --amount-max-size: 32px; }
 .ticket :global(.amount-control .field-control) { min-height: 38px; }
 .ticket :global(.reviewTrigger) { width: 100%; margin: 0; }
 .ticket :global(.reviewTrigger .button-primary) { min-height: 48px; }
 .ticket :global(.sticky-action-sentinel) { margin-top: -8px; }
 @media (min-width: 900px) {
-  .layout:not([data-review]) { grid-template-columns: minmax(0, 1fr) minmax(340px, 390px); grid-template-areas: 'market order' 'context order'; gap: 16px 28px; }
+  .layout:not([data-review]) { grid-template-columns: minmax(0, 1fr) minmax(360px, 400px); grid-template-areas: 'market order' 'context order'; gap: 14px 28px; }
   .order { position: sticky; top: 0; }
 }
 @media (max-width: 899px) {
-  .workspace { width: min(100%, 620px); }
+  .workspace { width: min(100%, 568px); }
 }
+
+.root .layout:not([data-review]) { row-gap: 14px; }
+.sides :global(.segmented)::before { border-radius: 999px; }
+.ticket :global(.amount-control > div:has(input)) { min-height: 40px; }
+.ticket :global(.amount-control input) { min-height: 38px; }
+.ticket :global(.amount-control [role='group'] button) { min-width: 44px; }
 @media (max-width: 359px) {
-  .ticket { padding-inline: 8px !important; }
+  .ticket :global(.amount-control [role='group'] button) { min-width: 34px; }
 }

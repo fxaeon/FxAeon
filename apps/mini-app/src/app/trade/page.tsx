@@ -4,9 +4,9 @@ import { useNavigationInputs } from '@/lib/useNavigationInputs';
 
 import { isReviewInputStage } from '@/components/review/actionReviewTypes';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { ChevronRight, Layers2 } from 'lucide-react';
 import { AppShell, Card } from '@/components/ui';
 import { TransactionSettings } from '@/components/TransactionSettings';
@@ -70,6 +70,39 @@ function createPrefetchSessionId(): string {
 function positionHref(market: UiMarket, side: UiSide, positionId: string | number, action?: 'close'): string {
   const key = encodeURIComponent(`${market}:${side}:${positionId}`);
   return `/positions?position=${key}${action ? `&action=${action}` : ''}`;
+}
+
+// Subscribe only the URL observer so the static export can render the ticket.
+function TradeLinkObserver({ apply, locked }: { apply: (context: TradeDeepLinkContext) => void; locked: boolean }) {
+  const params = useSearchParams();
+  const market = params.get('market');
+  const side = params.get('side');
+  const asset = params.get('asset');
+  const draft = params.has('fxDraft');
+  const handled = useRef<string | null>(null);
+  useEffect(() => {
+    if (locked) return;
+    const query = new URLSearchParams();
+    if (market !== null) query.set('market', market);
+    if (side !== null) query.set('side', side);
+    if (asset !== null) query.set('asset', asset);
+    const key = query.toString();
+    if (draft || !key) { handled.current = null; return; }
+    if (key === handled.current) return;
+    handled.current = key;
+    const context = readTradeDeepLinkContext(key);
+    if (context) apply(context);
+  }, [market, side, asset, draft, locked, apply]);
+  return null;
+}
+
+// A manual market/side/asset choice supersedes an explicit URL. Removing
+// just its context also lets a subsequent link to the original market work.
+function clearTradeLink() {
+  const url = new URL(window.location.href);
+  if (!['market', 'side', 'asset'].some(key => url.searchParams.has(key))) return;
+  for (const key of ['market', 'side', 'asset']) url.searchParams.delete(key);
+  window.history.replaceState(null, '', url.pathname + url.search + url.hash);
 }
 
 export default function TradePage() {
@@ -144,7 +177,7 @@ export default function TradePage() {
   const lastConnectedWalletRef = useRef<string | null>(null);
   const lastConnectedChainRef = useRef<number | undefined>(undefined);
   const explicitDeepLinkRef = useRef<TradeDeepLinkContext | null>(null);
-  const initiallyHydratedRef = useRef(Boolean(wallet.address && wallet.chainId));
+  const walletHydrated = Boolean(wallet.address && wallet.chainId);
   const currentTicketRef = useRef('');
   const prefetchedTicketRef = useRef('');
   const restoredDraftRef = useRef(false);
@@ -186,16 +219,28 @@ export default function TradePage() {
     setReviewRevision((revision) => revision + 1);
   }, [cancelNativeMax]);
 
+  const applyTradeLink = useCallback((context: TradeDeepLinkContext) => {
+    explicitDeepLinkRef.current = walletHydrated ? null : context;
+    const options = positionInputTokenOptions(context.market, context.side);
+    resetTradeContext(context.market, context.side, options.find(option => option === context.asset) ?? options[0]);
+  }, [resetTradeContext, walletHydrated]);
+
   const changeMarket = useCallback((nextMarket: UiMarket) => {
+    clearTradeLink();
+    explicitDeepLinkRef.current = null;
     resetTradeContext(nextMarket, side, nextMarket === 'ETH' ? 'ETH' : 'WBTC');
   }, [resetTradeContext, side]);
 
   const changeSide = useCallback((nextSide: UiSide) => {
+    clearTradeLink();
+    explicitDeepLinkRef.current = null;
     const supported = positionInputTokenOptions(market, nextSide);
     resetTradeContext(market, nextSide, supported.includes(token) ? token : supported[0]);
   }, [market, resetTradeContext, token]);
 
   const changeToken = useCallback((nextToken: UiToken) => {
+    clearTradeLink();
+    explicitDeepLinkRef.current = null;
     resetTradeContext(market, side, nextToken);
   }, [market, resetTradeContext, side]);
   currentTicketRef.current = JSON.stringify([wallet.address, wallet.chainId, wallet.isEmbedded, walletBalances.balances.ETH?.amount ?? '', market, side, token, amount, leverage, slippage, leverageBounds.min, leverageBounds.max]);
@@ -235,12 +280,6 @@ export default function TradePage() {
   }, [resetTradeContext, reviewStage, wallet.address, wallet.chainId]);
 
   useEffect(() => {
-    const deepLink = readTradeDeepLinkContext(window.location.search);
-    explicitDeepLinkRef.current = initiallyHydratedRef.current ? null : deepLink;
-    if (deepLink) {
-      // Explicit links start a fresh intent even when Next retains the page.
-      resetTradeContext(deepLink.market, deepLink.side, positionInputTokenOptions(deepLink.market, deepLink.side).find((option) => option === deepLink.asset) ?? positionInputTokenOptions(deepLink.market, deepLink.side)[0]);
-    }
     const update = () => {
       const active = document.visibilityState === 'visible' && navigator.onLine;
       if (!active) {
@@ -258,7 +297,7 @@ export default function TradePage() {
       window.removeEventListener('online', update);
       window.removeEventListener('offline', update);
     };
-  }, [resetTradeContext]);
+  }, []);
 
   useEffect(() => {
     savedSlippageRef.current = readSlippagePercent();
@@ -650,6 +689,7 @@ export default function TradePage() {
 
   return (
     <AppShell tabs>
+      <Suspense fallback={null}><TradeLinkObserver apply={applyTradeLink} locked={reviewStage === 'executing' || reviewStage === 'result'} /></Suspense>
       <div className={workspace.root}>
       <ActionWorkspace className={`${workspace.workspace} trade-workspace`}>
         <header className={`${workspace.heading} trade-page-heading`}>

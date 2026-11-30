@@ -49,6 +49,8 @@ for (const width of [320, 390, 1280]) test(`Trade supporting facts and scenario 
   const exposure = page.getByRole('region', { name: 'Your existing exposure' });
   await expect(scenario).not.toContainText('Sensitivity is not projected PnL');
   await expect(conditions).not.toContainText('Collateral room');
+  await expect(scenario.getByRole('slider')).toBeHidden();
+  await scenario.locator('summary').click();
   const sensitivityHelp = scenario.getByRole('button', { name: 'About Initial exposure sensitivity' });
   await sensitivityHelp.click();
   await expect(page.getByRole('dialog')).toContainText('not projected PnL');
@@ -81,6 +83,10 @@ test('risk and delivery disclosures toggle and retain essential warnings', async
     const details = page.locator('details').filter({ has: page.locator('summary', { hasText: title }) });
     const summary = details.locator('summary');
     const body = details.locator('div').first();
+    if (title === 'How protection works') {
+      await expect(body).toBeVisible();
+      await summary.click();
+    }
     await expect(details).not.toHaveAttribute('open', '');
     await expect(body).toBeHidden();
     await summary.click();
@@ -105,5 +111,6 @@ test('supporting facts do not depend on the exposure section being present', asy
   const facts = page.getByRole('region', { name: 'Protocol conditions' });
   await expect(facts).toBeVisible();
   await expect(page.getByRole('region', { name: 'Your existing exposure' })).toHaveCount(0);
-  await expect(facts).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(facts).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(facts.locator('dl > div')).toHaveCount(5);
 });

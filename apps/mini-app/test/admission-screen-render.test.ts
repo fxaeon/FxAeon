@@ -43,8 +43,9 @@ const states: Array<[AdmissionScreenState, string, string]> = [
   ['verify', 'Confirmation requested.', 'Check email status'],
   ['verified', 'You’re on the waitlist.', 'Done'],
   ['invited', 'You’re invited.', 'Set up my wallet'],
+  ['deferred', 'Your invite is saved.', 'Return to invitation'],
   ['ready', 'You’re all set.', 'Open FxAeon'],
-  ['setup-error', 'Check wallet setup.', 'Try setup again'],
+  ['setup-error', 'Setup interrupted.', 'Try again'],
   ['join-error', 'Check your access.', 'Try again'],
 ];
 
@@ -68,7 +69,9 @@ test('waiting copy is exact and Telegram delivery is permission-dependent', asyn
     assert.match(markup, /You’re on the waitlist/);
     assert.equal(markup.includes('look for your invite in this Telegram chat'), permission === 'granted');
     assert.equal(markup.includes('open FxAeon in Telegram to find your invite'), permission !== 'granted');
-    assert.equal(markup.includes('aria-label="Allow Telegram messages"'), permission !== 'granted');
+    assert.match(markup, /role="switch"/);
+    assert.ok(markup.includes(`aria-checked="${permission === 'granted'}"`));
+    assert.match(markup, /Check invitation status/);
     assert.match(markup, /aria-label="Add email address"/);
     assert.doesNotMatch(markup, /email is confirmed|wallet is ready|You can close/);
   }
@@ -76,9 +79,10 @@ test('waiting copy is exact and Telegram delivery is permission-dependent', asyn
 
 test('email collection is optional and confirmation appears only in the verified state', async () => {
   const email = await render('email', { email: 'person@example.com' });
-  assert.match(email, /This is optional/);
-  assert.match(email, /Skip for now/);
-  assert.match(email, /<label for="([^"]+-email)">Email address<\/label><input id="\1"/);
+  assert.match(email, /Optional\. Request a confirmation link/);
+  assert.match(email, /Discard changes/);
+  assert.match(email, /Clear email address/);
+  assert.match(email, /<label for="([^"]+-email)">Email address<\/label><div[^>]*><input id="\1"/);
   assert.match(email, /type="email" autoComplete="email"/);
   assert.match(email, /maxLength="254" required=""/);
   assert.match(email, /value="person@example.com"/);
@@ -105,7 +109,7 @@ test('background preparation announces its state while leaving deferral availabl
   const html = await render('invited', { primaryDisabled: true, statusMessage: 'Preparing secure setup…' });
   assert.match(html, /role="status">Preparing secure setup…/);
   assert.match(html, /<button[^>]*disabled=""[^>]*>Set up my wallet<\/button>/);
-  const defer = html.match(/<button[^>]*>Set up later<\/button>/)?.[0];
+  const defer = html.match(/<button[^>]*>Do this later<\/button>/)?.[0];
   assert.ok(defer);
   assert.doesNotMatch(defer, /disabled/);
 });

@@ -18,8 +18,10 @@ async function open(page: Page, { unavailable = false } = {}) {
     if (!file.startsWith(publicRoot) || !existsSync(file)) return route.fulfill({ status: 404, body: '' });
     return route.fulfill({ contentType: extname(file) === '.svg' ? 'image/svg+xml' : extname(file) === '.woff2' ? 'font/woff2' : 'image/png', body: readFileSync(file) });
   });
+  await page.route('https://api.aladdin.club/api1/concentrator_aToken_tvl_apy', route =>
+    route.fulfill(unavailable ? { status: 503, body: '' } : { json: { code: 200, data: { fxSave: { address: '0x7743e50F534a7f9F1791DdE7dCD89F7783Eefc39', apy: '5.42' } } } }));
   await page.goto('http://lab.test/');
-  await expect(page.getByRole('heading', { name: 'DeFi that moves with you.' })).toBeVisible();
+  await expect(page.locator('#portfolio-explore-heading')).toBeVisible();
   await page.evaluate(async () => { await document.fonts.ready; });
 }
 
@@ -27,8 +29,8 @@ for (const width of [320, 390, 1280]) {
   test(`disconnected discovery is useful and fits at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: width === 1280 ? 900 : 844 });
     await open(page);
-    const products = page.getByRole('region', { name: 'Explore FxAeon' });
-    const destinations = [['Trade', '/trade'], ['Earn', '/earn'], ['Borrow', '/borrow'], ['Move', '/move']] as const;
+    const products = page.getByRole('region', { name: 'Explore', exact: true });
+    const destinations = [['Earn', '/earn'], ['Borrow', '/borrow'], ['Move', '/move']] as const;
     for (const [name, href] of destinations) {
       const link = products.getByRole('link', { name: new RegExp(name) });
       await expect(link).toHaveAttribute('href', href);
@@ -45,7 +47,6 @@ for (const width of [320, 390, 1280]) {
     const main = page.getByRole('main');
     await expect(main.getByRole('button', { name: 'Connect wallet', exact: true })).toHaveCount(1);
     await expect(main.getByRole('button', { name: 'Connect wallet', exact: true })).toBeInViewport();
-    await expect(main.getByRole('link', { name: 'Explore Trade' })).toHaveAttribute('href', '/trade');
     expect(await page.locator('.app-content').evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
     await page.screenshot({ path: testInfo.outputPath('opening.png'), animations: 'disabled' });
     const markets = page.getByRole('region', { name: 'Markets' });
@@ -73,8 +74,8 @@ for (const width of [320, 390, 1280]) {
 test('unavailable public data keeps all discovery routes usable without invented figures', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
   await open(page, { unavailable: true });
-  const products = page.getByRole('region', { name: 'Explore FxAeon' });
-  await expect(products.getByRole('link')).toHaveCount(4);
+  const products = page.getByRole('region', { name: 'Explore', exact: true });
+  await expect(products.getByRole('link')).toHaveCount(3);
   const markets = page.getByRole('region', { name: 'Markets' });
   await expect(markets.getByRole('status', { name: 'Market price unavailable' })).toHaveCount(2);
   await expect(markets.getByRole('status', { name: 'Market history unavailable' })).toHaveCount(2);
@@ -83,22 +84,11 @@ test('unavailable public data keeps all discovery routes usable without invented
   expect(await page.locator('.app-content').evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
 });
 
-test('disconnected discovery omits APY and network footers without requesting APY data', async ({ page }) => {
-  const apyRequests: string[] = [];
-  await page.route('https://api.aladdin.club/api1/concentrator_aToken_tvl_apy', route => {
-    apyRequests.push(route.request().url());
-    return route.fulfill({ status: 503, body: '' });
-  });
+test('guest discovery names the live vault yield and the bridge networks', async ({ page }) => {
   await open(page);
-  const products = page.getByRole('region', { name: 'Explore FxAeon' });
-  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
-  await expect(products.getByRole('link')).toHaveCount(4);
-  await expect(products.getByText('Ethereum', { exact: true })).toHaveCount(0);
-  await expect(products.getByText('Ethereum ↔ Base', { exact: true })).toHaveCount(0);
-  await expect(page.getByText('f(x) Protocol, one interface', { exact: true })).toHaveCount(0);
-  await expect(products.getByText('Four tools · one workspace', { exact: true })).toHaveCount(0);
-  await expect(products).not.toContainText(/\bAPY\b|\d+\.\d+%/);
-  expect(apyRequests).toEqual([]);
+  const products = page.getByRole('region', { name: 'Explore', exact: true });
+  await expect(products.getByRole('link', { name: /Earn/ })).toContainText('5.42% APY');
+  await expect(products.getByRole('link', { name: /Move/ })).toContainText('Ethereum ↔ Base');
 });
 
 test('discovery remains readable with enlarged text and keyboard navigation', async ({ page }) => {
@@ -113,14 +103,14 @@ test('discovery remains readable with enlarged text and keyboard navigation', as
   const connect = main.getByRole('button', { name: 'Connect wallet', exact: true });
   await connect.focus();
   await page.keyboard.press('Tab');
-  await expect(main.getByRole('link', { name: 'Explore Trade' })).toBeFocused();
+  await expect(main.getByRole('link', { name: 'Trade ETH', exact: true })).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('region', { name: 'Explore FxAeon' }).getByRole('link', { name: /Trade/ })).toBeFocused();
+  await expect(main.getByRole('link', { name: 'Trade BTC', exact: true })).toBeFocused();
   expect(await page.locator('.app-content').evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
-  await expect(page.getByRole('region', { name: 'Explore FxAeon' }).getByRole('link')).toHaveCount(4);
-  for (const product of await page.getByRole('region', { name: 'Explore FxAeon' }).getByRole('link').all()) {
+  await expect(page.getByRole('region', { name: 'Explore', exact: true }).getByRole('link')).toHaveCount(3);
+  for (const product of await page.getByRole('region', { name: 'Explore', exact: true }).getByRole('link').all()) {
     const box = await product.boundingBox();
-    const arrow = await product.locator('svg').first().boundingBox();
+    const arrow = await product.locator('img,svg').first().boundingBox();
     expect(arrow!.x + arrow!.width).toBeLessThanOrEqual(box!.x + box!.width - 8);
   }
 });

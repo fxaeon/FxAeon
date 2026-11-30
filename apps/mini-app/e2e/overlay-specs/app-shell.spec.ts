@@ -195,7 +195,7 @@ test('phone menu search returns to the menu or navigates to a product', async ({
   await expect(trigger).toBeFocused();
   await trigger.click();
   await search.getByRole('textbox').fill('savings');
-  await search.getByRole('link', { name: 'Earn', exact: true }).click();
+  await search.getByRole('link', { name: 'Earn fxSAVE vault', exact: true }).click();
   await expect(page).toHaveURL(/\/earn$/);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
@@ -211,10 +211,10 @@ test('Ctrl+K focuses workspace search and Escape closes it', async ({ page }) =>
   const search = dialog.getByRole('textbox', { name: 'Search workspace', exact: true });
   await expect(search).toBeFocused();
   await search.fill('leverage');
-  const trade = dialog.getByRole('link', { name: 'Trade', exact: true });
+  const trade = dialog.getByRole('link', { name: 'Trade BTC Leveraged market', exact: true });
   await expect(trade).toBeVisible();
-  await expect(trade).toHaveAttribute('href', '/trade');
-  await expect(dialog.getByRole('link')).toHaveCount(1);
+  await expect(trade).toHaveAttribute('href', '/trade?market=BTC');
+  await expect(dialog.getByRole('link')).toHaveCount(2);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(brand).toBeFocused();

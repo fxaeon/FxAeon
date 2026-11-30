@@ -275,6 +275,8 @@ function ConnectedPortfolioWallet({ wallet }: { wallet: FxSelectedWallet }) {
         tone={task.state === 'ready' ? 'success' : 'neutral'} action={<Link href={task.href}>{task.state === 'ready' ? 'Review claim' : 'View details'}</Link>}>
         {task.detail}
       </StatusNotice>)}
+    </div>
+    <div className={presentation.ledger}>
       <PortfolioToolbar value={selectedTab} onChange={selectTab} network={network} onNetworkChange={selectNetwork} />
       <div className={presentation.tabPanel} role="tabpanel" id="portfolio-tab-panel" aria-labelledby={`portfolio-tab-${selectedTab}`} tabIndex={selectedTab === 'activity' ? 0 : -1}>
         {selectedTab === 'tokens' && <PortfolioAssets snapshot={displayAssets} loading={loading || liveLoading} pricesLoading={priceSnapshot.status === 'loading' || priceSnapshot.refreshing}

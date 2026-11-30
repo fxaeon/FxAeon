@@ -37,7 +37,7 @@ const render = () => renderToStaticMarkup(React.createElement(AppRouterContext.P
 test('the phone directory groups account controls, workspace search and resource links', () => {
   const html = render();
   assert.deepEqual([...html.matchAll(/<strong>(.*?)<\/strong>/g)].map(match => match[1]),
-    ['Wallet &amp; account', 'History', 'Transaction settings', 'Search workspace', 'FxAeon docs', 'Protocol docs', 'Feedback &amp; reports']);
+    ['Search workspace', 'Wallet &amp; account', 'History', 'Transaction settings', 'FxAeon docs', 'Protocol docs', 'Feedback &amp; reports']);
   assert.doesNotMatch(html, /<small|Account &amp; preferences|Help &amp; resources/);
   assert.match(html, /0\.5%/);
   assert.match(html, /aria-labelledby="mobile-more-account"/);

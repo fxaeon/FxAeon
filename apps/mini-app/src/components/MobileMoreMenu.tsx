@@ -13,18 +13,18 @@ export default function MobileMoreMenu() {
   return <AccountWorkspace className={styles.workspace}>
     <PageHeading title="More" />
     <div className={styles.directory} data-utility-directory>
+      <WorkspaceSearch fromMenu />
       <section className={styles.group} aria-labelledby="mobile-more-account">
         <h2 id="mobile-more-account">Account</h2>
         <div className={styles.links}>
           <ActionRow icon={Wallet} title="Wallet & account" href="/settings" />
           <ActionRow icon={History} title="History" href="/history" />
-          <TransactionSettings slippage presentation="row" />
+          <div id="transaction-settings"><TransactionSettings slippage presentation="row" /></div>
         </div>
       </section>
       <section className={styles.group} aria-labelledby="mobile-more-resources">
         <h2 id="mobile-more-resources">Resources</h2>
         <div className={styles.links}>
-          <WorkspaceSearch fromMenu />
           <ActionRow icon={BookOpen} title="FxAeon docs" href="/docs" />
           <ActionRow icon={BookOpen} title="Protocol docs" href="https://fxprotocol.gitbook.io/fx-docs" external />
           <ActionRow icon={MessageCircleQuestionMark} title="Feedback & reports" href="mailto:support@fxaeon.com" />

@@ -1,16 +1,17 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
 import { useNavigationInputs } from '@/lib/useNavigationInputs';
 
 import { MetricLabel, InfoHelp } from '@/components/InfoHelp';
 import { reviewHelpDefinition } from '@/components/review/reviewHelp';
-import { AmountCounterpart, FeeUsd, InlineAmount, useAmountInUnit } from '@/components/review/AmountUsd';
+import { FeeUsd, InlineAmount, useAmountInUnit } from '@/components/review/AmountUsd';
 import { ReviewFactValue } from '@/components/review/ReviewFactValue';
 import { readableReviewAmount } from '@/components/review/reviewHierarchy';
 import { formatBalanceDecimal, groupDigits } from '@/lib/amount';
 import { isReviewInputStage } from '@/components/review/actionReviewTypes';
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Suspense, useCallback, useEffect, useEffectEvent, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { AlertTriangle, ArrowLeftRight, ChevronDown, Code2, Pencil, UserRound } from 'lucide-react';
 import { formatUnits, isAddress, type Address } from 'viem';
 import { amountBlocker } from '@/lib/formBlockers';
@@ -21,7 +22,7 @@ import { PageHeading } from '@/components/ProductUI';
 import { MissingValue } from '@/components/MissingValue';
 import { ActionWorkspace } from '@/components/ProductLayout';
 import { ActionReview, type ActionReviewStage } from '@/components/ActionReview';
-import { AmountField, type TokenBalanceView } from '@/components/ProtocolForm';
+import type { TokenBalanceView } from '@/components/ProtocolForm';
 import { useMoveBalances } from '@/components/WalletDataProvider';
 import {
   asFxSdkRpcTransport,
@@ -52,6 +53,7 @@ import { parseAmount } from '@/app/trade/fxUi';
 import { resetTransactionAmounts } from '@/lib/transactionState';
 import TokenIcon, { ChainIcon } from '@/components/TokenIcon';
 import styles from '@/components/FlowWorkspace.module.css';
+import { MoveAmountField } from './MoveAmountField';
 import moveStyles from './Move.module.css';
 
 const ERC20_BALANCE_ABI = [{
@@ -137,18 +139,35 @@ function draftBoolean(value: unknown, fallback = false): boolean {
   return typeof value === 'boolean' ? value : fallback;
 }
 
-/** The estimate in the reader's unit; its size follows whichever figure is shown. */
-function ReceiveFigure({ amount, display, token }: { amount: string; display: string; token: string }) {
-  const value = useAmountInUnit(amount, token);
-  const shown = value.showUsd && value.usdText ? value.usdText : display;
-  return <strong className={moveStyles.receiveAmount} data-receive-amount data-amount-unit={value.showUsd ? 'usd' : undefined} style={{ '--receive-length': shown.length } as CSSProperties}>{shown}</strong>;
-}
-
 function ReceiveAmountPlaceholder({ amount, loading }: { amount: string; loading: boolean }) {
   const empty = amount.trim() === '' || /^(?:0+(?:\.0*)?|\.0+)$/.test(amount.trim());
   return <strong className={moveStyles.receiveAmount} data-empty="true">
     {empty ? '0.00' : <MissingValue width="lg" status={loading ? 'loading' : 'unavailable'} label={loading ? 'Loading receive amount' : 'Receive amount unavailable'} />}
   </strong>;
+}
+
+/** Observe App Router query changes without suspending the static editor. */
+function MoveLinkContext({ apply }: { apply: (params: URLSearchParams) => void }) {
+  const search = useSearchParams().toString();
+  const applySearch = useEffectEvent(apply);
+  useEffect(() => {
+    applySearch(new URLSearchParams(search));
+    // Next may reuse both the page and its search params for an identical href.
+    // The user could have changed the picker since that URL was first opened.
+    function repeatLink(event: MouseEvent) {
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
+      if (!link || link.target && link.target !== '_self' || link.hasAttribute('download')) return;
+      const target = new URL(link.href);
+      if (target.origin === location.origin && target.pathname.replace(/\/$/, '') === '/move'
+          && target.pathname.replace(/\/$/, '') === location.pathname.replace(/\/$/, '') && target.search === location.search) {
+        applySearch(target.searchParams);
+      }
+    }
+    document.addEventListener('click', repeatLink, true);
+    return () => document.removeEventListener('click', repeatLink, true);
+  }, [search]);
+  return null;
 }
 
 export default function MovePage() {
@@ -162,6 +181,7 @@ export default function MovePage() {
   const [approvalToken, setApprovalToken] = useState('');
   const [recipientInput, setRecipientInput] = useState('');
   const [customRecipient, setCustomRecipient] = useState(false);
+  const [recipientCollapsed, setRecipientCollapsed] = useState(false);
   const [reviewRevision, setReviewRevision] = useState(0);
   const [resumeReview, setResumeReview] = useState(0);
   const [reviewStage, setReviewStage] = useState<ActionReviewStage>('input');
@@ -210,6 +230,11 @@ export default function MovePage() {
     ? readableReviewAmount(formatUnits(preview.estimatedReceived, 18)) : undefined;
   const receiveDisplay = receiveFigure
     ? `${receiveFigure.shortened ? '≈ ' : ''}${groupDigits(receiveFigure.value)}` : '';
+  const emptyAmount = amount.trim() === '' || /^(?:0+(?:\.0*)?|\.0+)$/.test(amount.trim());
+  const received = preview?.estimatedReceived !== undefined ? formatUnits(preview.estimatedReceived, 18) : emptyAmount ? '0' : undefined;
+  const receiveUnit = useAmountInUnit(received, advanced ? 'OFT' : token);
+  const receiveNumber = receiveUnit.showUsd ? receiveUnit.usdText! : receiveDisplay || '0.00';
+  const receiveLabel = externalRecipient ? 'Recipient quote' : 'You receive';
   const nativeShortfall = preview?.nativeBalance !== undefined && preview.nativeBalance < preview.nativeFee + (preview.sourceGas ?? 0n);
   useEffect(() => {
     if (advanced || !amountWei || reviewStage !== 'input') return;
@@ -256,7 +281,6 @@ export default function MovePage() {
 
   const draftActionKey = moveDraftActionKey(direction, mode, token);
   const draftRestoreRef = useRef<string | null>(null);
-  const contextAppliedRef = useRef(false);
 
   // History stores only a primitive form snapshot. Try every supported bridge
   // scope and accept a draft only after the wallet, chain, operation, and
@@ -303,24 +327,6 @@ export default function MovePage() {
     }
   }, [reviewStage, wallet.address, wallet.authenticated, wallet.ready]);
 
-  useEffect(() => {
-    if (contextAppliedRef.current || typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    if (params.has('fxDraft')) return;
-    const nextToken = params.get('token');
-    if (nextToken === 'fxUSD' || nextToken === 'fxSAVE') {
-      setToken(nextToken);
-      setAmount(resetTransactionAmounts().amount);
-      setSourceOft(''); setDestinationOft(''); setApprovalToken('');
-      setRecipientInput(''); setCustomRecipient(false);
-      reviewedBridgeRef.current = null;
-      setReviewStage('input');
-      setReviewRevision(revision => revision + 1);
-    }
-    contextAppliedRef.current = true;
-    return () => { contextAppliedRef.current = false; };
-  }, []);
-
   const resetBridgeContext = useCallback((nextToken: BridgeAsset = token, preserveRecipient = false) => {
     const defaults = resetTransactionAmounts();
     setToken(nextToken);
@@ -329,6 +335,7 @@ export default function MovePage() {
     setDestinationOft('');
     setApprovalToken('');
     if (!preserveRecipient) {
+      setRecipientCollapsed(false);
       setRecipientInput('');
       setCustomRecipient(false);
     }
@@ -336,6 +343,19 @@ export default function MovePage() {
     reviewedBridgeRef.current = null;
     setReviewRevision((revision) => revision + 1);
   }, [token]);
+
+  function applyMoveLink(params: URLSearchParams) {
+    if (params.has('fxDraft') || reviewStage === 'executing' || reviewStage === 'result') return;
+    const asset = params.get('token');
+    if (asset !== 'fxUSD' && asset !== 'fxSAVE') return;
+    const origin = params.get('chainId');
+    if (origin !== null && origin !== '1' && origin !== '8453') return;
+    if (origin === null && !advanced && token === asset) return;
+    if (origin !== null) setDirection(origin === '8453' ? 'base_to_ethereum' : 'ethereum_to_base');
+    setMode('canonical');
+    setResumeReview(0);
+    resetBridgeContext(asset, origin === null && !advanced);
+  }
 
   const changeDirection = useCallback(() => {
     setDirection((current) => current === 'ethereum_to_base' ? 'base_to_ethereum' : 'ethereum_to_base');
@@ -355,6 +375,7 @@ export default function MovePage() {
 
   const changeRecipientMode = useCallback(() => {
     const next = !customRecipient;
+    setRecipientCollapsed(false);
     setCustomRecipient(next);
     setRecipientInput(next && wallet.address ? wallet.address : '');
     reviewedBridgeRef.current = null;
@@ -579,6 +600,7 @@ export default function MovePage() {
 
   return (
     <AppShell>
+      <Suspense fallback={null}><MoveLinkContext apply={applyMoveLink} /></Suspense>
       <ActionWorkspace density="compact" data-review={!isReviewInputStage(reviewStage)} className={`${styles.workspace} ${styles.moveWorkspace} ${moveStyles.moveWorkspace}`}>
         <PageHeading title="Move" />
         <div className={moveStyles.centerStage}>
@@ -610,12 +632,11 @@ export default function MovePage() {
             editor={
           <div className={`${styles.moveFormFields} ${moveStyles.moveFormFields}`}>
             <section className={moveStyles.sourcePanel} aria-label="Send assets">
-              <AmountField compact label="Amount" symbol={advanced ? 'OFT' : token} value={amount} onChange={setAmount}
-                labelContent={<NetworkField label="Send" name={sourceName} chainId={sourceChainId} />}
-                maxDecimals={18} balanceState={moveBalanceState} showUnitPrice={false} showShortcuts
-                tokenSelector={advanced ? undefined : (
+              <MoveAmountField amount={amount} onChange={setAmount} symbol={advanced ? 'OFT' : token} balance={moveBalanceState}
+                network={<NetworkField label="Send" name={sourceName} chainId={sourceChainId} />}
+                asset={advanced ? <span className={moveStyles.receiveAsset}>OFT</span> : (
                   <span className={moveStyles.assetPicker}>
-                    <TokenIcon symbol={token} size={18} /><strong>{token}</strong><ChevronDown size={14} aria-hidden="true" />
+                    <TokenIcon symbol={token} size={20} /><ChevronDown size={12} aria-hidden="true" />
                     <select aria-label="Bridge asset" value={token} onChange={event => changeToken(event.target.value as BridgeAsset)}>
                       {CANONICAL_MOVE_ASSETS.map(asset => <option key={asset} value={asset}>{asset}</option>)}
                     </select>
@@ -627,20 +648,27 @@ export default function MovePage() {
               aria-label={`Reverse route to ${sourceName}`}
               onClick={changeDirection}
               data-direction={sourceChainId === 1 ? 'forward' : 'reverse'}
-              className={`glass-press ${styles.networkArrow} ${moveStyles.routeSwap}`}
+              className={moveStyles.routeSwap}
             >
               <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
             </button>
             <section className={moveStyles.destinationPanel} aria-label="Receive assets">
-            <NetworkField label={externalRecipient ? 'Recipient receives' : 'You receive'} name={destinationName} chainId={destinationChainId} />
+              <NetworkField label={receiveLabel} name={destinationName} chainId={destinationChainId} />
               <div className={moveStyles.receiveLine}>
-                {preview?.estimatedReceived !== undefined ? <div className={moveStyles.receiveValue}>
-                  <ReceiveFigure amount={formatUnits(preview.estimatedReceived, 18)} display={receiveDisplay} token={token} />
-                </div> : <ReceiveAmountPlaceholder amount={amount} loading={quotePending} />}
-                <span className={moveStyles.receiveAsset}>{!advanced && <TokenIcon symbol={token} size={18} />}<strong>{advanced ? 'Custom token' : token}</strong></span>
+                <div className={moveStyles.receiveValue}>
+                  {received !== undefined && !advanced ? <button type="button" className={moveStyles.receiveAmount}
+                    data-receive-amount={preview?.estimatedReceived !== undefined || undefined}
+                    aria-label={`${receiveLabel} ${receiveNumber}${receiveUnit.showUsd ? '' : ' ' + token}. Show ${receiveUnit.showUsd ? 'token amount' : 'US dollar value'}.`}
+                    aria-pressed={receiveUnit.showUsd} disabled={receiveUnit.usd === null} onClick={receiveUnit.toggle}
+                    style={{ '--receive-length': receiveNumber.length } as CSSProperties}>{receiveNumber}</button>
+                    : <ReceiveAmountPlaceholder amount={amount} loading={quotePending} />}
+                </div>
+                <span className={moveStyles.receiveAsset}>{!advanced && !receiveUnit.showUsd && <TokenIcon symbol={token} size={18} />}
+                  <strong>{advanced ? 'Custom token' : receiveUnit.showUsd ? 'USD' : token}</strong></span>
               </div>
               {quotePending ? <p className={moveStyles.receiveCaption} aria-hidden="true"><span className={moveStyles.receiveCaptionPlaceholder} /></p> : <p className={moveStyles.receiveCaption} role="status">
-                {!amountWei ? (!advanced && /^[0.]*$/.test(amount) ? <AmountCounterpart amount="0" symbol={token} token={`0 ${token}`} /> : null) : preview?.estimatedReceived !== undefined ? <AmountCounterpart amount={formatUnits(preview.estimatedReceived, 18)} symbol={token} token={`${receiveDisplay} ${token}`} />
+                {received !== undefined && !advanced ? receiveUnit.showUsd ? `${receiveDisplay || '0'} ${token}` : receiveUnit.usdText
+                    ?? <MissingValue width="sm" status="unavailable" label="USD value unavailable" />
                   : advanced ? 'Custom route checked at review'
                   : recipientError ? 'Check the destination address' : customRecipient && !recipientInput.trim() ? 'Enter a recipient to preview'
                   : previewStatus === 'expired' ? 'Quote expired. Refresh below' : null}
@@ -653,7 +681,8 @@ export default function MovePage() {
             </p>}
 
             <MoveRecipient walletAddress={wallet.address} custom={customRecipient} value={recipientInput}
-              onChange={setRecipientInput} onToggleMode={changeRecipientMode} error={recipientError} destinationName={destinationName} />
+              onChange={setRecipientInput} onToggleMode={changeRecipientMode} error={recipientError} destinationChainId={destinationChainId}
+              collapsed={recipientCollapsed} onCollapse={setRecipientCollapsed} />
           </div>
             }
             planBuilder={planBuilder}
@@ -715,11 +744,11 @@ function NetworkBalance({ chainId, token, connected, query }: {
   </div>;
 }
 
-function MoveRecipient({ walletAddress, custom, value, error, destinationName, onChange, onToggleMode }: {
-  walletAddress?: string; custom: boolean; value: string; error?: string; destinationName: string;
+function MoveRecipient({ walletAddress, custom, value, error, destinationChainId, collapsed, onCollapse, onChange, onToggleMode }: {
+  walletAddress?: string; custom: boolean; value: string; error?: string; destinationChainId: FxChainId;
+  collapsed: boolean; onCollapse: (collapsed: boolean) => void;
   onChange: (value: string) => void; onToggleMode: () => void;
 }) {
-  const [collapsed, setCollapsed] = useState(false);
   const expanded = custom && !collapsed;
   const customAddress = custom && value.trim();
   const ownWallet = !custom || Boolean(walletAddress && customAddress && customAddress.toLowerCase() === walletAddress.toLowerCase());
@@ -734,15 +763,21 @@ function MoveRecipient({ walletAddress, custom, value, error, destinationName, o
       </div>
       <button type="button" className={moveStyles.recipientChange} aria-expanded={expanded} aria-controls="move-recipient-address"
         disabled={expanded && (!customAddress || Boolean(error))}
-        onClick={() => { if (custom) setCollapsed(expanded); else onToggleMode(); }}>
-        <Pencil size={12} aria-hidden="true" />{expanded ? 'Done' : custom ? 'Edit' : walletAddress ? 'Change' : 'Set recipient'}
+        onClick={() => { if (custom) onCollapse(expanded); else onToggleMode(); }}>
+        <Pencil size={12} aria-hidden="true" />{expanded ? 'Done' : custom ? 'Edit' : 'Set recipient'}
       </button>
     </div>
     <div id="move-recipient-address" hidden={!expanded}>
       {expanded && <div className={moveStyles.recipientEditor}>
-        <AddressField label="Destination wallet" hint={destinationName} value={value} onChange={onChange}
-          placeholder="0x… destination address" error={error} />
-        <button type="button" className={moveStyles.selfButton} onClick={onToggleMode}>Use your wallet</button>
+        <div className={moveStyles.recipientWell}>
+          <ChainIcon chainId={destinationChainId} size={15} />
+          <input aria-label="Destination wallet" value={value} onChange={event => onChange(event.target.value)}
+            autoFocus placeholder="0x… destination address" autoComplete="off" autoCapitalize="none"
+            autoCorrect="off" spellCheck={false} aria-invalid={Boolean(error)} aria-describedby={error ? 'move-recipient-error' : undefined} />
+          <button type="button" className={moveStyles.selfButton} aria-label="Use your wallet"
+            onClick={() => { if (walletAddress) onChange(walletAddress); else onToggleMode(); }}>Self</button>
+        </div>
+        {error && <p id="move-recipient-error" role="alert" className={moveStyles.fieldError}>{error}</p>}
       </div>}
     </div>
   </section>;
@@ -812,7 +847,7 @@ function AddressField({ label, hint, value, onChange, placeholder, error }: { la
   );
 }
 
-function NetworkField({ label, name, chainId }: { label: 'Send' | 'You receive' | 'Recipient receives'; name: string; chainId: FxChainId }) {
+function NetworkField({ label, name, chainId }: { label: 'Send' | 'You receive' | 'Recipient quote'; name: string; chainId: FxChainId }) {
   return (
     <span className={moveStyles.routeNode}>
       <span>{label}</span>

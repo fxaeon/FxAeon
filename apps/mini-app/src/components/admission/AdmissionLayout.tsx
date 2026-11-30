@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react';
+'use client';
+
+import { useEffect, useRef, type ReactNode } from 'react';
 import FxLogo from '../FxLogo';
 import styles from './AdmissionScreen.module.css';
 
@@ -13,15 +15,15 @@ function InvitationEnvelope({ mark }: { mark: EnvelopeMark }) {
           <path className={styles.back} d="M10 46 75 10q5-3 10 0l65 36z" fill="#123d9b" />
           <g className={styles.paper}>
             <rect x="22" y="37" width="116" height="55" rx="5" fill="#eaf0ff" />
-            {mark === 'invite' && <g fill="#235ed3">
+            <g data-symbol="invite" fill="#235ed3">
               <path d="M70 56q0-7 7-7h11l-7 9H71q-1 0-1-2Z" />
               <path d="M90 59q0 7-7 7H72l7-9h10q1 0 1 2Z" />
-            </g>}
-            {mark === 'key' && <g transform="translate(-24 -17) scale(1.3)" stroke="#235ed3" strokeWidth="3" strokeLinecap="round">
+            </g>
+            <g data-symbol="key" transform="translate(-24 -17) scale(1.3)" stroke="#235ed3" strokeWidth="3" strokeLinecap="round">
               <circle cx="76" cy="55" r="5" /><path d="m80 59 7 7m-2-2 3-3" />
-            </g>}
-            {mark === 'check' && <path transform="translate(-24 -17) scale(1.3)" d="m72 57 6 6 12-13"
-              stroke="#235ed3" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />}
+            </g>
+            <path data-symbol="check" transform="translate(-24 -17) scale(1.3)" d="m72 57 6 6 12-13"
+              stroke="#235ed3" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
           </g>
           <path d="m10 45 66 36q4 2 8 0l66-36v64q0 7-7 7H17q-7 0-7-7z" fill="#2a64e3" />
           <path d="m13 113 55-37m24 0 55 37" stroke="#1b50c4" strokeWidth="1.6" strokeLinecap="round" />
@@ -51,8 +53,35 @@ type Props = {
 };
 
 export function AdmissionLayout({ state, mark = 'sealed', titleId, title, lead, context, children, busy, supportHref }: Props) {
+  const main = useRef<HTMLElement>(null);
+  const previous = useRef(state);
+
+  useEffect(() => {
+    const element = main.current;
+    const viewport = window.visualViewport;
+    if (!element || !viewport) return;
+    const resize = () => {
+      element.style.setProperty('--admission-viewport', `${Math.round(viewport.height)}px`);
+      element.toggleAttribute('data-keyboard-open', viewport.height < window.innerHeight * .82);
+    };
+    resize();
+    viewport.addEventListener('resize', resize);
+    return () => viewport.removeEventListener('resize', resize);
+  }, []);
+
+  useEffect(() => {
+    const from = previous.current;
+    previous.current = state;
+    if (from === state) return;
+    const waitingStates = ['waiting', 'alerts-off', 'verified'];
+    if (waitingStates.includes(from) && waitingStates.includes(state)) return;
+    const selector = state === 'email' ? 'input[type=email]'
+      : from === 'email' && waitingStates.includes(state) ? '[data-email-option]' : 'h1';
+    main.current?.querySelector<HTMLElement>(selector)?.focus();
+  }, [state]);
+
   return (
-    <main className={styles.screen} data-admission-state={state} aria-labelledby={titleId}>
+    <main ref={main} className={styles.screen} data-admission-state={state} aria-labelledby={titleId}>
       <div className={styles.panel}>
         <header className={styles.header}>
           <FxLogo size={25} />
@@ -64,7 +93,7 @@ export function AdmissionLayout({ state, mark = 'sealed', titleId, title, lead, 
         <InvitationEnvelope mark={mark} />
         <div className={styles.content}>
           <div className={styles.message} aria-live="polite" aria-atomic="true">
-            <h1 id={titleId} className={styles.title}>{title}</h1>
+            <h1 tabIndex={-1} id={titleId} className={styles.title}>{title}</h1>
             {lead && <p className={styles.lead}>{lead}</p>}
           </div>
           {context && <div className={styles.context}>{context}</div>}

@@ -13,14 +13,15 @@ const entry = resolve(root, 'apps/mini-app/e2e/harness/borrow-selection-entry.ts
 const sdkPackage = require.resolve('@aladdindao/fx-sdk', { paths: [resolve(root, 'apps/mini-app')] });
 
 const mocks: Record<string, string> = {
-  // Selection/funding/sensitivity are exercised here; public product explainers
-  // have built-route coverage and must not start unrelated pool/oracle reads.
-  '@/components/ProductSections': `export const BorrowSections = () => null;`,
+  '@/lib/fx/useOracleObservation': `export const useOracleObservation = market => ({ value: { token: market === 'BTC' ? 'WBTC' : 'stETH', usd: 2000 }, status: 'ready' });`,
+  '@/lib/fx/usePoolCapacity': `export const usePoolCapacity = () => ({ value: { debtBalance: 2n, debtCapacity: 3n }, status: 'ready' });`,
+  '@/lib/fx/clients': `export const assertPublicClientChain = async () => {}; export const getEthereumClient = () => ({});`,
+  '@/lib/fx/liquidationQuote': `export const LIQUIDATION_QUOTE_TTL_MS = 30000; export const readLiquidationQuote = async () => ({rebalanceRatio:'890000000000000000', readAt: Date.now()});`,
 
   // The settings gear links to Settings and closes with the router; the harness has neither Next's
   // build-time env nor a mounted app router.
   'next/link': `import React from 'react'; export default ({ href, children, prefetch, scroll, replace, ...props }) => <a href={typeof href === 'string' ? href : '#'} {...props}>{children}</a>;`,
-  'next/navigation': `export const useRouter = () => ({ push: () => {}, replace: () => {}, back: () => {}, prefetch: () => {} }); export const usePathname = () => '/borrow'; export const useSearchParams = () => new URLSearchParams();`,
+  'next/navigation': `export const useRouter = () => ({ push: () => {}, replace: () => {}, back: () => {}, prefetch: () => {} }); export const usePathname = () => '/borrow'; export const useSearchParams = () => new URLSearchParams(window.location.search);`,
   '@/components/ui': `import React from 'react'; export const AppShell = ({children}) => <main>{children}</main>;`,
   '@/components/TokenIcon': `import React from 'react'; export default () => <span />; export const ChainIcon = () => <span aria-hidden="true" />;`,
   '@/components/ConnectWalletButton': `import React from 'react'; export default ({children}) => <button>{children}</button>;`,
@@ -46,7 +47,7 @@ const mocks: Record<string, string> = {
 mocks['@/lib/fx/borrowFunding'] = `import { positionPoolAddress } from ${JSON.stringify(resolve(src, 'lib/fx/policy.ts'))}; export { borrowFundingDisplay, formatBorrowFundingApr, formatBorrowFundingEightHour, borrowFundingIsFresh, BORROW_FUNDING_MAX_AGE_MS } from ${JSON.stringify(resolve(src, 'lib/fx/borrowFunding.ts'))}; export async function readBorrowFundingRate(market) { globalThis.__borrowFundingReads = (globalThis.__borrowFundingReads ?? 0) + 1; if (globalThis.__borrowFundingUnavailable) throw new Error('Funding unavailable'); const ratio = globalThis.__borrowFundingRatio ?? 0n; const rate = { market, pool: positionPoolAddress(market, 'long'), ratio, netRatio: ratio, readAt: Date.now() }; if (globalThis.__borrowFundingPending) return new Promise(resolve => { globalThis.__resolveBorrowFunding = () => resolve(rate); }); return rate; }`;
 // History is illustrative and independent of wallet/rate-read availability.
 // This selection fixture must never contact the public funding index.
-mocks['@/lib/fx/borrowFundingHistory'] = `export async function readBorrowFundingHistory(market, {range = '1Y'} = {}) { const endAt = Math.floor(Date.now() / 1000); const days = {'1M':30,'3M':90,'6M':180,'1Y':365,All:450}[range]; const startAt = endAt - days * 86400; const averageRatio = range === '1M' ? 35000000000000000n : 52500000000000000n; return { market, startAt, endAt, indexedAt: endAt, averageRatio, snapshots: [{timestamp:startAt,ratio:averageRatio},{timestamp:endAt,ratio:70000000000000000n}] }; }`;
+mocks['@/lib/fx/borrowFundingHistory'] = `export { averageBorrowFundingRatio } from ${JSON.stringify(resolve(src, 'lib/fx/borrowFundingHistory.ts'))}; export async function readBorrowFundingHistory(market, {range = '1Y'} = {}) { const endAt = Math.floor(Date.now() / 1000); const days = {'1M':30,'3M':90,'6M':180,'1Y':365,All:450}[range]; const startAt = endAt - days * 86400; const averageRatio = range === '1M' ? 35000000000000000n : 52500000000000000n; return { market, startAt, endAt, indexedAt: endAt, averageRatio, snapshots: [{timestamp:startAt,ratio:averageRatio},{timestamp:endAt,ratio:70000000000000000n}] }; }`;
 
 // The real post-confirmation presentation imports receipt proof helpers. Keep
 // their SDK metadata intact, but fail closed if this selection-only fixture
@@ -203,7 +204,7 @@ test('positions return to the Borrow workspace without opening a manager or plan
   await expect(page.getByRole('button', { name: /^Manage ETH position #/ })).toBeVisible();
   await page.getByRole('button', { name: 'Back to Borrow', exact: true }).click();
   await expect(page.getByLabel('Collateral', { exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Borrow fxUSD', exact: true })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Borrow fxUSD / ETH', exact: true })).toBeFocused();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(await page.evaluate(() => globalThis.__borrowHarness.plannerCount)).toBe(0);
 });
@@ -533,7 +534,7 @@ test('failed pool reads publish no guessed maximum and retry recovers after work
   const borrow = page.getByLabel('fxUSD to borrow', { exact: true });
   await borrow.fill('1');
   await expect(page.locator('[data-hint="fxUSD to borrow"]')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Use borrowing maximum' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Use borrowing maximum' })).toBeDisabled();
   await expect(page.getByRole('meter')).toHaveCount(0);
   // Manual input can still reach the authoritative SDK review; an old pool
   // minimum must not reject it before that review runs.
@@ -561,7 +562,7 @@ test('a live range with a one-hundred-percent ceiling is rejected instead of bec
   await changeSnapshot(page, harness => { harness.prices = { ETH: 2400, fxUSD: 1 }; });
   await page.getByLabel('Collateral', { exact: true }).fill('1');
   await expect(page.locator('[data-hint="fxUSD to borrow"]')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Use borrowing maximum' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Use borrowing maximum' })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Retry borrowing limit' })).toBeEnabled();
 });
 
@@ -599,7 +600,7 @@ test('a late pool read cannot publish the previous market limit', async ({ page 
   });
   await page.getByLabel('Collateral', { exact: true }).fill('1');
   await expect(page.locator('[data-hint="fxUSD to borrow"]')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Use borrowing maximum' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Use borrowing maximum' })).toBeDisabled();
   await expect(page.getByRole('meter')).toHaveCount(0);
 });
 
@@ -672,6 +673,7 @@ test('pointer-selected funding sample remains selected when the chart receives f
 
   // A pointerdown selects the first observation before the SVG receives focus.
   // Focus must preserve that sample rather than replacing it with the latest.
+  await history.getByRole('button', { name: '8h', exact: true }).click();
   await chart.click({ position: { x: 8, y: 80 } });
   await expect(chart).toHaveAttribute('aria-valuenow', '0');
   await expect(chart).toHaveAttribute('aria-valuetext', /per eight hours/);
@@ -866,4 +868,69 @@ test('styled Borrow outcome rows stay compact and wrap at 320px with 200% text',
     expect(await page.evaluate(() => globalThis.__borrowHarness.plannerCount)).toBe(0);
     expect(await page.evaluate(() => globalThis.__borrowHarness.walletRequestCount)).toBe(0);
   }
+});
+
+
+test('collateral search starts a clean new position on entry and on repeated same-page selections', async ({ page }) => {
+  await page.route('https://borrow.test/**', route => route.fulfill({ contentType: 'text/html', body: '<div id="root"></div>' }));
+  await page.goto('https://borrow.test/borrow?collateral=WBTC');
+  await page.addScriptTag({ content: bundle });
+  const picker = page.getByLabel('Collateral asset', { exact: true });
+  const debt = page.getByLabel('fxUSD to borrow', { exact: true });
+  const navigate = async (search: string) => {
+    await page.evaluate(search => {
+      window.history.pushState(null, '', '/borrow?' + search);
+      globalThis.__borrowHarness.rerender?.();
+    }, search);
+  };
+  await expect(picker).toHaveValue('WBTC');
+  await expect(page.getByRole('region', { name: 'BTC borrow funding history' })).toBeVisible();
+  for (const token of ['wstETH', 'ETH', 'ETH', 'WBTC']) {
+    await page.getByLabel('Collateral', { exact: true }).fill('1');
+    await debt.fill('37');
+    await navigate('collateral=' + token);
+    await expect(picker).toHaveValue(token);
+    await expect(debt).toHaveValue('');
+    await expect(page.getByLabel('Collateral', { exact: true })).toHaveValue('');
+  }
+  await debt.fill('123');
+  for (const query of ['collateral=wbtc', 'collateral=USDC', 'collateral=ETH&collateral=WBTC', 'collateral=ETH&fxDraft=pending']) {
+    await navigate(query);
+    await expect(picker).toHaveValue('WBTC');
+    await expect(debt).toHaveValue('123');
+  }
+  await navigate('collateral=WBTC&market=ETH&position=17');
+  await expect(page.getByText('ETH position #17', { exact: true }).first()).toBeVisible();
+  expect(await page.evaluate(() => globalThis.__borrowHarness.walletRequestCount)).toBe(0);
+});
+
+test('target LTV fills only guarded, representable amounts and risk navigation preserves the editor', async ({ page }) => {
+  await mount(page);
+  await changeSnapshot(page, harness => { harness.prices = { ETH: 2400, fxUSD: 1 }; });
+  const debt = page.getByLabel('fxUSD to borrow', { exact: true });
+  const collateral = page.getByLabel('Collateral', { exact: true });
+  const targets = page.getByRole('group', { name: 'Target loan-to-value' });
+  await expect(targets.getByRole('button', { name: 'Target LTV 50%' })).toBeDisabled();
+  await collateral.fill('0.000000000000000001');
+  for (const [label, expected] of [['50%', '0.0000000000000012'], ['60%', '0.00000000000000144'], ['75%', '0.0000000000000018']]) {
+    const button = targets.getByRole('button', { name: 'Target LTV ' + label });
+    await button.click();
+    await expect(debt).toHaveValue(expected);
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+  }
+  await collateral.fill('1');
+  await expect(targets.getByRole('button', { name: 'Target LTV 75%' })).toHaveAttribute('aria-pressed', 'false');
+  await page.getByRole('button', { name: 'Risk & terms' }).click();
+  const terms = page.getByRole('region', { name: 'Borrowing details', exact: true });
+  await expect(terms).toContainText('66.67%');
+  await expect(terms).toContainText('89%');
+  await terms.getByRole('button', { name: 'Borrowing fee schedule' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Opening and repayment fees');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'View rate history' }).click();
+  await expect(page.getByRole('slider', { name: 'Explore historical funding charge' })).toBeFocused();
+  await expect(debt).toHaveValue('0.0000000000000018');
+  await changeSnapshot(page, harness => { harness.prices = {}; });
+  await expect(targets.getByRole('button', { name: 'Target LTV 75%' })).toBeDisabled();
+  expect(await page.evaluate(() => globalThis.__borrowHarness.plannerCount)).toBe(0);
 });

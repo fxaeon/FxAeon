@@ -408,7 +408,7 @@ test.describe("market price context", () => {
     await showChart.click();
     await expect(page.getByRole("button", { name: "Hide chart", exact: true })).toHaveAttribute("aria-expanded", "true");
     await expect(page.getByRole("slider", { name: /^ETH 1D USD price chart/ })).toBeVisible({ timeout: 15_000 });
-    await expect.poll(async () => page.locator(".market-chart-frame").evaluate((element) => element.getBoundingClientRect().height)).toBeLessThanOrEqual(170);
+    await expect.poll(async () => page.locator(".market-chart-frame").evaluate((element) => element.getBoundingClientRect().height)).toBe(190);
     const oneDay = page.getByRole("radio", { name: "1D" });
     await oneDay.focus();
     await oneDay.press("ArrowRight");
@@ -549,9 +549,9 @@ test.describe("market price context", () => {
       await expect(page.getByRole("button", { name: "Connect wallet", exact: true })).toHaveCount(2);
       await expect(main.locator(".portfolio-value-metrics")).toHaveCount(0);
       await expect(main.getByText("Portfolio value", { exact: true })).toHaveCount(0);
-      const actions = main.getByRole("region", { name: "Explore FxAeon", exact: true });
+      const actions = main.getByRole("region", { name: "Explore", exact: true });
       await expect(actions).toBeVisible();
-      for (const label of ["Trade", "Earn", "Borrow"]) {
+      for (const label of ["Earn", "Borrow", "Move"]) {
         await expect(actions.getByRole("link", { name: new RegExp(label) })).toBeVisible();
       }
       const markets = main.getByRole("region", { name: "Markets", exact: true });
