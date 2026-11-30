@@ -32,9 +32,9 @@
 .rate > strong { font-style: normal; letter-spacing: normal; display: block; max-width: 100%; font-size: clamp(24px, 3vw, 28px); line-height: 1.15; color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .rate > small { display: block; min-height: 0; margin-bottom: 2px; color: var(--mut); font-size: 14px; font-weight: 400; }
 .vaultHoldings { display: grid; gap: 0; margin: 14px 0 0; font-size: var(--fs-small); }
-.vaultHoldings > div { display: flex; min-height: 24px; justify-content: space-between; align-items: center; gap: 8px; }
+.vaultHoldings > div { display: flex; flex-wrap: wrap; min-height: 24px; justify-content: space-between; align-items: center; gap: 8px; }
 .vaultHoldings dt { min-width: 0; color: var(--mut); }
-.vaultHoldings dd { min-width: 0; max-width: 60%; margin: 0; text-align: right; overflow-wrap: anywhere; font-weight: 500; font-variant-numeric: tabular-nums; }
+.vaultHoldings dd { width: max-content; min-width: 0; max-width: 100%; margin: 0 0 0 auto; text-align: right; overflow-wrap: anywhere; font-weight: 500; font-variant-numeric: tabular-nums; }
 .vaultHoldings :global([data-info-help-trigger]), .balanceCopy :global([data-info-help-trigger]), .rate :global([data-info-help-trigger]), .estimateRow :global([data-info-help-trigger]) { width: 24px; min-width: 24px; height: 24px; min-height: 24px; }
 .vaultHoldings dt > :global(span), .estimateRow > div > span > :global(span) { display: flex; flex-wrap: wrap; align-items: center; }
 .vaultInfo { grid-area: information; min-width: 0; }
@@ -161,10 +161,11 @@
 }
 
 .addressChip, .sheetTrigger, .cardTitle a, .sheet a { display: inline-flex; align-items: center; gap: 5px; color: var(--mut); font-size: 12px; }
-.addressChip { min-height: 32px; }
+.addressChip { min-height: 44px; }
 .addressChip:hover, .sheetTrigger:hover, .cardTitle a:hover { color: var(--text); }
 .addressChip span:empty { display: none; }
-.rate button { min-height: 24px; text-align: left; }
+.rate > small:first-child, .balanceCopy > p { display: flex; align-items: center; min-height: 44px; }
+.rate button[aria-controls] { min-height: 44px; text-align: left; }
 .rate button:hover { color: var(--text); text-decoration: underline; }
 .rate > small:last-child, .balanceCopy small { margin-top: 4px; color: var(--mut); font-size: 12px; }
 .balanceTop { max-width: 460px; }
@@ -173,7 +174,7 @@
 .outcomeRow > span { display: inline-flex; align-items: center; gap: 6px; }
 .workspace .panel .actionTabs {gap: 6px; margin-bottom: 7px;}
 .workspace .panel .actionTabs :global(.segmented) { border-radius: 12px; padding: 3px; }
-.workspace .panel .actionTabs :global(.segmented-option) { min-height: 36px; }
+.workspace .panel .actionTabs :global(.segmented-option) { min-height: 44px; }
 .workspace .panel :global(.amount-control:focus-within) { box-shadow: inset 0 0 0 1px var(--focus-ring); }
 .termsCard, .activityCard, .historyCard, .breakdown { border-radius: 16px; background: var(--surface); padding: 18px 20px; min-width: 0; }
 .breakdown { margin-top: 12px; }
@@ -195,7 +196,7 @@
 .chartReading small { color: var(--success); font-size: 11px; }
 .chartReading small[data-negative=true] { color: var(--danger); }
 .chartControls > div, .eventFilters { gap: 2px; padding: 2px; border-radius: 9px; background: var(--bg); }
-.chartControls button, .eventFilters button, .pager button { min-height: 44px; min-width: 36px; border-radius: 7px; padding: 4px 8px; color: var(--mut); font-size: 12px; }
+.chartControls button, .eventFilters button, .pager button { min-height: 44px; min-width: 44px; border-radius: 7px; padding: 4px 8px; color: var(--mut); font-size: 12px; }
 .chartControls button[aria-pressed=true], .eventFilters button[aria-pressed=true] { background: var(--surface-2); color: var(--text); }
 .plotWell { position: relative; margin-top: 12px; border-radius: 10px; background: var(--bg); }
 .plotWell svg { width: 100%; height: 148px; color: var(--accent); }

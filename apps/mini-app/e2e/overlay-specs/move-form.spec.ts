@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { enlargeFormText, expectFormMetricRows } from '../harness/form-metric-geometry';
 
 const app = resolve(__dirname, '../..');
@@ -82,6 +82,20 @@ async function mount(page: Page, width: number, disconnected = false) {
 async function noOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 }
+
+async function expectTouchTarget(control: Locator) {
+  const { width, height, renderedWidth, renderedHeight } = await control.evaluate(element => {
+    const style = getComputedStyle(element);
+    const rect = element.getBoundingClientRect();
+    return { width: parseFloat(style.width), height: parseFloat(style.height), renderedWidth: rect.width, renderedHeight: rect.height };
+  });
+  expect(width).toBeGreaterThanOrEqual(44);
+  expect(height).toBeGreaterThanOrEqual(44);
+  // A fractional translation of the card can report a 44px layout box as 43.999985px.
+  expect(renderedWidth).toBeGreaterThanOrEqual(44 - 0.001);
+  expect(renderedHeight).toBeGreaterThanOrEqual(44 - 0.001);
+}
+
 for (const width of [320, 390, 768, 1440]) test(`Move form keeps amount, quote precision and route changes coherent at ${width}px`, async ({ page }, info) => {
   await mount(page, width);
   const received = page.getByRole('region', { name: 'Receive assets' });
@@ -117,7 +131,7 @@ for (const width of [320, 390, 768, 1440]) test(`Move form keeps amount, quote p
   expect(await figure.evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(28);
   expect(await figure.evaluate(element => element.getBoundingClientRect().width <= element.parentElement!.getBoundingClientRect().width + 1)).toBe(true);
   expect(await figure.locator('span').evaluate(element => element.getBoundingClientRect().height < parseFloat(getComputedStyle(element).fontSize) * 1.5)).toBe(true);
-  expect((await figure.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expectTouchTarget(figure);
   const balance = await page.getByRole('region', { name: 'Send assets' }).getByRole('button', { name: /^Bal:/ }).boundingBox();
   const reverse = await page.getByRole('button', { name: /Reverse route to Ethereum/ }).boundingBox();
   expect(balance && reverse).toBeTruthy();
@@ -311,13 +325,12 @@ for (const width of [320, 390]) test(`Move mobile controls expose the approved v
   const controls = [
     page.locator('button[class*="routeSwap"]'),
     page.locator('[class*="assetPicker"] select'),
+    page.getByRole('button', { name: 'Enter amount in US dollars', exact: true }),
+    page.getByRole('button', { name: /^Bal:/ }),
     page.getByRole('button', { name: 'Set recipient', exact: true }),
   ];
   for (const control of controls) {
-    const box = await control.boundingBox();
-    expect(box).not.toBeNull();
-    expect(box!.width).toBeGreaterThanOrEqual(44);
-    expect(box!.height).toBeGreaterThanOrEqual(44);
+    await expectTouchTarget(control);
     const receivesPointer = await control.evaluate(element => {
       const rect = element.getBoundingClientRect();
       const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
@@ -328,9 +341,7 @@ for (const width of [320, 390]) test(`Move mobile controls expose the approved v
 
   await page.getByRole('button', { name: 'Set recipient', exact: true }).click();
   const useWallet = page.getByRole('button', { name: 'Use your wallet', exact: true });
-  const selfBox = await useWallet.boundingBox();
-  expect(selfBox!.width).toBeGreaterThanOrEqual(44);
-  expect(selfBox!.height).toBeGreaterThanOrEqual(44);
+  await expectTouchTarget(useWallet);
 });
 
 test('fxSAVE dollar entry, the receive button and source balance use the selected units', async ({ page }) => {

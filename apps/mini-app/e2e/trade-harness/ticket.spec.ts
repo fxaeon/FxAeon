@@ -404,16 +404,27 @@ test.describe('the leverage slider uses its live minimum and maximum', () => {
         };
       }), { message: `${side} ${width}px: slider target fits its ticket after resize` })
         .toEqual({ minTouchTarget: true, widthRatio: true, noOverflow: true });
-      const presets = page.getByRole('group', { name: 'Leverage presets' }).getByRole('button');
-      const trackBox = await track(page);
-      for (const preset of await presets.all()) {
-        const value = Number((await preset.innerText()).replace('×', ''));
-        const box = (await preset.boundingBox())!;
-        expect(box.width).toBeGreaterThanOrEqual(44);
-        expect(box.height).toBeGreaterThanOrEqual(44);
-        const min = Number(await slider(page).getAttribute('min'));
-        const max = Number(await slider(page).getAttribute('max'));
-        expect(Math.abs((box.x + box.width / 2) - trackBox.at(leverageTrackPosition(value, min, max)))).toBeLessThan(1);
+      // The fixture's 95% debt ceiling and 0.5% slippage yield these live maxima.
+      // A side change renders fallback presets until that read completes.
+      await expect(slider(page)).toHaveAttribute('max', side === 'Long' ? '14.5' : '13.5');
+      const geometry = await slider(page).evaluate(input => {
+        const range = input as HTMLInputElement;
+        const bar = range.parentElement!.querySelector(':scope > div[aria-hidden="true"]')!.getBoundingClientRect();
+        const row = range.closest('.trade-ticket')!.querySelector('[role="group"][aria-label="Leverage presets"]')!;
+        const presets = Array.from(row.querySelectorAll('button'), button => {
+          const box = button.getBoundingClientRect();
+          return { value: Number(button.innerText.replace('×', '')), center: box.left + box.width / 2, width: box.width, height: box.height };
+        });
+        return { min: Number(range.min), max: Number(range.max), left: bar.left, width: bar.width, presets };
+      });
+      expect(geometry.presets[0]?.value).toBe(geometry.min);
+      expect(geometry.presets.at(-1)?.value).toBe(geometry.max);
+      for (const preset of geometry.presets) {
+        expect(preset.width).toBeGreaterThanOrEqual(44);
+        expect(preset.height).toBeGreaterThanOrEqual(44);
+        expect(Number.isFinite(preset.value)).toBe(true);
+        const expectedCenter = geometry.left + geometry.width * leverageTrackPosition(preset.value, geometry.min, geometry.max);
+        expect(Math.abs(preset.center - expectedCenter)).toBeLessThan(1);
       }
       // The compact ticket uses a separate preset row below the 44px slider in place
       // of the former visible range caption. Keep that row inside the card.
