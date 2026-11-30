@@ -271,10 +271,12 @@ test.describe('Grouped Portfolio header controls', () => {
         await expect(page).toHaveURL(/\/portfolio\/?$/);
       } else {
         await page.getByRole('link', { name: 'More', exact: true }).click();
-        await expect(page).toHaveURL(/\/more\/?$/);
+        await expect(page.getByRole('dialog', { name: 'More menu' })).toBeVisible();
+        await expect(page).toHaveURL(/\/portfolio\/?$/);
       }
-      await expect(page.getByRole('main').getByRole('link', { name: 'Receive', exact: true })).toHaveCount(0);
-      await expect(page.getByRole('main').getByRole('button', { name: 'View connected account', exact: true })).toHaveCount(0);
+      await expect(page.getByRole('dialog', { name: 'More menu' }).getByRole('link', { name: 'Receive', exact: true })).toHaveCount(0);
+      await expect(page.getByRole('dialog', { name: 'More menu' }).getByRole('button', { name: 'View connected account', exact: true })).toHaveCount(0);
+      await page.getByRole('button', { name: 'Close menu' }).click();
       await page.getByRole('button', { name: 'Open wallet profile', exact: true }).click();
       const receive = page.getByRole('dialog').getByRole('link', { name: 'Receive', exact: true });
       await expect(receive).toHaveAttribute('href', '/qr');

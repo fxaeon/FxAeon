@@ -758,7 +758,7 @@ function SavingsSummary({ data, loading, balanceLoading = loading, connected, re
         <dd>{balanceUnavailable ? <MissingValue width="md" status={balanceLoading ? 'loading' : 'unavailable'} label={balanceLoading ? 'Loading fxSAVE balance' : 'fxSAVE balance unavailable'} />
           : empty ? '$0.00' : value !== null ? formatUsd(value)
           : <MissingValue width="md" status={balanceLoading || snapshot.status === 'loading' ? 'loading' : 'unavailable'} label="fxSAVE position value" />}
-          {balance && <small> · {formatDisplayAmount(balance.balanceWei)} fxSAVE</small>}</dd></div>
+          {balance && <small>{formatDisplayAmount(balance.balanceWei)} fxSAVE</small>}</dd></div>
     </dl>}
     {hasPending && <div className={presentation.pendingTask}>
       {!claimUnavailable && claim.status === 'ready'

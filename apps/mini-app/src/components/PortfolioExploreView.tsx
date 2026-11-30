@@ -26,7 +26,7 @@ export function PortfolioExploreView({ connect, markets, apy, maxLtv }: Props) {
     </section>
     <section className={styles.products} aria-labelledby="portfolio-products-heading">
       <h2 id="portfolio-products-heading">Explore</h2>
-      {products.map(({ href, label, detail, metric, icon }) => <Link key={href} href={href} className={styles.product}>
+      {products.map(({ href, label, detail, metric, icon }) => <Link key={href} href={href} className={styles.product} data-product={label.toLowerCase()}>
         <span aria-hidden="true">{icon}</span>
         <span className={styles.identity}><strong>{label}</strong><small>{detail}</small></span>
         {metric && <span className={styles.metric}>{metric}</span>}

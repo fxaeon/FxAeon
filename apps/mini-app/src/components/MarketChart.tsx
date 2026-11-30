@@ -158,17 +158,23 @@ export function TradeMarketChart({ market, onMarketChange }: { market: MarketSym
   const fallbackPrice = tradeMarketReference(usdPrices, market);
   const historyStats = history.snapshot?.market === market && history.snapshot.range === range ? history.snapshot : null;
   const statsPeriod = !expanded || range === '1D' ? '24h' : range;
-  const day = useTradeDayQuote(market, isMobile !== null && !expanded && !live.isFresh);
+  // Exchanges can return a partial window. Plot those observations, but a
+  // short history cannot supply a change, high or low for the whole period.
+  const durationHours = { '1H': 1, '1D': 24, '7D': 168, '30D': 720 }[range];
+  const candles = historyStats?.candles;
+  const fullWindow = candles?.length && candles.at(-1)!.time - candles[0].time >= durationHours * 3600 - barMinutes[range] * 60
+    ? historyStats : null;
+  const day = useTradeDayQuote(market, isMobile !== null && statsPeriod === '24h' && !live.isFresh && !fullWindow);
   const dailyTicker = statsPeriod === '24h' ? (live.isFresh ? live.quote : day.quote) : undefined;
   const statsPeriodLabel = statsPeriod === '24h' ? '24 hour' : statsPeriod === '1H' ? '1 hour' : statsPeriod === '7D' ? '7 day' : '30 day';
   const price = live.isFresh ? live.quote?.price : day.quote?.price ?? fallbackPrice ?? historyStats?.currentPrice;
-  const change = dailyTicker?.percentChange24h ?? historyStats?.percentChange;
+  const change = dailyTicker?.percentChange24h ?? fullWindow?.percentChange;
   // History loads only while the chart is open, so a closed chart never waits on it.
   const changeStatus = day.loading || liveQuotePending(live.status) || (expanded && history.status === 'loading') ? 'loading' : 'unavailable';
   // The price can also come from the first price read; the range only from the feed or open history.
   const priceValueStatus = changeStatus === 'loading' || priceStatus === 'loading' ? 'loading' : 'unavailable';
-  const high = dailyTicker?.high24h ?? historyStats?.high;
-  const low = dailyTicker?.low24h ?? historyStats?.low;
+  const high = dailyTicker?.high24h ?? fullWindow?.high;
+  const low = dailyTicker?.low24h ?? fullWindow?.low;
   const positive = change !== undefined && change >= 0;
   // While a finger or pointer scrubs the chart, the header reads the hovered
   // bar instead of the live quote; releasing returns it to live.

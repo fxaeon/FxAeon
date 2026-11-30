@@ -9,17 +9,17 @@ import { WorkspaceSearch } from './WorkspaceSearch';
 
 /** The mobile directory is an overlay, so a partially completed page stays
  * mounted behind it. The standalone /more route remains available on desktop. */
-export default function MobileMoreMenu() {
+export default function MobileMoreMenu({ onNavigate }: { onNavigate?: () => void } = {}) {
   return <AccountWorkspace className={styles.workspace}>
     <PageHeading title="More" />
     <div className={styles.directory} data-utility-directory>
-      <WorkspaceSearch fromMenu />
+      <WorkspaceSearch fromMenu onNavigate={onNavigate} />
       <section className={styles.group} aria-labelledby="mobile-more-account">
         <h2 id="mobile-more-account">Account</h2>
         <div className={styles.links}>
           <ActionRow icon={Wallet} title="Wallet & account" href="/settings" />
           <ActionRow icon={History} title="History" href="/history" />
-          <div id="transaction-settings"><TransactionSettings slippage presentation="row" /></div>
+          <TransactionSettings slippage presentation="row" />
         </div>
       </section>
       <section className={styles.group} aria-labelledby="mobile-more-resources">

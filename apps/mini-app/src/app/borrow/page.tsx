@@ -204,11 +204,6 @@ export default function BorrowPage() {
     setConfirmedPosition(confirmedPositionReadback(execution, route, read, confirmedAt));
   }, [refreshBalances, refreshPositions, trackConfirmedPosition]);
 
-  useEffect(() => {
-    deepLinkApplied.current = false;
-    return () => { deepLinkApplied.current = false; };
-  }, [wallet.address]);
-
   const positions = useMemo(() => {
     const currentAddress = sharedPositions.walletAddress?.toLowerCase();
     const walletAddress = wallet.address?.toLowerCase();

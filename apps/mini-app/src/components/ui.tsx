@@ -6,6 +6,8 @@
  */
 import { forwardRef, ReactNode, useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type HTMLAttributes, type MouseEventHandler } from 'react';
 import Link from 'next/link';
+import { createPortal } from 'react-dom';
+import { X } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import type { LucideIcon } from 'lucide-react';
 import { haptic } from '@/lib/telegram';
@@ -58,28 +60,17 @@ export function AppShell({
   const contentRef = useRef<HTMLElement>(null);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const mobileMoreTriggerRef = useRef<HTMLButtonElement>(null);
-  const contentScrollRef = useRef({ top: 0, left: 0 });
-  const shellRef = useOverlayDialog<HTMLDivElement>({
-    open: mobileMoreOpen,
-    onClose: () => setMobileMoreOpen(false),
-    triggerRef: mobileMoreTriggerRef,
-    initialFocusRef: mobileMoreTriggerRef,
+  const menuOpener = useRef<HTMLElement | null>(null);
+  const menuClose = useRef<HTMLButtonElement>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
+  const menuPanel = useOverlayDialog<HTMLElement>({
+    open: mobileMoreOpen, onClose: () => setMobileMoreOpen(false), triggerRef: menuOpener, initialFocusRef: menuClose,
   });
-
-  const toggleMobileMore = () => {
-    if (!mobileMoreOpen && contentRef.current) {
-      contentScrollRef.current = { top: contentRef.current.scrollTop, left: contentRef.current.scrollLeft };
-    }
+  const openMenu = (opener: HTMLElement | null) => {
+    menuOpener.current = opener;
     haptic('selection');
-    setMobileMoreOpen(open => !open);
+    setMobileMoreOpen(true);
   };
-
-  useLayoutEffect(() => {
-    if (!mobileMoreOpen && contentRef.current) {
-      contentRef.current.scrollTop = contentScrollRef.current.top;
-      contentRef.current.scrollLeft = contentScrollRef.current.left;
-    }
-  }, [mobileMoreOpen]);
 
   // The shell owns an inner scroller, so browser window restoration cannot
   // recover it after a route unmount. Keep only its display coordinates.
@@ -92,7 +83,6 @@ export function AppShell({
     const originalAnchor = content.style.overflowAnchor;
     // Restored fields and asynchronous reads can change height above the view.
     // Browser anchoring must not shift an explicitly restored coordinate.
-    contentScrollRef.current = position;
     // A first visit has no offset to recover. Do not fight in-page focus or
     // chart navigation by repeatedly pinning a new page to its initial top.
     let restoring = !explicitContext && (position.top > 0 || position.left > 0);
@@ -157,20 +147,6 @@ export function AppShell({
     };
   }, [pathname]);
 
-  // The mobile trigger disappears at the desktop breakpoint. Never leave an
-  // invisible modal (or its keyboard/history ownership) behind after resizing.
-  useEffect(() => {
-    if (!mobileMoreOpen) return;
-    const desktop = window.matchMedia('(min-width: 840px)');
-    const closeOnDesktop = () => {
-      if (!desktop.matches) return;
-      setMobileMoreOpen(false);
-      window.requestAnimationFrame(() => contentRef.current?.focus({ preventScroll: true }));
-    };
-    closeOnDesktop();
-    desktop.addEventListener('change', closeOnDesktop);
-    return () => desktop.removeEventListener('change', closeOnDesktop);
-  }, [mobileMoreOpen]);
   // Keep browser/tab titles correct for routes that own their heading inside
   // the workspace (Portfolio and Trade). The visual shell heading remains
   // opt-in via `title`, so action pages do not get a second large title.
@@ -207,18 +183,16 @@ export function AppShell({
   }, [shellRef]);
 
   return (
+    <>
     <div
       ref={shellRef}
-      role={mobileMoreOpen ? 'dialog' : undefined}
-      aria-modal={mobileMoreOpen || undefined}
-      aria-label={mobileMoreOpen ? 'More menu' : undefined}
+      inert={mobileMoreOpen}
+      aria-hidden={mobileMoreOpen || undefined}
       data-product-ui="v2"
       data-shell-tabs={tabs ? 'true' : 'false'}
       className={`app-shell mx-auto w-full ${tabs ? 'app-shell-tabs' : 'app-shell-no-tabs pb-[calc(env(safe-area-inset-bottom,0px)+1rem)]'}`}
     >
-      {mobileMoreOpen
-        ? <button type="button" className="skip-link" onClick={() => document.getElementById('mobile-more-menu')?.focus()}>Skip to main content</button>
-        : <a href="#main-content" className="skip-link">Skip to main content</a>}
+      <a href="#main-content" className="skip-link">Skip to main content</a>
       <div className="app-workspace" data-route={pathname ?? ''}>
         {tabs && (
           <header className="app-topbar">
@@ -230,8 +204,8 @@ export function AppShell({
             <span className="app-topbar-actions">
               <WorkspaceSearch />
               <HeaderWalletControl />
-              <DesktopMore pathname={pathname} />
-              <MobileMoreToggle ref={mobileMoreTriggerRef} open={mobileMoreOpen} onToggle={toggleMobileMore} />
+              <DesktopMore pathname={pathname} onOpen={openMenu} />
+              <MobileMoreToggle ref={mobileMoreTriggerRef} open={mobileMoreOpen} onToggle={() => openMenu(mobileMoreTriggerRef.current)} />
             </span>
           </header>
         )}
@@ -239,9 +213,6 @@ export function AppShell({
           ref={contentRef}
           id="main-content"
           data-shell-content="true"
-          hidden={mobileMoreOpen}
-          inert={mobileMoreOpen}
-          style={mobileMoreOpen ? { display: 'none' } : undefined}
           tabIndex={-1}
           className={`app-content ${tabs ? 'app-content-tabs' : ''} flex-1 outline-none ${['/more', '/settings', '/history', '/qr', '/send'].includes(pathname) ? 'utility-content' : ''}`}
         >
@@ -253,13 +224,21 @@ export function AppShell({
           )}
           {children}
         </main>
-        {mobileMoreOpen && <main id="mobile-more-menu" tabIndex={-1}
-          className={`app-content app-content-tabs utility-content flex-1 outline-none ${navigation.mobileMenu}`}>
-          <MobileMoreMenu />
-        </main>}
+
       </div>
       {tabs && <TabBar />}
     </div>
+    {mobileMoreOpen && createPortal(<div className={navigation.menuBackdrop} onClick={event => {
+      if (event.target === event.currentTarget) setMobileMoreOpen(false);
+    }}>
+      <section ref={menuPanel} id="mobile-more-menu" className={navigation.mobileMenu} role="dialog" aria-modal="true" aria-label="More menu">
+        <button ref={menuClose} type="button" className={navigation.closeMenu} onClick={() => setMobileMoreOpen(false)} aria-label="Close menu">
+          <X size={19} aria-hidden="true" />
+        </button>
+        <MobileMoreMenu onNavigate={() => setMobileMoreOpen(false)} />
+      </section>
+    </div>, document.body)}
+    </>
   );
 }
 

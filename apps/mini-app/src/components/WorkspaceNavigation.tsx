@@ -25,9 +25,13 @@ export function DesktopNavigation({ pathname, loading = false }: { pathname: str
   </nav>;
 }
 
-export function DesktopMore({ pathname, loading = false }: { pathname: string | null; loading?: boolean }) {
+export function DesktopMore({ pathname, loading = false, onOpen }: { pathname: string | null; loading?: boolean; onOpen?: (opener: HTMLElement) => void }) {
   const t = useT();
   return <Link href={MORE_TAB.href} className="desktop-utility" prefetch={loading ? false : undefined}
     aria-current={isTabActive(pathname, MORE_TAB.href, MORE_TAB.also) ? 'page' : undefined}
-    aria-label={t(MORE_TAB.labelKey)} title={t(MORE_TAB.labelKey)}><Menu size={20} aria-hidden="true" /></Link>;
+    aria-haspopup={onOpen ? 'dialog' : undefined} onClick={event => {
+      if (!onOpen || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+      event.preventDefault();
+      onOpen(event.currentTarget);
+    }} aria-label={t(MORE_TAB.labelKey)} title={t(MORE_TAB.labelKey)}><Menu size={20} aria-hidden="true" /></Link>;
 }

@@ -348,8 +348,13 @@ export default function MovePage() {
     if (params.has('fxDraft') || reviewStage === 'executing' || reviewStage === 'result') return;
     const asset = params.get('token');
     if (asset !== 'fxUSD' && asset !== 'fxSAVE') return;
-    const origin = params.get('chainId');
-    if (origin !== null && origin !== '1' && origin !== '8453') return;
+    const from = params.get('from');
+    const chainId = params.get('chainId');
+    if (from !== null && from !== 'Ethereum' && from !== 'Base') return;
+    if (chainId !== null && chainId !== '1' && chainId !== '8453') return;
+    const namedChain = from === 'Base' ? '8453' : from === 'Ethereum' ? '1' : null;
+    if (namedChain && chainId && namedChain !== chainId) return;
+    const origin = namedChain ?? chainId;
     if (origin === null && !advanced && token === asset) return;
     if (origin !== null) setDirection(origin === '8453' ? 'base_to_ethereum' : 'ethereum_to_base');
     setMode('canonical');

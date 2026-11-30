@@ -67,7 +67,7 @@ for (const width of [320, 393, 480, 1280]) {
       if (stage === 'disconnected') {
         await expect(page.locator('[data-portfolio-explore]')).toBeVisible();
         await expect(page.locator('#portfolio-explore-heading')).toHaveText('Portfolio');
-        await expect(page.locator('[data-product]')).toHaveCount(4);
+        await expect(page.locator('[data-product]')).toHaveCount(3);
         await expect(page.locator('[data-portfolio-value], [aria-label="Portfolio views"], [class*="quickActions"]')).toHaveCount(0);
       } else {
         await expect(page.locator('[data-portfolio-explore]')).toHaveCount(0);

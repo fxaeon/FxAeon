@@ -30,7 +30,7 @@ const destinations: Destination[] = [
   { href: '/docs', label: 'FxAeon docs', detail: 'Guides and protocol resources', terms: 'documentation audits help', icon: BookOpen },
 ];
 
-export function WorkspaceSearch({ fromMenu = false }: { fromMenu?: boolean }) {
+export function WorkspaceSearch({ fromMenu = false, onNavigate }: { fromMenu?: boolean; onNavigate?: () => void }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const trigger = useRef<HTMLButtonElement>(null);
@@ -94,10 +94,9 @@ export function WorkspaceSearch({ fromMenu = false }: { fromMenu?: boolean }) {
         </div>
         <div className={styles.results}>
           {results.map(({ href, label, detail, token, icon: Icon }) => <Link key={href} href={href} prefetch={false}
-            onClick={() => setOpen(false)}>
+            onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { setOpen(false); onNavigate?.(); } }}>
             <span className={styles.mark} aria-hidden="true">{Icon ? <Icon size={21} /> : <TokenIcon symbol={token} size={30} />}</span>
             <span className={styles.description}><strong>{label}</strong><small>{detail}</small></span>
-            <ChevronRight size={16} aria-hidden="true" />
           </Link>)}
           {!results.length && <p>No results. Try an asset or product name.</p>}
           <span role="status" className="sr-only">{results.length} {results.length === 1 ? 'destination' : 'destinations'}</span>

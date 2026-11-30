@@ -44,7 +44,7 @@ test.beforeAll(async () => {
   });
   const globals = await postcss([tailwind()]).process(readFileSync(resolve(app, 'src/app/globals.css'), 'utf8'), { from: resolve(app, 'src/app/globals.css') });
   bundle = { script: result.outputFiles.find((file: { path: string }) => file.path.endsWith('.js')).text,
-    css: `${globals.css}\n${readFileSync(resolve(app, 'src/app/product-shell.css'), 'utf8')}\n${result.outputFiles.find((file: { path: string }) => file.path.endsWith('.css')).text}\n@font-face{font-family:MoveInter;src:url('/fixture-font.woff2');font-weight:100 900}:root{--font-sans:MoveInter}body{font-family:MoveInter,system-ui,sans-serif}.move-fixture-shell{padding:24px 16px 80px}.reviewTrigger{margin-top:12px}.reviewTrigger button{width:100%}` };
+    css: `${globals.css}\n${readFileSync(resolve(app, 'src/app/product-shell.css'), 'utf8')}\n${result.outputFiles.find((file: { path: string }) => file.path.endsWith('.css')).text}\n@font-face{font-family:MoveInter;src:url('/fixture-font.woff2');font-weight:100 900}:root{--font-sans:MoveInter}body{font-family:MoveInter,system-ui,sans-serif}.move-fixture-shell{padding:24px 14px 80px}.reviewTrigger{margin-top:12px}.reviewTrigger button{width:100%}` };
 });
 async function mount(page: Page, width: number, disconnected = false) {
   const errors: string[] = [];
@@ -381,7 +381,7 @@ test('Move applies search and holding links while the same editor is mounted', a
   await expect(send.getByRole('textbox')).toHaveValue('7');
   await page.getByRole('button', { name: 'Set recipient' }).click();
   await page.getByRole('textbox', { name: 'Destination wallet' }).fill('0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
-  await navigate('token=fxSAVE&chainId=8453');
+  await navigate('token=fxSAVE&from=Base');
   await expect(send).toContainText('Base');
   await expect(send.getByRole('textbox')).toHaveValue('');
   await expect(page.getByRole('button', { name: 'Set recipient' })).toBeVisible();
@@ -391,7 +391,9 @@ test('Move applies search and holding links while the same editor is mounted', a
   await expect(send).toContainText('Base');
   await navigate('token=fxSAVE&chainId=137');
   await expect(picker).toHaveValue('fxUSD');
-  await navigate('token=fxSAVE&chainId=1');
+  await navigate('token=fxSAVE&from=base');
+  await expect(picker).toHaveValue('fxUSD');
+  await navigate('token=fxSAVE&from=Ethereum');
   await expect(picker).toHaveValue('fxSAVE');
   await expect(send).toContainText('Ethereum');
 });
@@ -400,6 +402,8 @@ test('Move matches the approved HTML control geometry and state transitions', as
   const file = process.env.FXAEON_MOVE_REFERENCE_HTML;
   test.skip(!file, 'Set FXAEON_MOVE_REFERENCE_HTML to the approved local export.');
   const reference = await context.newPage();
+  await reference.emulateMedia({ reducedMotion: 'reduce' });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await reference.route(/^https?:/, route => route.abort());
   await reference.goto(pathToFileURL(file!).href);
   await reference.evaluate(() => (window as any).switchDockTab('Move'));
@@ -417,8 +421,8 @@ test('Move matches the approved HTML control geometry and state transitions', as
     const [refStart, appStart] = await Promise.all(pairs[0].map(control => control.boundingBox()));
     for (const [approved, actual] of pairs) {
       const [a, b] = await Promise.all([approved.boundingBox(), actual.boundingBox()]);
-      expect(Math.abs(a!.height - b!.height), width + 'px control height').toBeLessThanOrEqual(1);
-      expect(Math.abs(a!.y - refStart!.y - (b!.y - appStart!.y)), width + 'px relative top').toBeLessThanOrEqual(1);
+      expect(Math.abs(a!.height - b!.height), width + 'px ' + actual + ' height').toBeLessThanOrEqual(1);
+      expect(Math.abs(a!.y - refStart!.y - (b!.y - appStart!.y)), width + 'px ' + actual + ' relative top').toBeLessThanOrEqual(1);
     }
     await reference.screenshot({ path: info.outputPath('reference-' + width + '.png') });
     await page.screenshot({ path: info.outputPath('app-' + width + '.png') });

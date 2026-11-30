@@ -14,7 +14,7 @@ function component(name: string, bindings: object) {
   const code = ts.transpileModule(declaration.getText(file).replace(/^export /, '') + `\n${name};`, { compilerOptions: { target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.React } }).outputText;
   return runInNewContext(code, { React, formatUsdPrice, ...bindings }) as (props: object) => React.ReactElement<any>;
 }
-const candles = [{ time: 100, open: 1000, close: 1100 }, { time: 200, open: 1100, close: 1200 }, { time: 300, open: 1200, close: 1300 }];
+const candles = [{ time: 100, open: 1000, close: 1100 }, { time: 302500, open: 1100, close: 1200 }, { time: 604900, open: 1200, close: 1300 }];
 const snapshot = { market: 'ETH', range: '7D', currentPrice: 1300, high: 1400, low: 900, percentChange: 30, candles };
 const nothing = () => null;
 function header(range: string, fresh: boolean, history = snapshot) {
@@ -45,6 +45,12 @@ test('daily chart uses the fresh ticker for its 24-hour move and extrema', () =>
   assert.match(html, /1,600\.00/);
   assert.doesNotMatch(html, /7D high/);
 });
+test('a few hours of observations do not count as a 24-hour change or high', () => {
+  const html = header('1D', false, { ...snapshot, range: '1D', candles: candles.map((bar, i) => ({ ...bar, time: 100 + i * 300 })) });
+  assert.doesNotMatch(html, /30\.00%|1,400\.00|900\.00/);
+  assert.match(html, /1,300\.00/);
+});
+
 test('previous range or market data cannot appear under the newly selected range labels', () => {
   assert.doesNotMatch(header('30D', false), /30\.00%|1,400\.00|900\.00/);
   assert.doesNotMatch(header('7D', false, { ...snapshot, market: 'BTC' }), /30\.00%|1,400\.00|900\.00/);

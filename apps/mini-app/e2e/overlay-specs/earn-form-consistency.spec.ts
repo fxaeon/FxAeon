@@ -19,7 +19,16 @@ const mocks: Record<string, string> = {
   '@/components/ProductUI': `export const PageHeading = ({title}) => <h1>{title}</h1>; export const ProductNav = () => <nav>Products</nav>; export const ProductSurface = ({children,...props}) => <section {...props}>{children}</section>; export const Disclosure = ({title,children}) => <section aria-label={title}>{children}</section>; export const MetricRows = ({rows}) => <dl>{rows.map(row => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}</dl>; export const StatusNotice = ({title}) => <p>{title}</p>; export { ChoiceCards } from 'real:components/ProductUI';`,
   '@/components/ProductSections': `export const EarnSections = ({cooldown,instantFee}) => <section aria-label="fxSAVE details"><details><summary>Withdrawal terms</summary><p>Withdrawal cooldown {cooldown}</p><p>Instant withdrawal fee {instantFee}</p><p>Queued withdrawals require a separate claim transaction and may pay out both fxUSD and USDC.</p></details><details><summary>How fxSAVE earns yield</summary><p>fxSAVE holds f(x) Protocol stability pool shares and compounds what they earn. APY is variable.</p></details></section>;`,
   '@/components/FxSaveHistory': `export { FxSaveHistory } from 'real:components/FxSaveHistory';`,
-  '@tanstack/react-query': `export const useQuery = () => ({data:Array.from({length:40},(_,index)=>({timestamp:Date.now()-(39-index)*86400000,price:1+index*0.0002})),isPending:false,isError:false,isFetching:false,refetch:async()=>({})});`,
+  '@tanstack/react-query': `export const useQuery = ({queryKey}) => {
+    const [key, range] = queryKey;
+    const day = 86400000;
+    const end = Math.floor(Date.now()/day)*day;
+    const data = key === 'fxsave-finalized-share-events' ? Array.from({length:7}, (_,i) => ({
+      hash:'0x'+String(i+1).padStart(64,'0'), blockHash:'0x'+String(i+1).padStart(64,'0'), index:i, block:1000n-BigInt(i),
+      kind:['Mint','Transfer','Burn'][i%3], amount:String(i+1),
+    })) : key === 'fxsave-block-date' ? end : Array.from({length:range+31},(_,i)=>({timestamp:end-(range+30-i)*day,price:1+i*0.0002}));
+    return {data,isSuccess:true,isPending:false,isError:false,isFetching:false,refetch:async()=>({})};
+  };`,
   '@/components/TokenIcon': `export default () => <span />; export const ChainIcon = () => <span aria-hidden="true" />;`,
   '@/components/MissingValue': `export const MissingValue = () => <span>Unavailable</span>; export const ValueOrSkeleton = ({value}) => <span>{value}</span>;`,
   '@/components/PriceProvider': `export const useUsdPrices = () => ({status:'ready',prices:{fxUSDBasePool:1,fxUSD:1},refresh:async () => {}});`,
@@ -95,11 +104,11 @@ async function mount(page:Page,resume=true,slippage='2',mode:'withdraw'|'deposit
   await page.goto(`http://earn.test/earn${resume ? `?fxDraft=fixture${mode === 'deposit' ? '&fixtureMode=deposit' : ''}${slippage === '2' ? '' : `&fixtureSlippage=${slippage}`}${fixture.token ? `&fixtureToken=${fixture.token}` : ''}${fixture.instant === false ? '&fixtureInstant=false' : ''}${shares ? `&${shares}` : ''}${external ? `&${external}` : ''}` : shares || external ? `?${[shares, external].filter(Boolean).join('&')}` : ''}`);
   await page.evaluate(() => localStorage.setItem('fxaeon.settings.v1',JSON.stringify({slippageBps:50,gasTier:'standard'})));
   const font = readFileSync(resolve(root, 'src/app/fonts/inter-latin.woff2')).toString('base64');
-  await page.addStyleTag({content:`@font-face{font-family:Inter;src:url(data:font/woff2;base64,${font}) format('woff2');font-weight:100 900;font-display:swap}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}*{box-sizing:border-box}body{margin:0;background:#0b0d10;color:#f5f6f8;font-family:Inter,Arial,sans-serif;--font-sans:Inter,Arial,sans-serif;--fs-small:14px;--fs-caption:12px;--text:#f5f6f8;--mut:#a6a9b0;--surface:#16181d;--surface-2:#20232a;--surface-3:#242832;--line:#2b2e36;--bg:#0b0d10;--success:#44c592;--mint:#4f86ff;--mint-text:#7aa3ff;--focus-ring:#9abaff;--radius-sm:8px;--dur-fast:0ms}button{font:inherit;border:0;padding:0;cursor:pointer}.amount-control{background:#16181d;border:1px solid #2b2e36;border-radius:18px;padding:12px}.amount-control input{display:block;width:100%;min-height:44px;background:transparent;color:inherit;border:0;font-size:26px}.amount-control small{display:block;margin-top:8px;color:#a6a9b0}.segmented{display:flex;min-height:44px;flex:1;border-radius:14px;background:#16181d}.segmented-option{flex:1;min-height:44px;border-radius:12px;color:inherit}${css}`});
+  await page.addStyleTag({content:`@font-face{font-family:Inter;src:url(data:font/woff2;base64,${font}) format('woff2');font-weight:100 900;font-display:swap}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}*{box-sizing:border-box}body{margin:0;background:#0b0d10;color:#f5f6f8;font-family:Inter,Arial,sans-serif;--font-sans:Inter,Arial,sans-serif;--fs-small:14px;--fs-caption:12px;--text:#f5f6f8;--mut:#a6a9b0;--surface:#16181d;--surface-2:#20232a;--surface-3:#242832;--line:#2b2e36;--bg:#0b0d10;--success:#44c592;--accent:#4f86ff;--mint:#4f86ff;--mint-text:#7aa3ff;--focus-ring:#9abaff;--radius-sm:8px;--dur-fast:0ms}button{font:inherit;border:0;padding:0;cursor:pointer;background:transparent;color:inherit}.amount-control{background:#16181d;border:1px solid #2b2e36;border-radius:18px;padding:12px}.amount-control input{display:block;width:100%;min-height:44px;background:transparent;color:inherit;border:0;font-size:26px}.amount-control small{display:block;margin-top:8px;color:#a6a9b0}.segmented{display:flex;min-height:44px;flex:1;border-radius:14px;background:#16181d}.segmented-option{flex:1;min-height:44px;border-radius:12px;color:inherit}${css}`});
   await page.addScriptTag({content:script});
   if(resume) await expect(page.getByRole('region',{name:'Earn review'})).toContainText(`Review slippage: ${fixture.token === 'fxUSDBasePool' || mode === 'withdraw' && fixture.instant === false ? '' : slippage}%`);
-  else if (fixture.shares === '0') await expect(page.getByText('0 fxSAVE', { exact: true })).toBeVisible();
-  else await expect(page.getByText(fixture.shares !== undefined ? /^[\d,.]+ fxSAVE$/ : '600 fxSAVE',{exact:true}).first()).toBeVisible();
+  else if (fixture.shares === '0') await expect(page.getByRole('region', { name: 'Your fxSAVE earnings' }).getByText('0 fxSAVE', { exact: true })).toBeVisible();
+  else await expect(page.getByRole('region', { name: 'Your fxSAVE earnings' }).locator('dd').getByText(fixture.shares !== undefined ? /^[\d,.]+ fxSAVE$/ : '600 fxSAVE',{exact:true}).first()).toBeVisible();
 }
 async function openSettings(page:Page,percent:string) {
   await page.getByRole('button',{name:`Transaction settings, ${percent}% slippage`,exact:true}).click();
@@ -118,7 +127,7 @@ test('disconnected Earn keeps share-denominated vault assets in details, not the
   await mount(page, false);
   await page.evaluate(() => (globalThis as any).__earnHarness.disconnect());
   const overview = page.getByRole('region', { name: 'Your fxSAVE earnings', exact: true });
-  await expect(overview.getByText('Vault holdings', { exact: true })).toBeVisible();
+  await expect(overview.getByText('Total deposits', { exact: true })).toBeVisible();
   await expect(overview.locator('small').filter({ hasText: 'fxSP' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Vault terms', exact: true }).click();
   const details = page.getByRole('region', { name: 'Vault details & transparency', exact: true });
@@ -205,7 +214,7 @@ test('disconnected Earn retries one failed public quote for the same amount with
   });
   await page.getByRole('textbox', { name: /^Amount in (fxUSD|USDC|fxSP|fxSAVE)$/ }).fill('12');
   await page.clock.runFor(250);
-  await expect(page.getByRole('region', { name: 'Deposit outcome' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Deposit outcome' })).toContainText('Estimate unavailable');
   await expect(page.getByRole('button', { name: 'Connect wallet', exact: true })).toBeVisible();
   await page.clock.runFor(15_100);
   await expect(page.getByRole('region', { name: 'Deposit outcome' })).toContainText('24 fxSAVE');
@@ -330,12 +339,12 @@ test('withdrawals compare the exact fxSAVE balance, and vault details read in th
   await expect(vault).toContainText('Harvester ratio0.01%');
   await expect(vault).toContainText('Batch deposit threshold100 fxSP');
   await expect(vault).not.toContainText(/raw units|Instant-redemption fee|Cooldown/);
-  const holdings = page.getByText('Vault holdings', { exact: true });
+  const holdings = page.getByText('Total deposits', { exact: true });
   await expect(holdings).toHaveCount(1);
-  const holdingsValue = page.locator('dl > div').filter({ has: holdings }).locator('dd');
+  const holdingsValue = page.locator('[class*="balanceCopy"]').filter({ has: holdings }).locator('h2');
   await expect(holdingsValue).toHaveText('$1K');
   await expect(holdingsValue).toBeVisible();
-  await expect(vault.getByText('Vault holdings', { exact: true })).toHaveCount(0);
+  await expect(vault.getByText('Total deposits', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Total fxSAVE vault value', { exact: true })).toHaveCount(0);
 });
 
@@ -483,7 +492,7 @@ test('Earn keeps the decision before its detail tabs on phones and beside the su
       const chart = history.getByRole('slider', { name: 'Explore fxSAVE annualized return', exact: true });
       await expect(chart).toBeVisible();
       const chartHeight = await chart.evaluate(element => element.getBoundingClientRect().height);
-      expect(chartHeight, 'Phone chart stays compact while retaining the real interactive chart').toBeLessThanOrEqual(120);
+      expect(chartHeight, 'Phone chart fits the approved recessed plot').toBeLessThanOrEqual(152);
       const funding = page.getByText('Receive assets on Ethereum', { exact: true });
       await expect(funding).toBeVisible();
       await expect(page.getByText('No fxUSD available', { exact: true })).toHaveCount(0);
@@ -857,9 +866,9 @@ test('hiding unused controls does not enable missing or invalid withdrawal amoun
 
 test('direct base-pool routes show config-based share estimates and verified empty balances get in-card guidance', async ({ page }) => {
   await mount(page, false, '2', 'deposit');
-  await expect(page.getByRole('region', { name: 'Deposit outcome', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Deposit outcome', exact: true })).toContainText('0 fxSAVE');
   await page.getByLabel('Earn asset', { exact: true }).selectOption('fxUSDBasePool');
-  await expect(page.getByRole('region', { name: 'Deposit outcome', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Deposit outcome', exact: true })).toContainText('0 fxSAVE');
   await page.getByRole('textbox', { name: /^Amount in (fxUSD|USDC|fxSP|fxSAVE)$/ }).fill('10');
   await expect(page.getByText('Receive', { exact: true })).toBeVisible();
   await expect(page.getByText('≈ 10 fxSAVE', { exact: true })).toBeVisible();

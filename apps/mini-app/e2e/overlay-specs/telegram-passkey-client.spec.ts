@@ -157,6 +157,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     test.skip(!source, 'Set ADMISSION_REFERENCE_HTML to the approved preview.');
     test.setTimeout(180_000);
     const reference = await context.newPage();
+    await reference.addInitScript(() => sessionStorage.clear());
     for (const surface of [page, reference]) {
       await surface.setViewportSize(viewport);
       await surface.emulateMedia({ reducedMotion: 'reduce' });
@@ -164,12 +165,13 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     const mobile = viewport.width < 760;
     const approved = { state: 'approved', hasCredential: false, mobile };
     const waitlist = { state: 'waiting', hasCredential: false, mobile };
-    const compare = async (state: string, actual = state, variant = state, saved = false) => {
+    const compare = async (state: string, actual = state, variant = state, saved = false, checked = false) => {
       const url = pathToFileURL(source!);
       url.searchParams.set('state', state);
       if (saved) url.searchParams.set('saved', '1');
       await reference.goto(url.href);
       await expect(reference.locator('main')).toHaveAttribute('data-admission-state', state);
+      if (checked) await reference.getByRole('switch').check();
       await expect(page.locator('main')).toHaveAttribute('data-admission-state', actual);
       await Promise.all([page.evaluate(() => document.fonts.ready), reference.evaluate(() => document.fonts.ready)]);
       const liveArt = page.locator('[data-envelope] svg');
@@ -178,8 +180,26 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       for (const key of ['x', 'y', 'width', 'height'] as const) {
         expect(Math.abs(live![key] - target![key]), `${variant} illustration ${key}`).toBeLessThanOrEqual(1);
       }
-      const digest = (png: Buffer) => createHash('sha256').update(png).digest('hex');
-      expect.soft(digest(await liveArt.screenshot()), `${variant} illustration pixels`).toBe(digest(await referenceArt.screenshot()));
+      const crops = await Promise.all([liveArt.screenshot(), referenceArt.screenshot()]);
+      const mismatch = await reference.evaluate(async images => {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d')!;
+        for (const [i, png] of images.entries()) {
+          const img = new Image();
+          img.src = 'data:image/png;base64,' + png;
+          await img.decode();
+          if (i === 0) { canvas.width = img.width; canvas.height = img.height; }
+          else ctx.globalCompositeOperation = 'difference';
+          ctx.drawImage(img, 0, 0);
+        }
+        const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        let different = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          if (Math.max(data[i], data[i + 1], data[i + 2]) > 16) different++;
+        }
+        return different / (canvas.width * canvas.height);
+      }, crops.map(png => png.toString('base64')));
+      expect(mismatch, `${variant} illustration pixels beyond antialiasing tolerance`).toBeLessThan(.0005);
       const liveHeading = (await page.getByRole('heading', { level: 1 }).boundingBox())!;
       const refHeading = (await reference.locator('#screenTitle').boundingBox())!;
       expect(Math.abs(liveHeading.x - refHeading.x)).toBeLessThanOrEqual(1);
@@ -192,8 +212,13 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await compare('intro');
     await mount(page, '/login', { state: 'new', cohortFull: true, hasCredential: false, mobile });
     await compare('full');
-    await mount(page, '/login', waitlist);
+    await mount(page, '/login', { ...waitlist, telegramWriteAllowed: true });
     await compare('waiting', 'alerts-off');
+    await page.getByRole('switch').press('Space');
+    await expect(page.getByRole('switch')).toBeChecked();
+    await compare('waiting', 'waiting', 'waiting-enabled', false, true);
+    await page.getByRole('switch').press('Space');
+    await expect(page.getByRole('switch')).not.toBeChecked();
     await page.getByRole('button', { name: 'Add email address' }).press('Enter');
     const field = page.getByRole('textbox', { name: 'Email address' });
     await expect(field).toBeFocused();

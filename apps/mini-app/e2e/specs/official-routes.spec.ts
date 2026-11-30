@@ -391,6 +391,15 @@ test.describe("market price context", () => {
     },
   });
 
+  test.beforeEach(async ({ page }) => {
+    // The candle fixture is deliberately sparse. The ticker has its own
+    // full-day open, high and low even when the websocket is disconnected.
+    await page.route('https://api.exchange.coinbase.com/products/*/stats', route => {
+      const last = route.request().url().includes('BTC-USD') ? 104000 : 2400;
+      return route.fulfill({ json: { open: last * .98, last, high: last * 1.01, low: last * .97 } });
+    });
+  });
+
   test("shows market prices and input USD without confusing token prices with owned balances", async ({ page, requests }) => {
     await page.goto("/trade", { waitUntil: "domcontentloaded" });
     // Connected-wallet hydration keys the protocol session and remounts the

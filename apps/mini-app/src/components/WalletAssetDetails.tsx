@@ -89,7 +89,7 @@ export default function WalletAssetDetails({ asset, walletAddress, onNavigate }:
     <nav className={styles.actions} aria-label={`${symbol} actions`}>
       <Link href="/qr" onClick={leave}><ArrowDownToLine size={18} aria-hidden="true" />Receive on {network}</Link>
       {tradeable && <Link href={`/trade?market=${tokenKey === 'WBTC' ? 'BTC' : 'ETH'}&asset=${tokenKey}`} onClick={leave}><CandlestickChart size={18} aria-hidden="true" />Trade</Link>}
-      {bridgeable && <Link href={`/move?token=${encodeURIComponent(tokenKey)}`} onClick={leave}><ArrowLeftRight size={18} aria-hidden="true" />Move</Link>}
+      {bridgeable && <Link href={`/move?token=${encodeURIComponent(tokenKey)}&from=${network}`} onClick={leave}><ArrowLeftRight size={18} aria-hidden="true" />Move</Link>}
       {earnable && <Link href={tokenKey === 'fxSAVE' ? '/earn' : `/earn?mode=deposit&token=${encodeURIComponent(tokenKey)}`} onClick={leave}><PiggyBank size={18} aria-hidden="true" />Earn</Link>}
     </nav>
 

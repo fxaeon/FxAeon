@@ -139,10 +139,12 @@ test('desktop header links support keyboard navigation and track the active rout
 
   await more.focus();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(LAB_ORIGIN + '/more');
-  await expect(more).toHaveAttribute('aria-current', 'page');
-  await expect(current).toHaveCount(0);
-  await page.reload();
+  const menu = page.getByRole('dialog', { name: 'More menu' });
+  await expect(menu).toBeVisible();
+  await expect(page).toHaveURL(LAB_ORIGIN + '/borrow');
+  await menu.getByRole('button', { name: 'Close menu' }).click();
+  await expect(more).toBeFocused();
+  await setLab(page, { path: '/more' });
   await expect(more).toHaveAttribute('aria-current', 'page');
   await setLab(page, { path: '/positions' });
   await expect(current).toHaveText('Trade');
@@ -255,7 +257,7 @@ test('More groups and navigation stay usable at phone and desktop widths', async
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     await page.screenshot({ path: info.outputPath(`more-${width}.png`), animations: 'disabled' });
-    if (width < 840) await page.getByRole('button', { name: 'Close menu', exact: true }).click();
+    await page.getByRole('button', { name: 'Close menu', exact: true }).click();
   }
 });
 
@@ -963,8 +965,7 @@ test('mobile menu toggles in place and preserves the live form, URL, history sta
     await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe('hidden');
     await expectScreenReaderOnlyMoreHeading(page);
     const close = menu.getByRole('button', { name: 'Close menu', exact: true });
-    await expect(close).toHaveAttribute('aria-expanded', 'true');
-    await expect(close).toHaveAttribute('aria-controls', 'mobile-more-menu');
+    await expect(page.locator('.app-shell')).toHaveAttribute('inert');
     await expect(input).toBeHidden();
     await expect(page).toHaveURL(originalUrl);
     await close.click();
@@ -992,7 +993,7 @@ test('Escape, browser Back, quick reopening and Forward never discard the draft 
   // Close and reopen in one task while the previous Back cleanup is pending.
   await page.getByRole('button', { name: 'Open menu', exact: true }).click();
   await page.evaluate(async () => {
-    document.querySelector<HTMLButtonElement>('[data-mobile-more]')!.click();
+    document.querySelector<HTMLButtonElement>('[aria-label="Close menu"]')!.click();
     await Promise.resolve();
     document.querySelector<HTMLButtonElement>('[data-mobile-more]')!.click();
   });
@@ -1026,28 +1027,16 @@ test('menu keyboard focus stays in visible controls and nested settings dismiss 
   const menu = page.getByRole('dialog', { name: 'More menu', exact: true });
   await expect(menu.getByRole('button', { name: 'Close menu', exact: true })).toBeFocused();
   const initialUrl = page.url();
-  await menu.getByRole('button', { name: 'Skip to main content' }).focus();
-  await page.keyboard.press('Enter');
-  await expect(page.locator('#mobile-more-menu')).toBeFocused();
-  await expect(menu).toBeVisible();
-  await expect(page).toHaveURL(initialUrl);
-  // The directory ships with the shell, so its first link is available when
-  // the menu opens, before keyboard navigation begins.
-  const firstMenuLink = menu.getByRole('link', { name: /^Wallet & account/ });
-  await expect(firstMenuLink).toBeVisible();
   const close = menu.getByRole('button', { name: 'Close menu', exact: true });
-  await close.focus();
   await page.keyboard.press('Tab');
-  await expect(firstMenuLink).toBeFocused();
+  await expect(menu.getByRole('button', { name: 'Search workspace' })).toBeFocused();
   await page.keyboard.press('Shift+Tab');
   await expect(close).toBeFocused();
-  const skip = menu.getByRole('button', { name: 'Skip to main content' });
-  const last = menu.getByRole('link', { name: 'Move', exact: true });
-  await last.focus();
-  await page.keyboard.press('Tab');
-  await expect(skip).toBeFocused();
   await page.keyboard.press('Shift+Tab');
-  await expect(last).toBeFocused();
+  await expect(menu.getByRole('link', { name: /Feedback & reports/ })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(close).toBeFocused();
+  await expect(page).toHaveURL(initialUrl);
   await menu.getByRole('button', { name: /^Transaction settings,/ }).click();
   const settings = page.getByRole('dialog', { name: 'Transaction settings', exact: true });
   await expect(settings).toBeVisible();
@@ -1059,7 +1048,7 @@ test('menu keyboard focus stays in visible controls and nested settings dismiss 
   await expect(page.getByRole('button', { name: 'Open menu', exact: true })).toBeFocused();
 });
 
-test('mobile menu closes on desktop resize and reduced motion disables its animation', async ({ page }) => {
+test('workspace menu stays usable across resize and respects reduced motion', async ({ page }) => {
   await open(page, { width: 320, height: 700 });
   const originalBodyOverflow = await page.evaluate(() => document.body.style.overflow);
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -1067,6 +1056,7 @@ test('mobile menu closes on desktop resize and reduced motion disables its anima
   await expect(page.locator('#mobile-more-menu')).toHaveCSS('animation-name', 'none');
   expect(await page.locator('#mobile-more-menu').evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
   await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole('button', { name: 'Close menu', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'More menu', exact: true })).toHaveCount(0);
   await expect(page.locator('.desktop-navigation')).toBeVisible();
   await expectMenuDismissed(page, originalBodyOverflow);

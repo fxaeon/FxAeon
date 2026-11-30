@@ -101,7 +101,10 @@
   .method { margin: 14px 0 0; }
 }
 @media (max-width: 640px) { .moveWorkspace.moveWorkspace { min-height: 0; padding-block: 4px 16px; } }
-@media (max-width: 420px) { .recipientIdentity small { flex-basis: 100%; } }
+@media (max-width: 420px) {
+  .recipientIdentity small { flex-basis: 100%; }
+  .recipientAddress { display: none; }
+}
 @media (max-width: 374px) {
   .shortcuts button { min-width: clamp(32px,calc(24vw - 44.8px),44px); padding-inline: 1px; }
   .shortcuts button > span { padding-inline: 3px; }

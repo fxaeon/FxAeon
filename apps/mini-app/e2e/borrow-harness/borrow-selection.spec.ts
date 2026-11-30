@@ -15,6 +15,7 @@ const sdkPackage = require.resolve('@aladdindao/fx-sdk', { paths: [resolve(root,
 const mocks: Record<string, string> = {
   '@/lib/fx/useOracleObservation': `export const useOracleObservation = market => ({ value: { token: market === 'BTC' ? 'WBTC' : 'stETH', usd: 2000 }, status: 'ready' });`,
   '@/lib/fx/usePoolCapacity': `export const usePoolCapacity = () => ({ value: { debtBalance: 2n, debtCapacity: 3n }, status: 'ready' });`,
+  '@/lib/walletAssets': `export const ASSET_PRICE_MAX_AGE_MS = 300000;`,
   '@/lib/fx/clients': `export const assertPublicClientChain = async () => {}; export const getEthereumClient = () => ({});`,
   '@/lib/fx/liquidationQuote': `export const LIQUIDATION_QUOTE_TTL_MS = 30000; export const readLiquidationQuote = async () => ({rebalanceRatio:'890000000000000000', readAt: Date.now()});`,
 
@@ -25,11 +26,11 @@ const mocks: Record<string, string> = {
   '@/components/ui': `import React from 'react'; export const AppShell = ({children}) => <main>{children}</main>;`,
   '@/components/TokenIcon': `import React from 'react'; export default () => <span />; export const ChainIcon = () => <span aria-hidden="true" />;`,
   '@/components/ConnectWalletButton': `import React from 'react'; export default ({children}) => <button>{children}</button>;`,
-  '@/components/ProductUI': `import React from 'react'; export const MetricRows = ({rows}) => <div>{rows.map((row) => <div key={row.label}>{row.label}: {row.value}</div>)}</div>; export const PageHeading = ({title}) => <h1>{title}</h1>; export const ProductNav = ({current}) => <nav aria-label="Borrow product navigation"><button type="button" aria-current={current === 'save' ? 'page' : undefined}>fxSAVE</button><button type="button" aria-current={current === 'borrow' ? 'page' : undefined}>Borrow fxUSD</button></nav>; export const ProductSurface = ({children, ...props}) => <section {...props}>{children}</section>; export const StatusNotice = ({title, children}) => <div role="status">{title} {children}</div>;`,
+  '@/components/ProductUI': `import React from 'react'; export const MetricRows = ({rows}) => <div>{rows.map((row) => <div key={row.label}>{row.label}: {row.value}</div>)}</div>; export const PageHeading = ({title}) => <h1 className="sr-only">{title}</h1>; export const ProductNav = ({current}) => <nav aria-label="Borrow product navigation"><button type="button" aria-current={current === 'save' ? 'page' : undefined}>fxSAVE</button><button type="button" aria-current={current === 'borrow' ? 'page' : undefined}>Borrow fxUSD</button></nav>; export const ProductSurface = ({children, ...props}) => <section {...props}>{children}</section>; export const StatusNotice = ({title, children}) => <div role="status">{title} {children}</div>;`,
   '@/lib/displayPrices': `export const freshDisplayPrices = () => globalThis.__borrowHarness.prices ?? {};`,
   '@/lib/fx/nativeMax': `export const calculateVerifiedNativeMax = (input) => globalThis.__borrowHarness.maxRequests ? new Promise((resolve,reject) => globalThis.__borrowHarness.maxRequests.push({balanceWei:input.balanceWei,resolve:(amountWei)=>resolve({amountWei,validUntil:Date.now()+15000}),reject})) : Promise.resolve({amountWei:1n,validUntil:Date.now()+15000});`,
   '@/lib/fx/gasCost': `export const routeGasCostCache = { getOrRefresh: async () => ({}) };`,
-  '@/lib/fx': `export const estimatePlannedRouteCost = async () => ({}); export async function planDepositAndMint(input){ globalThis.__borrowHarness.lastPlan = input; globalThis.__borrowHarness.plannerCount += 1; return {}; } export async function planRepayAndWithdraw(){ globalThis.__borrowHarness.plannerCount += 1; return {}; } export const restoreSignatureRequiredDraftFromSearch = () => undefined; export const signatureDraftIdFromSearch = () => undefined; export const assertConfiguredPublicClientChain = () => {}; export const assertWalletAddress = () => {}; export const assertPublicClientChain = () => {}; export const getEthereumClient = () => ({}); export const getFxReadFacade = () => ({}); export const fallbackDebtRatioRange = () => ({ min: 25600000000000000n, max: 855000000000000000n, source: 'fallback' }); export const readDebtRatioRange = async () => { if (globalThis.__borrowLimitUnavailable) throw new Error('Pool read unavailable'); if (globalThis.__borrowLimitPending) return new Promise(resolve => { globalThis.__resolveBorrowLimit = resolve; }); return { min: 25600000000000000n, max: globalThis.__borrowLimitInvalid ? 1000000000000000000n : 855000000000000000n, source: 'live' }; };`,
+  '@/lib/fx': `export const estimatePlannedRouteCost = async () => ({}); export async function planDepositAndMint(input){ globalThis.__borrowHarness.lastPlan = input; globalThis.__borrowHarness.plannerCount += 1; return {}; } export async function planRepayAndWithdraw(){ globalThis.__borrowHarness.plannerCount += 1; return {}; } export const signatureDraftIdFromSearch = search => new URLSearchParams(search).get('fxDraft'); export const restoreSignatureRequiredDraftFromSearch = (search, scope) => signatureDraftIdFromSearch(search) === 'restorable' && scope.actionKey === 'borrow:new' ? { draft:{resumePath:'/borrow'}, formState:{mode:'mint', market:'ETH', token:'wstETH', selectedKey:'new', deposit:'3', mint:'77'} } : undefined; export const assertConfiguredPublicClientChain = () => {}; export const assertWalletAddress = () => {}; export const assertPublicClientChain = () => {}; export const getEthereumClient = () => ({}); export const getFxReadFacade = () => ({}); export const fallbackDebtRatioRange = () => ({ min: 25600000000000000n, max: 855000000000000000n, source: 'fallback' }); export const readDebtRatioRange = async () => { if (globalThis.__borrowLimitUnavailable) throw new Error('Pool read unavailable'); if (globalThis.__borrowLimitPending) return new Promise(resolve => { globalThis.__resolveBorrowLimit = resolve; }); return { min: 25600000000000000n, max: globalThis.__borrowLimitInvalid ? 1000000000000000000n : 855000000000000000n, source: 'live' }; };`,
   '@/lib/fx/readFacade': `export const FX_READ_DEADLINE_MS = 1; export const withReadDeadline = (promise) => promise;`,
   '@/lib/fx/policy': `export const positionPoolAddress = () => '0x0000000000000000000000000000000000000001';`,
   '@/components/ActionReview': `import React from 'react'; import { usePrivyWallet } from '@/lib/wallet'; export const ActionReview = ({planBuilder, label, editor, operationLabel, onStageChange, blocker, decisionBefore}) => { const wallet = usePrivyWallet(); const [reviewing,setReviewing] = React.useState(false); if (reviewing) return <section aria-label="Existing position borrow review"><h2>{operationLabel}</h2><p>ETH long · existing position #17</p><button type="button" onClick={() => onStageChange?.('result')}>Complete borrowing</button><button type="button" onClick={() => { setReviewing(false); onStageChange?.('input'); }}>Edit</button><button type="button">Confirm borrowing</button></section>; return <>{editor}<ul data-decision-before>{(decisionBefore ?? []).map((fact) => <li key={fact.label}>{fact.label}: {fact.value}</li>)}</ul><button type="button" disabled={Boolean(blocker)} aria-label={label} data-blocker={blocker ?? undefined} onClick={async () => { globalThis.__borrowHarness.reviewAttemptCount += 1; if (globalThis.__borrowHarness.exerciseReviewStage && label === 'Review borrowing') { setReviewing(true); onStageChange?.('executing'); return; } if (planBuilder) { const route = await planBuilder(); if (route) await wallet.sendTransaction({}); } }}>{label}</button></>; };`,
@@ -53,18 +54,28 @@ mocks['@/lib/fx/borrowFundingHistory'] = `export { averageBorrowFundingRatio } f
 // their SDK metadata intact, but fail closed if this selection-only fixture
 // accidentally starts an SDK read instead of using the supplied snapshots.
 mocks['@aladdindao/fx-sdk'] += `
-  export { BRIDGE_OFT_BY_TOKEN } from ${JSON.stringify(sdkPackage)};
+  export const BRIDGE_OFT_BY_TOKEN = ${JSON.stringify(require(sdkPackage).BRIDGE_OFT_BY_TOKEN)};
   export class FxSdk { constructor() { throw new Error('Live SDK reads are outside the borrow selection fixture'); } }
 `;
 
 async function buildHarness(styled = false): Promise<{ script: string; css: string }> {
   type BuildApi = { onResolve: (options: { filter: RegExp }, callback: (args: { path: string; resolveDir?: string }) => unknown) => void; onLoad: (options: { filter: RegExp; namespace?: string }, callback: (args: { path: string; resolveDir: string }) => unknown) => void };
+  const fixtureMocks = { ...mocks };
+  if (styled) {
+    // Measure the actual decimal input, balance shortcuts and feedback layout.
+    fixtureMocks['@/components/ProtocolForm'] = fixtureMocks['@/components/ProtocolForm'].replace(
+      /export const AmountField = .*?; export const Segmented =/,
+      'export { AmountField } from ' + JSON.stringify(resolve(src, 'components/AmountField.tsx')) + '; export const Segmented =',
+    );
+  }
   const result = await esbuild.build({
     entryPoints: [entry], bundle: true, write: false, format: 'iife', platform: 'browser', target: 'es2020', jsx: 'automatic',
     loader: { '.tsx': 'tsx', '.ts': 'ts', ...(styled ? { '.module.css': 'local-css' } : {}) }, absWorkingDir: root,
     ...(styled ? { outdir: 'borrow-styled-fixture' } : {}),
     plugins: [{ name: 'borrow-browser-harness', setup(build: BuildApi) {
       build.onResolve({ filter: /^\.\/borrowFunding$/ }, () => ({ path: '@/lib/fx/borrowFunding', namespace: 'mock' }));
+      // The single-file entry avoids crawling every unused icon in the ESM barrel.
+      build.onResolve({ filter: /^lucide-react$/ }, () => ({ path: require.resolve('lucide-react', { paths: [resolve(root, 'apps/mini-app')] }) }));
       build.onResolve({ filter: /^next\/(link|navigation)$/ }, (args: { path: string }) => ({ path: args.path, namespace: 'mock' }));
       build.onResolve({ filter: /^@\// }, (args: { path: string }) => {
         if (mocks[args.path]) return { path: args.path, namespace: 'mock' };
@@ -77,7 +88,7 @@ async function buildHarness(styled = false): Promise<{ script: string; css: stri
       build.onResolve({ filter: /^@aladdindao\/fx-sdk$/ }, () => ({ path: '@aladdindao/fx-sdk', namespace: 'mock' }));
       build.onResolve({ filter: /^\.\/(directPositionDiscovery|canonicalPositionReader)$/ }, (args: { path: string }) => ({ path: args.path, namespace: 'position-read-mock' }));
       build.onLoad({ filter: /.*/, namespace: 'position-read-mock' }, (args: { path: string }) => ({ contents: args.path === './directPositionDiscovery' ? 'export const discoverDirectWalletPositionIds = async () => []; export const readDirectWalletPositionCount = async () => 0n; export const readDirectWalletPositionCounts = ({ groups }) => groups.map(() => Promise.resolve(0n));' : 'export const readCanonicalPositionContext = async () => ({}); export const readCanonicalPositionInfo = async () => ({});', loader: 'js' }));
-      build.onLoad({ filter: /.*/, namespace: 'mock' }, (args: { path: string }) => ({ contents: mocks[args.path], loader: 'tsx', resolveDir: resolve(root, 'apps/mini-app') }));
+      build.onLoad({ filter: /.*/, namespace: 'mock' }, (args: { path: string }) => ({ contents: fixtureMocks[args.path], loader: 'tsx', resolveDir: resolve(root, 'apps/mini-app') }));
       build.onResolve({ filter: /\.module\.css$/ }, (args: { path: string; resolveDir?: string }) => ({ path: resolve(args.resolveDir ?? root, args.path), ...(styled ? {} : { namespace: 'empty-css' }) }));
       build.onLoad({ filter: /.*/, namespace: 'empty-css' }, () => ({ contents: 'export default {};', loader: 'js' }));
     } }],
@@ -93,6 +104,7 @@ async function buildHarness(styled = false): Promise<{ script: string; css: stri
   return { script: (result.outputFiles.find(file => file.path.endsWith('.js')) ?? result.outputFiles[0]).text, css };
 }
 
+test.beforeEach(async ({ page }) => { page.on('pageerror', error => console.error(error.message, error.stack?.split('\n').slice(0, 5).join('\n'))); });
 let bundle = '';
 test.beforeAll(async () => { bundle = (await buildHarness()).script; });
 
@@ -791,7 +803,7 @@ test('repayment outcomes use the selected position debt and clear invalid input'
 });
 
 test('styled Borrow outcome rows stay compact and wrap at 320px with 200% text', async ({ page }, info) => {
-  test.setTimeout(60_000);
+  test.setTimeout(180_000);
   // Default selection tests intentionally omit CSS. Only this geometry case
   // lazily compiles the genuine page/module styles over the same inert reads.
   const styled = await buildHarness(true);
@@ -803,14 +815,14 @@ test('styled Borrow outcome rows stay compact and wrap at 320px with 200% text',
     await page.addScriptTag({ content: styled.script });
     await expect(page.locator('html[data-harness-ready="true"]')).toHaveCount(1);
     await changeSnapshot(page, harness => { harness.prices = { ETH: 2400, fxUSD: 1 }; });
-    await page.getByLabel('Collateral', { exact: true }).fill('0.5');
-    await page.getByLabel('fxUSD to borrow', { exact: true }).fill('800.123456789012345678');
+    await page.getByRole('textbox', { name: 'Collateral in ETH', exact: true }).fill('0.5');
+    await page.getByRole('textbox', { name: 'fxUSD to borrow in fxUSD', exact: true }).fill('800.123456789012345678');
     const outcome = page.getByRole('region', { name: 'Borrowing outcome', exact: true });
     const debt = outcome.locator('dl > div').filter({ hasText: 'Total debt' }).locator('strong');
     await expect(debt).toBeVisible();
     await expect(debt.locator('details, summary')).toHaveCount(0);
     await expect(debt).toContainText(/800\.12 fxUSD/);
-    await expect(page.getByLabel('fxUSD to borrow', { exact: true })).toHaveValue('800.123456789012345678');
+    await expect(page.getByRole('textbox', { name: 'fxUSD to borrow in fxUSD', exact: true })).toHaveValue('800.123456789012345678');
     await page.evaluate(() => document.fonts.ready);
     const rows = outcome.locator(':scope > dl > div');
     const heights = await expectFormMetricRows(rows);
@@ -894,11 +906,14 @@ test('collateral search starts a clean new position on entry and on repeated sam
     await expect(page.getByLabel('Collateral', { exact: true })).toHaveValue('');
   }
   await debt.fill('123');
-  for (const query of ['collateral=wbtc', 'collateral=USDC', 'collateral=ETH&collateral=WBTC', 'collateral=ETH&fxDraft=pending']) {
+  for (const query of ['collateral=wbtc', 'collateral=USDC', 'collateral=ETH,WBTC', 'collateral=ETH&collateral=WBTC', 'collateral=ETH&fxDraft=pending']) {
     await navigate(query);
     await expect(picker).toHaveValue('WBTC');
     await expect(debt).toHaveValue('123');
   }
+  await navigate('collateral=WBTC&market=ETH&position=17&fxDraft=restorable');
+  await expect(picker).toHaveValue('wstETH');
+  await expect(debt).toHaveValue('77');
   await navigate('collateral=WBTC&market=ETH&position=17');
   await expect(page.getByText('ETH position #17', { exact: true }).first()).toBeVisible();
   expect(await page.evaluate(() => globalThis.__borrowHarness.walletRequestCount)).toBe(0);
