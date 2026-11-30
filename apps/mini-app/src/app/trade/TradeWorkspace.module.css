@@ -10,14 +10,14 @@
 .layout:not([data-review]) { grid-template-areas: 'market' 'order' 'context'; }
 .layout[data-review] { grid-template-areas: 'order'; width: min(100%, 480px); margin-inline: auto; }
 .ticket { display: flex; flex-direction: column; min-width: 0; gap: 8px; padding: 12px !important; border: 1px solid transparent !important; border-radius: 20px !important; background: var(--surface) !important; box-shadow: none !important; }
-.sides { min-width: 0; margin-bottom: 8px; }
+.sides { min-width: 0; margin-bottom: 12px; }
 .sides :global(.segmented) { padding: 4px; border-radius: 999px; border: 0; background: var(--surface-2); }
 .sides :global(.segmented-option) { min-height: 44px; border-radius: 999px; padding-block: 3px; }
 .sides :global(.segmented-option > span:first-child) { font-size: 14px; }
 .sides :global(.segmented-option > span + span) { font-size: 11px; }
 .fields { display: flex; min-width: 0; flex-direction: column; gap: 8px; }
 .ticket :global(.amount-control) { padding: 8px 13px 6px; border: 0; border-radius: 14px; background: var(--bg-raised); --amount-max-size: 32px; }
-.ticket :global(.amount-control .field-control) { min-height: 38px; }
+.ticket :global(.amount-control .field-control) { min-height: 44px; }
 .ticket :global(.reviewTrigger) { width: 100%; margin: 0; }
 .ticket :global(.reviewTrigger .button-primary) { min-height: 48px; }
 .ticket :global(.sticky-action-sentinel) { margin-top: -8px; }
@@ -32,8 +32,5 @@
 .root .layout:not([data-review]) { row-gap: 14px; }
 .sides :global(.segmented)::before { border-radius: 999px; }
 .ticket :global(.amount-control > div:has(input)) { min-height: 40px; }
-.ticket :global(.amount-control input) { min-height: 38px; }
+.ticket :global(.amount-control input) { min-height: 44px; }
 .ticket :global(.amount-control [role='group'] button) { min-width: 44px; }
-@media (max-width: 359px) {
-  .ticket :global(.amount-control [role='group'] button) { min-width: 34px; }
-}

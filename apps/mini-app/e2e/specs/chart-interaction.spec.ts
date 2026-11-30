@@ -78,7 +78,7 @@ for (const chart of ['earn', 'borrow']) {
     await expect(slider).toHaveAttribute('aria-valuenow', '1');
     const selected = await slider.getAttribute('aria-valuetext');
     const reading = chart === 'earn' ? page.locator('strong').first() : page.locator('[data-active="true"] strong');
-    await expect(reading).toHaveText(chart === 'earn' ? '$1.131' : '≈ 0.0273% / 8h');
+    await expect(reading).toHaveText(chart === 'earn' ? '$1.131' : '30% APR');
     const readoutNode = await reading.elementHandle();
     await expect(marker(page)).toHaveCSS('transition-duration', chart === 'earn' ? '0.12s' : '0s');
     expect(await reading.evaluate(node => node.getAnimations().length)).toBe(0);
@@ -159,6 +159,7 @@ test('Earn gaps break both the trace and indicator motion; pointer cancellation 
 
 test('Borrow pointer holds the previous snapshot across an uneven interval and retains its real baseline date', async ({ page }) => {
   await open(page, 'borrow');
+  await page.getByRole('button', { name: '8h', exact: true }).click();
   const slider = page.getByRole('slider');
   const bounds = (await slider.boundingBox())!;
   await page.mouse.move(bounds.x + 8, bounds.y + 80);
@@ -174,6 +175,7 @@ test('Borrow pointer holds the previous snapshot across an uneven interval and r
 
 test('Borrow duplicate timestamps use the last held rate and every keyboard stop advances', async ({ page }) => {
   await open(page, 'borrow-duplicates');
+  await page.getByRole('button', { name: '8h', exact: true }).click();
   const slider = page.getByRole('slider');
   await expect(slider).toHaveAttribute('aria-valuemax', '2');
   await slider.focus(); await slider.press('Home');

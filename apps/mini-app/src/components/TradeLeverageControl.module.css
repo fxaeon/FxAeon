@@ -50,14 +50,14 @@
 .presets {
   position: relative;
   grid-row: 3;
-  height: 24px;
+  height: 44px;
   margin-inline: 13px; /* Match the two gutters of the slider bar. */
 }
 .presets button {
   position: absolute;
   top: 0;
-  min-width: 30px;
-  min-height: 24px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 3px 2px 0;
   transform: translateX(-50%);
   border-radius: 5px;

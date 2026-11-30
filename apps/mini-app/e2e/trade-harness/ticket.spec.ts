@@ -409,6 +409,8 @@ test.describe('the leverage slider uses its live minimum and maximum', () => {
       for (const preset of await presets.all()) {
         const value = Number((await preset.innerText()).replace('×', ''));
         const box = (await preset.boundingBox())!;
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.height).toBeGreaterThanOrEqual(44);
         const min = Number(await slider(page).getAttribute('min'));
         const max = Number(await slider(page).getAttribute('max'));
         expect(Math.abs((box.x + box.width / 2) - trackBox.at(leverageTrackPosition(value, min, max)))).toBeLessThan(1);
@@ -422,7 +424,7 @@ test.describe('the leverage slider uses its live minimum and maximum', () => {
         return {
           insideLeft: bounds.x >= settled.x - 0.5,
           insideRight: bounds.x + bounds.width <= settled.x + settled.width + 0.5,
-          targetHeight: bounds.height >= 24,
+          targetHeight: bounds.height >= 44,
         };
       }, { message: `${side} ${width}px: the preset row stays inside the ticket` })
         .toEqual({ insideLeft: true, insideRight: true, targetHeight: true });

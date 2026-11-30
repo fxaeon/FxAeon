@@ -135,7 +135,7 @@
 .detailNav { gap: 16px; margin-bottom: 10px; }
 .detailNav button { min-height: 44px; padding: 0 2px; border-bottom: 2px solid transparent; color: var(--mut); font-size: 13px; }
 .detailNav button[aria-pressed='true'] { border-color: var(--mint); color: var(--text); }
-.historyJump { min-height: 32px; font-size: 12px; color: var(--mut); text-align: left; }
+.historyJump { min-height: 44px; font-size: 12px; color: var(--mut); text-align: left; }
 .historyJump:hover, .detailHeading a:hover, .termActions button:hover { color: var(--text); }
 .fieldHeading, .detailHeading, .chartHeading, .chartTools, .brakeSummary > div { display: flex; align-items: center; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap; }
 .debtField { min-width: 0; padding: 6px 14px; background: var(--surface); border-radius: 16px; }
@@ -144,8 +144,7 @@
 .debtField :global(.amount-control) > div:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .debtField :global(.amount-control) > span[id$="-hint"] { order: 1; font-size: var(--fs-caption); }
 .targets { margin-left: auto; }
-.targets button, .periods button, .units button { min-height: 44px; color: var(--mut); font-size: 12px; font-weight: 600; }
-.targets button { min-width: 38px; }
+.targets button, .periods button, .units button { min-width: 44px; min-height: 44px; color: var(--mut); font-size: 12px; font-weight: 600; }
 .targets button span { background: var(--surface-2); border-radius: 999px; padding: 5px 7px; }
 .targets button:disabled { color: var(--mut-2); }
 .targets button[aria-pressed='true'] span, .targets button:hover:enabled span { color: var(--mint-text); background: var(--mint-dim); }
@@ -159,7 +158,7 @@
 .chartHeading h3, .detailHeading h3 { margin: 0; font-size: 15px; font-weight: 600; }
 .chartHeading { align-items: baseline; }
 .periods, .units { gap: 2px; }
-.periods button, .units button { min-width: 32px; border-radius: 9px; padding: 2px 6px; }
+.periods button, .units button { border-radius: 9px; padding: 2px 6px; }
 .periods button[aria-pressed='true'], .units button[aria-pressed='true'] { background: var(--surface-2); color: var(--text); }
 .chartTools { font-size: 12px; color: var(--mut); margin-bottom: 6px; }
 .chartTools > span { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
@@ -174,7 +173,7 @@
 .factRows > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 3px 12px; padding: 7px 0; font-size: 13px; }
 .factRows dt { color: var(--mut); }
 .factRows dd { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; margin: 0 0 0 auto; text-align: right; overflow-wrap: anywhere; min-width: 0; }
-.factRows button, .guideDialog button { display: inline-grid; place-items: center; min-width: 40px; min-height: 40px; border-radius: 8px; color: var(--mut); }
+.factRows button, .guideDialog button { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; border-radius: 8px; color: var(--mut); }
 .factRows dd span:empty { display: none; }
 .rateComponents { margin-top: 6px; border-top: 1px solid var(--line); }
 .rateComponents summary { padding: 12px 0; cursor: pointer; color: var(--mut); font-size: 13px; }

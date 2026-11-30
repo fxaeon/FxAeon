@@ -38,7 +38,9 @@ test.describe('unified product presentation', () => {
     test(`${route} has one shared amount surface without horizontal overflow`, async ({ page, requests }) => {
       await page.setViewportSize({ width: 360, height: 740 });
       await page.goto(route, { waitUntil: 'domcontentloaded' });
-      const field = page.locator('[data-amount-field="unified"]').first();
+      const field = route === '/move'
+        ? page.getByRole('region', { name: 'Send assets', exact: true }).locator('[data-amount-field="move"]')
+        : page.locator('[data-amount-field="unified"]').first();
       await expect(field).toBeVisible();
       const input = field.locator('input');
       await expect(input).toBeEnabled();

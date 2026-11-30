@@ -15,7 +15,7 @@ const mocks: Record<string, string> = {
   '@/components/ProductSections': `export const TradeSections = () => null;`,
 
   'next/link': `import React from 'react'; export default ({children,...props}) => <a {...props}>{children}</a>;`,
-  'next/navigation': `export const useRouter = () => ({ push: () => {}, prefetch: () => {} });`,
+  'next/navigation': `export const useRouter = () => ({ push: () => {}, prefetch: () => {} }); export const useSearchParams = () => new URLSearchParams(window.location.search);`,
   '@/components/ui': `import React from 'react'; export const AppShell = ({children}) => <main>{children}</main>; export const Card = ({children,...props}) => <section {...props}>{children}</section>;`,
   '@/components/ProductUI': `import React from 'react'; export const Disclosure = ({children}) => <>{children}</>;`,
   '@/components/ProductLayout': `import React from 'react'; export const ActionWorkspace = ({children,...props}) => <section {...props}>{children}</section>;`,

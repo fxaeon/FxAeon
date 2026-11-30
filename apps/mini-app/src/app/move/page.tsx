@@ -655,7 +655,7 @@ export default function MovePage() {
               data-direction={sourceChainId === 1 ? 'forward' : 'reverse'}
               className={moveStyles.routeSwap}
             >
-              <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
+              <span className={moveStyles.routeSwapFace}><ArrowLeftRight className="h-4 w-4" aria-hidden="true" /></span>
             </button>
             <section className={moveStyles.destinationPanel} aria-label="Receive assets">
               <NetworkField label={receiveLabel} name={destinationName} chainId={destinationChainId} />
@@ -665,7 +665,7 @@ export default function MovePage() {
                     data-receive-amount={preview?.estimatedReceived !== undefined || undefined}
                     aria-label={`${receiveLabel} ${receiveNumber}${receiveUnit.showUsd ? '' : ' ' + token}. Show ${receiveUnit.showUsd ? 'token amount' : 'US dollar value'}.`}
                     aria-pressed={receiveUnit.showUsd} disabled={receiveUnit.usd === null} onClick={receiveUnit.toggle}
-                    style={{ '--receive-length': receiveNumber.length } as CSSProperties}>{receiveNumber}</button>
+                    style={{ '--receive-length': receiveNumber.length } as CSSProperties}><span>{receiveNumber}</span></button>
                     : <ReceiveAmountPlaceholder amount={amount} loading={quotePending} />}
                 </div>
                 <span className={moveStyles.receiveAsset}>{!advanced && !receiveUnit.showUsd && <TokenIcon symbol={token} size={18} />}

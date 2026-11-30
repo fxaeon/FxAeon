@@ -6,14 +6,35 @@ import { DecimalInput } from '@/components/DecimalInput';
 import { MissingValue } from '@/components/MissingValue';
 import { useUsdPrices } from '@/components/PriceProvider';
 import type { TokenBalanceView } from '@/components/ProtocolForm';
-import { calculateFractionDecimal, compareExactDecimals, decimalInputError, formatBalanceDecimal, positiveDecimal, tokenAmountForUsd, usdEntryForToken } from '@/lib/amount';
+import { calculateFractionDecimal, compareExactDecimals, decimalInputError, decimalToUnits, formatBalanceDecimal, positiveDecimal, tokenAmountForUsd } from '@/lib/amount';
 import { useAmountUnit } from '@/lib/amountUnit';
 import { freshDisplayPrices } from '@/lib/displayPrices';
-import { priceKeyForSymbol, formatUsd, usdValueForDecimal } from '@/lib/prices';
+import { priceKeyForSymbol } from '@/lib/prices';
+import { formatUsdCents } from '@/lib/positionValuation';
 import { haptic } from '@/lib/telegram';
 import styles from './Move.module.css';
 
 const percentages = [25, 50, 75, 100] as const;
+
+function dollarValue(amount: string, price: number | undefined) {
+  if (!amount || /^(?:0+(?:\.0*)?|\.0+)$/.test(amount)) return { entry: amount ? '0' : '', estimate: '$0.00' };
+  const units = decimalToUnits(amount, 18);
+  if (units === null || price === undefined) return null;
+
+  // Floor the editable cents before formatting. Even one wei below a cent
+  // boundary must survive a balance shortcut or a price refresh.
+  const [mantissa, exponent = '0'] = String(price).split('e');
+  const [whole, fraction = ''] = mantissa.split('.');
+  const scale = 18 + fraction.length - Number(exponent) - 2;
+  const numerator = units * BigInt(whole + fraction) * 10n ** BigInt(Math.max(0, -scale));
+  const denominator = 10n ** BigInt(Math.max(0, scale));
+  const cents = numerator / denominator;
+  const remainder = cents % 100n;
+  return {
+    entry: remainder ? `${cents / 100n}.${String(remainder).padStart(2, '0')}` : String(cents / 100n),
+    estimate: cents === 0n ? '<$0.01' : `≈ ${formatUsdCents((numerator + denominator / 2n) / denominator)}`,
+  };
+}
 
 /** The draft and shortcuts always carry exact token quantities, including in dollar-entry mode. */
 export function MoveAmountField({ amount, onChange, symbol, balance, network, asset }: {
@@ -26,8 +47,9 @@ export function MoveAmountField({ amount, onChange, symbol, balance, network, as
   const prices = useUsdPrices();
   const key = priceKeyForSymbol(symbol);
   const price = key ? freshDisplayPrices(prices)[key] : undefined;
-  const dollars = unit === 'usd' && price !== undefined;
-  const [cash, setCash] = useState<{ raw: string; token: string } | null>(null);
+  const worth = dollarValue(amount, price);
+  const dollars = unit === 'usd' && price !== undefined && worth !== null;
+  const [cash, setCash] = useState<{ raw: string; token: string; price: number; symbol: string } | null>(null);
   const [inputError, setInputError] = useState('');
   const available = balance?.status === 'ready' ? balance.amount : null;
   const spendable = Boolean(available && positiveDecimal(available, 18));
@@ -36,8 +58,9 @@ export function MoveAmountField({ amount, onChange, symbol, balance, network, as
     || (available && valid && compareExactDecimals(amount, available, 18) === 1 ? `Amount exceeds your available ${formatBalanceDecimal(available)} ${symbol}.` : '');
   const presets = percentages.map(pct => calculateFractionDecimal(available, pct, 18));
   const selected = valid ? presets.map(preset => compareExactDecimals(preset, valid, 18)).lastIndexOf(0) : -1;
-  const shown = dollars ? (cash?.token === amount ? cash.raw : usdEntryForToken(amount, price)) : amount;
-  const worth = !amount || /^0*\.?0*$/.test(amount) ? 0 : valid ? usdValueForDecimal(valid, price) : null;
+  const matchingDraft = cash?.token === amount && cash.price === price && cash.symbol === symbol;
+  if (cash && !matchingDraft) setCash(null);
+  const shown = dollars ? (matchingDraft ? cash.raw : worth.entry) : amount;
 
   function applyPreset(value: string) {
     haptic('selection');
@@ -50,8 +73,8 @@ export function MoveAmountField({ amount, onChange, symbol, balance, network, as
     if (!dollars) { setCash(null); onChange(raw); return; }
     // Use the production conversion precision and rounding used by the other action forms.
     if (/\.\d{3,}$/.test(raw)) return;
-    const token = raw ? tokenAmountForUsd(raw, price!, 18) : '';
-    setCash({ raw, token });
+    const token = raw ? tokenAmountForUsd(raw, price, 18) : '';
+    setCash({ raw, token, price, symbol });
     onChange(token);
   }
 
@@ -70,21 +93,25 @@ export function MoveAmountField({ amount, onChange, symbol, balance, network, as
         <DecimalInput id={id} value={shown} onValueChange={edit} onInvalidInput={setInputError}
           placeholder="0.00" autoComplete="off" spellCheck={false} required data-precise={shown.length >= 13 || undefined}
           aria-label={`Amount in ${dollars ? 'US dollars' : symbol}`} aria-invalid={Boolean(issue)}
-          aria-describedby={issue ? `${id}-error` : undefined} onKeyDown={event => {
+          aria-describedby={issue ? `${id}-error` : undefined} aria-errormessage={issue ? `${id}-error` : undefined} onKeyDown={event => {
             if (event.key === 'Enter' && !event.nativeEvent.isComposing && !event.altKey && !event.ctrlKey && !event.shiftKey && !event.metaKey) {
-              event.currentTarget.closest('[data-flow-stage]')?.querySelector<HTMLButtonElement>('.reviewTrigger button:enabled')?.click();
+              const action = event.currentTarget.closest('[data-flow-stage]')?.querySelector<HTMLButtonElement>('.reviewTrigger button');
+              if (action && !action.disabled) {
+                event.preventDefault();
+                action.click();
+              }
             }
           }} />
       </div>
       {asset}
     </div>
     <div className={styles.entryFooter}>
-      {price !== undefined ? <button type="button" data-unit-swap={dollars ? 'token' : 'usd'} aria-pressed={dollars}
+      {price !== undefined && worth ? <button type="button" data-unit-swap={dollars ? 'token' : 'usd'} aria-pressed={dollars}
         aria-label={dollars ? `Enter amount in ${symbol}` : 'Enter amount in US dollars'}
-        onClick={() => { haptic('selection'); setCash(null); toggle(); requestAnimationFrame(() => { const field = input.current?.querySelector('input'); field?.focus(); field?.select(); }); }}>
-        {dollars ? `${formatBalanceDecimal(amount || '0')} ${symbol}` : worth === null ? 'USD' : formatUsd(worth)}
+        onClick={() => { haptic('selection'); toggle(); requestAnimationFrame(() => { const field = input.current?.querySelector('input'); field?.focus(); field?.select(); }); }}>
+        <span data-amount-usd>{dollars ? `${formatBalanceDecimal(amount || '0')} ${symbol}` : worth.estimate}</span>
         <ArrowLeftRight size={12} aria-hidden="true" />
-      </button> : <span>{worth === 0 ? '$0.00' : <MissingValue width="sm" status={prices.status === 'loading' ? 'loading' : 'unavailable'} label="USD value unavailable" />}</span>}
+      </button> : <span data-amount-usd>{worth?.estimate ?? <MissingValue width="sm" status={prices.status === 'loading' ? 'loading' : 'unavailable'} label={prices.status === 'loading' ? 'Loading USD value' : 'USD value unavailable'} />}</span>}
       <button className={styles.balanceButton} type="button" disabled={!spendable} onClick={() => applyPreset(presets[3])}
         title={available != null ? `${available} ${symbol} · Use maximum` : balance?.reason}>
         Bal: {available != null ? `${formatBalanceDecimal(available)} ${symbol}` : balance?.status === 'disconnected' ? '—'
