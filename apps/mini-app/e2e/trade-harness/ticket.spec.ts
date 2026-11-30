@@ -407,6 +407,9 @@ test.describe('the leverage slider uses its live minimum and maximum', () => {
       // The fixture's 95% debt ceiling and 0.5% slippage yield these live maxima.
       // A side change renders fallback presets until that read completes.
       await expect(slider(page)).toHaveAttribute('max', side === 'Long' ? '14.5' : '13.5');
+      // The range attribute updates before the reused buttons finish their
+      // reduced-motion left transition from the fallback scale.
+      await nextFrames(page);
       const geometry = await slider(page).evaluate(input => {
         const range = input as HTMLInputElement;
         const bar = range.parentElement!.querySelector(':scope > div[aria-hidden="true"]')!.getBoundingClientRect();
@@ -424,7 +427,8 @@ test.describe('the leverage slider uses its live minimum and maximum', () => {
         expect(preset.height).toBeGreaterThanOrEqual(44);
         expect(Number.isFinite(preset.value)).toBe(true);
         const expectedCenter = geometry.left + geometry.width * leverageTrackPosition(preset.value, geometry.min, geometry.max);
-        expect(Math.abs(preset.center - expectedCenter)).toBeLessThan(1);
+        expect(Math.abs(preset.center - expectedCenter),
+          `${side} at ${width}px: ${preset.value}× preset center ${preset.center}, expected ${expectedCenter}`).toBeLessThan(1);
       }
       // The compact ticket uses a separate preset row below the 44px slider in place
       // of the former visible range caption. Keep that row inside the card.
