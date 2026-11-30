@@ -135,12 +135,11 @@ test.describe("mobile browser accessibility contract", () => {
     assertNoBackendRequests(requests);
   });
 
-  test("Trade controls remain reachable at 320px with the chart and scenario open", async ({ page }) => {
+  test("Trade controls remain reachable at 320px with the chart expanded", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 844 });
     await page.goto('/trade');
     await page.getByRole('button', { name: 'Show chart', exact: true }).click();
-    await page.getByRole('region', { name: 'What if ETH moves?' }).locator('summary').click();
-    await expect(page.getByRole('button', { name: 'About Initial exposure sensitivity' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'How rebalancing works' })).toBeVisible();
     await expectReachableControls(page, 'expanded Trade at 320px');
   });
 

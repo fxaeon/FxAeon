@@ -274,20 +274,16 @@
 .positionsShortcut {
   flex: 0 0 auto;
   white-space: nowrap;
-  border-color: var(--hairline);
-  border-radius: 999px;
-  background: var(--glass-strong);
-  box-shadow: var(--ring-inset);
-  padding-inline: 14px;
-  color: var(--text);
+  border-radius: var(--radius-sm);
+  padding-inline: 10px;
+  color: var(--mut);
 }
 /* Positions and the ticket's settings gear share the heading row. Both keep
  * their size; a non-default settings chip gives way first. */
 .tradePageActions { display: flex; min-width: 0; flex: 0 1 auto; align-items: center; justify-content: flex-end; gap: 6px; }
 .tradePageActions > :global(button) { min-width: 44px; flex: 0 1 auto; overflow: hidden; }
 .tradePageActions > :global(button) > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.positionsShortcut:hover { border-color: color-mix(in srgb, var(--mint) 34%, var(--line)); }
-.positionsShortcut svg { color: var(--mint-text); }
+.positionsShortcut:hover { color: var(--text); background: var(--surface); }
 
 .positionActions { border: 0; background: transparent; padding: 0; }
 .positionActions :global(.segmented) {
@@ -344,7 +340,7 @@
  * before it must not count as part of the action's place. */
 .tradeTicket > :global(.sticky-action-sentinel) { margin-top: -10px; }
 
-.sideControl { min-width: 0; margin-bottom: 12px; }
+.sideControl { min-width: 0; margin-bottom: 4px; }
 .sideControl :global(.segmented) { padding: 4px; }
 .sideControl :global(.segmented-option) { min-height: 56px; padding-block: 6px; }
 .sideControl :global(.segmented-option > span:first-child) { font-size: var(--fs-body); }
@@ -713,19 +709,26 @@
 .marketColumn :global(.market-chart-header > div:last-child) { text-align: left; }
 .marketColumn :global(.market-chart-header .text-display) { font-family: Manrope, sans-serif; font-size: clamp(32px, 4vw, 46px); font-weight: 500; line-height: 1.12; }
 .marketColumn :global(.market-chart-header h2) { font-weight: 500; }
+.marketColumn :global(.market-chart-toggle) { color: var(--mut); }
+.marketColumn :global(.market-chart-toggle)::before { background: transparent; }
+@media (hover: hover) {
+  .marketColumn :global(.market-chart-toggle:hover) { color: var(--text); }
+  .marketColumn :global(.market-chart-toggle:hover)::before { background: var(--surface-2); }
+}
 .marketColumn :global(.market-chart-market-switch) { padding: 0 24px 18px; }
 .marketColumn :global(.market-chart-market-switch .segmented) { border-radius: 999px; padding: 4px; background: var(--surface-2); }
 .marketColumn :global(.market-chart-market-switch .segmented)::before { border-radius: 999px; background: var(--surface); box-shadow: none; }
 .tradeTicket:not(.tradeTicketReview) {
   border-radius: 20px;
-  background: var(--feature-surface) !important;
+  background: var(--surface) !important;
   padding: 16px 20px !important;
   gap: 8px;
 }
-.tradeTicket:not(.tradeTicketReview) :global(.amount-control) { background: var(--surface); border-radius: 14px; --amount-ring: none; }
+.tradeTicket:not(.tradeTicketReview) :global(.amount-control) { background: var(--surface-2); border-radius: 14px; --amount-ring: none; }
+.tradeTicket:not(.tradeTicketReview) :global(.range-control) { background: var(--surface-2); }
 .tradeTicket:not(.tradeTicketReview) .tradeCompactLeverage { background: transparent; box-shadow: none; padding-block: 4px 0; gap: 0; }
-.tradeTicket:not(.tradeTicketReview) .sideControl :global(.segmented) { background: color-mix(in srgb, var(--text) 5%, transparent); border-radius: 999px; padding: 4px; }
-.tradeTicket:not(.tradeTicketReview) .sideControl :global(.segmented)::before { border-radius: 999px; background: var(--surface); box-shadow: none; }
+.tradeTicket:not(.tradeTicketReview) .sideControl :global(.segmented) { background: var(--bg); border-radius: 999px; padding: 4px; }
+.tradeTicket:not(.tradeTicketReview) .sideControl :global(.segmented)::before { border-radius: 999px; background: var(--surface-2); box-shadow: none; }
 .tradeTicket:not(.tradeTicketReview) .sideControl :global(.segmented-option) { border-radius: 999px; }
 .tradeCompactLeverageValue { border-radius: 999px; background: var(--surface); }
 @media (max-width: 640px) {

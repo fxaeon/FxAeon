@@ -83,7 +83,7 @@ for (const width of [320, 1280]) for (const theme of ['dark']) for (const declin
     });
     await confirm.click();
     const waiting = page.getByRole('region', { name: 'Transaction progress', exact: true });
-    await expect(waiting).toContainText('Confirm in wallet');
+    await expect(waiting).toContainText('Awaiting wallet confirmation');
     await expect(page.locator('[data-review-actions]')).toHaveCount(0);
     await waiting.scrollIntoViewIfNeeded();
     await expect(waiting).toBeInViewport();
@@ -351,11 +351,11 @@ test.describe('ActionReview isolated orchestration', () => {
     const progress = page.getByRole('region', { name: 'Transaction progress', exact: true });
     await page.getByRole('button', { name: 'Approve fxUSD', exact: true }).click();
     await expect(page.locator('[data-review-actions]')).toHaveCount(0);
-    await expect(progress.getByRole('status')).toContainText('Approve in wallet');
+    await expect(progress.getByRole('status')).toContainText('Awaiting wallet approval');
     expect(await metric(page, 'send')).toBe(1);
     await harnessControl(page, 'Defer wallet response');
     await harnessControl(page, 'Resolve wallet response');
-    await expect(progress.getByRole('status')).toContainText('Confirm in wallet');
+    await expect(progress.getByRole('status')).toContainText('Awaiting wallet confirmation');
     await expect(page.locator('[data-review-actions]')).toHaveCount(0);
     expect(await metric(page, 'send')).toBe(2);
     await harnessControl(page, 'Resolve wallet response');
@@ -515,7 +515,7 @@ test.describe('ActionReview isolated orchestration', () => {
     await expect(page.getByRole('button', { name: 'Confirm', exact: true })).toBeVisible();
     await harnessControl(page, 'Defer wallet response');
     await page.getByRole('button', { name: 'Confirm', exact: true }).click();
-    await expect(page.getByRole('status').getByText('Confirm in wallet', { exact: true })).toBeVisible();
+    await expect(page.getByRole('status').getByText('Awaiting wallet confirmation', { exact: true })).toBeVisible();
     await expect(await reviewExitControl(page)).toBeDisabled();
     await expect(page.getByText('Execution details', { exact: true })).toHaveCount(0);
 
@@ -538,7 +538,7 @@ test.describe('ActionReview isolated orchestration', () => {
     await harnessControl(page, 'Defer wallet response');
     await page.getByRole('button', { name: 'Review position', exact: true }).click();
     await page.getByRole('button', { name: 'Confirm', exact: true }).click();
-    await expect(page.getByRole('status').getByText('Confirm in wallet', { exact: true })).toBeVisible();
+    await expect(page.getByRole('status').getByText('Awaiting wallet confirmation', { exact: true })).toBeVisible();
     // The compact pending summary keeps the accepted action visible.
     await expect(page.getByRole('heading', { name: 'Open position v1', exact: true })).toBeVisible();
 
@@ -568,7 +568,7 @@ test.describe('ActionReview isolated orchestration', () => {
     await harnessControl(page, 'Defer wallet response');
     await page.getByRole('button', { name: 'Review position', exact: true }).click();
     await page.getByRole('button', { name: 'Confirm', exact: true }).click();
-    await expect(page.getByRole('status').getByText('Confirm in wallet', { exact: true })).toBeVisible();
+    await expect(page.getByRole('status').getByText('Awaiting wallet confirmation', { exact: true })).toBeVisible();
 
     await harnessControl(page, 'Disconnect');
     await harnessControl(page, 'Reconnect');
@@ -599,7 +599,7 @@ test.describe('ActionReview isolated orchestration', () => {
     await harnessControl(page, 'Defer wallet response');
     await page.getByRole('button', { name: 'Review position', exact: true }).click();
     await page.getByRole('button', { name: 'Confirm', exact: true }).click();
-    await expect(page.getByRole('status').getByText('Confirm in wallet', { exact: true })).toBeVisible();
+    await expect(page.getByRole('status').getByText('Awaiting wallet confirmation', { exact: true })).toBeVisible();
     await harnessControl(page, 'Switch account');
     await harnessControl(page, 'Reject wallet response');
     await expect(page.getByRole('heading', { name: 'Wallet request declined', exact: true })).toBeVisible();
@@ -664,7 +664,7 @@ test.describe('ActionReview isolated orchestration', () => {
     await harnessControl(page, 'Defer wallet response');
     await page.getByRole('button', { name: 'Review position', exact: true }).click();
     await page.getByRole('button', { name: 'Confirm', exact: true }).click();
-    await expect(page.getByRole('status').getByText('Confirm in wallet', { exact: true })).toBeVisible();
+    await expect(page.getByRole('status').getByText('Awaiting wallet confirmation', { exact: true })).toBeVisible();
     await harnessControl(page, 'Unmount review');
     await harnessControl(page, 'Resolve wallet response');
     await harnessControl(page, 'Mount review');
@@ -711,7 +711,7 @@ test.describe('ActionReview isolated orchestration', () => {
     await harnessControl(page, 'Defer wallet response');
     await confirm.click();
     const awaitingWallet = page.getByRole('region', { name: 'Transaction progress', exact: true });
-    await expect(awaitingWallet).toContainText('Confirm in wallet');
+    await expect(awaitingWallet).toContainText('Awaiting wallet confirmation');
     await expect(page.locator('[data-review-actions]')).toHaveCount(0);
     await expect.poll(async () => (await draftState()).walletWaiting).toBe(1);
     expect(await metric(page, 'draftSave')).toBe(2);
@@ -723,7 +723,7 @@ test.describe('ActionReview isolated orchestration', () => {
     // before checking that B's still-pending draft survived their cleanup.
     await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => resolve())));
     expect(await draftState()).toEqual({ removed: removedBeforeOldCompletion, walletWaiting: 1, completionWaiting: 0 });
-    await expect(awaitingWallet).toContainText('Confirm in wallet');
+    await expect(awaitingWallet).toContainText('Awaiting wallet confirmation');
     await expect(page.locator('[data-review-actions]')).toHaveCount(0);
     await expect(await reviewExitControl(page)).toBeDisabled();
     await expect(page.getByRole('region', { name: 'Confirmed transaction receipt', exact: true })).toHaveCount(0);
@@ -776,7 +776,7 @@ test.describe('ActionReview isolated orchestration', () => {
 
     await harnessControl(page, 'Defer wallet response');
     await page.getByRole('button', { name: 'Open ETH Long', exact: true }).click();
-    await expect(page.getByRole('status').getByText('Confirm in wallet', { exact: true })).toBeVisible();
+    await expect(page.getByRole('status').getByText('Awaiting wallet confirmation', { exact: true })).toBeVisible();
     await harnessControl(page, 'Change terms');
     await harnessControl(page, 'Switch account');
     // Pending keeps the accepted payment visible; secondary review terms are

@@ -143,33 +143,22 @@ test.describe('short phone trade interactions', () => {
 
 test.describe('shared amount shortcuts', () => {
   test.use({ telegram: false });
-  for (const { route, labels } of [
-    { route: '/trade', labels: ['25%', '50%', '75%', 'Max'] },
-    { route: '/borrow', labels: ['25%', '50%', '75%', 'Max'] },
-    { route: '/move', labels: ['25%', '50%', '75%', 'Max'] },
-  ]) {
-    test(`keeps the intended shortcuts visible on ${route} before balances load`, async ({ page }) => {
+  for (const route of ['/trade', '/borrow', '/move']) {
+    test(`keeps manual entry available without wallet balance shortcuts on ${route}`, async ({ page }) => {
       await page.setViewportSize({ width: 393, height: 852 });
       await page.goto(route, { waitUntil: 'domcontentloaded' });
-      const shortcuts = page.getByRole('group', { name: /shortcuts$/ }).first();
-      const buttons = shortcuts.getByRole('button');
-      await expect(buttons).toHaveCount(labels.length);
-      await expect(buttons).toHaveText(labels);
-      for (const button of await buttons.all()) {
-        await expect(button).toBeVisible();
-        await expect(button).toBeDisabled();
-      }
+      const field = page.locator('[data-amount-field]').first();
+      await expect(field.getByRole('textbox')).toBeEnabled();
+      await expect(field.getByRole('group', { name: 'Amount shortcuts' })).toHaveCount(0);
       expect(await page.getByRole('main').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     });
   }
-  test('disconnected Earn shows disabled balance shortcuts in both forms', async ({ page }) => {
+  test('disconnected Earn keeps manual entry available in both forms', async ({ page }) => {
     await page.goto('/earn', { waitUntil: 'domcontentloaded' });
     for (const action of ['Deposit', 'Withdraw']) {
       await page.getByRole('radio', { name: action, exact: true }).click();
       const shortcuts = page.getByRole('group', { name: 'Amount shortcuts', exact: true });
-      await expect(shortcuts).toBeVisible();
-      await expect(shortcuts.getByRole('button')).toHaveText(['25%', '50%', '75%', 'Max']);
-      for (const button of await shortcuts.getByRole('button').all()) await expect(button).toBeDisabled();
+      await expect(shortcuts).toHaveCount(0);
       await expect(page.getByRole('textbox', { name: /^Amount in / })).toBeEnabled();
       await expect(page.locator('.reviewTrigger').getByRole('button', { name: 'Connect wallet', exact: true })).toBeVisible();
     }

@@ -16,7 +16,7 @@ export default function InvitePage() {
   const [error, setError] = useState('');
   useEffect(() => {
     token.current = consumeAccessToken(); setAvailable(Boolean(token.current));
-    if (!token.current) setError('This confirmation link is missing or expired.');
+    if (!token.current) setError('Open the full confirmation link from your email.');
     return () => { generation.current += 1; controller.current?.abort(); };
   }, []);
   const confirm = async () => {
@@ -32,7 +32,7 @@ export default function InvitePage() {
     finally { if (generation.current === version) { busyRef.current = false; setBusy(false); } }
   };
   return <AdmissionLayout state={verified ? 'verified' : 'verify'} titleId="invite-title" busy={busy}
-    title={verified ? 'Email confirmed.' : 'Confirm your email.'}
+    title={verified ? 'Email confirmed.' : !available && error ? 'Confirmation link missing.' : 'Confirm your email.'}
     lead={verified ? 'Check this email address for your invitation once you’re approved.'
       : available ? 'Confirm this address for your FxAeon invitation.' : undefined}>
     {error && <p role="alert">{error}</p>}

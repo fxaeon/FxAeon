@@ -388,63 +388,70 @@ async function expectThumbAtLeverage(page: Page, leverage: number) {
 }
 
 test.describe('the leverage slider uses its live minimum and maximum', () => {
-  test('keeps a full-width 44px target at phone and desktop widths, without overflow', async ({ page }) => {
-    await mount(page);
-    for (const [side, width] of [['Long', 320], ['Long', 390], ['Long', 480], ['Long', 1280], ['Short', 320], ['Short', 390]] as const) {
-      await page.getByRole('radio', { name: side, exact: true }).click();
-      await page.setViewportSize({ width, height: 900 });
-      await expect(slider(page)).toBeVisible();
-      await expect.poll(async () => slider(page).evaluate((target) => {
-        const targetRect = target.getBoundingClientRect();
-        const ticketRect = target.closest('.trade-ticket')?.getBoundingClientRect();
-        return {
-          minTouchTarget: targetRect.height >= 44,
-          widthRatio: Boolean(ticketRect && targetRect.width > ticketRect.width * 0.72),
-          noOverflow: document.documentElement.scrollWidth - window.innerWidth <= 0,
-        };
-      }), { message: `${side} ${width}px: slider target fits its ticket after resize` })
-        .toEqual({ minTouchTarget: true, widthRatio: true, noOverflow: true });
-      // The fixture's 95% debt ceiling and 0.5% slippage yield these live maxima.
-      // A side change renders fallback presets until that read completes.
-      await expect(slider(page)).toHaveAttribute('max', side === 'Long' ? '14.5' : '13.5');
-      // The range attribute updates before the reused buttons finish their
-      // reduced-motion left transition from the fallback scale.
-      await nextFrames(page);
-      const geometry = await slider(page).evaluate(input => {
-        const range = input as HTMLInputElement;
-        const bar = range.parentElement!.querySelector(':scope > div[aria-hidden="true"]')!.getBoundingClientRect();
-        const row = range.closest('.trade-ticket')!.querySelector('[role="group"][aria-label="Leverage presets"]')!;
-        const presets = Array.from(row.querySelectorAll('button'), button => {
-          const box = button.getBoundingClientRect();
-          return { value: Number(button.innerText.replace('×', '')), center: box.left + box.width / 2, width: box.width, height: box.height };
-        });
-        return { min: Number(range.min), max: Number(range.max), left: bar.left, width: bar.width, presets };
-      });
-      expect(geometry.presets[0]?.value).toBe(geometry.min);
-      expect(geometry.presets.at(-1)?.value).toBe(geometry.max);
-      for (const preset of geometry.presets) {
-        expect(preset.width).toBeGreaterThanOrEqual(44);
-        expect(preset.height).toBeGreaterThanOrEqual(44);
-        expect(Number.isFinite(preset.value)).toBe(true);
-        const expectedCenter = geometry.left + geometry.width * leverageTrackPosition(preset.value, geometry.min, geometry.max);
-        expect(Math.abs(preset.center - expectedCenter),
-          `${side} at ${width}px: ${preset.value}× preset center ${preset.center}, expected ${expectedCenter}`).toBeLessThan(1);
+  for (const bounds of ['fallback', 'live'] as const) {
+    test(`keeps leverage presets on one non-overlapping row with ${bounds} bounds`, async ({ page }, info) => {
+      await mount(page, { failCalls: () => bounds === 'fallback' });
+      const ticket = page.locator('.trade-ticket');
+      const group = ticket.getByRole('group', { name: 'Leverage presets' });
+      for (const side of ['Long', 'Short'] as const) {
+        await page.getByRole('radio', { name: side, exact: true }).click();
+        const expectedMax = bounds === 'fallback' ? { Long: 6.1, Short: 6 } : { Long: 14.5, Short: 13.5 };
+        await expect(slider(page)).toHaveAttribute('max', String(expectedMax[side]));
+
+        // The last case shrinks just the card in a desktop viewport.
+        for (const [width, cardWidth] of [[320, 0], [575, 0], [1280, 0], [1280, 300]]) {
+          await page.setViewportSize({ width, height: 900 });
+          await ticket.evaluate((el, limit) => { el.style.maxWidth = limit ? limit + 'px' : ''; }, cardWidth);
+          await nextFrames(page);
+          const bar = (await track(page)).bar;
+          const rail = (await group.boundingBox())!;
+          const card = (await ticket.boundingBox())!;
+          const target = (await slider(page).boundingBox())!;
+          expect(target.height).toBeGreaterThanOrEqual(44);
+          expect(target.width).toBeGreaterThan(card.width * .72);
+          expect(rail.height).toBe(44);
+          const presets = await group.getByRole('button').evaluateAll(buttons => buttons.map(button => {
+            const { left, right, top, width, height } = button.getBoundingClientRect();
+            return { value: Number(button.textContent!.replace('×', '')), left, right, top, width, height };
+          }));
+          const min = Number(await slider(page).getAttribute('min'));
+          const max = expectedMax[side];
+          expect(presets[0].value).toBe(min);
+          expect(presets.at(-1)!.value).toBe(max);
+          expect(presets.length).toBeGreaterThan(2);
+          const x = (value: number) => bar.x + bar.width * leverageTrackPosition(value, min, max);
+          for (const [i, preset] of presets.entries()) {
+            expect(preset.width).toBeGreaterThanOrEqual(44);
+            expect(preset.height).toBe(44);
+            expect(preset.top).toBeCloseTo(rail.y, 1);
+            expect(Math.abs(preset.left + preset.width / 2 - x(preset.value))).toBeLessThan(1);
+            if (i) expect(preset.left, side + ' ' + width + 'px before ' + preset.value + '×').toBeGreaterThanOrEqual(presets[i - 1].right);
+          }
+          expect(presets[0].left).toBeGreaterThanOrEqual(card.x);
+          expect(presets.at(-1)!.right).toBeLessThanOrEqual(card.x + card.width);
+          if (Math.min(x(3) - x(min), x(max) - x(3)) >= 45) expect(presets.map(p => p.value)).toContain(3);
+          if (width === 575) expect(presets.length).toBe((bounds === 'fallback' ? { Long: 6, Short: 7 } : { Long: 6, Short: 5 })[side]);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+          const buttons = group.getByRole('button');
+          await buttons.first().click();
+          await expect(leverageField(page)).toHaveValue(String(min));
+          await buttons.first().press('Tab');
+          await expect(buttons.nth(1)).toBeFocused();
+          await buttons.nth(1).press('Enter');
+          await expect(slider(page)).toHaveValue(String(presets[1].value));
+          await buttons.last().click();
+          await expect(leverageField(page)).toHaveValue(String(max));
+          await buttons.nth(1).click({ position: { x: 1, y: 22 } });
+          await expect(buttons.nth(1)).toHaveAttribute('aria-pressed', 'true');
+          await expect(leverageField(page)).toHaveValue(String(presets[1].value));
+          if (side === 'Short' && (width === 320 || cardWidth)) {
+            await ticket.screenshot({ path: info.outputPath('short-' + bounds + '-' + width + '.png') });
+          }
+        }
       }
-      // The compact ticket uses a separate preset row below the 44px slider in place
-      // of the former visible range caption. Keep that row inside the card.
-      // Read once the resize has settled: a slow runner can measure mid-layout.
-      await expect.poll(async () => {
-        const bounds = (await page.getByRole('group', { name: 'Leverage presets' }).boundingBox())!;
-        const settled = (await page.locator('.trade-ticket').boundingBox())!;
-        return {
-          insideLeft: bounds.x >= settled.x - 0.5,
-          insideRight: bounds.x + bounds.width <= settled.x + settled.width + 0.5,
-          targetHeight: bounds.height >= 44,
-        };
-      }, { message: `${side} ${width}px: the preset row stays inside the ticket` })
-        .toEqual({ insideLeft: true, insideRight: true, targetHeight: true });
-    }
-  });
+    });
+  }
 
   test('its thumb follows the live leverage scale while the caption explains the debt split', async ({ page }) => {
     await mount(page);
@@ -593,6 +600,7 @@ test.describe('the leverage slider uses its live minimum and maximum', () => {
 test('disconnected Trade shows isolated execution, liquidation and fee facts, then requotes the preserved ticket for the real wallet', async ({page}) => {
   await mount(page,{disconnected:true,pricedProtocolFees:true,delayMs:50});
   const amount = page.getByRole('textbox',{name:'Amount in ETH'});
+  await expect(page.locator('.amount-control').getByRole('button', { name: /^(25%|50%|75%|Max)$/ })).toHaveCount(0);
   await amount.fill('0.1');
   await expect(outcome(page)).toHaveAttribute('data-trade-outcome','ready');
   for (const label of ['Execution price','Rebalance price','f(x) fee']) await expect(fact(page,label)).not.toContainText('Unavailable');
@@ -674,14 +682,64 @@ test('rapid connected edits warm the first and latest tickets without planning s
   expect(plans.every(event => event.walletAddress === '0x1111111111111111111111111111111111111111')).toBe(true);
 });
 
-test('390px Trade side selector leaves twelve pixels before Amount', async ({ page }) => {
- await page.setViewportSize({ width: 390, height: 844 });
- await mount(page);
- const side = page.getByRole('radiogroup', { name: 'Position side', exact: true });
- const amount = page.locator('[data-amount-field="unified"]');
- await expect(side).toBeVisible();
- await expect(amount).toBeVisible();
- const [sideBox, amountBox] = await Promise.all([side.boundingBox(), amount.boundingBox()]);
- expect(amountBox!.y - sideBox!.y - sideBox!.height).toBeGreaterThanOrEqual(11.5);
- expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+test('390px Trade restores the full-width direction switch ahead of the amount field', async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mount(page);
+  const ticket = page.locator('.trade-ticket');
+  const heading = ticket.getByRole('heading', { name: 'Open position' });
+  const sides = ticket.getByRole('radiogroup', { name: 'Position side' });
+  const amount = ticket.locator('[data-amount-field="unified"]');
+  await expect(heading).toBeVisible();
+  await expect(sides.getByRole('radio', { name: 'Long' })).toBeChecked();
+  const [side, field] = await Promise.all([sides.boundingBox(), amount.boundingBox()]);
+  expect(Math.abs(side!.x - field!.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(side!.width - field!.width)).toBeLessThanOrEqual(1);
+  expect(field!.y).toBeGreaterThanOrEqual(side!.y + side!.height);
+  await sides.getByRole('radio', { name: 'Long' }).press('End');
+  await expect(sides.getByRole('radio', { name: 'Short' })).toBeFocused();
+  await expect(sides.getByRole('radio', { name: 'Short' })).toBeChecked();
+  await expect(sides.getByRole('radio', { name: 'Long' })).toContainText('Price rises');
+  await expect(sides.getByRole('radio', { name: 'Short' })).toContainText('Price falls');
+  await ticket.screenshot({ path: info.outputPath('ticket-390.png'), animations: 'disabled' });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test('Trade field surfaces and leverage shortcuts fit at 320px and 575px', async ({ page }, info) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await mount(page, { pricedProtocolFees: true });
+  const ticket = page.locator('.trade-ticket');
+  const amount = ticket.locator('.amount-control');
+  const leverage = ticket.locator('.range-control');
+  const stops = ticket.getByRole('group', { name: 'Leverage presets' });
+  await amount.getByRole('textbox').fill('0.1');
+  const interior = stops.getByRole('button').nth(1);
+  const selected = (await interior.innerText()).replace('×', '');
+  expect(Number(selected)).toBeLessThan(Number(await slider(page).getAttribute('max')));
+  await interior.click();
+  await expect(slider(page)).toHaveValue(selected);
+  await expect(leverageField(page)).toHaveValue(selected);
+  await expect(outcome(page)).toHaveAttribute('data-trade-outcome', 'ready');
+
+  for (const width of [320, 575]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(amount).toHaveCSS('box-shadow', 'none');
+    const fill = await amount.evaluate(el => getComputedStyle(el).backgroundColor);
+    await expect(ticket).not.toHaveCSS('background-color', fill);
+    await expect(leverage).toHaveCSS('background-color', fill);
+    const figure = await amount.getByRole('textbox').boundingBox();
+    const asset = await amount.getByRole('button', { name: /Input asset/ }).boundingBox();
+    expect(Math.abs(figure!.y + figure!.height / 2 - asset!.y - asset!.height / 2)).toBeLessThan(2);
+    await expect(leverage).toHaveCSS('background-image', 'none');
+    expect(parseFloat(await leverage.evaluate(el => getComputedStyle(el).borderRadius))).toBeGreaterThanOrEqual(22);
+    const marks = await tickLayout(page);
+    expect(marks.ticks.filter(tick => tick.opacity > 0).length).toBeGreaterThan(0);
+    const buttons = stops.getByRole('button').or(amount.getByRole('group', { name: 'Amount shortcuts' }).getByRole('button'));
+    for (const button of await buttons.all()) {
+      const box = (await button.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    expect(await stops.getByRole('button').evaluateAll(nodes => nodes.every(el => getComputedStyle(el, '::before').content === 'none'))).toBe(true);
+    await ticket.screenshot({ path: info.outputPath('ticket-' + width + '.png'), animations: 'disabled' });
+  }
 });

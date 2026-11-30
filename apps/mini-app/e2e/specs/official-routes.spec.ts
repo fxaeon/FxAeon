@@ -553,9 +553,9 @@ test.describe("market price context", () => {
     test("preserves actions and markets without a value card", async ({ page, requests }) => {
       await page.goto("/portfolio", { waitUntil: "domcontentloaded" });
       const main = page.getByRole("main");
-      await expect(main.getByRole("button", { name: "Connect wallet", exact: true })).toBeVisible();
+      await expect(main.getByText("Wallet disconnected", { exact: true })).toBeVisible();
       await expect(page.locator(".app-topbar").getByRole("button", { name: "Connect wallet", exact: true })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Connect wallet", exact: true })).toHaveCount(2);
+      await expect(page.getByRole("button", { name: "Connect wallet", exact: true })).toHaveCount(1);
       await expect(main.locator(".portfolio-value-metrics")).toHaveCount(0);
       await expect(main.getByText("Portfolio value", { exact: true })).toHaveCount(0);
       const actions = main.getByRole("region", { name: "Explore", exact: true });
@@ -679,6 +679,9 @@ test.describe("browser wallet connection", () => {
     await expect(destination).toBeEditable();
     await destination.fill('0x1111000000000000000000000000000000002222');
     await expect(destination).toHaveValue('0x1111000000000000000000000000000000002222');
+    await page.getByRole('button', { name: 'Save address', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'Transfer recipient' })).toContainText('0x1111000000000000000000000000000000002222');
+    await page.getByRole('button', { name: 'Edit recipient', exact: true }).click();
     await page.getByRole('button', { name: 'Use your wallet', exact: true }).click();
     await expect(recipient).toHaveAttribute('aria-expanded', 'false');
     await expect(page.locator('#move-recipient-address')).toBeHidden();

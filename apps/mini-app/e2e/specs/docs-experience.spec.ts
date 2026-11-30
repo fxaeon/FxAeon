@@ -22,7 +22,7 @@ test.describe('documentation provider lifecycle', () => {
     await expect(page.getByRole('button', { name: 'Open wallet profile', exact: true })).toBeVisible();
     const initialReads = await walletReads();
     expect(initialReads).toBeGreaterThan(0);
-    await page.locator('header.app-topbar .app-topbar-actions').getByRole('link', { name: 'More', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'More', exact: true }).click();
     await page.getByRole('link', { name: /FxAeon docs/ }).click();
     await expect(page.getByRole('searchbox', { name: 'Search docs' })).toBeEnabled();
     await page.getByRole('link', { name: 'Open app', exact: true }).click();
@@ -242,6 +242,36 @@ test.describe('documentation experience', () => {
     await expect(page.locator('[class*="docsPage"]')).toBeVisible();
     expect(await page.locator('[class*="docsPage"]').evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
     assertNoBackendRequests(requests);
+  });
+
+  test('the page list reveals a late article without moving the reader', async ({ page }) => {
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({ width, height: 760 });
+      await page.goto('/docs/guide/troubleshooting');
+      const reader = page.locator('[class*="docsPage"]');
+      await page.locator('#help-delivery').scrollIntoViewIfNeeded();
+      const readingPosition = await reader.evaluate(el => el.scrollTop);
+      expect(readingPosition).toBeGreaterThan(0);
+      const menu = page.locator('button[aria-controls="docs-contents"]');
+      if (width < 761) await menu.click();
+      const current = page.getByRole('navigation', { name: 'Pages', exact: true }).getByRole('link', { name: 'Troubleshooting', exact: true });
+      await expect(current).toHaveAttribute('aria-current', 'location');
+      await expect.poll(() => current.evaluate(el => {
+        const link = el.getBoundingClientRect();
+        const list = el.closest('#docs-contents')!.getBoundingClientRect();
+        return link.top >= list.top - 1 && link.bottom <= Math.min(list.bottom, innerHeight) + 1;
+      })).toBe(true);
+      if (width < 761) {
+        await page.keyboard.press('Escape');
+        await expect(menu).toBeFocused();
+      }
+      expect(await reader.evaluate(el => el.scrollTop)).toBe(readingPosition);
+      const search = await openDocsSearch(page);
+      await search.fill('wallet');
+      const list = page.locator('#docs-contents');
+      await expect(list.getByRole('link').first()).toBeInViewport({ ratio: 1 });
+      await expect(search).toBeFocused();
+    }
   });
 
   test('mobile product articles expose usable search, contents, and documentation options', async ({ page }) => {

@@ -6,7 +6,7 @@ export function compactExecutionStatus(status: PlanStatus, steps: readonly Trans
   const uncertain = steps.find(step => ['unknown', 'unverified'].includes(transactionStepProgress(step).state));
   if (uncertain) return { label: transactionStepProgress(uncertain).label, warning: 'Do not resubmit' };
   if (networkSwitching) return { label: 'Switching network' };
-  if (status === 'awaiting-user') return { label: nextKind === 'approval' ? 'Approve in wallet' : 'Confirm in wallet' };
+  if (status === 'awaiting-user') return { label: nextKind === 'approval' ? 'Awaiting wallet approval' : 'Awaiting wallet confirmation' };
   if (status === 'included' || status === 'confirming') {
     const active = steps.find(step => step.status === 'included' || step.status === 'confirming');
     const count = active?.confirmations, required = active?.requiredConfirmations;

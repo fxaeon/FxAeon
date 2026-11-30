@@ -374,11 +374,11 @@ export default function TradePage() {
   const tokenOptions = positionInputTokenOptions(market, side);
   const sideLabel = side === 'long' ? 'Long' : 'Short';
   const validAmount = positiveDecimal(amount, tokenDecimals(token));
-  const selectedTokenBalance: TokenBalanceView | undefined = wallet.address
+  const selectedTokenBalance: TokenBalanceView = wallet.address
     ? tokenBalanceFor(walletBalances.balances, token) ?? (walletBalances.status === 'loading'
       ? { status: 'loading' }
       : { status: 'unavailable', reason: walletBalances.reason })
-    : undefined;
+    : { status: 'disconnected' };
 
   useEffect(() => {
     let active = true;
@@ -695,20 +695,27 @@ export default function TradePage() {
         <header className={`${workspace.heading} trade-page-heading`}>
           <div><h1 className="text-display text-[30px] font-semibold leading-tight">Trade</h1></div>
           <div className={`${styles.tradePageActions} trade-page-actions`}>
-            <Link href="/positions" className={`${styles.positionsShortcut} glass-press inline-flex min-h-11 items-center gap-2 border text-[13px] font-semibold`}><Layers2 className="h-4 w-4" aria-hidden="true" />Positions</Link>
+            <Link href="/positions" className={`${styles.positionsShortcut} glass-press inline-flex min-h-11 items-center gap-2 text-[13px] font-semibold`}><Layers2 className="h-4 w-4" aria-hidden="true" />Positions</Link>
             {/* The ticket's settings live with the route's other controls, so the form starts at its first decision. */}
             {isReviewInputStage(reviewStage) && <TransactionSettings scope="Trade" slippage slippagePercent={slippage} onSlippageChange={setSlippage} />}
           </div>
         </header>
 
         <div className={workspace.layout} data-trade-layout data-review={!isReviewInputStage(reviewStage) || undefined}>
-        {isReviewInputStage(reviewStage) && <div className={workspace.market} data-trade-market>
+        {isReviewInputStage(reviewStage) && <div className={`${workspace.market} ${styles.marketColumn}`} data-trade-market>
           <TradeMarketChart market={market} onMarketChange={changeMarket} />
         </div>}
         <div className={workspace.order} data-trade-ticket>
           {/* The editor and review deliberately share one card. ActionReview
               replaces this content in place, keeping the user's exact draft stable while the wallet is opened. */}
-          <Card data-result-container className={`trade-ticket ${isReviewInputStage(reviewStage) ? workspace.ticket : `${styles.tradeTicket} ${styles.tradeTicketReview}`}`}>
+          <Card data-result-container className={`${styles.tradeTicket} trade-ticket ${isReviewInputStage(reviewStage) ? '' : styles.tradeTicketReview}`}>
+            {isReviewInputStage(reviewStage) && <div className={styles.sideControl} inert={reviewStage === 'planning'}>
+              <h2 className="sr-only">Open position</h2>
+              <Segmented tone="sides" value={side} onChange={changeSide} ariaLabel="Position side" options={[
+                { value: 'long', label: 'Long', sub: 'Price rises' },
+                { value: 'short', label: 'Short', sub: 'Price falls' },
+              ]} />
+            </div>}
             <ActionReview
               key={reviewRevision}
               surface="content"
@@ -729,18 +736,13 @@ export default function TradePage() {
               draftResumePath="/trade"
               resumeReview={resumeReview}
               editor={
-                <>
-                  <h2 className="sr-only">Open position</h2>
-                  <div className={workspace.sides}><Segmented tone="sides" value={side} onChange={changeSide} ariaLabel="Position side" options={[{ value: 'long', label: 'Long', sub: 'Price rises' }, { value: 'short', label: 'Short', sub: 'Price falls' }]} /></div>
-
-                  <div className={workspace.fields}>
-                    <AmountField compact label="Amount" symbol={token} value={amount} onChange={changeAmount} maxDecimals={tokenDecimals(token)} showMax showUnitPrice={false} constraintError={token === 'ETH' ? nativeMax.error : undefined} maxAmount={token === 'ETH' ? nativeMaxAmount : undefined} onMax={token === 'ETH' ? nativeMax.resolveMax : undefined} maxPending={token === 'ETH' && nativeMax.pending} balanceState={selectedTokenBalance} tokenSelector={<TokenSelect compact label="Input asset" value={token} options={tokenOptions} onChange={changeToken} balances={wallet.address ? walletBalances.balances : undefined} balanceStatus={wallet.address ? (walletBalances.status !== 'idle' ? walletBalances.status : undefined) : 'disconnected'} />} />
-                    <TradeLeverageControl value={leverage} onChange={changeLeverage} min={leverageBounds.min} max={leverageBounds.max} error={leverageError} side={side} amount={validAmount} token={token} />
-                    {/* Complete tickets show quote facts; wallet-scoped routes stay separate from public facts. */}
-                    {wallet.address ? shownOutcome && shownOutcome.status !== 'failed' && <TradeOutcomePreview market={market} side={side} route={shownOutcome.status === 'ready' ? shownOutcome.route : null} />
-                      : shownPublicOutcome && shownPublicOutcome.status !== 'failed' && <TradeOutcomePreview market={market} side={side} route={null} facts={shownPublicOutcome.status === 'ready' ? shownPublicOutcome.facts : undefined} />}
-                  </div>
-                </>
+                <div className={styles.fieldStack}>
+                  <AmountField compact label="Amount" symbol={token} value={amount} onChange={changeAmount} maxDecimals={tokenDecimals(token)} showMax showUnitPrice={false} constraintError={token === 'ETH' ? nativeMax.error : undefined} maxAmount={token === 'ETH' ? nativeMaxAmount : undefined} onMax={token === 'ETH' ? nativeMax.resolveMax : undefined} maxPending={token === 'ETH' && nativeMax.pending} balanceState={selectedTokenBalance} tokenSelector={<TokenSelect compact label="Input asset" value={token} options={tokenOptions} onChange={changeToken} balances={wallet.address ? walletBalances.balances : undefined} balanceStatus={wallet.address ? (walletBalances.status !== 'idle' ? walletBalances.status : undefined) : 'disconnected'} />} />
+                  <TradeLeverageControl value={leverage} onChange={changeLeverage} min={leverageBounds.min} max={leverageBounds.max} error={leverageError} side={side} amount={validAmount} token={token} />
+                  {/* Complete tickets show quote facts; wallet-scoped routes stay separate from public facts. */}
+                  {wallet.address ? shownOutcome && shownOutcome.status !== 'failed' && <TradeOutcomePreview market={market} side={side} route={shownOutcome.status === 'ready' ? shownOutcome.route : null} />
+                    : shownPublicOutcome && shownPublicOutcome.status !== 'failed' && <TradeOutcomePreview market={market} side={side} route={null} facts={shownPublicOutcome.status === 'ready' ? shownPublicOutcome.facts : undefined} />}
+                </div>
               }
               confirmedPosition={confirmedPosition}
               onComplete={handleOpenComplete}
@@ -748,7 +750,7 @@ export default function TradePage() {
             />
           </Card>
         </div>
-        {isReviewInputStage(reviewStage) && <div className={workspace.context}><TradeSections market={market} side={side} leverage={leverageBounds} selectedLeverage={leverage}
+        {isReviewInputStage(reviewStage) && <div className={workspace.context}><TradeSections market={market} side={side}
           openPositions={wallet.address && positionState.status === 'ready' ? marketPositions.length : null}
           positionsStatus={!wallet.address ? 'disconnected' : positionState.status === 'ready' ? 'ready' : positionState.status === 'idle' || positionState.status === 'loading' ? 'loading' : 'unavailable'} /></div>}
         </div>

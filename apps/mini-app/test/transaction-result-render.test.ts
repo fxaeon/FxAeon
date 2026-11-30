@@ -387,6 +387,24 @@ test('pending preserves long identities and static readable tiny or large units'
  assert.match(css,/\.title \{[^}]*overflow-wrap: anywhere/);
 });
 
+test('pending status and explorer announce only the available step evidence', async () => {
+  const { PendingTransactionSummary } = await import('../src/components/review/PendingTransactionSummary');
+  const step = result('failed').steps[0];
+  const props = { chainId: 1, networkSwitching: false, requestLabel: 'Approve fxUSD' };
+  const confirming = renderToStaticMarkup(React.createElement(PendingTransactionSummary, {
+    ...props, status: 'confirming', steps: [{ ...step, status: 'confirming' }],
+  }));
+  assert.match(confirming, /aria-label="View on Etherscan\. Action 1: Confirming\./);
+  assert.doesNotMatch(confirming, /0\/1|Approve fxUSD/);
+
+  const uncertain = renderToStaticMarkup(React.createElement(PendingTransactionSummary, {
+    ...props, status: 'awaiting-user', steps: [step],
+  }));
+  assert.match(uncertain, /Confirmation unknown/);
+  assert.match(uncertain, /Do not resubmit/);
+  assert.doesNotMatch(uncertain, /Awaiting wallet|Approve fxUSD/);
+});
+
 test('unresolved receipt movement without detail retains the explorer without an empty disclosure', async () => {
  const html = await renderResult({ result: result('confirmed', { receipt: true }), receipts: [{ ...receipts[0], movements: ['Token movement could not be resolved'], exactMovements: [], technicalMovements: [] }] });
  assert.match(html, /Additional movements/);

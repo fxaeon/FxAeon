@@ -11,21 +11,23 @@
 .positionGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .layout { display: grid; grid-template-areas: 'identity' 'overview' 'action' 'details'; gap: 14px; align-items: start; }
 .layout[data-review='true'] { width: min(100%, 480px); min-width: 0; max-width: 480px; margin-inline: auto; grid-template-areas: 'action'; grid-template-columns: minmax(0, 1fr); }
-.overview { grid-area: overview; min-width: 0; }
-.vaultIdentity { grid-area: identity; min-width: 0; }
-.titleRow, .titleRow h2, .network, .marketActions { display: flex; align-items: center; }
-.titleRow { flex-wrap: wrap; justify-content: space-between; gap: 0 8px; }
-.titleRow h2 { flex-wrap: wrap; gap: 8px; margin: 0; font-size: 26px; font-weight: 500; line-height: 1.2; }
+.overview { grid-area: overview; min-width: 0; container-type: inline-size; }
+.vaultIdentity { grid-area: identity; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; }
+.titleRow { display: contents; }
+.titleRow h2, .network, .marketActions { display: flex; align-items: center; }
+.titleRow h2 { grid-column: 1 / -1; flex-wrap: wrap; gap: 8px; margin: 0; font-size: 26px; font-weight: 500; line-height: 1.2; }
 .titleRow h2 span { color: var(--mut); }
-.network { min-height: 30px; gap: 5px; color: var(--mut); font-size: 12px; }
-.marketActions { gap: 8px; }
+.network { grid-row: 2; grid-column: 1; min-height: 30px; gap: 5px; color: var(--mut); font-size: 12px; }
+.marketActions { grid-row: 2; grid-column: 2; gap: 8px; }
 .marketActions > button { min-height: 44px; color: var(--mut); font-size: 12px; }
 .marketActions > button:hover { color: var(--text); }
-.metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 464px; margin: 0; gap: 12px; }
-.metrics > div { min-width: 0; }
+.metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; column-gap: 12px; }
+/* Share label, figure and note tracks, with a fourth row for a gross-charge disclosure or retry. */
+.metrics > div { min-width: 0; display: grid; grid-row: span 4; grid-template-rows: subgrid; align-items: center; }
 .metrics dt, .metrics small { color: var(--mut); font-size: 12px; line-height: 1.4; }
 .metrics dd { margin: 2px 0 0; color: var(--text); font-size: clamp(24px, 3vw, 28px); font-weight: 500; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.metrics .fundingValue { font-size: clamp(20px, 2.5vw, 26px); }
+.metrics .fundingValue { font-size: clamp(1.125rem, 5.8cqi, 1.625rem); }
+.unavailableMetric { color: var(--mut); font-size: 14px; }
 .metrics small { display: block; }
 .fundingStatusOn { color: var(--danger); }
 .fundingStatusOff { color: var(--success); }
@@ -43,7 +45,7 @@
   .workspace { min-height: 100%; width: min(100%, 1056px); justify-content: flex-start; padding-block: 16px 32px; }
   .layout:not([data-review='true']) {
     grid-template-columns: minmax(0, 1fr) minmax(330px, 38%);
-    grid-template-areas: 'identity identity' 'overview action' 'details action';
+    grid-template-areas: 'identity .' 'overview action' 'details action';
     grid-template-rows: auto max-content auto; column-gap: 28px; row-gap: 16px;
   }
 }
@@ -131,28 +133,59 @@
 
 /* Pair market and execution ticket */
 .workspace .network { width: fit-content; padding: 3px 9px; border-radius: 999px; background: var(--surface); }
-.detailNav, .periods, .units, .targets, .termActions { display: flex; align-items: center; flex-wrap: wrap; }
+.detailNav, .periods, .units { display: flex; align-items: center; flex-wrap: wrap; }
 .detailNav { gap: 16px; margin-bottom: 10px; }
 .detailNav button { min-height: 44px; padding: 0 2px; border-bottom: 2px solid transparent; color: var(--mut); font-size: 13px; }
 .detailNav button[aria-pressed='true'] { border-color: var(--mint); color: var(--text); }
 .historyJump { min-height: 44px; font-size: 12px; color: var(--mut); text-align: left; }
-.historyJump:hover, .detailHeading a:hover, .termActions button:hover { color: var(--text); }
-.fieldHeading, .detailHeading, .chartHeading, .chartTools, .brakeSummary > div { display: flex; align-items: center; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap; }
-.debtField { min-width: 0; padding: 6px 14px; background: var(--surface); border-radius: 16px; }
-.fieldHeading { color: var(--mut); font-size: var(--fs-small); font-weight: 500; }
-.workspace .debtField :global(.amount-control) { padding: 0; border: 0; }
-.debtField :global(.amount-control) > div:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.debtField :global(.amount-control) > span[id$="-hint"] { order: 1; font-size: var(--fs-caption); }
-.targets { margin-left: auto; }
-.targets button, .periods button, .units button { min-width: 44px; min-height: 44px; color: var(--mut); font-size: 12px; font-weight: 600; }
-.targets button span { background: var(--surface-2); border-radius: 999px; padding: 5px 7px; }
-.targets button:disabled { color: var(--mut-2); }
-.targets button[aria-pressed='true'] span, .targets button:hover:enabled span { color: var(--mint-text); background: var(--mint-dim); }
-.brakeSummary { padding: 10px 15px; border-radius: 16px; background: var(--surface); }
-.outcome + .brakeSummary { border-radius: 0 0 16px 16px; margin-top: -8px; }
-.outcome:has(+ .brakeSummary) { border-radius: 16px 16px 0 0; }
+.historyJump:hover, .detailHeading a:hover { color: var(--text); }
+.detailHeading, .chartHeading, .chartTools, .brakeSummary > div { display: flex; align-items: center; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap; }
+/* Supply establishes capacity. Give the debt decision and its LTV shortcuts
+   one surface, then read the position risk on the page below it. */
+.card .editor[data-new-position] :global(.amount-control) {
+  background: transparent;
+  --amount-ring: none;
+}
+.editor[data-new-position] > :global([data-amount-field]) :global(.amount-control) {
+  --amount-max-size: 26px;
+}
+.editor[data-new-position] > :global([data-amount-field]) [role='group'] {
+  position: relative;
+  isolation: isolate;
+}
+.editor[data-new-position] > :global([data-amount-field]) [role='group']::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 8px 1px;
+  border-radius: 8px;
+  background: var(--surface);
+}
+.editor[data-new-position] > :global([data-amount-field]) [role='group'] button:not([data-selected='true']):not(:hover) > span,
+.editor[data-new-position] > :global([data-amount-field]) [role='group'] button:disabled > span { background: transparent; }
+.editor[data-new-position] :global(.amount-control) label { color: var(--text); font-weight: 600; }
+.debtField { min-width: 0; border-radius: 16px; background: var(--surface); }
+.debtField :global(.amount-control) > span[id$="-hint"] { order: 1; margin-block-start: 4px; color: var(--mut); font-size: var(--fs-caption); }
+.targets { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 6px; margin-inline: 15px; border-top: 1px solid var(--line); font-size: 12px; color: var(--mut); }
+.targetButtons { display: flex; flex-wrap: wrap; margin-left: auto; }
+.targets button { display: grid; place-items: center; min-width: 44px; min-height: 44px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.targets button span { padding: 3px 7px; border-radius: 6px; }
+.targets button:disabled { opacity: .55; }
+.targets button:hover:enabled:not([aria-pressed='true']) span { color: var(--text); background: var(--surface-2); }
+.targets button[aria-pressed='true'] span { color: var(--mint-text); background: var(--mint-dim); }
+.targets button:focus-visible, .termsCard :is(summary, button, a):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; border-radius: 4px; }
+.periods button, .units button { min-width: 44px; min-height: 44px; color: var(--mut); font-size: 12px; font-weight: 600; }
+.riskSummary { min-width: 0; padding: 4px 15px; }
+.riskSummary h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+.riskSummary .outcome { padding: 0; background: transparent; border-radius: 0; }
+.riskSummary .outcomeRows dd { max-width: 100%; }
+@container (min-width: 221px) {
+  .riskSummary .outcomeRows > div { display: grid; grid-template-columns: fit-content(35%) minmax(0, 1fr); }
+}
+.riskSummary .limitMeter { padding-block: 2px 6px; }
+.brakeSummary { margin: 0; }
 .brakeSummary > div { min-height: 24px; font-size: 12px; color: var(--mut); }
-.brakeSummary strong { color: var(--text); font-weight: 500; }
+.brakeSummary dd { margin: 0 0 0 auto; color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
 .chartCard, .termsCard { padding: 16px 18px; border-radius: 16px; background: var(--surface); }
 .chartCard { margin: 0 0 12px; }
 .chartHeading h3, .detailHeading h3 { margin: 0; font-size: 15px; font-weight: 600; }
@@ -167,28 +200,22 @@
 .plotWell svg { color: var(--accent, var(--mint)); }
 .chartCard :global([data-info-help-trigger]) { min-width: 24px; width: 24px; min-height: 24px; height: 24px; }
 .dateAxis { display: flex; justify-content: space-between; gap: 4px; margin-top: 6px; font-size: 11px; color: var(--mut); }
-.detailHeading a, .factRows a, .guideDialog a { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; font-size: 12px; color: var(--mut); }
+.detailHeading a, .factRows a, .riskNote a { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; font-size: 12px; color: var(--mint-text); }
 .detailHeading small { font-size: 12px; color: var(--mut); }
 .factRows { margin: 10px 0 0; }
 .factRows > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 3px 12px; padding: 7px 0; font-size: 13px; }
 .factRows dt { color: var(--mut); }
 .factRows dd { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; margin: 0 0 0 auto; text-align: right; overflow-wrap: anywhere; min-width: 0; }
-.factRows button, .guideDialog button { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; border-radius: 8px; color: var(--mut); }
+.factRows button { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; border-radius: 8px; color: var(--mut); }
 .factRows dd span:empty { display: none; }
 .rateComponents { margin-top: 6px; border-top: 1px solid var(--line); }
-.rateComponents summary { padding: 12px 0; cursor: pointer; color: var(--mut); font-size: 13px; }
-.termActions { gap: 8px; margin-top: 10px; }
-.termActions button { min-height: 44px; border-radius: 22px; padding: 6px 12px; background: var(--surface-2); font-size: 12px; }
-.guideDialog { position: fixed; inset: 0; margin: auto; width: min(420px, calc(100% - 24px)); max-height: 80dvh; padding: 0; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
-.guideDialog > div { padding: 18px; }
-.guideDialog p { margin-block: 10px; color: var(--mut); font-size: 14px; line-height: 1.55; }
-.guideDialog::backdrop { background: var(--scrim, rgb(0 0 0 / .56)); }
+.rateComponents summary { min-height: 44px; padding: 12px 0; cursor: pointer; color: var(--text); font-size: 13px; }
+.riskNote { margin: 8px 0; color: var(--mut); font-size: 13px; line-height: 1.55; }
 @media (min-width: 840px) {
   .layout:not([data-review='true']) { grid-template-columns: minmax(0, 1.32fr) minmax(330px, 400px); }
   .layout[data-review='false'] .card { position: sticky; top: 16px; }
 }
 @media (max-width: 600px) {
-  .guideDialog { margin: auto auto 0; width: 100%; border-radius: 18px 18px 0 0; }
   .chartCard, .termsCard { padding: 14px; }
 }
 @media (max-width: 420px) { .dateAxis span:nth-child(even) { display: none; } }

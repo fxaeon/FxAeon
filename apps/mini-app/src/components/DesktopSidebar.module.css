@@ -1,0 +1,47 @@
+.sidebar { display: none; }
+
+@media (min-width: 840px) {
+  .sidebar {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    width: var(--desktop-sidebar-width);
+    padding: 12px;
+    background: var(--bg);
+    box-shadow: inset -1px 0 var(--hairline);
+    container: sidebar / inline-size;
+  }
+  .brandRow { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+  .brand, .toggle, .links a { display: flex; align-items: center; min-height: 44px; border-radius: 10px; }
+  .brand { min-width: 48px; gap: 10px; padding-inline: 9px; color: var(--text); }
+  .brand svg { flex: none; }
+  .brand span { display: none; font-size: 22px; font-weight: 650; }
+  .toggle { justify-content: center; width: 44px; margin-inline: 2px; border: 0; background: transparent; color: var(--mut); cursor: pointer; }
+  .sidebar .links { display: flex; flex: 1; flex-direction: column; min-height: 0; gap: 6px; margin-top: 16px; overflow-y: auto; }
+  .links a { flex: none; gap: 12px; min-height: 46px; padding: 8px 14px; color: var(--mut); font-size: 14px; font-weight: 550; }
+  .links a svg { flex: 0 0 20px; }
+  .links svg, .toggle svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .links [aria-current='page'] svg, .toggle svg { stroke-width: 2; }
+  .links a span { display: none; }
+  .links .utility { margin-top: auto; }
+  .links a[aria-current='page'] { color: var(--mint-text); background: var(--mint-dim); }
+  .brand:focus-visible, .toggle:focus-visible, .links a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+
+  @container sidebar (min-width: 160px) {
+    .brand span, .links a span { display: inline; }
+    .sidebar:not([data-sidebar-expanded='false']) .brandRow { flex-direction: row; align-items: center; justify-content: space-between; }
+    .sidebar:not([data-sidebar-expanded='false']) .links { margin-top: 28px; }
+  }
+}
+
+@media (min-width: 840px) and (hover: hover) and (pointer: fine) {
+  .brand:hover, .toggle:hover, .links a:not([aria-current]):hover { color: var(--text); background: var(--surface); }
+  /* Reveal labels over the workspace. The brand, toggle and link icons stay
+     under the pointer, and only explicitly pinning the rail reflows main. */
+  .sidebar[data-sidebar-expanded='false']:not([inert]):is(:hover, :has(:focus-visible)) {
+    width: 224px;
+    box-shadow: var(--elevation-2), inset -1px 0 var(--hairline);
+  }
+}

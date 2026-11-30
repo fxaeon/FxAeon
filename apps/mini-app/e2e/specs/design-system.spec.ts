@@ -119,8 +119,8 @@ test.describe('cohesive responsive design', () => {
     assertNoBackendRequests(requests);
   });
 
-  test('desktop header keeps navigation and wallet separate while content centers in the viewport', async ({ page, requests }, testInfo) => {
-    for (const width of [840, 1180, 1920]) {
+  test('desktop sidebar reserves space while content centers beside it and header controls stay accessible', async ({ page, requests }, testInfo) => {
+    for (const width of [840, 902, 1440, 1920]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto('/earn', { waitUntil: 'domcontentloaded' });
       // Only the live <header> top bar: ProviderLoadingState's div.app-topbar
@@ -128,11 +128,11 @@ test.describe('cohesive responsive design', () => {
       // the hidden live bar would measure as an empty rect before that.
       const topbar = page.locator('header.app-topbar');
       await expect(topbar).toBeVisible();
-      const nav = topbar.getByRole('navigation', { name: 'Primary navigation', exact: true });
-      await expect(nav.getByRole('link')).toHaveCount(5);
+      const nav = page.getByRole('navigation', { name: 'Primary navigation', exact: true });
+      await expect(nav.getByRole('link')).toHaveCount(6);
       await expect(nav.getByRole('link', { name: 'Earn', exact: true })).toHaveAttribute('aria-current', 'page');
       const actions = topbar.locator('.app-topbar-actions');
-      await expect(actions.getByRole('link', { name: 'More', exact: true })).toBeVisible();
+      await expect(nav.getByRole('link', { name: 'More', exact: true })).toBeVisible();
       await expect(actions.getByRole('button', { name: 'Search workspace', exact: true })).toBeVisible();
       await expect(actions.locator('[data-header-wallet-control]')).toBeVisible();
       const bounds = await topbar.evaluate((element) => {
@@ -142,27 +142,27 @@ test.describe('cohesive responsive design', () => {
         const padding = getComputedStyle(main);
         const contentLeft = content.left + parseFloat(padding.paddingLeft);
         const contentRight = content.right - parseFloat(padding.paddingRight);
-        const brand = element.querySelector('a[aria-label="FxAeon portfolio"]')!.getBoundingClientRect();
-        const nav = element.querySelector('.desktop-navigation')!.getBoundingClientRect();
+        const sidebar = element.closest('.app-shell')!.querySelector('[data-desktop-sidebar]')!.getBoundingClientRect();
         const actions = element.querySelector('.app-topbar-actions')!.getBoundingClientRect();
         return { left: rect.left, right: rect.right, viewport: window.innerWidth,
           scrollSurface: { left: content.left, right: content.right },
           content: { left: contentLeft, right: contentRight, width: contentRight - contentLeft },
-          brandLeft: brand.left, brandRight: brand.right, navLeft: nav.left, navRight: nav.right,
+          sidebarLeft: sidebar.left, sidebarRight: sidebar.right,
           actionsLeft: actions.left, actionsRight: actions.right };
       });
       expect(bounds.left).toBeGreaterThanOrEqual(0);
       expect(bounds.right).toBeLessThanOrEqual(bounds.viewport + 1);
-      expect(bounds.brandLeft).toBeGreaterThanOrEqual(bounds.left);
-      expect(bounds.brandRight).toBeLessThanOrEqual(bounds.navLeft);
-      expect(bounds.navRight).toBeLessThanOrEqual(bounds.actionsLeft);
+      expect(bounds.sidebarLeft).toBe(0);
+      expect(bounds.sidebarRight).toBe(width >= 1200 ? 224 : 72);
+      expect(bounds.left).toBe(bounds.sidebarRight);
+      expect(bounds.actionsLeft).toBeGreaterThanOrEqual(bounds.left);
       expect(bounds.actionsRight).toBeLessThanOrEqual(bounds.right + 1);
       expect(bounds.viewport - bounds.actionsRight).toBeLessThanOrEqual(40);
       // Gutters scroll with main; only its padded readable area is width-limited.
-      expect(Math.abs(bounds.scrollSurface.left)).toBeLessThanOrEqual(1);
+      expect(Math.abs(bounds.scrollSurface.left - bounds.sidebarRight)).toBeLessThanOrEqual(1);
       expect(Math.abs(bounds.scrollSurface.right - bounds.viewport)).toBeLessThanOrEqual(1);
       expect(bounds.content.width).toBeLessThanOrEqual(1120);
-      expect(Math.abs(bounds.content.left - (bounds.viewport - bounds.content.right))).toBeLessThanOrEqual(1);
+      expect(Math.abs(bounds.content.left - bounds.sidebarRight - (bounds.viewport - bounds.content.right))).toBeLessThanOrEqual(1);
       if (width === 1920) await page.screenshot({ path: testInfo.outputPath('earn-wide-navigation.png') });
     }
     assertNoBackendRequests(requests);

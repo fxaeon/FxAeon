@@ -218,7 +218,7 @@ test.describe('Disconnected Portfolio entry', () => {
       await page.setViewportSize(viewport);
       await page.goto('/portfolio', { waitUntil: 'domcontentloaded' });
       await expect(page.locator('#portfolio-explore-heading')).toBeVisible();
-      const connect = page.getByRole('main').getByRole('button', { name: 'Connect wallet', exact: true });
+      const connect = page.getByRole('button', { name: 'Connect wallet', exact: true });
       await expect(connect).toHaveCount(1);
       await expect(page.locator('.app-topbar').getByRole('button', { name: 'Connect wallet', exact: true })).toBeVisible();
       await expect(page.locator('[data-portfolio-value]')).toHaveCount(0);

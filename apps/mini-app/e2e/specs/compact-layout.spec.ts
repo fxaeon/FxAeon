@@ -112,43 +112,42 @@ test('baseline forms keep their action above navigation and Move stays centered'
   }
 });
 
-test('amount shortcuts retain touch targets and never overlap the label', async ({ page }) => {
-  await page.setViewportSize({ width: 393, height: 852 });
-  // Borrow keeps the shared geometry contract. Earn also keeps presets
-  // visible before connection, disabled until a usable balance is known.
+test('disconnected Borrow opens with public risk and empty collateral', async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 852 });
   await page.goto('/borrow');
-  const field = page.locator('[data-amount-field]').first();
-  await expect(field.getByRole('group', { name: 'Collateral shortcuts' })).toBeVisible();
-  const geometry = await field.evaluate(element => {
-    const label = element.querySelector('label')!.getBoundingClientRect();
-    const shortcuts = element.querySelector('[role="group"]')!.getBoundingClientRect();
-    return { labelRight: label.right, shortcutsLeft: shortcuts.left,
-      buttons: [...element.querySelectorAll('[role="group"] button')].map(button => ({ w: button.getBoundingClientRect().width, h: button.getBoundingClientRect().height })) };
-  });
-  expect(geometry.labelRight).toBeLessThanOrEqual(geometry.shortcutsLeft);
-  expect(geometry.buttons).toHaveLength(4);
-  for (const button of geometry.buttons) { expect(button.w).toBeGreaterThanOrEqual(44); expect(button.h).toBeGreaterThanOrEqual(44); }
+  await expect(page.getByRole('textbox', { name: 'Collateral in ETH', exact: true })).toBeEnabled();
+  await expect(page.getByRole('group', { name: 'Collateral shortcuts' })).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Target loan-to-value' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Position risk' })).toContainText('Rebalance threshold');
+  await page.screenshot({ path: info.outputPath('borrow-disconnected-390.png'), animations: 'disabled' });
+});
 
-  await page.goto('/earn');
-  for (const width of [390, 320]) {
-    await page.setViewportSize({ width, height: 770 });
-    for (const mode of ['Deposit', 'Withdraw']) {
-      await page.getByRole('radio', { name: mode, exact: true }).click();
-      const presets = page.locator('[data-amount-field]').first().getByRole('group', { name: 'Amount shortcuts' });
-      await expect(presets).toBeVisible();
-      await expect(presets.getByRole('button')).toHaveCount(4);
-      for (const name of ['25%', '50%', '75%', 'Max']) {
-        const button = name === 'Max' ? presets.locator('button').last() : presets.getByRole('button', { name, exact: true });
-        await expect(button).toBeDisabled();
-        const box = await button.boundingBox();
-        expect(box!.height).toBeGreaterThanOrEqual(44);
-        expect(box!.width).toBeGreaterThanOrEqual(44);
-        expect(box!.x).toBeGreaterThanOrEqual(0);
-        expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+test.describe('Connected Earn', () => {
+  test.use({ browserWallet: { initiallyConnected: true } });
+
+  test('amount shortcuts retain touch targets and never overlap the label', async ({ page }) => {
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.goto('/earn');
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 770 });
+      for (const mode of ['Deposit', 'Withdraw']) {
+        await page.getByRole('radio', { name: mode, exact: true }).click();
+        const presets = page.locator('[data-amount-field]').first().getByRole('group', { name: 'Amount shortcuts' });
+        await expect(presets).toBeVisible();
+        await expect(presets.getByRole('button')).toHaveCount(4);
+        for (const name of ['25%', '50%', '75%', 'Max']) {
+          const button = name === 'Max' ? presets.locator('button').last() : presets.getByRole('button', { name, exact: true });
+          await expect(button).toBeVisible();
+          const box = await button.boundingBox();
+          expect(box!.height).toBeGreaterThanOrEqual(44);
+          expect(box!.width).toBeGreaterThanOrEqual(44);
+          expect(box!.x).toBeGreaterThanOrEqual(0);
+          expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+        }
+        await expect(page.locator('[data-amount-field] input').first()).toHaveValue('');
       }
-      await expect(page.locator('[data-amount-field] input').first()).toHaveValue('');
     }
-  }
+  });
 });
 
 test('form review actions remain reachable with 200% text in dark appearance', async ({ page }) => {

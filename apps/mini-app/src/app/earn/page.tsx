@@ -609,14 +609,14 @@ export default function EarnPage() {
         {(inputStage || mode === 'claim') && <header className={presentation.vaultIdentity} data-claim-background={mode === 'claim'}>
           <div className={presentation.titleRow}>
             <TokenIcon symbol="fxSAVE" size={32} /><h2>fxSAVE</h2>
+            <VaultAddress />
+          </div>
+          <div className={presentation.metadata}>
+            <span><ChainIcon chainId={1} size={14} />Ethereum</span>
+            <span><TokenIcon symbol="fxUSD" size={14} />f(x) Stability Pool</span>
             {wallet.address && <button type="button" disabled={loading || refreshAction.refreshing} onClick={() => void refreshEarn()} aria-label="Refresh fxSAVE state" className={presentation.refresh}>
               <RefreshCw size={16} aria-hidden="true" className={loading || refreshAction.refreshing ? 'animate-spin' : ''} />
             </button>}
-          </div>
-          <div className={presentation.metadata}>
-            <VaultAddress />
-            <span><ChainIcon chainId={1} size={14} />Ethereum</span>
-            <span><TokenIcon symbol="fxUSD" size={14} />f(x) Stability Pool</span>
           </div>
         </header>}
         {(inputStage || mode === 'claim') && <div ref={earningsSummaryRef} tabIndex={-1} role="region" aria-label="Your fxSAVE earnings" className={presentation.summarySlot} data-claim-background={mode === 'claim'}>
@@ -728,6 +728,7 @@ function SavingsSummary({ data, loading, balanceLoading = loading, connected, re
   const tvlUsd = fxSaveVaultUsdValue(readWarnings.includes('vault configuration') ? undefined : config?.totalAssetsWei, prices, fxSaveApy);
   const empty = balance?.balanceWei === 0n;
   const balanceUnavailable = connected && !balance;
+  const currentApy = fxSaveApyStatus === 'ready' ? fxSaveApy : null;
   const lastVerified = Boolean(balance) && readWarnings.includes('balance');
   const claim = claimAvailability(data?.claimable);
   const redemption = data?.claimable ?? data?.redeemStatus;
@@ -739,10 +740,10 @@ function SavingsSummary({ data, loading, balanceLoading = loading, connected, re
     <div className={presentation.balanceTop}>
       <div className={presentation.rate}>
         <small><button type="button" onClick={onHistory} aria-label="View yield history" aria-controls="earn-detail-0">Net APY ↪</button><InfoHelp label="APY" definition="fxSaveApy" minimal /></small>
-        <strong>{fxSaveApy && fxSaveApyStatus === 'ready'
-          ? <ValueOrSkeleton value={`${fxSaveApy.apy.toFixed(2)}%`} width="sm" label="fxSAVE APY" />
+        <strong>{currentApy
+          ? <ValueOrSkeleton value={`${currentApy.apy.toFixed(2)}%`} width="sm" label="fxSAVE APY" />
           : <MissingValue width="sm" status={fxSaveApyStatus === 'loading' ? 'loading' : 'unavailable'} label={fxSaveApyStatus === 'loading' ? 'Loading fxSAVE APY' : 'fxSAVE APY unavailable'} />}</strong>
-        <small>{fxSaveApy && fxSaveApyStatus === 'ready' ? `Read ${new Date(fxSaveApy.observedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}` : fxSaveApyStatus === 'loading' ? 'Reading rate…' : 'Rate unavailable'}</small>
+        {!currentApy && <small>{fxSaveApyStatus === 'loading' ? 'Reading rate…' : 'Rate unavailable'}</small>}
       </div>
       <div className={presentation.balanceCopy}>
         <p><MetricLabel minimalHelp label="Total deposits" definition="vaultHoldings" /></p>
@@ -815,8 +816,8 @@ function EarnActionEditor({ mode, token, onTokenChange, amount, onAmountChange, 
     options={mode === 'deposit' ? ['fxUSD', 'usdc', 'fxUSDBasePool'] as const : ['fxUSD', 'usdc'] as const} onChange={onTokenChange} balances={balances} balanceStatus={walletData ? balanceStatus : 'disconnected'} />;
   return <div className={presentation.editor}>
     {mode === 'deposit' && <>
-      <AmountField label="Amount" labelContent="Deposit" symbol={labelToken(token)} value={amount} onChange={onAmountChange}
-        compact showShortcuts maxDecimals={token === 'usdc' ? 6 : 18} balanceState={amountBalance} tokenSelector={picker} />
+      <AmountField label="Amount" symbol={labelToken(token)} value={amount} onChange={onAmountChange}
+        compact maxDecimals={token === 'usdc' ? 6 : 18} balanceState={amountBalance} tokenSelector={picker} />
       {zeroExternalBalance && <p className={presentation.fundingGuide}>
         <Link href="/qr">Receive assets on Ethereum</Link> or choose an asset with a balance.
       </p>}
@@ -828,8 +829,8 @@ function EarnActionEditor({ mode, token, onTokenChange, amount, onAmountChange, 
       </section>
     </>}
     {mode === 'withdraw' && <>
-      <AmountField label="Amount" labelContent="Withdraw" symbol="fxSAVE" value={shares} onChange={onSharesChange}
-        compact showShortcuts balanceState={shareBalance} allowAll maxDecimals={18} />
+      <AmountField label="Amount" symbol="fxSAVE" value={shares} onChange={onSharesChange}
+        compact balanceState={shareBalance} allowAll maxDecimals={18} />
       {zeroShareBalance && <p className={presentation.fundingGuide}><button type="button" onClick={onDeposit}>Switch to Deposit</button> to use fxUSD, USDC, or fxSP.</p>}
       <section className={presentation.outcome} aria-label="Withdrawal outcome">
       <div className={presentation.withdrawOptions}>

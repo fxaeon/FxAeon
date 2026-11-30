@@ -11,7 +11,7 @@ const tailwind = req('@tailwindcss/postcss');
 
 const mocks: Record<string, string> = {
   'next/link': `export default ({href,children,...props})=><a href={href} {...props}>{children}</a>;`,
-  '@/components/PriceProvider': `export const useLiveMarketQuote=()=>({isFresh:true,status:'ready',quote:{price:2400}}); export const useUsdPrices=()=>({status:'ready',prices:{ETH:2400,fxUSD:1},updatedAt:Date.now()});`,
+  '@/components/PriceProvider': `export const useUsdPrices=()=>({status:'ready',prices:{ETH:2400,fxUSD:1},updatedAt:Date.now()});`,
   '@/lib/fx/useTradeFundingRate': `export const useTradeFundingRate=()=>({rate:null,status:'unavailable'});`,
   '@/lib/fx/usePoolCapacity': `export const usePoolCapacity=()=>({value:null,status:'unavailable'});`,
   '@/lib/fx/useOracleObservation': `export const useOracleObservation=()=>({value:null,status:'unavailable'});`,
@@ -21,7 +21,7 @@ const mocks: Record<string, string> = {
 let bundle: { script: string; css: string };
 test.beforeAll(async () => {
   const result = await esbuild.build({
-    stdin: { contents: `import React from 'react';import{createRoot}from'react-dom/client';import{TradeContext,RouteDelivery}from './src/components/TradeContext';createRoot(document.getElementById('root')).render(<><TradeContext market="ETH" side="long" leverage={2} openPositions={globalThis.__positions ?? 0} positionsStatus={globalThis.__tradeDisconnected?'disconnected':'ready'}/><RouteDelivery sourceChainId={8453}/></>);`, loader: 'tsx', resolveDir: app },
+    stdin: { contents: `import React from 'react';import{createRoot}from'react-dom/client';import{TradeContext}from './src/components/TradeContext';createRoot(document.getElementById('root')).render(<TradeContext market="ETH" side="long" openPositions={globalThis.__positions ?? 0} positionsStatus={globalThis.__tradeDisconnected?'disconnected':'ready'}/>);`, loader: 'tsx', resolveDir: app },
     bundle: true, write: false, outdir: 'trade-context-fixture', format: 'iife', platform: 'browser', target: 'es2022', jsx: 'automatic', loader: { '.module.css': 'local-css' },
     plugins: [{ name: 'trade-context-fixtures', setup(build: any) {
       build.onResolve({ filter: /^\.\/(PriceProvider|TokenIcon)$/ }, ({ path }: { path: string }) => ({ path: `@/components/${path.slice(2)}`, namespace: 'fixture' }));
@@ -39,22 +39,15 @@ test.beforeAll(async () => {
     css: `${globals.css}\n${result.outputFiles.find((file: { path: string }) => file.path.endsWith('.css')).text}\n@font-face{font-family:FixtureInter;src:url(data:font/woff2;base64,${font});font-weight:100 900}:root{--font-sans:FixtureInter}body{padding:16px;background:var(--bg);color:var(--text);font-family:FixtureInter,sans-serif}#root{max-width:1000px;margin:auto}` };
 });
 
-for (const width of [320, 390, 1280]) test(`Trade supporting facts and scenario remain usable at ${width}px`, async ({ page }, info) => {
+for (const width of [320, 390, 1280]) test(`Trade supporting facts remain usable at ${width}px`, async ({ page }, info) => {
   await page.setViewportSize({ width, height: 900 });
   await page.setContent('<html data-theme="dark"><body><div id="root"></div></body></html>');
   await page.addStyleTag({ content: bundle.css });
   await page.addScriptTag({ content: bundle.script });
-  const scenario = page.getByRole('region', { name: 'What if ETH moves?' });
   const conditions = page.getByRole('region', { name: 'Protocol conditions' });
   const exposure = page.getByRole('region', { name: 'Your existing exposure' });
-  await expect(scenario).not.toContainText('Sensitivity is not projected PnL');
+  await expect(page.getByRole('slider', { name: 'Market change' })).toHaveCount(0);
   await expect(conditions).not.toContainText('Collateral room');
-  await expect(scenario.getByRole('slider')).toBeHidden();
-  await scenario.locator('summary').click();
-  const sensitivityHelp = scenario.getByRole('button', { name: 'About Initial exposure sensitivity' });
-  await sensitivityHelp.click();
-  await expect(page.getByRole('dialog')).toContainText('not projected PnL');
-  await expect(page.getByRole('dialog')).toContainText('liquidation');
   await expect(conditions).toBeVisible();
   await expect(exposure).toContainText('No open ETH positions.');
   await expect(exposure).not.toContainText('Review your positions');
@@ -63,14 +56,10 @@ for (const width of [320, 390, 1280]) test(`Trade supporting facts and scenario 
   const geometry = await exposure.evaluate(element => { const box=element.getBoundingClientRect(); const parent=element.parentElement!.getBoundingClientRect(); return { width:box.width, parent:parent.width, background:getComputedStyle(element).backgroundColor }; });
   expect(geometry.background).toBe('rgba(0, 0, 0, 0)');
   if (width >= 960) expect(Math.abs(geometry.width - geometry.parent)).toBeLessThanOrEqual(1);
-  const slider = scenario.getByRole('slider', { name: 'Market change' });
-  await slider.focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(slider).toHaveValue('-9');
   await page.screenshot({ path: info.outputPath(`trade-context-${width}.png`), fullPage: true, animations: 'disabled' });
 });
 
-test('risk and delivery disclosures toggle and retain essential warnings', async ({ page }) => {
+test('protection disclosure toggles and retains its risk warning', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await page.setContent('<html data-theme="dark"><body><div id="root"></div></body></html>');
   await page.addStyleTag({ content: bundle.css });
@@ -79,26 +68,17 @@ test('risk and delivery disclosures toggle and retain essential warnings', async
   const exposure = page.getByRole('region', { name: 'Your existing exposure' });
   await expect(exposure).toContainText('1 open ETH position');
   await expect(exposure.getByRole('link', { name: 'View positions' })).toHaveAttribute('href', '/positions');
-  for (const [title, warning] of [['How protection works', 'losses and liquidation remain possible'], ['Route and delivery', 'Source confirmation does not mean destination delivery']] as const) {
-    const details = page.locator('details').filter({ has: page.locator('summary', { hasText: title }) });
-    const summary = details.locator('summary');
-    const body = details.locator('div').first();
-    if (title === 'How protection works') {
-      await expect(body).toBeVisible();
-      await summary.click();
-    }
-    await expect(details).not.toHaveAttribute('open', '');
-    await expect(body).toBeHidden();
-    await summary.click();
-    await expect(details).toHaveAttribute('open', '');
-    await expect(body).toBeVisible();
-    await expect(body).toContainText(warning);
-    await expect(body.locator('[role="img"]')).toHaveCount(0);
-    await summary.click();
-    await expect(body).toBeHidden();
-  }
-  await page.getByText('Route and delivery', { exact: true }).click();
-  await expect(page.getByText(/fxUSD and fxSAVE bridge from Base to Ethereum/)).toBeVisible();
+  const details = page.locator('details').filter({ has: page.locator('summary', { hasText: 'How protection works' }) });
+  const summary = details.locator('summary');
+  const body = details.locator('div').first();
+  await expect(body).toBeVisible();
+  await summary.click();
+  await expect(details).not.toHaveAttribute('open', '');
+  await expect(body).toBeHidden();
+  await summary.click();
+  await expect(details).toHaveAttribute('open', '');
+  await expect(body).toContainText('losses and liquidation remain possible');
+  await expect(body.getByRole('link', { name: 'How rebalancing works' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 });
 

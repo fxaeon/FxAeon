@@ -1,19 +1,25 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { isTabActive, MORE_TAB, TABS } from '../src/components/WorkspaceNavigation';
 
-const read = (file: string) => readFileSync(new URL(`../src/components/${file}`, import.meta.url), 'utf8');
+const destinations = [...TABS, MORE_TAB];
+test('the dock and sidebar resolve deep links and aliases to one destination', () => {
+  for (const [path, expected] of [
+    ['/', '/'], ['/portfolio/', '/'], ['/positions', '/trade'], ['/trade/', '/trade'],
+    ['/earn', '/earn'], ['/borrow', '/borrow'], ['/move', '/move'], ['/more', '/more'],
+    ['/history', '/more'], ['/qr', '/more'], ['/send', '/more'], ['/docs/guide/access', '/more'],
+    ['/settings', '/more'], ['/settings-old', undefined], [null, undefined],
+  ] as const) {
+    const active = destinations.filter(({ href, also }) => isTabActive(path, href, also));
+    assert.deepEqual(active.map(link => link.href), expected ? [expected] : [], String(path));
+  }
+});
 
-test('live and fallback headers share translated desktop navigation and More', () => {
-  const live = read('ui.tsx');
-  const fallback = read('ProviderLoadingState.tsx');
-  const navigation = read('WorkspaceNavigation.tsx');
-  assert.match(live, /<header className="app-topbar">[\s\S]*?<DesktopNavigation pathname=\{pathname\} \/>[\s\S]*?<\/header>/);
-  assert.match(live, /className="app-topbar-actions">\s*<WorkspaceSearch \/>\s*<HeaderWalletControl \/>\s*<DesktopMore pathname=\{pathname\} onOpen=\{openMenu\} \/>/);
-  assert.match(fallback, /className="app-workspace"[^>]*\binert>\s*<ShellTopBar pathname=\{pathname\} \/>/);
-  assert.match(fallback, /<DesktopNavigation pathname=\{pathname\} loading \/>/);
-  assert.match(fallback, /<DesktopMore pathname=\{pathname\} loading \/>/);
-  assert.match(navigation, /\{t\(labelKey\)\}<\/Link>/);
-  assert.match(navigation, /aria-label=\{t\(MORE_TAB.labelKey\)\}/);
-  assert.equal([...navigation.matchAll(/prefetch=\{loading \? false : undefined\}/g)].length, 2);
+test('every desktop destination, brand and toggle references a shipped sprite symbol', () => {
+  const sprite = readFileSync(new URL('../public/brand/navigation.svg', import.meta.url), 'utf8');
+  const symbols = [...sprite.matchAll(/<symbol id="([^"]+)"/g)].map(match => match[1]);
+  for (const name of ['FxAeon', 'PanelLeftOpen', 'PanelLeftClose', ...destinations.map(link => link.sprite)]) {
+    assert.ok(symbols.includes(name), name);
+  }
 });

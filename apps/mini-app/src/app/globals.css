@@ -1902,6 +1902,12 @@ input[type='range'].lever:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3p
     padding-inline: 0;
   }
 
+  .app-shell-tabs:has(> [data-desktop-sidebar]) {
+    --desktop-sidebar-width: 72px;
+    padding-left: var(--desktop-sidebar-width);
+  }
+  .app-shell-tabs:has(> [data-sidebar-expanded='true']) { --desktop-sidebar-width: 224px; }
+
   .app-workspace {
     min-height: 0;
     border: 0;
@@ -1922,11 +1928,6 @@ input[type='range'].lever:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3p
   /* Navigation belongs to the viewport; route content keeps its own readable
      width. The wallet control stays at the far edge on wide displays. */
   .app-topbar { max-width: none; margin: 0 0 var(--header-gap); padding-inline: var(--shell-inline-padding); }
-  .desktop-navigation { display: flex; align-items: center; gap: 2px; margin-right: auto; margin-left: 12px; padding: 2px; border: 0; border-radius: 999px; background: transparent; box-shadow: none; }
-  .desktop-navigation a { position: relative; display: grid; min-height: 44px; place-items: center; padding: 0 14px; border-radius: 12px; font-size: var(--fs-small); font-weight: 500; color: var(--mut); white-space: nowrap; transition: background-color var(--dur-base) ease, color var(--dur-base) ease; }
-  .desktop-navigation a:hover { color: var(--text); background: var(--surface); }
-  .desktop-navigation a:active { background: var(--surface-2); }
-  .desktop-navigation a[aria-current='page'] { color: var(--text); background: var(--surface); box-shadow: none; }
   .page-header { max-width: 1120px; margin: 0 auto 20px; }
   .mobile-tabbar { display: none; }
   .app-content-tabs { padding-bottom: 0; scroll-padding-bottom: 0; }
@@ -1946,11 +1947,9 @@ input[type='range'].lever:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3p
 
 }
 
-@media (min-width: 840px) and (max-width: 1039px) {
-  .app-topbar { gap: 12px; }
-  .app-topbar .brand-wordmark { display: none; }
-  .desktop-navigation { margin-left: 0; }
-  .desktop-navigation a { padding-inline: 10px; }
+/* Match the wide sidebar's default before the saved preference hydrates. */
+@media (min-width: 1200px) {
+  .app-shell-tabs:has(> [data-desktop-sidebar]:not([data-sidebar-expanded])) { --desktop-sidebar-width: 224px; }
 }
 
 @media (max-width: 640px) {

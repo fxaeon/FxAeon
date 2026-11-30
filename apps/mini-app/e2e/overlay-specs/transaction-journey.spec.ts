@@ -101,9 +101,18 @@ for (const scenario of scenarios) test(`amounts stay truthful through wallet and
     await expect(borrowRateHelp).toBeFocused();
     await expect(viewport.locator('details[aria-label="Advanced transaction details"]')).toHaveCount(0);
   }
-  await cta.click();
+  await cta.press('Enter');
   const pending = page.getByRole('region', { name: 'Transaction progress', exact: true });
-  await expect(pending).toContainText('Confirm in wallet');
+  const status = pending.getByRole('status');
+  await expect(status).toHaveText('Awaiting wallet confirmation');
+  await expect(status).toBeFocused();
+  await expect(status).toHaveAttribute('tabindex', '-1');
+  await expect(status).toHaveAttribute('aria-live', 'polite');
+  await expect(status).toHaveAttribute('aria-atomic', 'true');
+  await expect(pending.getByRole('button')).toHaveCount(0);
+  await expect(pending.getByRole('link')).toHaveCount(0);
+  await status.press('Enter');
+  expect(await metric(page, 'send')).toBe(1);
   await expect(page.getByRole('heading', { name: 'Borrow fxUSD', exact: true })).toBeVisible();
   // The reviewed amounts stay where they were; only the action became progress.
   await expect(viewport.getByRole('region', { name: 'Reviewed transaction amounts' })).toBeVisible();
@@ -113,12 +122,20 @@ for (const scenario of scenarios) test(`amounts stay truthful through wallet and
   await page.screenshot({ path: info.outputPath('wallet-request.png'), animations: 'disabled' });
   await page.evaluate(() => (globalThis as any).__actionReviewHarness.walletResolvers.shift()());
   await expect(pending).toContainText('Submitted');
+  await expect(status).toBeFocused();
   await expect(pending).toContainText('Do not resubmit');
+  await expect(status.getByText(/\d+:\d\d elapsed/)).toHaveAttribute('aria-hidden', 'true');
+  const explorer = pending.getByRole('link', { name: /^View on Etherscan/ });
+  await expect(explorer).toHaveAttribute('href', /^https:\/\/etherscan\.io\/tx\/0x[0-9a-f]{64}$/i);
+  if (scenario.reduced) await expect(pending.locator('[data-status-mark] svg')).toHaveCSS('animation-name', 'none');
   await expect(page.getByRole('region', { name: 'Confirmed transaction receipt', exact: true })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('submitted.png'), animations: 'disabled' });
+  await page.keyboard.press('Tab');
+  await expect(explorer).toBeFocused();
   await page.evaluate(() => (globalThis as any).__actionReviewHarness.receiptResolvers.shift()());
   const actual = page.getByRole('region', { name: 'Confirmed transaction amounts', exact: true });
   await expect(actual).toBeVisible();
+  await expect(viewport.locator('[data-review-focus]')).toBeFocused();
   const received = actual.locator('[data-review-fact="Received"]');
   await expect(received).toContainText('≈ 49.74 fxUSD');
   if (scenario.missingUsd) {
@@ -150,11 +167,13 @@ test('approval request names the token and step; rejection never shows completed
   await openHarness(page, { presentationMode: true });
   await page.evaluate(() => { const h = (globalThis as any).__actionReviewHarness; h.approvalRequired = true; h.deferWalletResponse = true; h.rerender(); });
   await page.getByRole('button', { name: 'Review position', exact: true }).click();
-  await page.getByRole('button', { name: 'Approve fxUSD', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Transaction progress', exact: true })).toContainText('Approve fxUSD · step 1 of 2');
+  await page.getByRole('button', { name: 'Approve fxUSD', exact: true }).press('Enter');
+  const progress = page.getByRole('region', { name: 'Transaction progress', exact: true });
+  await expect(progress).toContainText('Approve fxUSD · step 1 of 2');
+  await expect(progress.getByRole('status')).toBeFocused();
   await page.screenshot({ path: info.outputPath('approval-request.png'), animations: 'disabled' });
   await page.evaluate(() => (globalThis as any).__actionReviewHarness.walletResolvers.shift()(true));
-  await expect(page.getByRole('heading', { name: 'Wallet request declined', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Wallet request declined', exact: true })).toBeFocused();
   await expect(page.getByRole('region', { name: 'Confirmed transaction amounts', exact: true })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Confirmed transaction receipt', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Try again', exact: true })).toBeInViewport({ ratio: 1 });

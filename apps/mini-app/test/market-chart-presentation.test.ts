@@ -6,7 +6,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ts from 'typescript';
 import { formatUsdPrice } from '../src/lib/prices';
-import { tradeMarketReference } from '../src/lib/tradeSensitivity';
+import { tradeMarketReference } from '../src/lib/tradeMarketReference';
 
 const file = ts.createSourceFile('MarketChart.tsx', readFileSync(new URL('../src/components/MarketChart.tsx', import.meta.url), 'utf8'), ts.ScriptTarget.ES2020, true, ts.ScriptKind.TSX);
 function component(name: string, bindings: object) {
@@ -49,6 +49,7 @@ test('a few hours of observations do not count as a 24-hour change or high', () 
   const html = header('1D', false, { ...snapshot, range: '1D', candles: candles.map((bar, i) => ({ ...bar, time: 100 + i * 300 })) });
   assert.doesNotMatch(html, /30\.00%|1,400\.00|900\.00/);
   assert.match(html, /1,300\.00/);
+  assert.match(html, /Last close/);
 });
 
 test('previous range or market data cannot appear under the newly selected range labels', () => {
@@ -59,6 +60,7 @@ test('switching away from one day keeps a live spot but labels the selected rang
   const html = header('7D', true);
   assert.match(html, /30\.00% 7D/);
   assert.match(html, /1,500\.00/);
+  assert.doesNotMatch(html, /Last close/);
   assert.doesNotMatch(html, /5\.00% 24h/);
 });
 

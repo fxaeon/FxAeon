@@ -92,12 +92,13 @@ export function MobileFlowSheet({ children, title, subtitle, onClose, triggerRef
   });
   useSheetMorph(open, dialogRef);
   useEffect(() => {
-    if (open && previousTitle.current !== title) {
+    // When the content supplies the visible heading it also owns stage focus.
+    if (open && !hideTitle && previousTitle.current !== title) {
       const active = document.activeElement;
       if (active === document.body || dialogRef.current?.contains(active)) headingRef.current?.focus({ preventScroll: true });
     }
     previousTitle.current = title;
-  }, [open, title, dialogRef]);
+  }, [open, hideTitle, title, dialogRef]);
 
   if (!open) return <>{children}</>;
   return createPortal(

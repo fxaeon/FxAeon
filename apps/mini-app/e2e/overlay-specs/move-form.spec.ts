@@ -17,13 +17,22 @@ const mocks: Record<string, string> = {
   'next/link': `export default ({href,children,prefetch,...props}) => <a href={href} {...props}>{children}</a>;`,
   'next/navigation': `export const useRouter = () => ({push:()=>{},replace:()=>{},back:()=>{}});export const usePathname=()=>'/move';import {useSyncExternalStore} from 'react'; const subscribe=f=>{window.addEventListener('popstate',f);return ()=>window.removeEventListener('popstate',f)};export const useSearchParams=()=>new URLSearchParams(useSyncExternalStore(subscribe,()=>location.search));`,
   '@/components/ui': `export const AppShell=({children})=><main className="move-fixture-shell">{children}</main>;export const Card=({children,className,...props})=><section className={'ui-card '+className} {...props}>{children}</section>;`,
-  '@/components/ProductSections': `export const MoveSections=()=>null;`,
   '@/components/PriceProvider': `export {useUsdPrices} from '@/components/PriceContext';`,
-  '@/components/WalletDataProvider': `const refresh=async()=>{};export const useMoveBalances=({chainId})=>({status:'ready',data:{balances:{fxUSD:{status:'ready',amount:chainId===1?'1000':'3.5'},fxSAVE:{status:'ready',amount:chainId===1?(globalThis.__moveForm.shareBalance??'200'):'0.0125'}}},refresh});export const useWalletBalances=useMoveBalances;`,
+  '@/components/WalletDataProvider': `
+    const refresh = async () => {};
+    export function useMoveBalances({chainId}) {
+      const status = globalThis.__moveForm.balanceStatus;
+      if (status) return {status, refresh};
+      return {status:'ready', data:{balances:{
+        fxUSD:{status:'ready',amount:chainId===1?'1000':'3.5'},
+        fxSAVE:{status:'ready',amount:chainId===1?(globalThis.__moveForm.shareBalance??'200'):'0.0125'},
+      }}, refresh};
+    }
+    export const useWalletBalances = useMoveBalances;`,
   '@/lib/wallet': `export const usePrivyWallet=()=>({...globalThis.__moveForm.wallet,sendTransaction:()=>{throw new Error('No transactions in this fixture');}});`,
   '@/lib/telegram': `export const haptic=()=>{};export const openExternalLink=()=>false;`,
   '@/lib/fx/gasFeePolicy': `export const fetchGasTierQuotes=async()=>({tiers:{standard:{gasPriceWei:1n},fast:{gasPriceWei:2n},rapid:{gasPriceWei:3n}}});`,
-  '@/components/ActionReview': `export const ActionReview=({editor,blocker,label})=><>{editor}<div className="reviewTrigger"><button className="button button-primary" disabled={Boolean(blocker)}>{globalThis.__moveForm.wallet.address?blocker||label:'Connect wallet'}</button></div></>;`,
+  '@/components/ActionReview': `export const ActionReview=({editor,blocker,label,disabled})=><>{editor}<div className="reviewTrigger"><button className="button button-primary" disabled={Boolean(blocker || disabled && globalThis.__moveForm.wallet.address)}>{globalThis.__moveForm.wallet.address?blocker||label:'Connect wallet'}</button></div></>;`,
   '@/lib/fx': `export const asFxSdkRpcTransport=v=>v;export const assertAddress=v=>v;export const assertBridgeActionTarget=()=>{};export const advancedBridgePolicy=()=>({});export const assertChecksummedAddress=v=>v;export const assertPublicClientChain=()=>{};export const bridgeDeliveryLowerBound=()=>0n;export const getBridgeApprovalAllowance=async()=>0n;export const getFxReadFacade=()=>({});export const withReadDeadline=v=>v;export const getPublicClient=()=>({readContract:async()=>0n});export const planBridgeRoute=async()=>({});export const resolveBridgeApprovalTokenAddress=()=> '0x0000000000000000000000000000000000000001';export const resolveBridgeTokenAddress=resolveBridgeApprovalTokenAddress;export const requireRpcUrl=()=> 'http://localhost';export const restoreSignatureRequiredDraftFromSearch=()=>undefined;export const validateAdvancedBridgeContracts=async()=>({});`,
   '@/lib/fx/bridgePreview': `export const BRIDGE_PREVIEW_TTL=30000;export const fetchBridgePreview=async({amount,token,sourceChainId})=>{(globalThis.__moveForm.quotes??=[]).push({amount:String(amount),token,sourceChainId});if(globalThis.__moveForm.failQuote)throw new Error('Quote unavailable');return {readAt:Date.now(),nativeFee:1234567890123456n,minimumReceived:amount-10000000000000000n,estimatedReceived:amount-123456789012345n,nativeBalance:10n**18n,sourceGas:2n*10n**15n};};export const fetchCanonicalBridgeEstimate=async({amount})=>{if(globalThis.__moveForm.canonicalFetch)return globalThis.__moveForm.canonicalFetch(amount);if(globalThis.__moveForm.failQuote)throw new Error('Quote unavailable');return {readAt:Date.now(),nativeFee:1234567890123456n,minimumReceived:amount-10000000000000000n,estimatedReceived:amount-123456789012345n};};export const isFreshBridgePreview=(p)=>Boolean(p&&Date.now()-p.readAt<30000);export const readBridgeReceiptEstimate=async()=>undefined;`,
   '@/app/trade/fxUi': `import {parseUnits} from 'viem';export const parseAmount=value=>{try{return Number(value)>0?parseUnits(value,18):null;}catch{return null;}};`,
@@ -101,25 +110,25 @@ for (const width of [320, 390, 768, 1440]) test(`Move form keeps amount, quote p
   const received = page.getByRole('region', { name: 'Receive assets' });
   await expect(received.getByText('—', { exact: true })).toHaveCount(0);
   await expect(received.getByText('0.00', { exact: true })).toBeVisible();
+  await expect(received.getByRole('button')).toHaveCount(0);
+  await expect(received).not.toContainText('$');
   const source = page.getByRole('region', { name: 'Send assets' });
-  const summary = page.getByRole('region', { name: 'Wallet balances by network' });
-  await expect(summary).toContainText('Your fxUSD');
-  await expect(summary.getByText('1,000 fxUSD', { exact: true })).toBeVisible();
-  await expect(summary.getByText('3.5 fxUSD', { exact: true })).toBeVisible();
-  const [sendBox, receiveBox, summaryBox] = await Promise.all([source.boundingBox(), received.boundingBox(), summary.boundingBox()]);
+  await expect(source.locator('label')).toHaveText(/Send from\s*Ethereum/);
+  await expect(received).toContainText(/You receive on\s*Base/);
+  await expect(page.getByRole('region', { name: 'Wallet balances by network' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Bridge quote' })).toHaveCount(0);
+  const [sendBox, receiveBox] = await Promise.all([source.boundingBox(), received.boundingBox()]);
   // Measured from the active Move view in approved export (26), including at 320px.
   expect(sendBox!.height).toBeCloseTo(110, 0);
   expect(receiveBox!.height).toBeCloseTo(93, 0);
   const gap = receiveBox!.y - (sendBox!.y + sendBox!.height);
   expect(Math.abs(gap - 14)).toBeLessThanOrEqual(1);
-  if (width >= 900) {
-    expect(summaryBox!.x).toBeGreaterThan(sendBox!.x + sendBox!.width);
-    expect(sendBox!.width).toBeCloseTo(494, 0);
-  } else {
-    const action = await page.locator('.reviewTrigger button').boundingBox();
-    expect(summaryBox!.y).toBeGreaterThan(action!.y + action!.height);
-    if (width === 768) expect(sendBox!.width).toBe(440);
-  }
+  const reverseButton = await page.getByRole('button', { name: /Reverse route/ }).boundingBox();
+  const destinationLabel = await received.getByText('Base', { exact: true }).boundingBox();
+  expect(destinationLabel!.y).toBeGreaterThanOrEqual(reverseButton!.y + reverseButton!.height);
+  expect(Math.abs(sendBox!.x + sendBox!.width / 2 - width / 2)).toBeLessThanOrEqual(1);
+  if (width >= 900) expect(sendBox!.width).toBeCloseTo(494, 0);
+  if (width === 768) expect(sendBox!.width).toBe(440);
   await noOverflow(page);
   await page.screenshot({ path: info.outputPath('empty.png') });
   await page.getByRole('textbox', { name: 'Amount in fxUSD', exact: true }).fill('100');
@@ -148,15 +157,42 @@ for (const width of [320, 390, 768, 1440]) test(`Move form keeps amount, quote p
   }
   await page.getByRole('button', { name: /Reverse route to Ethereum/ }).click();
   await expect(page.getByRole('textbox', { name: 'Amount in fxUSD', exact: true })).toHaveValue('');
-  await expect(page.getByRole('region', { name: 'Send assets' })).toContainText('Base');
+  await expect(source.locator('label')).toHaveText(/Send from\s*Base/);
+  await expect(received).toContainText(/You receive on\s*Ethereum/);
   await page.getByRole('combobox', { name: 'Bridge asset' }).selectOption('fxSAVE');
   await expect(page.getByRole('textbox', { name: 'Amount in fxSAVE', exact: true })).toBeVisible();
-  await expect(summary).toContainText('Your fxSAVE');
-  await expect(summary.getByText('0.0125 fxSAVE', { exact: true })).toBeVisible();
+  await expect(source.getByRole('button', { name: /^Bal:/ })).toContainText('0.0125 fxSAVE');
   await source.getByRole('button', { name: 'Use 100% of available balance' }).click();
   await expect(source.getByRole('textbox')).toHaveValue('0.0125');
   await noOverflow(page);
 });
+
+for (const [width, height, gutter] of [[390, 844, 16], [1440, 960, 32]]) {
+  test(`Move input stays near the top of its scrollport at ${width}px`, async ({ page }, info) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mount(page, width);
+    await page.setViewportSize({ width, height });
+    const shell = page.locator('.move-fixture-shell');
+    await page.addStyleTag({ content: `.move-fixture-shell { height:100dvh; overflow-y:auto; padding:0 ${gutter}px; }` });
+    const heading = page.getByRole('heading', { name: 'Bridge', exact: true });
+    const surface = page.getByRole('region', { name: 'Send assets' });
+    const [scrollport, title, card] = await Promise.all([shell.boundingBox(), heading.boundingBox(), surface.boundingBox()]);
+    expect(title!.y - scrollport!.y).toBeGreaterThanOrEqual(0);
+    expect(title!.y - scrollport!.y).toBeLessThanOrEqual(16);
+    expect(card!.x + card!.width / 2).toBeCloseTo(width / 2, 0);
+    const prefix = (await surface.getByText('Send from', { exact: true }).boundingBox())!;
+    const network = (await surface.getByText('Ethereum', { exact: true }).boundingBox())!;
+    expect(prefix.x + prefix.width).toBeLessThanOrEqual(network.x);
+    expect(Math.abs(prefix.y + prefix.height / 2 - network.y - network.height / 2)).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: info.outputPath('input.png'), animations: 'disabled' });
+    await page.getByRole('button', { name: 'Set recipient' }).click();
+    const address = page.getByRole('textbox', { name: 'Destination wallet' });
+    await expect(address).toBeFocused();
+    await expect(address).toHaveAccessibleDescription('Base');
+    expect((await heading.boundingBox())!.y).toBe(title!.y);
+    await page.screenshot({ path: info.outputPath('editor.png'), animations: 'disabled' });
+  });
+}
 
 test('Move tablet workspace does not add scroll beyond its available content viewport', async ({ page }, info) => {
   await mount(page, 768);
@@ -238,6 +274,52 @@ test('Move canonical quote pending-to-ready preserves receive, quote and CTA geo
   }
 });
 
+test('Move commits a valid recipient, cancels edits and restores the connected wallet', async ({ page }, info) => {
+  await mount(page, 390);
+  const recipient = page.getByRole('region', { name: 'Transfer recipient' });
+  const external = '0x0123456789abcdef0123456789abcdef01234567';
+  const field = recipient.getByRole('textbox', { name: 'Destination wallet' });
+  const save = recipient.getByRole('button', { name: 'Save address' });
+  const edit = recipient.getByRole('button', { name: 'Edit recipient' });
+  await page.getByRole('textbox', { name: 'Amount in fxUSD' }).fill('1');
+  await recipient.getByRole('button', { name: 'Set recipient' }).click();
+  await expect(field).toBeFocused();
+  await expect(save).toBeDisabled();
+  await field.fill(external);
+  await expect(page.getByRole('button', { name: 'Review bridge' })).toBeDisabled();
+  await field.press('Enter');
+  await expect(edit).toBeFocused();
+  const readback = recipient.getByText(external, { exact: true });
+  await expect(readback).toBeVisible();
+  await expect(edit).toHaveAccessibleDescription(external);
+  await expect(page.getByRole('button', { name: 'Review bridge' })).toBeEnabled();
+  await expect(page.locator('[data-receive-amount]')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('saved-recipient.png') });
+  await edit.click();
+  await expect(field).toBeFocused();
+  expect(await field.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd, el.scrollLeft]))
+    .toEqual([0, external.length, 0]);
+  await field.press('0');
+  await field.press('x');
+  await expect(field).toHaveValue('0x');
+  await field.fill('0x0000000000000000000000000000000000000000');
+  await expect(field).toHaveAccessibleDescription('Enter a valid, non-zero destination address. Base');
+  await field.press('Enter');
+  await expect(save).toBeDisabled();
+  await field.press('Escape');
+  await expect(edit).toBeFocused();
+  await expect(recipient).toContainText(external);
+  await edit.click();
+  await expect(field).toHaveValue(external);
+  await page.screenshot({ path: info.outputPath('edit-recipient.png') });
+  const self = recipient.getByRole('button', { name: 'Use your wallet' });
+  await expectTouchTarget(self);
+  await self.click();
+  await expect(recipient.getByRole('button', { name: 'Set recipient' })).toBeFocused();
+  await expect(recipient).toContainText('Your wallet');
+  await expect(page.getByRole('region', { name: 'Receive assets' })).toContainText('You receive');
+});
+
 test('Move current asset is a no-op and real asset changes retain recipient while resetting input units', async ({ page }) => {
   await mount(page, 390);
   const recipient = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
@@ -248,9 +330,9 @@ test('Move current asset is a no-op and real asset changes retain recipient whil
   await expect(page.getByRole('textbox', {name: 'Amount in fxUSD', exact: true})).toHaveValue('100');
   await expect(page.getByRole('textbox', {name: 'Destination wallet', exact: true})).toHaveValue(recipient);
   await expect(page.getByRole('region', {name: 'Receive assets'})).toContainText('Recipient quote');
-  await page.getByRole('button', {name: 'Done', exact: true}).click();
+  await page.getByRole('button', {name: 'Save address', exact: true}).click();
   await expect(page.getByRole('region', {name: 'Transfer recipient'}).getByText(recipient, {exact: true})).toBeVisible();
-  await page.getByRole('button', {name: 'Edit', exact: true}).click();
+  await page.getByRole('button', {name: 'Edit recipient', exact: true}).click();
   await expect(page.getByRole('combobox', { name: 'Bridge asset' })).toHaveValue('fxUSD');
   await page.getByRole('combobox', { name: 'Bridge asset' }).selectOption('fxSAVE');
   await expect(page.getByRole('textbox', {name: 'Amount in fxSAVE', exact: true})).toHaveValue('');
@@ -311,13 +393,34 @@ for (const width of [320, 390]) test(`Move shared shortcuts use selected token b
   }
 });
 
-test('Move disconnected shortcuts remain visible and disabled despite cached balances', async ({ page }) => {
+test('Move omits the balance and its shortcuts when disconnected despite cached balances', async ({ page }) => {
   await mount(page, 390, true);
   const shortcuts = page.getByRole('group', { name: 'Amount shortcuts', exact: true });
-  await expect(shortcuts.getByRole('button')).toHaveCount(4);
-  for (const button of await shortcuts.getByRole('button').all()) await expect(button).toBeDisabled();
+  await expect(shortcuts).toHaveCount(0);
+  const send = page.getByRole('region', { name: 'Send assets' });
+  await expect(send).not.toContainText(/Bal:|Loading balance|Balance unavailable/);
   await expect(page.getByRole('textbox', { name: 'Amount in fxUSD', exact: true })).toHaveValue('');
   await noOverflow(page);
+});
+
+test('Move reports connected balance reads until a funded balance is available', async ({ page }) => {
+  await mount(page, 320);
+  const send = page.getByRole('region', { name: 'Send assets' });
+  const input = send.getByRole('textbox', { name: 'Amount in fxUSD' });
+  const max = send.getByRole('button', { name: 'Use 100% of available balance' });
+  for (const [status, label, amount] of [['loading', 'Loading balance…', '1'], ['unavailable', 'Balance unavailable', '2']]) {
+    await page.evaluate(status => { (globalThis as any).__moveForm.balanceStatus = status; }, status);
+    await input.fill(amount);
+    await expect(send.getByRole('status')).toHaveText(label);
+    await expect(max).toBeDisabled();
+    await expect(send.getByRole('button', { name: /^Bal:/ })).toHaveCount(0);
+    await noOverflow(page);
+  }
+  await page.evaluate(() => { delete (globalThis as any).__moveForm.balanceStatus; });
+  await input.fill('3');
+  await expect(send.getByRole('status')).toHaveCount(0);
+  await max.click();
+  await expect(input).toHaveValue('1000');
 });
 
 for (const width of [320, 390]) test(`Move mobile controls expose the approved visible geometry and receive pointer input at ${width}px`, async ({ page }) => {
@@ -340,8 +443,8 @@ for (const width of [320, 390]) test(`Move mobile controls expose the approved v
   }
 
   await page.getByRole('button', { name: 'Set recipient', exact: true }).click();
-  const useWallet = page.getByRole('button', { name: 'Use your wallet', exact: true });
-  await expectTouchTarget(useWallet);
+  await expectTouchTarget(page.getByRole('button', { name: 'Cancel', exact: true }));
+  await expectTouchTarget(page.getByRole('button', { name: 'Save address', exact: true }));
 });
 
 test('fxSAVE dollar entry, the receive button and source balance use the selected units', async ({ page }) => {
@@ -349,9 +452,15 @@ test('fxSAVE dollar entry, the receive button and source balance use the selecte
   const send = page.getByRole('region', { name: 'Send assets' });
   const receive = page.getByRole('region', { name: 'Receive assets' });
   await page.getByRole('combobox', { name: 'Bridge asset' }).selectOption('fxSAVE');
+  await send.getByRole('textbox', { name: 'Amount in fxSAVE' }).fill('1');
   await receive.getByRole('button', { name: /Show US dollar value/ }).click();
   const dollars = send.getByRole('textbox', { name: 'Amount in US dollars' });
   await expect(dollars).toHaveAttribute('inputmode', 'decimal');
+  await dollars.fill('0.00');
+  await expect(receive.getByText('0.00', { exact: true })).toBeVisible();
+  await expect(receive.getByText('fxSAVE', { exact: true })).toBeVisible();
+  await expect(receive.getByRole('button')).toHaveCount(0);
+  await expect(receive).not.toContainText('$');
   await dollars.fill('52');
   await expect.poll(() => page.evaluate(() => (globalThis as any).__moveForm.quotes?.at(-1))).toEqual({
     amount: '50000000000000000000', token: 'fxSAVE', sourceChainId: 1,
@@ -515,6 +624,15 @@ test('Move applies search and holding links while the same editor is mounted', a
   await expect(send.getByRole('textbox')).toHaveValue('');
   await expect(page.getByRole('button', { name: 'Set recipient' })).toBeVisible();
   await expect(send.getByRole('button', { name: 'Bal: 0.0125 fxSAVE' })).toBeVisible();
+  // A holding link includes the network, so replaying it on render would
+  // clear both the amount and the open recipient editor.
+  await send.getByRole('textbox').fill('0.01');
+  await page.getByRole('button', { name: 'Set recipient' }).click();
+  const address = page.getByRole('textbox', { name: 'Destination wallet' });
+  await address.fill('0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
+  await expect(page.getByRole('region', { name: 'Receive assets' })).toContainText('Recipient quote');
+  await expect(address).toBeFocused();
+  await expect(send.getByRole('textbox')).toHaveValue('0.01');
   await navigate('token=fxUSD');
   await expect(picker).toHaveValue('fxUSD');
   await expect(send).toContainText('Base');
@@ -544,8 +662,6 @@ test('Move matches the approved HTML control geometry and state transitions', as
       [ref.locator('.field-card').first(), page.getByRole('region', { name: 'Send assets' })],
       [ref.locator('.bridge-flip-btn'), page.getByRole('button', { name: /Reverse route/ }).locator('span')],
       [ref.locator('.field-card').last(), page.getByRole('region', { name: 'Receive assets' })],
-      [ref.locator('.recipient-card-bar'), page.getByRole('region', { name: 'Transfer recipient' })],
-      [ref.locator('.cta-pill-button'), page.locator('.reviewTrigger button')],
     ];
     const [refStart, appStart] = await Promise.all(pairs[0].map(control => control.boundingBox()));
     for (const [approved, actual] of pairs) {
@@ -553,6 +669,9 @@ test('Move matches the approved HTML control geometry and state transitions', as
       expect(Math.abs(a!.height - b!.height), width + 'px ' + actual + ' height').toBeLessThanOrEqual(1);
       expect(Math.abs(a!.y - refStart!.y - (b!.y - appStart!.y)), width + 'px ' + actual + ' relative top').toBeLessThanOrEqual(1);
     }
+    const cta = await page.locator('.reviewTrigger button').boundingBox();
+    const approvedCta = await ref.locator('.cta-pill-button').boundingBox();
+    expect(Math.abs(cta!.height - approvedCta!.height)).toBeLessThanOrEqual(1);
     await reference.screenshot({ path: info.outputPath('reference-' + width + '.png') });
     await page.screenshot({ path: info.outputPath('app-' + width + '.png') });
   }

@@ -33,6 +33,7 @@ export default function DocsShell({ page, children, home = false, articleId }: {
   const [searchError, setSearchError] = useState(false);
   const [mobile, setMobile] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const pagesRef = useRef<HTMLDivElement>(null);
   const panelOpenerRef = useRef<HTMLElement | null>(null);
   const chromeRef = useRef<HTMLElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -49,6 +50,23 @@ export default function DocsShell({ page, children, home = false, articleId }: {
   const previousArticle = navigation[articleIndex - 1];
   const nextArticle = navigation[articleIndex + 1];
   const mobilePanelOpen = mobile && (contentsOpen || mobileSearchOpen || mobileLinksOpen);
+
+  useEffect(() => {
+    const pages = pagesRef.current;
+    if (!pages || !contentsOpen) return;
+    if (mobileSearchOpen || query.trim()) {
+      pages.scrollTop = 0;
+      return;
+    }
+    const current = pages.querySelector('a[aria-current="location"]');
+    if (!current || !pages.clientHeight) return;
+    const list = pages.getBoundingClientRect();
+    const link = current.getBoundingClientRect();
+    if (link.top < list.top || link.bottom > list.bottom) {
+      // Scroll only the page list. The reader may be halfway through an article.
+      pages.scrollTop += link.top - list.top - (pages.clientHeight - link.height) / 2;
+    }
+  }, [articleId, contentsOpen, mobileSearchOpen, query]);
 
   useEffect(() => {
     const chrome = chromeRef.current;
@@ -209,7 +227,7 @@ export default function DocsShell({ page, children, home = false, articleId }: {
                 <span aria-live="polite">{count ? `${count} ${searching ? (count === 1 ? 'result' : 'results') : 'sections'}` : 'No matches'}</span>
                 <DocsIcon name="ChevronDown" size={16} />
               </summary>
-              <div className={styles.navLinks} id="docs-contents" onClick={event => {
+              <div ref={pagesRef} className={styles.navLinks} id="docs-contents" onClick={event => {
                 if (mobile && (event.target as HTMLElement).closest('a[href]')) { setContentsOpen(false); setMobileSearchOpen(false); }
               }}>
                 {!searching && <Link href="/docs" className={styles.navLink} aria-current={home ? 'location' : undefined}>FxAeon Documentation</Link>}

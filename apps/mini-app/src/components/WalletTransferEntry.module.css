@@ -1,0 +1,47 @@
+.entry {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-block-size: 80%;
+  max-inline-size: 28rem;
+  margin-inline: auto;
+  padding: 16px;
+  text-align: center;
+}
+
+.mark {
+  --fold: color-mix(in srgb, var(--mint) 52%, var(--bg));
+  display: block;
+  width: clamp(104px, 16vw, 128px);
+  height: auto;
+}
+
+.trail {
+  fill: none;
+  stroke: var(--fold);
+  stroke-linecap: round;
+  stroke-width: 3;
+}
+
+.entry > p {
+  max-inline-size: 34ch;
+  margin-block: 12px 20px;
+  font-size: var(--fs-title);
+  line-height: 1.45;
+  text-wrap: balance;
+}
+
+.entry > p > span {
+  display: inline-block;
+  max-inline-size: 100%;
+}
+
+.action {
+  max-width: 100%;
+}
+
+.entry .action > :global(.button) {
+  min-height: 44px;
+  padding: 8px 22px;
+  font-size: var(--fs-body);
+}

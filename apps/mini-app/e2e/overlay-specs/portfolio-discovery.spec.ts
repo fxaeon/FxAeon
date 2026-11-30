@@ -44,9 +44,9 @@ for (const width of [320, 390, 1280]) {
       }
     }
     await expect(page.locator('[data-portfolio-value]')).toHaveCount(0);
-    const main = page.getByRole('main');
-    await expect(main.getByRole('button', { name: 'Connect wallet', exact: true })).toHaveCount(1);
-    await expect(main.getByRole('button', { name: 'Connect wallet', exact: true })).toBeInViewport();
+    const connect = page.getByRole('button', { name: 'Connect wallet', exact: true });
+    await expect(connect).toHaveCount(1);
+    await expect(connect).toBeInViewport();
     expect(await page.locator('.app-content').evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
     await page.screenshot({ path: testInfo.outputPath('opening.png'), animations: 'disabled' });
     const markets = page.getByRole('region', { name: 'Markets' });
@@ -100,8 +100,7 @@ test('discovery remains readable with enlarged text and keyboard navigation', as
     elements.forEach((node, index) => { node.style.fontSize = `${sizes[index] * 2}px`; });
   });
   const main = page.getByRole('main');
-  const connect = main.getByRole('button', { name: 'Connect wallet', exact: true });
-  await connect.focus();
+  await main.focus();
   await page.keyboard.press('Tab');
   await expect(main.getByRole('link', { name: 'Trade ETH', exact: true })).toBeFocused();
   await page.keyboard.press('Tab');

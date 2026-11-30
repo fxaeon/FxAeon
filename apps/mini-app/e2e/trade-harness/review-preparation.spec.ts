@@ -255,6 +255,7 @@ test('quick review keeps the input visible until ready and starts only one plan'
   await expect(page.getByRole('button', { name: 'Preparing review…', exact: true })).toBeDisabled();
   await expect(page.getByRole('textbox', { name: 'Amount in ETH' })).toHaveValue('0.0003');
   await expect(page.getByRole('textbox', { name: 'Amount in ETH' })).toBeDisabled();
+  await expect(page.locator('.trade-ticket [inert] [aria-label="Position side"]')).toHaveCount(1);
   await expect(page.locator('[data-review-viewport]')).toHaveCount(0);
   await page.waitForTimeout(400); expect(await planCount(page)).toBe(1);
   await insufficient(page);

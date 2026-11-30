@@ -6,7 +6,6 @@ import React from 'react';
 import ts from 'typescript';
 import { formatUnits, parseUnits } from 'viem';
 import { formatBalanceDecimal } from '../src/lib/amount';
-import { tradeSensitivity, tradeScenarioPrice, tradeMarketReference } from '../src/lib/tradeSensitivity';
 import { formatUsdPrice, USD_PRICE_MAX_AGE_MS } from '../src/lib/prices';
 
 const file = ts.createSourceFile('TradeContext.tsx', readFileSync(new URL('../src/components/TradeContext.tsx', import.meta.url), 'utf8'), ts.ScriptTarget.ES2020, true, ts.ScriptKind.TSX);
@@ -30,16 +29,15 @@ test('capacity copy truncates large amounts and preserves magnitude, zero and po
   assert.equal(format(123456789n, 8), '≈ 1.23');
 });
 
-test('Trade retains exact capacity units in titles and keeps price sensitivity independent of compact copy', () => {
+test('Trade retains exact capacity units in titles and preserves the underlying amounts', () => {
   const value = { collateralRemaining: parseUnits('494685.3288', 18), debtRemaining: parseUnits('140289268.9555', 18) };
   const before = { ...value };
   const nothing = () => null;
-  const tree = evaluate(['formatCapacityDisplay', 'TradeContext'], "TradeContext({ market: 'ETH', side: 'short', leverage: 2, openPositions: null, positionsStatus: 'disconnected' });", {
-    useState: () => [-10, nothing], useLiveMarketQuote: () => ({ isFresh: true, quote: { price: 2000 }, status: 'ready' }),
+  const tree = evaluate(['formatCapacityDisplay', 'TradeContext'], "TradeContext({ market: 'ETH', side: 'short', openPositions: null, positionsStatus: 'disconnected' });", {
     useUsdPrices: () => ({ status: 'ready', prices: {}, updatedAt: null }), useTradeFundingRate: () => ({ rate: null, status: 'unavailable' }),
     usePoolCapacity: () => ({ value, status: 'ready' }), poolCapacityUnits: () => ({ collateralDecimals: 18, debtDecimals: 18, collateralSymbol: 'fxUSD', debtSymbol: 'stETH' }),
     useOracleObservation: () => ({ value: null, status: 'unavailable' }), useOracleMarketDifference: () => null,
-    tradeFundingDisplay: nothing, tradeSensitivity, tradeScenarioPrice, tradeMarketReference, formatUsdPrice, USD_PRICE_MAX_AGE_MS,
+    tradeFundingDisplay: nothing, formatUsdPrice, USD_PRICE_MAX_AGE_MS,
     styles: {}, ChainIcon: nothing, MissingValue: nothing, MetricLabel: nothing, Link: nothing, ShieldCheck: nothing, ChevronRight: nothing, ChevronDown: nothing,
   }) as React.ReactElement;
   const elements = (node: any): any[] => Array.isArray(node) ? node.flatMap(elements) : node?.props ? [node, ...elements(node.props.children)] : [];
@@ -49,9 +47,5 @@ test('Trade retains exact capacity units in titles and keeps price sensitivity i
   assert.ok(nodes.some(node => node.type === 'dd' && node.props.title === '140289268.9555 stETH'));
   assert.match(text(tree), /≈ 494\.68K fxUSD/);
   assert.match(text(tree), /Remaining debt room\s*≈ 140\.28M stETH/);
-  assert.match(text(tree), /Short · 2× initial leverage/);
-  assert.match(text(tree), /\$1,800\.00/);
-  assert.match(text(tree), /\+20\.0%/);
-  assert.doesNotMatch(text(tree), /Explore how your selected|SensitivityExplore/);
   assert.deepEqual(value, before, 'display formatting never changes raw capacities');
 });

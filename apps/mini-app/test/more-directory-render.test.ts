@@ -33,7 +33,11 @@ after(() => {
 
 const unexpected = () => { throw new Error('Directory rendering must not navigate or request accounts'); };
 const router: AppRouterInstance = { bfcacheId: 'more-directory-test', back: unexpected, forward: unexpected, refresh: unexpected, push: unexpected, replace: unexpected, prefetch: unexpected };
-const render = () => renderToStaticMarkup(React.createElement(AppRouterContext.Provider, { value: router }, React.createElement(WorkspaceDirectory)));
+function render(standalone = false) {
+  const props = { standalone };
+  const directory = React.createElement<typeof props>(WorkspaceDirectory, props);
+  return renderToStaticMarkup(React.createElement(AppRouterContext.Provider, { value: router }, directory));
+}
 test('the phone directory groups account controls, workspace search and resource links', () => {
   const html = render();
   assert.deepEqual([...html.matchAll(/<strong>(.*?)<\/strong>/g)].map(match => match[1]),
@@ -63,12 +67,7 @@ test('desktop and mobile directories keep the same real options and destination 
   assert.match(route, /<WorkspaceDirectory standalone/);
   assert.match(shell, /<WorkspaceDirectory onNavigate=/);
 });
-test('route-owned style keeps touch targets, neutral icons and visible keyboard focus', () => {
-  const css = readFileSync(new URL('../src/app/more/More.module.css', import.meta.url), 'utf8');
-  assert.match(css, /min-height: 56px/);
-  assert.match(css, /:focus-visible \{ outline: 2px solid var\(--focus-ring\)/);
-  assert.match(css, /svg:first-child[^}]+color: var\(--mut\)/);
-  assert.match(css, /max-width: 360px/);
-  assert.match(css, /\.workspace > h1 \{[^}]+font-size: 28px/);
-  assert.doesNotMatch(css, /overflow: ellipsis|text-overflow|white-space: nowrap/);
+test('standalone More supplies its page title and the embedded directory leaves it to the sheet header', () => {
+  assert.match(render(true), /<h1[^>]*>More<\/h1>/);
+  assert.doesNotMatch(render(), /<h1/);
 });

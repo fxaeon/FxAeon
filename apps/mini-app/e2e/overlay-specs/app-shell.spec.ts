@@ -39,148 +39,138 @@ async function setLab(page: Page, patch: Record<string, unknown>) {
   await page.evaluate((value) => (globalThis as typeof globalThis & { __shellLab: { set: (patch: unknown) => void } }).__shellLab.set(value), patch);
 }
 
-async function expectScreenReaderOnlyMoreHeading(page: Page) {
-  const heading = page.getByRole('heading', { level: 1, name: 'More', exact: true });
-  await expect(heading).toHaveCount(1);
-  const geometry = await heading.evaluate(element => {
-    const rect = element.getBoundingClientRect();
-    const style = getComputedStyle(element);
-    return { width: rect.width, height: rect.height, position: style.position, overflow: style.overflow, clip: style.clip, clipPath: style.clipPath };
+const PRODUCT_LINKS = ['Portfolio', 'Trade', 'Earn', 'Borrow', 'Move', 'More'];
+const PRODUCT_ROUTES = ['/', '/trade', '/earn', '/borrow', '/move', '/more'];
+
+for (const width of [840, 902, 1440]) {
+  test(`desktop sidebar, header controls and workspace fit at ${width}px`, async ({ page }, info) => {
+    await open(page, { width: 839 });
+    await setLab(page, { path: '/more', wallet: STATES[2][1] });
+    const rail = page.locator('[data-desktop-sidebar]');
+    const nav = rail.getByRole('navigation', { name: 'Primary navigation' });
+    const toggle = rail.getByRole('button');
+    const brand = rail.getByRole('link', { name: 'FxAeon portfolio' });
+    const header = page.locator('header.app-topbar');
+    const search = header.getByRole('button', { name: 'Search workspace' });
+    const dock = page.locator('nav.mobile-tabbar');
+    await expect(rail).toBeHidden();
+    await expect(search).toBeHidden();
+    await expect(dock).toBeVisible();
+    await page.setViewportSize({ width, height: 844 });
+    await page.mouse.move(width - 1, 800);
+    await expect(dock).toBeHidden();
+    await expect(header.getByRole('button', { name: 'Open menu' })).toBeHidden();
+    const defaultExpanded = width >= 1200;
+    for (const expanded of [defaultExpanded, !defaultExpanded]) {
+      const inset = expanded ? 224 : 72;
+      await expect(toggle).toHaveAttribute('aria-expanded', String(expanded));
+      await expect(toggle).toHaveAccessibleName(expanded ? 'Collapse navigation' : 'Expand navigation');
+      await expect(nav).toHaveAttribute('id', (await toggle.getAttribute('aria-controls'))!);
+      await expect(rail).toHaveCSS('width', inset + 'px');
+      await expect(nav.getByRole('link')).toHaveText(PRODUCT_LINKS);
+      expect(await nav.getByRole('link').evaluateAll(links => links.map(link => link.getAttribute('href')))).toEqual(PRODUCT_ROUTES);
+      for (const target of [toggle, brand, ...await nav.getByRole('link').all(), search, header.getByRole('button', { name: 'Open wallet profile' })]) {
+        const box = (await target.boundingBox())!;
+        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+        expect(await target.evaluate(element => {
+          const box = element.getBoundingClientRect();
+          return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+        })).toBe(true);
+      }
+      const main = page.getByRole('main');
+      const geometry = await main.evaluate(element => {
+        const rect = element.getBoundingClientRect();
+        const directory = element.querySelector('[data-utility-directory]')!.getBoundingClientRect();
+        return { left: rect.left, right: rect.right, leftGap: directory.left - rect.left, rightGap: rect.right - directory.right,
+          mainOverflow: element.scrollWidth - element.clientWidth, pageOverflow: document.documentElement.scrollWidth - innerWidth };
+      });
+      expect(geometry.left).toBe(inset);
+      expect(geometry.right).toBe(width);
+      expect(geometry.leftGap).toBeGreaterThanOrEqual(32);
+      expect(geometry.leftGap).toBeCloseTo(geometry.rightGap, 0);
+      expect((await header.boundingBox())!.x).toBe(inset);
+      expect(geometry.mainOverflow).toBe(0);
+      expect(geometry.pageOverflow).toBe(0);
+      await page.screenshot({ path: info.outputPath(`sidebar-${width}-${inset}.png`), animations: 'disabled' });
+      if (!expanded) {
+        const before = await toggle.boundingBox();
+        await toggle.hover();
+        await expect(rail).toHaveCSS('width', '224px');
+        expect(await toggle.boundingBox()).toEqual(before);
+        expect((await main.boundingBox())!.x).toBe(inset);
+        await expect(brand.locator('span')).toBeVisible();
+      }
+      if (expanded === defaultExpanded) {
+        await toggle.click();
+        await page.mouse.move(width - 1, 800);
+      }
+    }
+    await page.setViewportSize({ width: 839, height: 844 });
+    await expect(rail).toBeHidden();
+    await expect(dock).toBeVisible();
   });
-  expect(geometry.width).toBeLessThanOrEqual(1);
-  expect(geometry.height).toBeLessThanOrEqual(1);
-  expect(geometry.position).toBe('absolute');
-  expect(geometry.overflow).toBe('hidden');
-  expect(geometry.clip !== 'auto' || geometry.clipPath !== 'none').toBe(true);
 }
 
-const PRODUCT_LINKS = ['Portfolio', 'Trade', 'Earn', 'Borrow', 'Move'];
-const PRODUCT_ROUTES = ['/', '/trade', '/earn', '/borrow', '/move'];
-
-test('desktop header fits its product links and actions from the 840px breakpoint', async ({ page }, info) => {
-  await open(page, { width: 839 });
-  await setLab(page, { wallet: STATES[2][1] });
-  const header = page.locator('header.app-topbar');
-  const nav = header.getByRole('navigation', { name: 'Primary navigation', exact: true });
-  const actions = header.locator('.app-topbar-actions');
-  const more = actions.getByRole('link', { name: 'More', exact: true });
-  const search = actions.getByRole('button', { name: 'Search workspace', exact: true });
-  const wallet = actions.getByRole('button', { name: 'Open wallet profile', exact: true });
-  const mobileMore = header.getByRole('button', { name: 'Open menu', exact: true });
-
-  await expect(nav).toBeHidden();
-  await expect(more).toBeHidden();
-  await expect(search).toBeHidden();
-  await expect(mobileMore).toBeVisible();
-  await expect(page.locator('nav.mobile-tabbar')).toBeVisible();
-
-  for (const width of [840, 1024, 1280]) {
-    await page.setViewportSize({ width, height: 844 });
-    await expect(nav).toHaveClass(/desktop-navigation/);
-    await expect(nav).toBeVisible();
-    await expect(nav.getByRole('link')).toHaveText(PRODUCT_LINKS);
-    expect(await nav.getByRole('link').evaluateAll(links => links.map(link => link.getAttribute('href')))).toEqual(PRODUCT_ROUTES);
-    await expect(more).toHaveAttribute('aria-label', 'More');
-    await expect(more).toHaveAttribute('href', '/more');
-    await expect(mobileMore).toBeHidden();
-    await expect(page.locator('nav.mobile-tabbar')).toBeHidden();
-    for (const [label, target] of [['More', more], ['Search workspace', search], ['Wallet', wallet]] as const) {
-      await expect(target).toBeVisible();
-      const box = (await target.boundingBox())!;
-      expect(Math.min(box.height, box.width), label).toBeGreaterThanOrEqual(44);
-      expect(box.x, label).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width, label).toBeLessThanOrEqual(width + 1);
-    }
-    const geometry = await header.evaluate(element => {
-      const brand = element.querySelector('.mobile-brand')!.getBoundingClientRect();
-      const nav = element.querySelector('.desktop-navigation')!;
-      const links = nav.getBoundingClientRect();
-      const actions = element.querySelector('.app-topbar-actions')!.getBoundingClientRect();
-      return {
-        brandRight: brand.right, navLeft: links.left, navRight: links.right, actionsLeft: actions.left,
-        headerOverflow: element.scrollWidth - element.clientWidth,
-        pageOverflow: document.documentElement.scrollWidth - innerWidth,
-        minLinkTarget: Math.min(...Array.from(nav.querySelectorAll('a'), link => {
-          const { height, width } = link.getBoundingClientRect();
-          return Math.min(height, width);
-        })),
-      };
-    });
-    expect(geometry.brandRight).toBeLessThanOrEqual(geometry.navLeft);
-    expect(geometry.navRight).toBeLessThanOrEqual(geometry.actionsLeft);
-    expect(geometry.headerOverflow).toBeLessThanOrEqual(1);
-    expect(geometry.pageOverflow).toBeLessThanOrEqual(1);
-    expect(geometry.minLinkTarget).toBeGreaterThanOrEqual(44);
-    if (width === 840) await page.screenshot({ path: info.outputPath('desktop-header-840.png'), animations: 'disabled' });
-  }
-
-  await page.setViewportSize({ width: 839, height: 844 });
-  await expect(nav).toBeHidden();
-  await expect(mobileMore).toBeVisible();
-});
-
-test('desktop header links support keyboard navigation and track the active route', async ({ page }) => {
-  await open(page, { width: 1280 });
-  const header = page.locator('header.app-topbar');
-  const nav = header.locator('.desktop-navigation');
+test('sidebar keyboard toggle, active routes, focus return and preference survive navigation', async ({ page }) => {
+  await open(page, { width: 902 });
+  const rail = page.locator('[data-desktop-sidebar]');
+  const nav = rail.getByRole('navigation');
+  const toggle = rail.getByRole('button');
   const current = nav.locator('[aria-current="page"]');
-  const more = header.locator('.app-topbar-actions').getByRole('link', { name: 'More', exact: true });
-  await expect(current).toHaveText('Portfolio');
-  await nav.getByRole('link', { name: 'Portfolio', exact: true }).focus();
-  for (const name of PRODUCT_LINKS.slice(1)) {
+  const more = nav.getByRole('link', { name: 'More' });
+  await expect(current).toHaveAccessibleName('Portfolio');
+  await rail.getByRole('link', { name: 'FxAeon portfolio' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(toggle).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  for (const name of PRODUCT_LINKS) {
     await page.keyboard.press('Tab');
     await expect(nav.getByRole('link', { name, exact: true })).toBeFocused();
   }
-  await page.keyboard.press('Shift+Tab');
-  await expect(nav.getByRole('link', { name: 'Borrow', exact: true })).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(LAB_ORIGIN + '/borrow');
-  await expect(current).toHaveText('Borrow');
-
-  await more.focus();
   await page.keyboard.press('Enter');
   const menu = page.getByRole('dialog', { name: 'More menu' });
-  await expect(menu).toBeVisible();
-  await expect(page).toHaveURL(LAB_ORIGIN + '/borrow');
-  await menu.getByRole('button', { name: 'Close menu' }).click();
+  await expect(menu.getByRole('button', { name: 'Close menu' })).toBeFocused();
+  await page.keyboard.press('Escape');
   await expect(more).toBeFocused();
-  await setLab(page, { path: '/more' });
-  await expect(more).toHaveAttribute('aria-current', 'page');
-  await setLab(page, { path: '/positions' });
-  await expect(current).toHaveText('Trade');
-  await expect(more).not.toHaveAttribute('aria-current');
-  for (const [path, label] of [['/earn', 'Earn'], ['/move', 'Move']] as const) {
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(LAB_ORIGIN + '/move');
+  await expect(current).toHaveAccessibleName('Move');
+  await page.reload();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await toggle.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  for (const [path, label] of [['/positions', 'Trade'], ['/borrow', 'Borrow'], ['/earn', 'Earn'], ['/more', 'More'], ['/settings', 'More'], ['/docs/guide', 'More']]) {
     await setLab(page, { path });
-    await expect(current).toHaveText(label);
+    await expect(current).toHaveAccessibleName(label);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   }
-  await setLab(page, { path: '/settings' });
-  await expect(more).toHaveAttribute('aria-current', 'page');
-  await expect(current).toHaveCount(0);
+  await rail.getByRole('link', { name: 'FxAeon portfolio' }).press('Enter');
+  await expect(page).toHaveURL(LAB_ORIGIN + '/');
+  await expect(current).toHaveAccessibleName('Portfolio');
 });
 
 test('desktop fallback shows the active destination with inert links and prefetch disabled', async ({ page }) => {
   await open(page, { width: 840 });
   await setLab(page, { path: '/positions', outline: true });
   const loading = page.getByRole('status', { name: 'Loading FxAeon', exact: true });
-  const workspace = loading.locator('.app-workspace');
-  const nav = workspace.locator('.app-topbar .desktop-navigation');
-  const more = workspace.locator('.app-topbar-actions a[aria-label="More"]');
+  const rail = loading.locator('[data-desktop-sidebar]');
+  const nav = rail.locator('nav');
   const trade = nav.locator('a[href="/trade"]');
-  await expect(workspace).toHaveAttribute('inert', '');
+  await expect(loading.locator('.app-workspace')).toHaveAttribute('inert', '');
+  await expect(rail).toHaveAttribute('inert', '');
   await expect(nav).toBeVisible();
   await expect(nav.locator('a')).toHaveText(PRODUCT_LINKS);
   await expect(trade).toHaveAttribute('aria-current', 'page');
-  await expect(more).toBeVisible();
-  await expect(nav.locator('a[data-lab-prefetch-disabled]')).toHaveCount(PRODUCT_ROUTES.length);
-  await expect(more).toHaveAttribute('data-lab-prefetch-disabled', '');
+  await expect(rail.locator('a[data-lab-prefetch-disabled]')).toHaveCount(PRODUCT_LINKS.length + 1);
   await trade.focus();
   await expect(trade).not.toBeFocused();
   const box = (await trade.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(page).toHaveURL(LAB_ORIGIN + '/');
-
   await setLab(page, { outline: false });
-  const liveTrade = page.locator('header.app-topbar .desktop-navigation').getByRole('link', { name: 'Trade', exact: true });
+  const liveTrade = page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Trade' });
   await expect(liveTrade).toHaveAttribute('aria-current', 'page');
   await expect(liveTrade).not.toHaveAttribute('data-lab-prefetch-disabled');
 });
@@ -206,7 +196,7 @@ test('Ctrl+K focuses workspace search and Escape closes it', async ({ page }) =>
   await open(page, { width: 1280 });
   const header = page.locator('header.app-topbar');
   const trigger = header.locator('.app-topbar-actions').getByRole('button', { name: 'Search workspace', exact: true });
-  const brand = header.getByRole('link', { name: 'FxAeon portfolio', exact: true });
+  const brand = page.getByRole('link', { name: 'FxAeon portfolio', exact: true });
   const dialog = page.getByRole('dialog', { name: 'Search workspace', exact: true });
   await expect(trigger).toBeVisible();
   await brand.press('Control+k');
@@ -225,6 +215,21 @@ test('Ctrl+K focuses workspace search and Escape closes it', async ({ page }) =>
   await expect(brand).toBeFocused();
 });
 
+test('search reaches wallet actions and positions by name', async ({ page }) => {
+  await open(page, { width: 390 });
+  await page.getByRole('button', { name: 'Open menu', exact: true }).click();
+  await page.getByRole('dialog', { name: 'More menu' }).getByRole('button', { name: 'Search workspace' }).click();
+  const search = page.getByRole('combobox', { name: 'Search workspace' });
+  for (const [query, href] of [['positions', '/positions'], ['send', '/send'], ['qr code', '/qr']]) {
+    await search.fill(query);
+    const result = page.getByRole('option', { selected: true });
+    await expect(result).toHaveAttribute('href', href);
+  }
+  await search.press('Enter');
+  await expect(page).toHaveURL(LAB_ORIGIN + '/qr');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
 test('search opens transaction settings without another menu tap', async ({ page }) => {
   await open(page, { width: 1280 });
   await page.getByRole('button', { name: 'Search workspace', exact: true }).click();
@@ -238,15 +243,21 @@ test('search opens transaction settings without another menu tap', async ({ page
   await expect(page).toHaveURL(LAB_ORIGIN + '/more');
 });
 
-test('mobile menu keeps its More heading accessible without a visible title row at 320px and 390px', async ({ page }) => {
+test('phone sheet keeps its title and close control visible while the directory scrolls', async ({ page }) => {
   await open(page, { width: 320 });
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await page.getByRole('button', { name: 'Open menu', exact: true }).click();
     const menu = page.getByRole('dialog', { name: 'More menu', exact: true });
     await expect(menu).toBeVisible();
-    await expectScreenReaderOnlyMoreHeading(page);
+    await expect(menu.getByRole('heading', { level: 2, name: 'More', exact: true })).toBeVisible();
     expect(await menu.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+    await page.setViewportSize({ width, height: 340 });
+    const feedback = menu.getByRole('link', { name: /Feedback/ });
+    await feedback.focus();
+    await expect(feedback).toBeInViewport();
+    await expect(menu.getByRole('heading', { name: 'More', exact: true })).toBeInViewport();
+    await expect(menu.getByRole('button', { name: 'Close menu' })).toBeInViewport();
     await menu.getByRole('button', { name: 'Close menu', exact: true }).click();
     await expect(menu).toHaveCount(0);
   }
@@ -255,12 +266,12 @@ test('mobile menu keeps its More heading accessible without a visible title row 
 test('More groups and navigation stay usable at phone and desktop widths', async ({ page }, info) => {
   await open(page, { width: 320 });
   await setLab(page, { wallet: STATES[2][1] });
-  for (const width of [320, 390, 1280]) {
-    await page.setViewportSize({ width, height: 844 });
+  for (const [width, height] of [[320, 844], [390, 844], [575, 686], [1280, 844]]) {
+    await page.setViewportSize({ width, height });
     if (width < 840) {
       await page.getByRole('button', { name: 'Open menu', exact: true }).click();
     } else {
-      await page.locator('.app-topbar-actions').getByRole('link', { name: 'More', exact: true }).click();
+      await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'More', exact: true }).click();
     }
     const directory = page.locator('[data-utility-directory]:visible');
     for (const name of ['Account', 'Resources']) await expect(directory.getByRole('heading', { name, exact: true })).toBeVisible();
@@ -268,12 +279,30 @@ test('More groups and navigation stay usable at phone and desktop widths', async
       const box = await row.boundingBox();
       expect(box).not.toBeNull();
       expect(box!.height).toBeGreaterThanOrEqual(44);
+      expect(box!.height).toBeLessThanOrEqual(48);
       expect(box!.x).toBeGreaterThanOrEqual(0);
       expect(box!.x + box!.width).toBeLessThanOrEqual(width + 1);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    const menu = page.getByRole('dialog', { name: 'More menu', exact: true });
+    const sheet = (await menu.boundingBox())!;
+    const last = (await menu.getByRole('link', { name: /Feedback/ }).boundingBox())!;
+    expect(sheet.y + sheet.height - last.y - last.height).toBeGreaterThanOrEqual(24);
+    if (width === 575) {
+      expect(sheet.width).toBe(440);
+      expect(sheet.x).toBe((width - sheet.width) / 2);
+      expect(height - sheet.y - sheet.height).toBeGreaterThanOrEqual(20);
+    }
     await page.screenshot({ path: info.outputPath(`more-${width}.png`), animations: 'disabled' });
-    await page.getByRole('button', { name: 'Close menu', exact: true }).click();
+    const close = menu.getByRole('button', { name: 'Close menu', exact: true });
+    await expect(close).toBeFocused();
+    for (const control of await directory.locator('a, button').all()) {
+      await page.keyboard.press('Tab');
+      await expect(control).toBeFocused();
+      await expect(control).toHaveCSS('outline-style', 'solid');
+      await expect(control).toHaveCSS('outline-width', '2px');
+    }
+    await close.click();
   }
 });
 
@@ -979,7 +1008,7 @@ test('mobile menu toggles in place and preserves the live form, URL, history sta
     const menu = page.getByRole('dialog', { name: 'More menu', exact: true });
     await expect(menu).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe('hidden');
-    await expectScreenReaderOnlyMoreHeading(page);
+    await expect(menu.getByRole('heading', { level: 2, name: 'More', exact: true })).toBeVisible();
     const close = menu.getByRole('button', { name: 'Close menu', exact: true });
     await expect(page.locator('.app-shell')).toHaveAttribute('inert');
     await expect(input).toBeHidden();
@@ -1074,7 +1103,13 @@ test('workspace menu stays usable across resize and respects reduced motion', as
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByRole('button', { name: 'Close menu', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'More menu', exact: true })).toHaveCount(0);
-  await expect(page.locator('.desktop-navigation')).toBeVisible();
+  const desktopMore = page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'More' });
+  await expect(desktopMore).toBeFocused();
+  await desktopMore.press('Enter');
+  await expect(page.getByRole('dialog', { name: 'More menu' })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Open menu' })).toBeFocused();
   await expectMenuDismissed(page, originalBodyOverflow);
 });
 
@@ -1099,10 +1134,11 @@ for (const [path, readableWidth, childWidth] of [['/trade', 1120, 1120], ['/more
     });
     expect(geometry.width).toBe(readableWidth);
     expect(geometry.childWidth).toBe(childWidth);
-    expect(geometry.childCenter).toBe(geometry.viewport / 2);
-    expect(geometry.mainLeft).toBe(0);
+    const railRight = (await page.locator('[data-desktop-sidebar]').boundingBox())!.width;
+    expect(geometry.childCenter).toBe((railRight + geometry.viewport) / 2);
+    expect(geometry.mainLeft).toBe(railRight);
     expect(geometry.mainRight).toBe(geometry.viewport);
-    expect((geometry.left + geometry.right) / 2).toBe(geometry.viewport / 2);
+    expect((geometry.left + geometry.right) / 2).toBe((railRight + geometry.viewport) / 2);
     for (const x of [(geometry.mainLeft + geometry.left) / 2, (geometry.right + geometry.mainRight) / 2]) {
       await main.evaluate(element => { element.scrollTop = 0; });
       await page.mouse.click(x, geometry.y);
@@ -1122,7 +1158,7 @@ for (const [path, readableWidth, childWidth] of [['/trade', 1120, 1120], ['/more
     await page.mouse.wheel(0, 240);
     await page.waitForTimeout(250);
     expect(await main.evaluate(element => element.scrollTop)).toBe(0);
-    await header.locator('.desktop-navigation').getByRole('link', {name: 'Trade', exact: true}).focus();
+    await page.locator('[data-desktop-sidebar]').getByRole('link', {name: 'Trade', exact: true}).focus();
     await page.keyboard.press('PageDown');
     await page.waitForTimeout(200);
     expect(await main.evaluate(element => element.scrollTop)).toBe(0);

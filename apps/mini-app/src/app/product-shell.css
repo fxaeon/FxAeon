@@ -2,7 +2,7 @@
    transaction controllers own amounts, limits and execution. */
 [data-product-ui='v2'] { --product-radius: 24px; --product-gap: 20px; font-family: var(--font-sans), sans-serif; font-variant-numeric: tabular-nums; }
 [data-product-ui='v2'] :where(h1, h2, h3) { font-family: inherit; }
-[data-product-ui='v2'] .brand-wordmark { font-family: Manrope, var(--font-sans), sans-serif; font-size: var(--fs-heading); font-weight: 650; letter-spacing: -.045em; text-shadow: none; }
+[data-product-ui='v2'] .brand-wordmark { font-family: Manrope, var(--font-sans), sans-serif; font-size: var(--fs-heading); font-weight: 650; letter-spacing: normal; text-shadow: none; }
 [data-product-ui='v2'] .app-topbar { min-height: 64px; padding-block: 10px; align-items: center; gap: 14px; }
 [data-product-ui='v2'] .app-topbar-actions { display: flex; align-items: center; gap: 8px; }
 [data-product-ui='v2'] .ui-card { border: 1px solid transparent; border-radius: var(--product-radius); background: var(--surface); box-shadow: none; }
@@ -34,16 +34,8 @@
 @media (min-width: 840px) {
   [data-product-ui='v2'] .app-content { scroll-padding-bottom: 0; }
   [data-product-ui='v2'].app-shell-tabs .app-workspace[data-route] > .utility-content { max-width: none; }
-  [data-product-ui='v2'] .app-topbar {
-    display: grid;
-    grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
-    padding: 8px var(--shell-inline-padding);
-  }
-  .app-topbar > .mobile-brand { justify-self: start; }
-  .app-topbar-actions { justify-self: end; }
-  [data-product-ui='v2'] .desktop-navigation { margin: 0; padding: 3px; background: var(--surface); }
-  .desktop-navigation a { min-width: 44px; border-radius: var(--radius-full); }
-  .desktop-navigation a:hover, .desktop-navigation a[aria-current='page'] { background: var(--surface-2); }
+  [data-product-ui='v2'] .app-topbar { justify-content: flex-end; padding: 8px var(--shell-inline-padding); }
+  .app-topbar > .mobile-brand { display: none; }
   .app-topbar-actions .desktop-utility {
     display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0;
     color: var(--mut); border-radius: var(--radius-full);

@@ -18,10 +18,7 @@ const mocks: Record<string, string> = {
   '@/components/ui': `import React from 'react'; export const AppShell = ({children}) => <main>{children}</main>; export const Card = ({children, ...props}) => <section {...props}>{children}</section>;`,
   '@/components/ProductUI': `import React from 'react'; export const PageHeading = ({title}) => <h1>{title}</h1>;`,
   '@/components/ProductLayout': `import React from 'react'; export const ActionWorkspace = ({children}) => <main>{children}</main>;`,
-  '@/components/ActionReview': `import React from 'react'; export const ActionReview = ({editor, onStageChange, blocker, label='Review transfer'}) => { const [stage,setStage] = React.useState('input'); const move = (next) => { setStage(next); onStageChange?.(next); }; if (stage === 'input') return <>{editor}<button type="button" disabled={Boolean(blocker)} onClick={() => move('review')}>{blocker || label}</button></>; if (stage === 'review') return <section><h2>Reviewed bridge route</h2><button type="button" onClick={() => { globalThis.__moveSessionHarness.executionCount++; move('executing'); }}>Confirm transfer</button><button type="button" onClick={() => move('input')}>Edit</button></section>; return <section><h2>Bridge execution in progress</h2><button type="button" onClick={() => move('input')}>Edit</button></section>; };`,
-  // Trade's illustration shares ProductSections with MoveSections; its unused
-  // Segmented import must still be exported by this isolated module mock.
-  '@/components/ProtocolForm': `import React from 'react'; export const Segmented = () => null; export const AmountField = ({label,value,onChange}) => <label>{label}<input aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} /></label>; export const TokenSelect = ({label,value,options,onChange}) => <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value)}>{options.map((item) => <option key={item} value={item}>{item}</option>)}</select>;`,
+  '@/components/ActionReview': `import React from 'react'; export const ActionReview = ({editor, onStageChange, blocker, disabled, label='Review transfer'}) => { const [stage,setStage] = React.useState('input'); const move = (next) => { setStage(next); onStageChange?.(next); }; if (stage === 'input') return <>{editor}<button type="button" disabled={Boolean(blocker || disabled)} onClick={() => move('review')}>{blocker || label}</button></>; if (stage === 'review') return <section><h2>Reviewed bridge route</h2><button type="button" onClick={() => { globalThis.__moveSessionHarness.executionCount++; move('executing'); }}>Confirm transfer</button><button type="button" onClick={() => move('input')}>Edit</button></section>; return <section><h2>Bridge execution in progress</h2><button type="button" onClick={() => move('input')}>Edit</button></section>; };`,
   '@/components/WalletDataProvider': `export const useMoveBalances = () => ({ data: { balances: {} }, status: 'ready', refresh: async () => {} });`,
   '@/lib/fx': `export const asFxSdkRpcTransport = (value) => value; export const assertAddress = (value) => value; export const assertBridgeActionTarget = () => {}; export const advancedBridgePolicy = () => ({}); export const assertChecksummedAddress = (value) => value; export const assertPublicClientChain = () => {}; export const bridgeDeliveryLowerBound = () => 0n; export const getBridgeApprovalAllowance = async () => 0n; export const getFxReadFacade = () => ({}); export const withReadDeadline = (value) => value; export const getPublicClient = () => ({ readContract: async () => 0n }); export const planBridgeRoute = async () => ({}); export const resolveBridgeApprovalTokenAddress = () => '0x0000000000000000000000000000000000000001'; export const resolveBridgeTokenAddress = () => '0x0000000000000000000000000000000000000001'; export const requireRpcUrl = () => 'http://localhost'; export const restoreSignatureRequiredDraftFromSearch = () => undefined; export const validateAdvancedBridgeContracts = async () => ({});`,
   '@/lib/fx/bridgePreview': `export const BRIDGE_PREVIEW_TTL = 30000; export const fetchBridgePreview = (params,onUpdate) => { const h = globalThis.__moveSessionHarness; h.preview ??= { calls: [], pending: [], responses: [], defaultResponse: { readAt: Date.now(), nativeFee: 10n ** 15n, minimumReceived: 9n * 10n ** 17n, estimatedReceived: 95n * 10n ** 16n, nativeBalance: 10n ** 18n, sourceGas: 2n * 10n ** 15n } }; h.executionCount ??= 0; h.preview.calls.push(params); if (h.preview.fetch) return h.preview.fetch(params,onUpdate); return Promise.resolve(h.preview.responses.shift() ?? h.preview.defaultResponse); }; export const fetchCanonicalBridgeEstimate = (params) => { const h = globalThis.__moveSessionHarness; h.canonicalPreview ??= { calls: [] }; h.canonicalPreview.calls.push(params); if (h.canonicalPreview.fetch) return h.canonicalPreview.fetch(params); const minimumReceived = params.amount - 10n ** 15n; return Promise.resolve({ readAt: Date.now(), nativeFee: 10n ** 15n, minimumReceived, estimatedReceived: minimumReceived }); }; export const isFreshBridgePreview = (preview, now = Date.now()) => Boolean(preview && preview.readAt <= now && now - preview.readAt < BRIDGE_PREVIEW_TTL); export const readBridgeReceiptEstimate = async () => undefined;`,
@@ -84,8 +81,8 @@ test('the recipient row is a status, and the developer disclosure reads as exper
   await page.setContent('<div id="root"></div>');
   await page.addScriptTag({ content: bundle });
   await expect(page.locator('html[data-harness-ready="true"]')).toHaveCount(1);
-  const recipient = page.getByText('Your wallet', { exact: true }).locator('xpath=../../..');
-  await expect(recipient.getByText('Your wallet', { exact: true })).toBeVisible();
+  const recipient = page.getByRole('region', { name: 'Transfer recipient' });
+  await expect(recipient).toContainText('Your wallet');
   await expect(recipient.getByText('0xaaaa…aaaa', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /Transaction settings/ })).toBeVisible();
   await page.getByRole('button', { name: /Transaction settings/ }).click();
@@ -119,11 +116,9 @@ test('the recipient row is a status, and the developer disclosure reads as exper
   await expect(setRecipient).toHaveAttribute('aria-expanded', 'false');
   await expect(setRecipient).toHaveAttribute('aria-controls', 'move-recipient-address');
   await setRecipient.click();
-  await expect(page.getByText('Recipient', { exact: true })).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Destination wallet' })).toBeVisible();
-  const useWallet = page.getByRole('button', { name: 'Use your wallet', exact: true });
-  await expect(useWallet).toBeVisible();
-  await useWallet.click();
+  await expect(page.getByRole('textbox', { name: 'Destination wallet' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Save address' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Destination wallet' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Set recipient', exact: true })).toHaveAttribute('aria-expanded', 'false');
 });

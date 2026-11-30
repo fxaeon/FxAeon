@@ -1,6 +1,6 @@
 'use client';
 
-import { TradeContext, RouteDelivery } from './TradeContext';
+import { TradeContext } from './TradeContext';
 
 import { ShieldAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -26,13 +26,13 @@ const rebalancingNote = <Callout icon={ShieldAlert} title="A brake before liquid
   Automatic rebalancing can reduce leverage at protocol thresholds. Liquidation remains possible, so keep room between your position and the limits.
 </Callout>;
 
-/** Below the Trade ticket: the market's live facts and how leverage is built for the side chosen above. */
+/** Below the Trade ticket: protocol conditions, protection and existing exposure. */
 export function TradeSections(props: {
-  market: MarketSymbol; side: 'long' | 'short'; leverage: { min: number; max: number }; selectedLeverage: number;
+  market: MarketSymbol; side: 'long' | 'short';
   openPositions: number | null;
   positionsStatus: 'disconnected' | 'loading' | 'unavailable' | 'ready';
 }) {
-  return <TradeContext market={props.market} side={props.side} leverage={props.selectedLeverage} openPositions={props.openPositions} positionsStatus={props.positionsStatus} />;
+  return <TradeContext market={props.market} side={props.side} openPositions={props.openPositions} positionsStatus={props.positionsStatus} />;
 }
 
 /** Below the fxSAVE form: vault facts and where its yield comes from. */
@@ -71,9 +71,4 @@ export function BorrowSections({ ltvLimit }: { ltvLimit: string }) {
       {rebalancingNote}
     </Section>
   </PageSections>;
-}
-
-/** Below Move: the supported routes. */
-export function MoveSections({ sourceChainId, custom }: { sourceChainId?: 1 | 8453; custom?: boolean }) {
-  return <RouteDelivery sourceChainId={sourceChainId} custom={custom} />;
 }
