@@ -33,45 +33,10 @@ async function installTelegram(page: Page, telegram: boolean | TelegramShimOptio
 
 export async function installMarketPrices(page: Page, enabled: boolean): Promise<void> {
   await installEarnMarketFixture(page, enabled);
-  if (enabled) {
-    // Keep price-context E2E assertions deterministic. The production app
-    // still owns the Coinbase socket; this fixture only prevents a live
-    // internet tick from replacing the mocked HTTP anchor halfway through a
-    // longer chart interaction.
-    await page.addInitScript(() => {
-      const CoinbaseSocketUrl = "wss://ws-feed.exchange.coinbase.com";
-      const NativeWebSocket = window.WebSocket;
-      window.WebSocket = class extends NativeWebSocket {
-        constructor(url: string | URL, protocols?: string | string[]) {
-          if (String(url) === CoinbaseSocketUrl) {
-            const fake = {
-              url: String(url),
-              protocol: "",
-              readyState: 0,
-              bufferedAmount: 0,
-              extensions: "",
-              binaryType: "blob" as BinaryType,
-              onopen: null as (() => void) | null,
-              onmessage: null as ((event: MessageEvent) => void) | null,
-              onerror: null as ((event: Event) => void) | null,
-              onclose: null as ((event: CloseEvent) => void) | null,
-              send: () => undefined,
-              close: () => undefined,
-              addEventListener: () => undefined,
-              removeEventListener: () => undefined,
-              dispatchEvent: () => false,
-            };
-            queueMicrotask(() => {
-              fake.readyState = 1;
-              fake.onopen?.();
-            });
-            return fake as unknown as WebSocket;
-          }
-          super(url, protocols);
-        }
-      };
-    });
-  }
+  // Keep live Trade ticks and the independent 24-hour ticker from replacing the
+  // HTTP price fixture. Ticker-specific tests supply their own stats response.
+  await page.routeWebSocket(/^wss:\/\/ws-feed\.exchange\.coinbase\.com\/?$/, () => {});
+  await page.route('https://api.exchange.coinbase.com/products/*/stats', route => route.abort('blockedbyclient'));
   // Official snapshots lead; individual CoinGecko contracts fill RPC gaps.
   await page.route("https://api.aladdin.club/api/coingecko/price", async (route) => {
     if (!enabled) return route.abort("blockedbyclient");

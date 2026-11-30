@@ -58,6 +58,7 @@ const store = `
 const mocks: Record<string, string> = {
   'next/navigation': `import { useSyncExternalStore } from 'react'; ${store}
     export function usePathname() { return useSyncExternalStore(lab.subscribe, () => lab.state.path); }
+    export function useSearchParams() { return new URLSearchParams(useSyncExternalStore(lab.subscribe, () => window.location.search)); }
     export function useRouter() { return { push(href) { lab.navigate(href); }, replace(href) { lab.navigate(href, true); }, back() { window.history.back(); } }; }`,
   'next/link': `import React from 'react'; ${store}
     export default function Link({ href, children, onClick, prefetch, ...props }) {

@@ -100,7 +100,7 @@ test('baseline forms keep their action above navigation and Move stays centered'
     expect(bounds.height, `${route} primary CTA retains its 48px baseline`).toBeGreaterThanOrEqual(48 - 0.01);
     expect(bounds.bottom, `${route} action clears navigation`).toBeLessThanOrEqual(bounds.navTop - 4);
     expect(bounds.bottom, `${route} initial action fits wholly inside the main scrollport`).toBeLessThanOrEqual(bounds.mainBottom);
-    if (route === '/borrow') await expect(page.getByRole('heading', { name: 'Borrow fxUSD', exact: true })).toBeVisible();
+    if (route === '/borrow') await expect(page.getByRole('heading', { name: 'Borrow fxUSD / ETH', exact: true })).toBeVisible();
     if (route === '/move') {
       const gaps = await page.locator('[data-flow-stage]').evaluate(card => {
         const rect = card.getBoundingClientRect();

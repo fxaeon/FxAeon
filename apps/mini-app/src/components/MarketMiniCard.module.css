@@ -1,13 +1,9 @@
-.marketMiniCard {
-  display: block;
-  color: inherit;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-lg);
-  background:
-    radial-gradient(120% 80% at 100% 0%, color-mix(in srgb, var(--mint) 6%, transparent), transparent 60%),
-    var(--surface);
-  box-shadow: var(--ring-inset);
-  padding: 16px;
-  transition: border-color var(--dur-base) ease, transform var(--dur-slow) var(--ease-spring);
+:global([data-product-ui='v2']) .marketMiniCard:global(.portfolio-market-card) {
+  display: grid; grid-template-columns: var(--market-columns); align-items: center; gap: 8px; min-height: 65px;
+  padding: 8px; background: transparent; border: 0; border-radius: 12px; box-shadow: none; color: var(--text);
 }
-.marketMiniCard:active { transform: scale(0.985); transition-duration: var(--dur-press); }
+:global([data-product-ui='v2']) .marketMiniCard:global(.portfolio-market-card):is(:hover, :focus-visible) { background: var(--surface); }
+.asset { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 16px; }
+.price { margin: 0; text-align: right; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.day { display: grid; justify-items: end; gap: 4px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.day .trace { width: min(100%, 76px); height: 19px; }

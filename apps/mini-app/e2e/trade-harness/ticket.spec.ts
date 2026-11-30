@@ -404,7 +404,33 @@ test.describe('the leverage slider uses its live minimum and maximum', () => {
         };
       }), { message: `${side} ${width}px: slider target fits its ticket after resize` })
         .toEqual({ minTouchTarget: true, widthRatio: true, noOverflow: true });
-      // The compact ticket uses 44px preset targets below the slider in place
+      // The fixture's 95% debt ceiling and 0.5% slippage yield these live maxima.
+      // A side change renders fallback presets until that read completes.
+      await expect(slider(page)).toHaveAttribute('max', side === 'Long' ? '14.5' : '13.5');
+      // The range attribute updates before the reused buttons finish their
+      // reduced-motion left transition from the fallback scale.
+      await nextFrames(page);
+      const geometry = await slider(page).evaluate(input => {
+        const range = input as HTMLInputElement;
+        const bar = range.parentElement!.querySelector(':scope > div[aria-hidden="true"]')!.getBoundingClientRect();
+        const row = range.closest('.trade-ticket')!.querySelector('[role="group"][aria-label="Leverage presets"]')!;
+        const presets = Array.from(row.querySelectorAll('button'), button => {
+          const box = button.getBoundingClientRect();
+          return { value: Number(button.innerText.replace('×', '')), center: box.left + box.width / 2, width: box.width, height: box.height };
+        });
+        return { min: Number(range.min), max: Number(range.max), left: bar.left, width: bar.width, presets };
+      });
+      expect(geometry.presets[0]?.value).toBe(geometry.min);
+      expect(geometry.presets.at(-1)?.value).toBe(geometry.max);
+      for (const preset of geometry.presets) {
+        expect(preset.width).toBeGreaterThanOrEqual(44);
+        expect(preset.height).toBeGreaterThanOrEqual(44);
+        expect(Number.isFinite(preset.value)).toBe(true);
+        const expectedCenter = geometry.left + geometry.width * leverageTrackPosition(preset.value, geometry.min, geometry.max);
+        expect(Math.abs(preset.center - expectedCenter),
+          `${side} at ${width}px: ${preset.value}× preset center ${preset.center}, expected ${expectedCenter}`).toBeLessThan(1);
+      }
+      // The compact ticket uses a separate preset row below the 44px slider in place
       // of the former visible range caption. Keep that row inside the card.
       // Read once the resize has settled: a slow runner can measure mid-layout.
       await expect.poll(async () => {
@@ -554,7 +580,7 @@ test.describe('the leverage slider uses its live minimum and maximum', () => {
     const thumb = slider(page).locator('..').locator('span[aria-hidden="true"]');
     const tick = slider(page).locator('..').locator(':scope > div[aria-hidden="true"]').nth(1).locator('i').first();
     await expect(tick).toBeAttached();
-    expect(await thumb.evaluate((element) => getComputedStyle(element).transitionProperty)).toContain('left');
+    expect(await thumb.evaluate((element) => getComputedStyle(element).transitionProperty)).toContain('margin-left');
     expect(await tick.evaluate((element) => getComputedStyle(element).transitionProperty)).toContain('opacity');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     // The app's reduced-motion reset leaves transitions at 0.01ms: instant, never a glide or a fade.

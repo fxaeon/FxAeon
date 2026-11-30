@@ -65,7 +65,7 @@ const ValueOrSkeleton = ({ value }: { value: React.ReactNode }) => React.createE
 function evaluate<T>(code: string, bindings: object = {}): T {
   const js = transformSync(code, { target: 'es2020', loader: 'tsx', jsx: 'transform', jsxFactory: 'React.createElement', jsxFragment: 'React.Fragment', format: 'cjs' }).code;
   return runInNewContext(js, {
-    React, Check, ExternalLink, Info, RefreshCw, MetricLabel, TokenIcon, ChainIcon, MissingValue, ValueOrSkeleton,
+    React, Check, ExternalLink, Info, RefreshCw, InfoHelp: () => null, MetricLabel, TokenIcon, ChainIcon, MissingValue, ValueOrSkeleton,
     freshDisplayPrices, fxSaveShareUsdValue, fxSaveUsdValue, fxSaveVaultUsdValue, normalizedFxSaveAssetsWei,
     claimAvailability, selectWalletTasks, formatUsd, formatUnits, presentation, styles: {},
     // Without a price provider an amount renders only its token text.
@@ -147,9 +147,9 @@ test('pending, unavailable and fallback redemption reads never gain a ready acti
 
 test('overview omits per-share row and retains connected vault holdings', () => {
   assert.doesNotMatch(summary(), /Value per fxSAVE/);
-  assert.match(summary(), /Vault holdings/);
+  assert.match(summary(), /Total deposits/);
   assert.doesNotMatch(summary({ connected: false }), /Value per fxSAVE/);
-  assert.match(summary({ connected: false }), /Vault holdings/);
+  assert.match(summary({ connected: false }), /Total deposits/);
 });
 
 function transitions(mode = 'withdraw', token = 'fxUSD') {
@@ -284,11 +284,10 @@ test('Earn keeps zero-balance guidance concise and keeps the editor before histo
   const withdraw = editor('fxUSD', false, config, 'withdraw', true);
   assert.match(withdraw, /Switch to Deposit/);
   assert.doesNotMatch(withdraw, /No fxSAVE yet/);
-  assert.ok(pageText.indexOf('<EarnClaimSheet') >= 0 && pageText.indexOf('<MarketDetailTabs') > pageText.indexOf('<EarnClaimSheet'), 'The action precedes historical detail in DOM reading order');
+  assert.ok(pageText.indexOf('<EarnClaimSheet') >= 0 && pageText.indexOf('aria-label="Earn details"') > pageText.indexOf('<EarnClaimSheet'), 'The action precedes historical detail in DOM reading order');
   assert.match(css, /grid-template-areas: 'identity' 'summary' 'action' 'information'/);
-  const analyticsCss = source('../src/components/ProductAnalytics.module.css');
-  assert.match(analyticsCss, /\.earnHistory \.plot \{ height: 120px; \}/);
-  assert.match(analyticsCss, /@media \(max-width: 359px\) \{ \.earnHistory \.plot \{ height: 108px; \} \}/);
+  assert.match(source('../src/components/FxSaveHistory.tsx'), /<svg className=\{styles\.plot\}/);
+  assert.match(source('../src/components/ProductAnalytics.module.css'), /\.plot \{[^}]*height: 148px[^}]*color: var\(--mint-text/);
   assert.doesNotMatch(source('../src/components/ProductSections.tsx'), /YieldFlow/);
   assert.match(css, /\.withdrawOptions :global\(label\) \{ min-height: 52px/);
 });
@@ -300,8 +299,11 @@ test('direct withdrawal omits token-only receive fallback without an estimate', 
 });
 
 test('risk and audit access stays outside collapsed help and makes no UI audit claim', () => {
-  const html = renderToStaticMarkup(evaluate<React.ReactNode>(`${declaration(page, 'VaultRiskNotice')}\nVaultRiskNotice();`));
-  assert.match(html, /aria-label="fxSAVE risks"/);
+  const controls = source('../src/app/earn/VaultControls.tsx');
+  const html = renderToStaticMarkup(evaluate<React.ReactNode>(`${declaration(controls, 'VaultRiskNotice')}\nVaultRiskNotice();`, {
+    VaultSheet: ({ label, children }: { label: string; children: React.ReactNode }) => React.createElement('section', { 'aria-label': label }, children),
+  }));
+  assert.match(html, /aria-label="Risk disclosures"/);
   assert.match(html, /aria-label="Protocol risk and audit resources"/);
   assert.match(html, /https:\/\/fxprotocol\.gitbook\.io\/fx-docs\/risk-management\/audit-reports/);
   assert.match(html, /https:\/\/fxprotocol\.gitbook\.io\/fx-docs\/f-x-protocol-mechanisms\/stability-pool/);
@@ -315,7 +317,7 @@ test('optional help does not introduce signing authority, price-oracle derivatio
   assert.doesNotMatch(helper, /planWithdraw|planRedeem|balanceWei|totalSupplyWei|totalAssetsWei|tvlUsd|fetch\(/);
   const summarySource = declaration(page, 'SavingsSummary');
   assert.match(summarySource, /!claimUnavailable && claim.status === 'ready'/);
-  assert.match(pageText, /definition="fxSaveApy"/);
+  assert.match(pageText, /aria-label="View yield history"/);
   assert.doesNotMatch(pageText, /label="Value per fxSAVE"/);
   assert.doesNotMatch(declaration(page, 'VaultDetails'), /InfoHelp|MetricLabel/, 'no help buried inside vault details');
   assert.match(pageText, /config=\{activeReadWarnings.includes\('vault configuration'\) \? null : config\}/, 'stale configuration cannot appear current in choices');
@@ -331,14 +333,14 @@ test('large vault totals keep compact USD summary and exact underlying amounts i
   assert.match(html, /title="\$71,602,618\.47"/);
   assert.match(html, />\$71\.60?M<\/h2>/);
   assert.doesNotMatch(html, /Underlying vault assets|70,893,681 fxSP/);
-  const config = { totalAssetsWei, totalSupplyWei: parseUnits('63000000.123456', 18), expenseRatio: 0n, harvesterRatio: 0n, threshold: 0n };
+  const config = { totalAssetsWei, totalSupplyWei: parseUnits('63000000.123456', 18), expenseRatio: 0n, harvesterRatio: 0n, threshold: 0n, instantRedeemFeeRatio: 0n, cooldownPeriodSeconds: 3600n };
   const details = renderToStaticMarkup(evaluate<React.ReactElement>([
     helpers, declaration(page, 'formatVaultRatio'), declaration(page, 'VaultDetails'), 'VaultDetails({ config });',
   ].join('\n'), {
     config,
     Disclosure: ({ children }: { children: React.ReactNode }) => React.createElement('section', null, children),
     MetricRows: ({ rows }: { rows: { label: string; value: React.ReactNode }[] }) => React.createElement('dl', null, rows.map(row => React.createElement('div', { key: row.label }, React.createElement('dt', null, row.label), React.createElement('dd', null, row.value)))),
-    VaultRiskNotice: () => null,
+    VaultRiskNotice: () => null, VaultAddress: () => null, FX_SAVE_TOKEN_ADDRESS: FX_TOKENS.fxSAVE.address,
   }));
   assert.match(details, /Underlying vault assets/);
   assert.match(details, /title="70893681\.65091987654321 fxSP"/);

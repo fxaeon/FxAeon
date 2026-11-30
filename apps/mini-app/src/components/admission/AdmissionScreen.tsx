@@ -1,22 +1,25 @@
 'use client';
 
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
+import { AdmissionEmailForm } from './AdmissionEmailForm';
 import { AdmissionLayout } from './AdmissionLayout';
 import styles from './AdmissionScreen.module.css';
 
 export type AdmissionScreenState =
   | 'intro' | 'full' | 'waiting' | 'alerts-off' | 'email' | 'verify' | 'verified'
-  | 'invited' | 'ready' | 'setup-error' | 'join-error';
+  | 'invited' | 'deferred' | 'passkey' | 'ready' | 'setup-error' | 'join-error';
 
 export type AdmissionAction =
   | 'join' | 'open-web' | 'done' | 'allow-notifications' | 'add-email'
   | 'submit-email' | 'back-to-waitlist' | 'setup-wallet' | 'defer-setup'
+  | 'back-to-invitation' | 'check-invitation' | 'disable-notifications'
   | 'open-app' | 'retry-setup' | 'retry-join' | 'check-email-status' | 'retry-email';
 
 export type AdmissionEmailDelivery = 'unknown' | 'not_requested' | 'pending' | 'accepted' | 'failed' | 'uncertain' | 'expired' | 'verified';
 
 type CommonProps = {
   notificationPermission?: 'granted' | 'denied' | 'unknown';
+  lastRequestedEmail?: string;
   emailDelivery?: AdmissionEmailDelivery;
   onAction: (action: AdmissionAction) => void;
   busy?: boolean;
@@ -30,7 +33,8 @@ type CommonProps = {
 
 export type AdmissionScreenProps = CommonProps & (
   | { state: 'email'; email: string; onEmailChange: (email: string) => void }
-  | { state: Exclude<AdmissionScreenState, 'email'>; email?: string; onEmailChange?: (email: string) => void }
+  | { state: 'passkey'; credentialRegistered: boolean; children: ReactNode }
+  | { state: Exclude<AdmissionScreenState, 'email' | 'passkey'>; email?: string; onEmailChange?: (email: string) => void }
 );
 
 type Action = { label: string; action: AdmissionAction };
@@ -39,28 +43,29 @@ type Copy = { title: string; lead: string; primary: Action; secondary?: Action }
 const waiting: Copy = {
   title: 'You’re on the waitlist.',
   lead: 'Once you’re approved, open FxAeon in Telegram to find your invite.',
-  primary: { label: 'Done', action: 'done' },
+  primary: { label: 'Check invitation status', action: 'check-invitation' },
+  secondary: { label: 'Done', action: 'done' },
 };
 const web: Action = { label: 'Use FxAeon on the web', action: 'open-web' };
 const back: Action = { label: 'Back to the waitlist', action: 'back-to-waitlist' };
 const changeEmail: Action = { label: 'Use a different email', action: 'add-email' };
 
-const COPY: Record<AdmissionScreenState, Copy> = {
+const COPY: Record<Exclude<AdmissionScreenState, 'passkey'>, Copy> = {
   intro: {
     title: 'Join early access.', lead: 'Trade, earn and borrow with f(x) from Telegram.',
     primary: { label: 'Join the waitlist', action: 'join' }, secondary: web,
   },
   full: {
-    title: 'Early access is full.', lead: 'Join the waitlist for a future opening.',
+    title: 'Early access is full.', lead: 'Join the waitlist for the next available place.',
     primary: { label: 'Join the waitlist', action: 'join' }, secondary: web,
   },
   waiting,
   'alerts-off': waiting,
   verified: { ...waiting, lead: 'Your email is confirmed. Check it for your invite once you’re approved.' },
   email: {
-    title: 'Add your email.', lead: 'Confirm an email address to get your invitation there. This is optional.',
+    title: 'Add your email.', lead: '',
     primary: { label: 'Send confirmation link', action: 'submit-email' },
-    secondary: { label: 'Skip for now', action: 'back-to-waitlist' },
+    secondary: { label: 'Back', action: 'back-to-waitlist' },
   },
   verify: {
     title: 'Confirmation requested.', lead: 'Use the confirmation link when your email arrives.',
@@ -69,19 +74,23 @@ const COPY: Record<AdmissionScreenState, Copy> = {
   invited: {
     title: 'You’re invited.', lead: 'Your place is ready. Set up your wallet with a passkey.',
     primary: { label: 'Set up my wallet', action: 'setup-wallet' },
-    secondary: { label: 'Set up later', action: 'defer-setup' },
+    secondary: { label: 'Do this later', action: 'defer-setup' },
+  },
+  deferred: {
+    title: 'Your invite is saved.', lead: 'You can set up your wallet whenever you’re ready.',
+    primary: { label: 'Return to invitation', action: 'back-to-invitation' }, secondary: web,
   },
   ready: {
     title: 'You’re all set.', lead: 'Your wallet is ready.',
     primary: { label: 'Open FxAeon', action: 'open-app' },
   },
   'setup-error': {
-    title: 'Check wallet setup.', lead: 'We couldn’t confirm wallet setup. Try again to check its status.',
-    primary: { label: 'Try setup again', action: 'retry-setup' },
+    title: 'Setup interrupted.', lead: 'Try again to check your wallet setup.',
+    primary: { label: 'Try again', action: 'retry-setup' },
     secondary: { label: 'Set up later', action: 'defer-setup' },
   },
   'join-error': {
-    title: 'Check your access.', lead: 'We couldn’t confirm your place. Try again to check your status.',
+    title: 'Check your access.', lead: 'We couldn’t confirm your waitlist status.',
     primary: { label: 'Try again', action: 'retry-join' }, secondary: web,
   },
 };
@@ -100,19 +109,26 @@ const EMAIL_COPY: Record<Exclude<AdmissionEmailDelivery, 'verified'>, Copy> = {
   not_requested: { ...COPY.email, primary: { label: 'Add email', action: 'add-email' }, secondary: back },
 };
 
-/** Reflect confirmed preferences. Telegram's permission request is a one-way opt-in. */
-function NotificationOptions({ notificationPermission, verified, busy, onAction }: Pick<CommonProps, 'notificationPermission' | 'busy' | 'onAction'> & { verified: boolean }) {
+/** The switch reflects the server's invitation preference, including after a denied prompt. */
+function NotificationOptions({ enabled, hasEmail, lastRequestedEmail, busy, onAction }: {
+  enabled: boolean; hasEmail: boolean; lastRequestedEmail?: string; busy: boolean; onAction: CommonProps['onAction'];
+}) {
+  const id = useId();
   return (
-    <div className={styles.options} role="group" aria-label="Optional notifications">
-      <p aria-hidden="true">Optional notifications</p>
-      {notificationPermission === 'granted' ? (
-        <div className={styles.option}>Telegram messages <span className={styles.enabled}>On</span></div>
-      ) : (
-        <button className={styles.option} type="button" disabled={busy} aria-label="Allow Telegram messages"
-          onClick={() => onAction('allow-notifications')}>Telegram messages <span>Allow</span></button>
-      )}
-      <button className={styles.option} type="button" disabled={busy} aria-label={verified ? 'Change email address' : 'Add email address'}
-        onClick={() => onAction('add-email')}>Email address <span>{verified ? 'Change' : 'Add'}</span></button>
+    <div className={styles.options} role="group" aria-labelledby={`${id}-label`}>
+      <p id={`${id}-label`}>Optional notifications</p>
+      <button className={styles.option} type="button" role="switch" aria-checked={enabled}
+        disabled={busy} onClick={() => onAction(enabled ? 'disable-notifications' : 'allow-notifications')}>
+        Telegram messages <span className={styles.track} aria-hidden="true" />
+      </button>
+      <button className={styles.option} type="button" disabled={busy} data-email-option=""
+        aria-label={hasEmail ? 'Edit email address' : 'Add email address'}
+        aria-describedby={lastRequestedEmail ? `${id}-requested` : undefined} onClick={() => onAction('add-email')}>
+        <span className={styles.optionCopy}>Email address
+          {lastRequestedEmail && <small id={`${id}-requested`}>Last requested for {lastRequestedEmail}</small>}
+        </span>
+        <span className={styles.optionAction}>{hasEmail ? 'Edit' : 'Add'}</span>
+      </button>
     </div>
   );
 }
@@ -122,36 +138,35 @@ export function AdmissionScreen(props: AdmissionScreenProps) {
   const { state, notificationPermission = 'unknown', emailDelivery = 'unknown', busy = false, error, supportHref,
     onAction, primaryDisabled, primaryLabel, statusMessage, setupHint } = props;
   const id = useId();
-  let view = state;
+  if (props.state === 'passkey') return (
+    <AdmissionLayout state="passkey" mark="key" titleId={`${id}-title`} title="Secure your wallet." busy={busy}
+      lead={props.credentialRegistered ? 'Your passkey is registered. Finish setting up your wallet.'
+        : 'Use your device’s fingerprint, face recognition or screen lock to approve wallet actions.'}>
+      {props.children}
+    </AdmissionLayout>
+  );
+  let view = props.state;
   if (view === 'waiting' && notificationPermission === 'denied') view = 'alerts-off';
   if (view === 'verify' && emailDelivery === 'verified') view = 'verified';
   const copy = view === 'verify' && emailDelivery !== 'verified' ? EMAIL_COPY[emailDelivery] : COPY[view];
   const showOptions = view === 'waiting' || view === 'alerts-off' || view === 'verified';
   const lead = view === 'waiting' && notificationPermission === 'granted'
     ? 'Once you’re approved, look for your invite in this Telegram chat.' : copy.lead;
-  const mark = view === 'invited' ? 'invite' : view === 'ready' ? 'check' : view === 'setup-error' ? 'key' : 'sealed';
+  const mark = view === 'invited' || view === 'deferred' ? 'invite' : view === 'ready' ? 'check' : view === 'setup-error' ? 'key' : 'sealed';
 
+  const hasEmail = Boolean(props.lastRequestedEmail) || view === 'verified' || (emailDelivery !== 'unknown' && emailDelivery !== 'not_requested');
+  const emailChanged = props.state === 'email' && props.email !== (props.lastRequestedEmail ?? '');
   let context;
   if (showOptions) {
-    context = <NotificationOptions verified={view === 'verified'} notificationPermission={notificationPermission} busy={busy} onAction={onAction} />;
+    context = <NotificationOptions enabled={notificationPermission === 'granted'} hasEmail={hasEmail}
+      lastRequestedEmail={props.lastRequestedEmail} busy={busy} onAction={onAction} />;
   } else if (props.state === 'email') {
-    context = (
-      <form id={`${id}-email-form`} className={styles.emailForm} aria-label="Invitation email"
-        onSubmit={event => {
-          event.preventDefault();
-          if (!busy && !primaryDisabled) onAction('submit-email');
-        }}>
-        <label htmlFor={`${id}-email`}>Email address</label>
-        <input id={`${id}-email`} name="email" type="email" autoComplete="email"
-          inputMode="email" autoCapitalize="none" spellCheck={false} maxLength={254} required
-          placeholder="you@example.com" value={props.email} disabled={busy} aria-describedby={error ? `${id}-error` : undefined}
-          onChange={event => props.onEmailChange(event.currentTarget.value)} />
-      </form>
-    );
+    context = <AdmissionEmailForm id={id} email={props.email} disabled={busy || Boolean(primaryDisabled)}
+      errorId={error ? `${id}-error` : undefined} onChange={props.onEmailChange} onSubmit={() => onAction('submit-email')} />;
   }
 
   return (
-    <AdmissionLayout state={view} mark={mark} titleId={`${id}-title`} title={copy.title} lead={lead}
+    <AdmissionLayout state={view} mark={mark} titleId={`${id}-title`} title={view === 'email' && hasEmail ? 'Edit your email.' : copy.title} lead={lead}
       context={context} busy={busy} supportHref={supportHref}>
       {view === 'invited' && setupHint && <p className={styles.detail}>{setupHint}</p>}
       {error && <p id={`${id}-error`} role="alert">{error}</p>}
@@ -162,8 +177,8 @@ export function AdmissionScreen(props: AdmissionScreenProps) {
         {primaryLabel ?? copy.primary.label}
       </button>
       {copy.secondary && (
-        <button className={styles.secondary} type="button" disabled={busy} onClick={() => onAction(copy.secondary!.action)}>
-          {copy.secondary.label}
+        <button className={showOptions ? styles.quiet : styles.secondary} type="button" disabled={busy} onClick={() => onAction(copy.secondary!.action)}>
+          {emailChanged ? 'Discard changes' : copy.secondary.label}
         </button>
       )}
     </AdmissionLayout>

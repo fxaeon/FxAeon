@@ -2,7 +2,8 @@
 .workspace { --portfolio-row: var(--surface); --portfolio-row-hover: var(--surface-2); width: min(100%, 568px); margin-inline: auto; }
 .workspace:has([data-portfolio-explore]) { width: min(100%, 1080px); padding-block: 16px 32px; }
 :global(.app-content) > .continued { animation: none; }
-.dashboard, .primary { min-width: 0; }
+.dashboard { display: grid; gap: 12px; }
+.dashboard, .primary, .ledger { min-width: 0; }
 .primary { display: flex; flex-direction: column; gap: 12px; }
 
 .valueCard { display: flex; min-width: 0; flex-direction: column; gap: 18px; padding: 12px 2px 0; margin-bottom: 12px; }
@@ -110,10 +111,10 @@
 }
 @media (min-width: 900px) {
   .workspace { width: min(100%, 1056px); }
-  .valueCard { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 28px; margin-bottom: 20px; padding: 12px 0 0; }
-  .valueTop { gap: 12px; }
-  .valueCard .valueNumber { font-size: 50px; }
-  .quickActions { grid-template-columns: repeat(4, minmax(58px, auto)); gap: 14px; margin: 0; }
+  .dashboard { grid-template-columns: minmax(0,.85fr) minmax(0,1.2fr); align-items: start; gap: clamp(28px,5vw,72px); }
+  .valueCard { margin: 0; padding-block: 4px; gap: 24px; }
+  .valueCard .valueNumber { font-size: clamp(38px, 4.4vw, 50px); }
+  .quickActions { max-width: 350px; gap: 8px; margin: 0; }
   .sectionToolbar { margin-bottom: 8px; }
 }
 @media (max-width: 374px) {

@@ -14,7 +14,7 @@ test.beforeAll(async () => {
     '@/components/PriceProvider': `export const useUsdPrices=()=>window.confirmedFixture.prices;`,
     '@/components/WalletProfile': `export default ()=>null;`,
     '@/components/NetworkSelector': `export default ()=>null;`,
-    '@/components/MobileMoreMenu': `export default ()=>null;`,
+    '@/components/WorkspaceDirectory': `export default ()=>null;`,
     '@/lib/wallet': `export const usePrivyWallet=()=>({ready:true,authenticated:false});export const useWalletReadyTimeout=()=>false;`,
     '@/lib/telegram': `export const haptic=()=>{};export const openExternalLink=()=>false;`,
     'next/navigation': `export const usePathname=()=>'/trade';export const useRouter=()=>({push:()=>{}});`,

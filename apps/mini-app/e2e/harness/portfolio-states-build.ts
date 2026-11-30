@@ -139,6 +139,7 @@ export function useWalletActivity() {
   '@/components/BridgeTracker': `export const BridgeTracker = () => null;`,
   '@/lib/fx/drafts': `export const cancelSignatureRequiredDraft = () => {}; export const signatureDraftResumePath = () => '/';`,
   '@/lib/liveMarket': `${shared}
+export const COINBASE_MARKET_API_ROOT = 'https://api.exchange.coinbase.com';
 export const liveQuotePending = (status) => status === 'paused' || status === 'connecting';
 export const isLiveQuoteFresh = () => false;
 export const LIVE_QUOTE_MAX_AGE_MS = 20000;

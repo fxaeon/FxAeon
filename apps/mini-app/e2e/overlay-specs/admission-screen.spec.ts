@@ -21,6 +21,7 @@ type Harness = typeof globalThis & {
 };
 
 test.beforeAll(async () => {
+  test.setTimeout(120_000);
   const bundle = await esbuild.build({
     stdin: { contents: `
       import React from 'react';
@@ -64,19 +65,20 @@ const actions = (page: Page) => page.evaluate(() => (globalThis as Harness).admi
 const cases: Array<[AdmissionScreenState, string | null, AdmissionAction | null, string?, AdmissionAction?]> = [
   ['intro', 'Join the waitlist', 'join', 'Use FxAeon on the web', 'open-web'],
   ['full', 'Join the waitlist', 'join', 'Use FxAeon on the web', 'open-web'],
-  ['waiting', 'Done', 'done'],
-  ['alerts-off', 'Done', 'done'],
-  ['email', 'Send confirmation link', 'submit-email', 'Skip for now', 'back-to-waitlist'],
+  ['waiting', 'Check invitation status', 'check-invitation', 'Done', 'done'],
+  ['alerts-off', 'Check invitation status', 'check-invitation', 'Done', 'done'],
+  ['email', 'Send confirmation link', 'submit-email', 'Discard changes', 'back-to-waitlist'],
   ['verify', 'Check email status', 'check-email-status', 'Back to the waitlist', 'back-to-waitlist'],
-  ['verified', 'Done', 'done'],
-  ['invited', 'Set up my wallet', 'setup-wallet', 'Set up later', 'defer-setup'],
+  ['verified', 'Check invitation status', 'check-invitation', 'Done', 'done'],
+  ['invited', 'Set up my wallet', 'setup-wallet', 'Do this later', 'defer-setup'],
+  ['deferred', 'Return to invitation', 'back-to-invitation', 'Use FxAeon on the web', 'open-web'],
   ['ready', 'Open FxAeon', 'open-app'],
-  ['setup-error', 'Try setup again', 'retry-setup', 'Set up later', 'defer-setup'],
+  ['setup-error', 'Try again', 'retry-setup', 'Set up later', 'defer-setup'],
   ['join-error', 'Try again', 'retry-join', 'Use FxAeon on the web', 'open-web'],
 ];
 
 for (const colorScheme of ['light', 'dark'] as const) {
-  for (const width of [320, 390]) {
+  for (const width of [320, 390, 1280]) {
     test(`all states fit ${width}px in device ${colorScheme} theme`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 640 });
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
@@ -121,7 +123,7 @@ test('actions only call the parent; clicks never advance admission', async ({ pa
   }
 });
 
-test('email supports native validation, Enter submission, skipping, and busy protection', async ({ page }) => {
+test('email supports inline validation, Enter submission, skipping, and busy protection', async ({ page }) => {
   await mount(page);
   await show(page, { state: 'email' });
   const field = page.getByRole('textbox', { name: 'Email address' });
@@ -131,7 +133,7 @@ test('email supports native validation, Enter submission, skipping, and busy pro
   await field.fill('invalid');
   await field.press('Enter');
   expect(await actions(page)).toEqual([]);
-  await page.getByRole('button', { name: 'Skip for now' }).click();
+  await page.getByRole('button', { name: 'Discard changes' }).click();
   expect(await actions(page)).toEqual(['back-to-waitlist']);
   await field.fill('person@example.com');
   await field.press('Enter');
@@ -140,7 +142,7 @@ test('email supports native validation, Enter submission, skipping, and busy pro
   await show(page, { busy: true });
   await expect(field).toBeDisabled();
   await expect(submit).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Skip for now' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Discard changes' })).toBeDisabled();
   // Even a programmatic submit while pending cannot emit a duplicate request.
   await page.getByRole('form').evaluate(form => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
   expect(await actions(page)).toHaveLength(2);
@@ -150,15 +152,16 @@ test('notification permission changes delivery copy and the available action', a
   await mount(page);
   await show(page, { state: 'waiting', notificationPermission: 'unknown' });
   await expect(page.getByText('Your invite will arrive in this Telegram chat.')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Allow Telegram messages' })).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Telegram messages' })).toBeVisible();
   await show(page, { state: 'waiting', notificationPermission: 'granted' });
-  await expect(page.getByRole('button', { name: 'Allow Telegram messages' })).toHaveCount(0);
-  await expect(page.getByText('Telegram messages On')).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Telegram messages' })).toBeChecked();
+  await page.getByRole('switch').press('Space');
+  expect(await actions(page)).toEqual(['disable-notifications']);
   await expect(page.getByText('look for your invite in this Telegram chat.')).toBeVisible();
   await show(page, { state: 'waiting', notificationPermission: 'denied' });
-  await expect(page.getByRole('button', { name: 'Allow Telegram messages' })).toBeVisible();
-  await page.getByRole('button', { name: 'Allow Telegram messages' }).click();
-  expect(await actions(page)).toEqual(['allow-notifications']);
+  await expect(page.getByRole('switch', { name: 'Telegram messages' })).toBeVisible();
+  await page.getByRole('switch', { name: 'Telegram messages' }).click();
+  expect(await actions(page)).toEqual(['disable-notifications', 'allow-notifications']);
   await expect(page.getByRole('main')).toHaveAttribute('data-admission-state', 'alerts-off');
 });
 
@@ -176,6 +179,6 @@ test('keyboard focus and reduced motion work with enlarged text and a short view
   await show(page, { state: 'email' });
   await page.addStyleTag({ content: 'main h1 {font-size:68px!important} main p, main label, main button, main input {font-size:30px!important}' });
   expect(await page.getByRole('main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-  await page.getByRole('button', { name: 'Skip for now' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   expect(await actions(page)).toEqual(['join', 'back-to-waitlist']);
 });

@@ -3,7 +3,7 @@
   display: grid;
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
-  margin: 0 4px;
+  margin: 0 2px;
 }
 .control [data-leverage-field] { display: contents; }
 .control [data-leverage-field] > :first-child { grid-area: 1 / 1; }
@@ -16,7 +16,7 @@
   flex-basis: 92px;
   border: 1px solid transparent;
   border-radius: 10px;
-  background: var(--input);
+  background: linear-gradient(var(--input), var(--input)) center / 100% 34px no-repeat;
   box-shadow: none;
 }
 .control :global(.range-control:focus-within) { border-color: var(--focus-ring); }
@@ -26,7 +26,7 @@
   min-height: 44px;
   border: 0;
   background: transparent;
-  font-size: 16px;
+  font-size: 17px;
   line-height: 1;
 }
 .control :global(.range-control > span) { font-size: 14px; color: var(--mint-text); }
@@ -51,7 +51,7 @@
   position: relative;
   grid-row: 3;
   height: 44px;
-  margin-inline: 22px; /* Leave half a hit target at both ends of the track. */
+  margin-inline: 13px; /* Match the two gutters of the slider bar. */
 }
 .presets button {
   position: absolute;
@@ -78,9 +78,5 @@
 }
 .presets button:hover, .presets button[aria-pressed='true'] { color: var(--mint-text); }
 .presets button[aria-pressed='true'] { font-weight: 650; }
-@media (max-width: 359px) {
-  .presets button:is(:nth-child(2), :nth-child(5)):not(:last-child) { display: none; }
-}
-@media (max-width: 299px) {
-  .presets button:nth-child(4):not(:last-child) { display: none; }
-}
+
+.control [data-leverage-field] > :nth-child(2) { padding: 0; }

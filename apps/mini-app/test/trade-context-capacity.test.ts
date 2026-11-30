@@ -40,15 +40,15 @@ test('Trade retains exact capacity units in titles and keeps price sensitivity i
     usePoolCapacity: () => ({ value, status: 'ready' }), poolCapacityUnits: () => ({ collateralDecimals: 18, debtDecimals: 18, collateralSymbol: 'fxUSD', debtSymbol: 'stETH' }),
     useOracleObservation: () => ({ value: null, status: 'unavailable' }), useOracleMarketDifference: () => null,
     tradeFundingDisplay: nothing, tradeSensitivity, tradeScenarioPrice, tradeMarketReference, formatUsdPrice, USD_PRICE_MAX_AGE_MS,
-    styles: {}, MissingValue: nothing, MetricLabel: nothing, Link: nothing, ShieldCheck: nothing, ChevronRight: nothing, ChevronDown: nothing,
+    styles: {}, ChainIcon: nothing, MissingValue: nothing, MetricLabel: nothing, Link: nothing, ShieldCheck: nothing, ChevronRight: nothing, ChevronDown: nothing,
   }) as React.ReactElement;
   const elements = (node: any): any[] => Array.isArray(node) ? node.flatMap(elements) : node?.props ? [node, ...elements(node.props.children)] : [];
   const text = (node: any): string => Array.isArray(node) ? node.map(text).join('') : node?.props ? text(node.props.children) : typeof node === 'string' || typeof node === 'number' ? String(node) : '';
   const nodes = elements(tree);
   assert.ok(nodes.some(node => node.type === 'dd' && node.props.title === '494685.3288 fxUSD'));
-  assert.ok(nodes.some(node => node.type === 'small' && node.props.title === '140289268.9555 stETH'));
+  assert.ok(nodes.some(node => node.type === 'dd' && node.props.title === '140289268.9555 stETH'));
   assert.match(text(tree), /≈ 494\.68K fxUSD/);
-  assert.match(text(tree), /Debt room: ≈ 140\.28M stETH/);
+  assert.match(text(tree), /Remaining debt room\s*≈ 140\.28M stETH/);
   assert.match(text(tree), /Short · 2× initial leverage/);
   assert.match(text(tree), /\$1,800\.00/);
   assert.match(text(tree), /\+20\.0%/);

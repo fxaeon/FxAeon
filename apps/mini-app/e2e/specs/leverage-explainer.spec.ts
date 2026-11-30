@@ -8,7 +8,7 @@ for (const width of [320, 390, 1280]) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/trade', { waitUntil: 'domcontentloaded' });
     const scenario = page.getByRole('region', { name: 'What if ETH moves?' });
-    await scenario.scrollIntoViewIfNeeded();
+    await scenario.locator('summary').click();
     await expect(scenario).toContainText('Long · 2× initial leverage');
     await expect(scenario).toContainText('−30%');
     const slider = scenario.getByRole('slider', { name: 'Market change' });
@@ -39,7 +39,7 @@ for (const width of [320, 390, 1280]) {
     await scenario.screenshot({ path: testInfo.outputPath('short-sensitivity.png') });
     await expect(conditions).toContainText('fxUSD reference');
     await expect(conditions).toContainText('Pool capacity');
-    await page.getByText('How protection works', { exact: true }).click();
+    await expect(page.locator('details').filter({ hasText: 'How protection works' }).first()).toHaveAttribute('open', '');
     const docs = page.getByRole('link', { name: 'How rebalancing works', exact: true });
     await expect(docs).toHaveAttribute('href', '/docs/guide/trade');
     await expect(docs).toBeVisible();

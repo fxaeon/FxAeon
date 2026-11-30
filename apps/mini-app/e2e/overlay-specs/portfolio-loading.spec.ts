@@ -66,8 +66,8 @@ for (const width of [320, 393, 480, 1280]) {
       await open(page, stage);
       if (stage === 'disconnected') {
         await expect(page.locator('[data-portfolio-explore]')).toBeVisible();
-        await expect(page.locator('#portfolio-explore-heading')).toContainText('moves with you.');
-        await expect(page.locator('[data-product]')).toHaveCount(4);
+        await expect(page.locator('#portfolio-explore-heading')).toHaveText('Portfolio');
+        await expect(page.locator('[data-product]')).toHaveCount(3);
         await expect(page.locator('[data-portfolio-value], [aria-label="Portfolio views"], [class*="quickActions"]')).toHaveCount(0);
       } else {
         await expect(page.locator('[data-portfolio-explore]')).toHaveCount(0);
@@ -557,8 +557,8 @@ test('wallet holdings reflow from stacked mobile values to aligned desktop colum
       expect(Math.abs(quantity.x + quantity.width - worth.x - worth.width)).toBeLessThanOrEqual(1);
       await expect(price).toBeHidden();
     } else {
-      expect(bridge.x).toBeGreaterThan(figure.x + figure.width);
-      expect(bridge.y).toBeLessThan(figure.y + figure.height);
+      expect(bridge.y).toBeGreaterThanOrEqual(figure.y + figure.height);
+      expect((await box(assets)).x).toBeGreaterThan(bridge.x + bridge.width);
       const quote = await box(price);
       await expect(price).toContainText('$2,400.00');
       expect(quote.x + quote.width).toBeLessThan(quantity.x);

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type
 import { ArrowLeft, Check, ExternalLink, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { AppShell } from '@/components/ui';
-import { ChoiceCards, Disclosure, MetricRows, PageHeading, ProductSurface, StatusNotice } from '@/components/ProductUI';
+import { ChoiceCards, MetricRows, PageHeading, ProductSurface, StatusNotice } from '@/components/ProductUI';
 import { freshDisplayPrices } from '@/lib/displayPrices';
 import { ActionReview, type ActionReviewStage } from '@/components/ActionReview';
 import { isReviewInputStage } from '@/components/review/actionReviewTypes';
@@ -50,8 +50,9 @@ import { useFxSaveClaimable } from '@/components/WalletDataProvider';
 import { useRefreshAction } from '@/lib/useRefreshAction';
 import TokenIcon, { ChainIcon } from '@/components/TokenIcon';
 import { MobileFlowSheet } from '@/components/MobileFlowSheet';
-import { MetricLabel } from '@/components/InfoHelp';
-import { MarketDetailTabs } from '@/components/MarketDetailTabs';
+import { InfoHelp, MetricLabel } from '@/components/InfoHelp';
+import tabStyles from '@/components/MarketDetailTabs.module.css';
+import { VaultAddress, VaultRiskNotice } from './VaultControls';
 import { FxSaveActivity } from '@/components/FxSaveActivity';
 import { FX_SAVE_TOKEN_ADDRESS } from '@/lib/fxSaveApy';
 import { FxSaveHistory } from '@/components/FxSaveHistory';
@@ -145,6 +146,13 @@ export default function EarnPage() {
   const [reviewRevision, setReviewRevision] = useState(0);
   const [resumeReview, setResumeReview] = useState(0);
   const [reviewStage, setReviewStage] = useState<ActionReviewStage>('input');
+  const [detail, setDetail] = useState('Yield history');
+  const historyTab = useRef<HTMLButtonElement>(null);
+  const openHistory = () => {
+    setDetail('Yield history');
+    historyTab.current?.focus({ preventScroll: true });
+    historyTab.current?.scrollIntoView({ block: 'center' });
+  };
   const earningsSummaryRef = useRef<HTMLDivElement>(null);
   const [viewEarningsRequested, setViewEarningsRequested] = useState(false);
   const claimTriggerRef = useRef<HTMLButtonElement>(null);
@@ -606,7 +614,7 @@ export default function EarnPage() {
             </button>}
           </div>
           <div className={presentation.metadata}>
-            <a href={`https://etherscan.io/address/${FX_SAVE_TOKEN_ADDRESS}`} title={FX_SAVE_TOKEN_ADDRESS} target="_blank" rel="noopener noreferrer">0x7743…fc39<ExternalLink size={12} aria-hidden="true" /></a>
+            <VaultAddress />
             <span><ChainIcon chainId={1} size={14} />Ethereum</span>
             <span><TokenIcon symbol="fxUSD" size={14} />f(x) Stability Pool</span>
           </div>
@@ -614,7 +622,7 @@ export default function EarnPage() {
         {(inputStage || mode === 'claim') && <div ref={earningsSummaryRef} tabIndex={-1} role="region" aria-label="Your fxSAVE earnings" className={presentation.summarySlot} data-claim-background={mode === 'claim'}>
         <SavingsSummary data={walletData} loading={loading || refreshAction.refreshing} balanceLoading={readPending.balance} connected={Boolean(wallet.address)}
           readWarnings={activeReadWarnings} config={config} fxSaveApy={fxSaveApy} fxSaveApyStatus={fxSaveApyStatus}
-          onClaim={() => changeMode('claim')} claimTriggerRef={claimTriggerRef} />
+          onHistory={openHistory} onClaim={() => changeMode('claim')} claimTriggerRef={claimTriggerRef} />
         </div>}
         <EarnClaimSheet mode={mode} stage={reviewStage} onClose={() => changeMode('withdraw')} triggerRef={claimTriggerRef}>
         <ProductSurface data-result-container className={presentation.panel} data-flow-stage={reviewStage} data-claim-flow={mode === 'claim'}>
@@ -663,17 +671,19 @@ export default function EarnPage() {
         </ProductSurface>
         </EarnClaimSheet>
         {inputStage && mode !== 'claim' && <div className={presentation.vaultInfo}>
-          <MarketDetailTabs label="Earn details" sections={[
-            { label: 'Yield history', content: <FxSaveHistory /> },
-            { label: 'Vault terms', content: <div className={presentation.termsCard}>
-              <EarnSections cooldown={config && !readWarnings.includes('vault configuration') ? formatCooldown(config.cooldownPeriodSeconds) : null}
-                instantFee={config && !readWarnings.includes('vault configuration') ? formatRatio(config.instantRedeemFeeRatio) : null}
-                vaultStatus={readWarnings.includes('vault configuration') ? 'unavailable' : 'loading'} showWithdrawalTerms
-                termsNotice={<VaultTermsStatus loading={readPending.config} onRetry={() => void load(true)} />} />
+          <div className={tabStyles.tabs} role="group" aria-label="Earn details">
+            {(['Yield history', 'Vault terms', 'Vault activity'] as const).map((label, index) =>
+              <button key={label} type="button" ref={index === 0 ? historyTab : undefined} aria-pressed={detail === label}
+                aria-controls={`earn-detail-${index}`} onClick={() => setDetail(label)}>{label}</button>)}
+          </div>
+          <div id="earn-detail-0" hidden={detail !== 'Yield history'}><FxSaveHistory /></div>
+          <div id="earn-detail-1" hidden={detail !== 'Vault terms'}>{detail === 'Vault terms' &&
+            <div className={presentation.termsCard}>
               <VaultDetails config={readWarnings.includes('vault configuration') ? null : config} />
-            </div> },
-            { label: 'Vault activity', content: <FxSaveActivity /> },
-          ]} />
+              {(!config || readWarnings.includes('vault configuration')) && <VaultTermsStatus loading={readPending.config} onRetry={() => void load(true)} />}
+              <EarnSections cooldown={null} instantFee={null} vaultStatus="unavailable" showWithdrawalTerms={false} />
+            </div>}</div>
+          <div id="earn-detail-2" hidden={detail !== 'Vault activity'}>{detail === 'Vault activity' && <FxSaveActivity />}</div>
         </div>}
         </div>
       </ActionWorkspace>
@@ -703,11 +713,11 @@ type SaveData = {
   claimable: Awaited<ReturnType<ReturnType<typeof getFxReadFacade>['getFxSaveClaimable']>> | null;
 };
 
-function SavingsSummary({ data, loading, balanceLoading = loading, connected, readWarnings, config, fxSaveApy, fxSaveApyStatus, onClaim, claimTriggerRef }: {
+function SavingsSummary({ data, loading, balanceLoading = loading, connected, readWarnings, config, fxSaveApy, fxSaveApyStatus, onHistory, onClaim, claimTriggerRef }: {
   data: SaveData | null; loading: boolean; connected: boolean; readWarnings: readonly string[];
   balanceLoading?: boolean;
   config: SaveConfig | null;
-  fxSaveApy: FxSaveApyResponse | null; fxSaveApyStatus: 'loading' | 'ready' | 'unavailable'; onClaim: () => void;
+  fxSaveApy: FxSaveApyResponse | null; fxSaveApyStatus: 'loading' | 'ready' | 'unavailable'; onHistory: () => void; onClaim: () => void;
   claimTriggerRef: RefObject<HTMLButtonElement | null>;
 }) {
   const snapshot = useUsdPrices();
@@ -728,34 +738,27 @@ function SavingsSummary({ data, loading, balanceLoading = loading, connected, re
   return <div className={presentation.overview}>
     <div className={presentation.balanceTop}>
       <div className={presentation.rate}>
-        <small><MetricLabel minimalHelp label="APY" definition="fxSaveApy" /></small>
+        <small><button type="button" onClick={onHistory} aria-label="View yield history" aria-controls="earn-detail-0">Net APY ↪</button><InfoHelp label="APY" definition="fxSaveApy" minimal /></small>
         <strong>{fxSaveApy && fxSaveApyStatus === 'ready'
           ? <ValueOrSkeleton value={`${fxSaveApy.apy.toFixed(2)}%`} width="sm" label="fxSAVE APY" />
           : <MissingValue width="sm" status={fxSaveApyStatus === 'loading' ? 'loading' : 'unavailable'} label={fxSaveApyStatus === 'loading' ? 'Loading fxSAVE APY' : 'fxSAVE APY unavailable'} />}</strong>
+        <small>{fxSaveApy && fxSaveApyStatus === 'ready' ? `Read ${new Date(fxSaveApy.observedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}` : fxSaveApyStatus === 'loading' ? 'Reading rate…' : 'Rate unavailable'}</small>
       </div>
-      <div className={presentation.balanceCopy} data-connected={connected}>
-        <p><MetricLabel minimalHelp label={!connected ? 'Vault holdings' : balanceUnavailable ? 'fxSAVE balance' : lastVerified ? 'Last verified fxSAVE value' : 'Your fxSAVE value'} definition={!connected ? 'vaultHoldings' : 'fxSaveShares'} /></p>
-        {!connected ? <>
-          <h2 title={tvlUsd !== null ? formatUsd(tvlUsd) : undefined}>{tvlUsd !== null
-            ? formatVaultUsd(tvlUsd)
-            : <MissingValue width="md" status={readWarnings.includes('vault configuration') || fxSaveApyStatus === 'unavailable' ? 'unavailable' : 'loading'} label="Vault holdings in USD" />}</h2>
-        </> : balanceUnavailable ? <>
-          <h2><MissingValue width="md" status={balanceLoading ? 'loading' : 'unavailable'} label={balanceLoading ? 'Loading fxSAVE balance' : 'fxSAVE balance unavailable'} /></h2>
-        </> : empty ? <>
-          <h2>$0.00</h2>
-          <small>0 fxSAVE</small>
-        </> : <>
-          <h2>{value === null
-            ? <MissingValue width="xl" status={balanceLoading || snapshot.status === 'loading' ? 'loading' : 'unavailable'} label={balanceLoading || snapshot.status === 'loading' ? 'Loading fxSAVE position value' : 'fxSAVE position value unavailable'} />
-            : <ValueOrSkeleton value={formatUsd(value)} width="xl" label="fxSAVE position value" />}</h2>
-          <small>{formatDisplayAmount(balance!.balanceWei)} fxSAVE</small>
-        </>}
+      <div className={presentation.balanceCopy}>
+        <p><MetricLabel minimalHelp label="Total deposits" definition="vaultHoldings" /></p>
+        <h2 title={tvlUsd !== null ? formatUsd(tvlUsd) : undefined}>{tvlUsd !== null
+          ? formatVaultUsd(tvlUsd)
+          : <MissingValue width="md" status={readWarnings.includes('vault configuration') || fxSaveApyStatus === 'unavailable' ? 'unavailable' : 'loading'} label="Vault holdings in USD" />}</h2>
+        <small>{!readWarnings.includes('vault configuration') && config?.totalSupplyWei !== undefined
+          ? `${formatDisplayAmount(config.totalSupplyWei, 18, 0)} fxSAVE` : 'Supply unavailable'}</small>
       </div>
     </div>
     {connected && <dl className={presentation.vaultHoldings}>
-      <div><dt><MetricLabel minimalHelp label="Vault holdings" definition="vaultHoldings" /></dt><dd title={tvlUsd !== null ? formatUsd(tvlUsd) : undefined}>{tvlUsd !== null
-        ? formatVaultUsd(tvlUsd)
-        : <MissingValue width="sm" status={fxSaveApyStatus === 'loading' ? 'loading' : 'unavailable'} label="Vault holdings in USD" />}</dd></div>
+      <div><dt><MetricLabel minimalHelp label={balanceUnavailable ? 'fxSAVE balance' : lastVerified ? 'Last verified fxSAVE value' : 'Your fxSAVE value'} definition="fxSaveShares" /></dt>
+        <dd>{balanceUnavailable ? <MissingValue width="md" status={balanceLoading ? 'loading' : 'unavailable'} label={balanceLoading ? 'Loading fxSAVE balance' : 'fxSAVE balance unavailable'} />
+          : empty ? '$0.00' : value !== null ? formatUsd(value)
+          : <MissingValue width="md" status={balanceLoading || snapshot.status === 'loading' ? 'loading' : 'unavailable'} label="fxSAVE position value" />}
+          {balance && <small>{formatDisplayAmount(balance.balanceWei)} fxSAVE</small>}</dd></div>
     </dl>}
     {hasPending && <div className={presentation.pendingTask}>
       {!claimUnavailable && claim.status === 'ready'
@@ -817,15 +820,18 @@ function EarnActionEditor({ mode, token, onTokenChange, amount, onAmountChange, 
       {zeroExternalBalance && <p className={presentation.fundingGuide}>
         <Link href="/qr">Receive assets on Ethereum</Link> or choose an asset with a balance.
       </p>}
-      {depositEstimate && <section className={presentation.outcome} aria-label="Deposit outcome">
+      <section className={presentation.outcome} aria-label="Deposit outcome">
+        {depositEstimate ?
         <EstimateRow label="Receive" value={depositEstimate}
           note={token === 'fxUSDBasePool' ? 'Based on current vault assets and share supply.' : undefined} />
-      </section>}
+        : <div className={presentation.outcomeRow}><span><TokenIcon symbol="fxSAVE" size={15} />You receive</span><strong>{amount ? 'Estimate unavailable' : '0 fxSAVE'}</strong></div>}
+      </section>
     </>}
     {mode === 'withdraw' && <>
       <AmountField label="Amount" labelContent="Withdraw" symbol="fxSAVE" value={shares} onChange={onSharesChange}
         compact showShortcuts balanceState={shareBalance} allowAll maxDecimals={18} />
       {zeroShareBalance && <p className={presentation.fundingGuide}><button type="button" onClick={onDeposit}>Switch to Deposit</button> to use fxUSD, USDC, or fxSP.</p>}
+      <section className={presentation.outcome} aria-label="Withdrawal outcome">
       <div className={presentation.withdrawOptions}>
         <ChoiceCards value={token === 'fxUSDBasePool' ? 'direct' : instant ? 'instant' : 'cooldown'}
           onChange={(value) => onWithdrawalMethodChange(value as 'cooldown' | 'instant' | 'direct')} label="Withdrawal method" options={[
@@ -836,12 +842,12 @@ function EarnActionEditor({ mode, token, onTokenChange, amount, onAmountChange, 
       </div>
       {instant && token !== 'fxUSDBasePool' && <div className={presentation.receiveRow}><span>Receive asset</span>{picker}</div>}
       {!config && <VaultTermsStatus loading={configLoading} onRetry={onRetryConfig} />}
-      {(token === 'fxUSDBasePool' || !instant) && <section className={presentation.outcome} aria-label="Withdrawal outcome">
+      {instant && token !== 'fxUSDBasePool' && <div className={presentation.outcomeRow}><span>Estimated payout</span><strong>{shares ? 'Quoted at review' : `0 ${labelToken(token)}`}</strong></div>}
       {directEstimate && <EstimateRow label="Receive" value={directEstimate} note="Based on current vault assets and share supply." />}
       {token !== 'fxUSDBasePool' && !instant && <div className={presentation.outcomeRow}><span>Claim assets</span><strong>fxUSD / USDC</strong></div>}
       {token === 'fxUSDBasePool' && <p className={presentation.outcomeNote}>Direct redemption to fxSP has no cooldown or queued claim.</p>}
       {token !== 'fxUSDBasePool' && !instant && <p className={presentation.outcomeNote}>Network fees apply to the withdrawal request and claim.</p>}
-      </section>}
+      </section>
     </>}
     {mode === 'claim' && (walletData ? <ClaimState data={walletData} /> : <p className={presentation.helper}>Connect the requesting wallet to view its withdrawal.</p>)}
   </div>;
@@ -927,27 +933,25 @@ function ClaimState({ data }: { data: SaveData }) {
 }
 
 function VaultDetails({ config }: { config: SaveConfig | null }) {
-  return <Disclosure title="Vault details & transparency">
-    {/* Withdrawal terms are available in the adjacent disclosure. */}
-    {config ? <MetricRows rows={[
-      { label: 'Underlying vault assets', value: <span title={`${formatUnits(config.totalAssetsWei, 18)} fxSP`}>≈ {formatDisplayAmount(config.totalAssetsWei, 18, 0)} fxSP</span> },
-      { label: 'fxSAVE supply', value: <span title={`${formatUnits(config.totalSupplyWei, 18)} fxSAVE`}>≈ {formatDisplayAmount(config.totalSupplyWei, 18, 0)} fxSAVE</span> },
-      { label: 'Expense ratio', value: formatVaultRatio(config.expenseRatio) },
-      { label: 'Harvester ratio', value: formatVaultRatio(config.harvesterRatio) },
-      // The vault stakes idle fxSP in batches once it reaches this amount.
-      { label: 'Batch deposit threshold', value: `${formatDisplayAmount(config.threshold)} fxSP` },
-    ]} /> : null}
+  const rate = config && config.totalSupplyWei > 0n
+    ? formatDisplayAmount(config.totalAssetsWei * 10n ** 18n / config.totalSupplyWei, 18, 5) : null;
+  return <section aria-label="Vault details & transparency">
+    <header className={presentation.cardTitle}><h3>Vault terms &amp; fees</h3>
+      <a href={`https://etherscan.io/address/${FX_SAVE_TOKEN_ADDRESS}`} target="_blank" rel="noopener noreferrer">Etherscan <ExternalLink size={12} /></a>
+    </header>
+    <MetricRows rows={[
+      { label: 'Vault contract', value: <VaultAddress /> },
+      { label: 'Exchange rate', value: rate ? `1 fxSAVE ≈ ${rate} fxSP` : '—' },
+      { label: 'Underlying vault assets', value: config ? <span title={`${formatUnits(config.totalAssetsWei, 18)} fxSP`}>≈ {formatDisplayAmount(config.totalAssetsWei, 18, 0)} fxSP</span> : '—' },
+      { label: 'fxSAVE supply', value: config ? <span title={`${formatUnits(config.totalSupplyWei, 18)} fxSAVE`}>≈ {formatDisplayAmount(config.totalSupplyWei, 18, 0)} fxSAVE</span> : '—' },
+      { label: 'Expense ratio', value: config ? formatVaultRatio(config.expenseRatio) : '—' },
+      { label: 'Harvester ratio', value: config ? formatVaultRatio(config.harvesterRatio) : '—' },
+      { label: 'Batch deposit threshold', value: config ? `${formatDisplayAmount(config.threshold)} fxSP` : '—' },
+      { label: 'Queued withdrawal cooldown', value: config ? formatCooldown(config.cooldownPeriodSeconds) : '—' },
+      { label: 'Instant withdrawal fee', value: config ? formatRatio(config.instantRedeemFeeRatio) : '—' },
+    ]} />
     <VaultRiskNotice />
-  </Disclosure>;
-}
-
-function VaultRiskNotice() {
-  return <aside className={presentation.riskSummary} aria-label="fxSAVE risks">
-    <nav aria-label="Protocol risk and audit resources">
-      <a href="https://fxprotocol.gitbook.io/fx-docs/f-x-protocol-mechanisms/stability-pool" target="_blank" rel="noopener noreferrer">Protocol risks<ExternalLink size={12} aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span></a>
-      <a href="https://fxprotocol.gitbook.io/fx-docs/risk-management/audit-reports" target="_blank" rel="noopener noreferrer">Protocol audits<ExternalLink size={12} aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span></a>
-    </nav>
-  </aside>;
+  </section>;
 }
 
 function formatVaultUsd(value: number): string {

@@ -7,7 +7,7 @@
   color-scheme: dark;
   width: 100%;
   height: 100vh;
-  height: min(100dvh, var(--tg-viewport-height, 100dvh));
+  height: min(100dvh, var(--tg-viewport-height, 100dvh), var(--admission-viewport, 100dvh));
   overflow-y: auto;
   background: var(--bg);
   color: var(--admission-text);
@@ -36,6 +36,10 @@
 .back { opacity: 0; transition: opacity 180ms ease; }
 .paper { transform: translateY(16px); transition: transform 340ms cubic-bezier(.22,.72,.22,1); }
 .lid { transform-box: view-box; transform-origin: 80px 43px; transition: transform 220ms cubic-bezier(.22,.72,.22,1), opacity 120ms ease; }
+.screen:is([data-admission-state="waiting"], [data-admission-state="alerts-off"], [data-admission-state="verified"], [data-admission-state="verify"], [data-admission-state="email"]) .paper { transform: translateY(10px); }
+.art [data-symbol] { opacity: 0; transition: opacity 140ms ease; }
+.art[data-envelope="invite"] [data-symbol="invite"] { opacity: 1; transition-delay: 100ms; }
+.art[data-envelope="key"] [data-symbol="key"], .art[data-envelope="check"] [data-symbol="check"] { opacity: 1; }
 .art:not([data-envelope="sealed"]) .back { opacity: 1; }
 .art:not([data-envelope="sealed"]) .paper { transform: translateY(-20px); transition-delay: 55ms; }
 .art:not([data-envelope="sealed"]) .lid { transform: scaleY(.03); opacity: 0; }
@@ -73,8 +77,11 @@
 .screen button:disabled, .screen input:disabled { opacity: .65; cursor: wait; }
 .screen :is(button, input, a):focus-visible { outline: 2px solid var(--admission-link); outline-offset: 3px; }
 
+.context:has(.options) { margin-top: 24px; }
+.actions:has(.quiet) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
+.actions:has(.quiet) > p { flex-basis: 100%; }
 .options { margin: 0; }
-.options > p { margin: 0; padding-top: 10px; font-size: 13px; color: var(--admission-muted); }
+.options > p { margin: 0; padding-top: 10px; font-size: 13px; line-height: 1.45; color: var(--admission-muted); }
 .option {
   display: flex; width: 100%; min-height: 56px; padding: 8px 0; gap: 15px;
   justify-content: space-between; align-items: center; text-align: start;
@@ -82,16 +89,27 @@
   border: 0; color: var(--admission-text); background: transparent;
 }
 button.option { cursor: pointer; }
-.option span { font-size: 14px; font-weight: 500; color: var(--admission-muted); }
-button.option span, .option .enabled { color: var(--admission-link); }
+.optionCopy { display: grid; gap: 3px; min-width: 0; }
+.optionCopy small, .hint { margin: 0; font-size: 13px; font-weight: 400; color: var(--admission-muted); line-height: 1.45; }
+.optionAction { font-size: 14px; font-weight: 400; color: var(--admission-link); }
+.track { flex: none; width: 39px; height: 24px; border: 1px solid #494949; border-radius: 20px; background: #2b2b2b; }
+.track::after { content: ''; display: block; width: 16px; height: 16px; margin: 3px; border-radius: 100%; background: var(--admission-text); transition: transform 160ms ease; }
+.option[aria-checked="true"] .track { background: #2563eb; border-color: #2563eb; }
+.option[aria-checked="true"] .track::after { transform: translateX(15px); }
 
 .emailForm { display: grid; gap: 8px; }
 .emailForm label { font-size: 14px; font-weight: 560; }
+.inputWrap { position: relative; }
+.clear { position: absolute; right: 3px; top: 4px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--admission-muted); font: inherit; font-size: 21px; cursor: pointer; }
+.clear:hover { background: #202020; }
 .emailForm input {
-  width: 100%; min-width: 0; min-height: 52px; padding: 11px 13px;
+  width: 100%; min-width: 0; min-height: 52px; padding: 11px 46px 11px 13px;
   font: inherit; font-size: 16px; border-radius: 13px; border: 1px solid #494949;
   color: var(--admission-text); background: #151515;
 }
+.screen .emailForm input:focus-visible { border-color: var(--admission-link); outline: 1px solid var(--admission-link); outline-offset: 0; }
+.screen .emailForm input[aria-invalid="true"] { border-color: #ff5c70; }
+.emailForm:has([aria-invalid="true"]) .hint { color: #ff5c70; }
 .emailForm input::placeholder { color: var(--admission-muted); opacity: 1; }
 .footer { grid-column: 1/-1; padding-top: 18px; text-align: center; }
 .footer a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px; font-size: 13px; color: var(--admission-muted); }
@@ -99,7 +117,7 @@ button.option span, .option .enabled { color: var(--admission-link); }
 @media (hover: hover) {
   .primary:hover:not(:disabled) { filter: brightness(1.06); }
   .secondary:hover:not(:disabled) { background: #151515; color: var(--admission-text); }
-  .quiet:hover, button.option:hover:not(:disabled) span { text-decoration: underline; text-underline-offset: 4px; }
+  .quiet:hover, button.option:hover:not(:disabled) .optionAction { text-decoration: underline; text-underline-offset: 4px; }
 }
 
 @media (min-width: 760px) {
@@ -122,7 +140,7 @@ button.option span, .option .enabled { color: var(--admission-link); }
   .title { font-size: 30px; }
   .lead { margin-top: 9px; }
   .actions { margin-top: 16px; }
-  .context { margin-top: 12px; }
+  .context, .context:has(.options) { margin-top: 12px; }
   .option { min-height: 46px; }
 }
 
@@ -142,13 +160,18 @@ button.option span, .option .enabled { color: var(--admission-link); }
   .message { grid-column: 1; grid-row: 1/3; }
   .title { font-size: clamp(28px, 3.8vw, 38px); }
   .lead { margin-top: 10px; font-size: 16px; }
-  .context, .actions { grid-column: 2; margin: 0; }
-  .context + .actions { margin-top: 12px; }
+  .context, .context:has(.options), .actions { grid-column: 2; grid-row: 1/3; margin: 0; }
+  .context + .actions { grid-row: 3; margin-top: 12px; }
 }
+
+.screen[data-keyboard-open][data-admission-state="email"] .art { display: none; }
+.screen[data-keyboard-open][data-admission-state="email"] .panel { display: block; }
+.screen[data-keyboard-open][data-admission-state="email"] .content { margin-inline: auto; }
 
 @media (prefers-reduced-motion: reduce) {
   .screen *, .screen *::before, .screen *::after { transition: none; animation: none; }
 }
 @media (forced-colors: active) {
-  .screen button, .screen a { border: 1px solid ButtonText; }
+  .screen button, .screen a, .track { border: 1px solid ButtonText; }
+  .track::after { forced-color-adjust: none; background: ButtonText; }
 }

@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { ArrowDownToLine, ArrowLeft, Check, Copy, ExternalLink, ArrowLeftRight, CandlestickChart, PiggyBank, X } from 'lucide-react';
+import { ArrowUpDown, ArrowDownToLine, ArrowLeft, Check, Copy, ExternalLink, ArrowLeftRight, CandlestickChart, PiggyBank, X } from 'lucide-react';
 import { AssetNetworkIcon, networkLabel } from '@/components/AssetPresentation';
 import { ValueOrSkeleton } from '@/components/MissingValue';
 import { GroupedAddress } from '@/components/GroupedAddress';
@@ -29,6 +29,9 @@ export default function WalletAssetDetails({ asset, walletAddress, onNavigate }:
   const [copyFailed, setCopyFailed] = useState(false);
   const symbol = tokenSymbol(asset.symbol);
   const network = networkLabel(asset.chainId);
+  const [tokenFirst, setTokenFirst] = useState(false);
+  const exactBalance = `${formatExactDecimal(asset.balance, Math.min(Math.max(asset.decimals, 0), 35))} ${symbol}`;
+  const usd = <ValueOrSkeleton value={formatUsd(asset.usdValue)} width="md" status="unavailable" label="Holding value unavailable" />;
   const explorer = asset.chainId === 8453 ? 'https://basescan.org' : 'https://etherscan.io';
   const explorerName = asset.chainId === 8453 ? 'BaseScan' : 'Etherscan';
   const tokenKey = asset.canonicalKey;
@@ -55,10 +58,12 @@ export default function WalletAssetDetails({ asset, walletAddress, onNavigate }:
     <div className={styles.hero}>
       <AssetNetworkIcon asset={asset} size={48} />
       <div className={styles.heroValue}>
-        <span className={styles.holdingLabel}>Holding value</span>
-        <strong className={styles.holdingValue}><ValueOrSkeleton value={formatUsd(asset.usdValue)} width="md" status="unavailable" label="Holding value unavailable" /></strong>
-        {/* The exact balance: every decimal the token reports, never rounded. */}
-        <span className={styles.holdingQuantity} translate="no">{formatExactDecimal(asset.balance, Math.min(Math.max(asset.decimals, 0), 35))} {symbol}</span>
+        <button type="button" className={styles.unitSwitch} onClick={() => setTokenFirst(current => !current)}
+          aria-label={tokenFirst ? 'Show holding in US dollars' : `Show holding in ${symbol}`}>
+          {tokenFirst ? 'Token balance' : 'Holding value'} <ArrowUpDown size={14} aria-hidden="true" />
+        </button>
+        <strong className={styles.holdingValue} translate="no">{tokenFirst ? exactBalance : usd}</strong>
+        <span className={styles.holdingQuantity} translate="no">{tokenFirst ? usd : exactBalance}</span>
       </div>
     </div>
 
@@ -84,7 +89,7 @@ export default function WalletAssetDetails({ asset, walletAddress, onNavigate }:
     <nav className={styles.actions} aria-label={`${symbol} actions`}>
       <Link href="/qr" onClick={leave}><ArrowDownToLine size={18} aria-hidden="true" />Receive on {network}</Link>
       {tradeable && <Link href={`/trade?market=${tokenKey === 'WBTC' ? 'BTC' : 'ETH'}&asset=${tokenKey}`} onClick={leave}><CandlestickChart size={18} aria-hidden="true" />Trade</Link>}
-      {bridgeable && <Link href={`/move?token=${encodeURIComponent(tokenKey)}`} onClick={leave}><ArrowLeftRight size={18} aria-hidden="true" />Move</Link>}
+      {bridgeable && <Link href={`/move?token=${encodeURIComponent(tokenKey)}&from=${network}`} onClick={leave}><ArrowLeftRight size={18} aria-hidden="true" />Move</Link>}
       {earnable && <Link href={tokenKey === 'fxSAVE' ? '/earn' : `/earn?mode=deposit&token=${encodeURIComponent(tokenKey)}`} onClick={leave}><PiggyBank size={18} aria-hidden="true" />Earn</Link>}
     </nav>
 

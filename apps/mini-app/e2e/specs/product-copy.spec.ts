@@ -21,11 +21,12 @@ test.describe('product copy and session visibility', () => {
 
   test('routes keep one unanimated accessible title with the intended visible hierarchy', async ({ page, requests }) => {
     const titles = [
-      ['/portfolio', 'Portfolio', false], ['/positions', 'Positions', true], ['/earn', 'Earn', false], ['/borrow', 'Borrow', false],
+      ['/portfolio', 'Portfolio', true], ['/positions', 'Positions', true], ['/earn', 'Earn', false], ['/borrow', 'Borrow', false],
       ['/move', 'Move', false], ['/history', 'History', true], ['/more', 'More', true], ['/settings', 'Wallet & account', true],
     ] as const;
     for (const [route, title, visible] of titles) {
       await page.goto(route, { waitUntil: 'domcontentloaded' });
+      if (route === '/portfolio') await expect(page.locator('[data-portfolio-explore]')).toBeVisible();
       const heading = page.locator('main h1');
       await expect(heading).toHaveCount(1);
       await expect(heading).toHaveText(title);

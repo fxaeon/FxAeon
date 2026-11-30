@@ -84,7 +84,6 @@ export default function PortfolioPage() {
   return (
     <AppShell tabs>
       <PortfolioWorkspace className={`${presentation.workspace} ${continued ? presentation.continued : ''}`}>
-        <PageHeading title="Portfolio" />
         <PortfolioWallet />
       </PortfolioWorkspace>
     </AppShell>
@@ -95,11 +94,11 @@ function PortfolioWallet() {
   const walletState = usePrivyWallet();
   const connection = portfolioConnectionState({ ...walletState, address: walletState.selectedWallet?.address });
   const walletTimedOut = useWalletReadyTimeout(connection !== 'unknown');
-  if (connection === 'unknown') return <div data-portfolio-state="unknown"><WalletStartupState timedOut={walletTimedOut} /></div>;
+  if (connection === 'unknown') return <div data-portfolio-state="unknown"><PageHeading title="Portfolio" /><WalletStartupState timedOut={walletTimedOut} /></div>;
   if (connection === 'disconnected' || !walletState.selectedWallet) return <div data-portfolio-state="disconnected"><DisconnectedPortfolio /></div>;
   // Retire the old account's local snapshots and pending placeholder timer in
   // the transition render, before effects can deliver any late reads.
-  return <ConnectedPortfolioWallet key={`${walletState.selectedWallet.address.toLowerCase()}:${walletState.chainId ?? ''}`} wallet={walletState.selectedWallet} />;
+  return <><PageHeading title="Portfolio" /><ConnectedPortfolioWallet key={`${walletState.selectedWallet.address.toLowerCase()}:${walletState.chainId ?? ''}`} wallet={walletState.selectedWallet} /></>;
 }
 
 function ConnectedPortfolioWallet({ wallet }: { wallet: FxSelectedWallet }) {
@@ -275,6 +274,8 @@ function ConnectedPortfolioWallet({ wallet }: { wallet: FxSelectedWallet }) {
         tone={task.state === 'ready' ? 'success' : 'neutral'} action={<Link href={task.href}>{task.state === 'ready' ? 'Review claim' : 'View details'}</Link>}>
         {task.detail}
       </StatusNotice>)}
+    </div>
+    <div className={presentation.ledger}>
       <PortfolioToolbar value={selectedTab} onChange={selectTab} network={network} onNetworkChange={selectNetwork} />
       <div className={presentation.tabPanel} role="tabpanel" id="portfolio-tab-panel" aria-labelledby={`portfolio-tab-${selectedTab}`} tabIndex={selectedTab === 'activity' ? 0 : -1}>
         {selectedTab === 'tokens' && <PortfolioAssets snapshot={displayAssets} loading={loading || liveLoading} pricesLoading={priceSnapshot.status === 'loading' || priceSnapshot.refreshing}

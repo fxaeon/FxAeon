@@ -1,54 +1,36 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import TokenIcon, { ChainIcon } from './TokenIcon';
 import styles from './PortfolioExplore.module.css';
 
-/** Discovery is public. No account balances or hypothetical returns stand in for a wallet. */
-export function PortfolioExploreView({ connect, markets }: { connect: ReactNode; markets?: ReactNode }) {
+type Props = { connect: ReactNode; markets: ReactNode; apy?: string; maxLtv?: string };
+
+export function PortfolioExploreView({ connect, markets, apy, maxLtv }: Props) {
+  const products = [
+    { href: '/earn', label: 'Earn', detail: 'fxSAVE vault', metric: apy, icon: <TokenIcon symbol="fxSAVE" size={32} /> },
+    { href: '/borrow', label: 'Borrow', detail: 'fxUSD loans', metric: maxLtv, icon: <TokenIcon symbol="fxUSD" size={32} /> },
+    { href: '/move', label: 'Move', detail: 'Bridge assets', metric: 'Ethereum ↔ Base', icon: <ChainIcon chainId={8453} size={32} /> },
+  ];
   return <div id="overview" data-portfolio-explore className={styles.explore}>
     <section className={styles.intro} aria-labelledby="portfolio-explore-heading">
-      <h2 id="portfolio-explore-heading">DeFi that<br /><em>moves with you.</em></h2>
-      <p>Trade, earn and borrow with f(x).<br />Bridge between Ethereum and Base.</p>
-      <div className={styles.entryActions}>
-        {connect}
-        <Link href="/trade">Explore Trade <ArrowRight size={16} aria-hidden="true" /></Link>
-      </div>
+      <h1 id="portfolio-explore-heading" data-page-heading>Portfolio</h1>
+      <p>Connect your wallet to see your balances and positions.</p>
+      {connect}
     </section>
-
-    <section className={styles.productSection} aria-labelledby="portfolio-products-heading" aria-label="Explore FxAeon">
-      <div className={styles.sectionHeading}>
-        <h2 id="portfolio-products-heading">Explore FxAeon</h2>
-      </div>
-      <div className={styles.products}>
-        <Link href="/trade" className={styles.product} data-product="trade">
-          <div className={styles.productTop}><h3>Trade</h3><ArrowUpRight size={19} aria-hidden="true" /></div>
-          <div className={`${styles.art} ${styles.tradeArt}`} aria-hidden="true"><TokenIcon symbol="ETH" size={56} /><TokenIcon symbol="WBTC" size={48} /></div>
-          <p>Trade long or short on ETH and BTC.</p>
-        </Link>
-        <Link href="/earn" className={styles.product} data-product="earn">
-          <div className={styles.productTop}><h3>Earn</h3><ArrowUpRight size={19} aria-hidden="true" /></div>
-          <div className={styles.art} aria-hidden="true"><TokenIcon symbol="fxSAVE" size={58} /></div>
-          <p>Save in fxSAVE with variable yield.</p>
-        </Link>
-        <Link href="/borrow" className={styles.product} data-product="borrow">
-          <div className={styles.productTop}><h3>Borrow</h3><ArrowUpRight size={19} aria-hidden="true" /></div>
-          <div className={`${styles.art} ${styles.borrowArt}`} aria-hidden="true"><TokenIcon symbol="ETH" size={32} /><TokenIcon symbol="WBTC" size={32} /><TokenIcon symbol="fxUSD" size={52} /></div>
-          <p>Access fxUSD against collateral.</p>
-        </Link>
-        <Link href="/move" className={styles.product} data-product="move">
-          <div className={styles.productTop}><h3>Move</h3><ArrowUpRight size={19} aria-hidden="true" /></div>
-          <div className={`${styles.art} ${styles.moveArt}`} aria-hidden="true"><ChainIcon chainId={1} size={40} /><ChainIcon chainId={8453} size={40} /></div>
-          <p>Bridge between Ethereum and Base.</p>
-        </Link>
-      </div>
-    </section>
-
     <section className={styles.markets} aria-labelledby="portfolio-markets-heading">
-      <div className={styles.sectionHeading}><h2 id="portfolio-markets-heading">Markets</h2><span className={styles.marketPeriod}>24h</span></div>
-      <div className={styles.marketGrid}>{markets}</div>
+      <h2 id="portfolio-markets-heading">Markets</h2>
+      <div className={styles.columnLabels} aria-hidden="true"><span>Asset</span><span>Price</span><span>24h change</span></div>
+      {markets}
+    </section>
+    <section className={styles.products} aria-labelledby="portfolio-products-heading">
+      <h2 id="portfolio-products-heading">Explore</h2>
+      {products.map(({ href, label, detail, metric, icon }) => <Link key={href} href={href} className={styles.product} data-product={label.toLowerCase()}>
+        <span aria-hidden="true">{icon}</span>
+        <span className={styles.identity}><strong>{label}</strong><small>{detail}</small></span>
+        {metric && <span className={styles.metric}>{metric}</span>}
+      </Link>)}
     </section>
   </div>;
 }

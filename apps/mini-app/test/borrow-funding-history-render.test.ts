@@ -15,7 +15,7 @@ globalReact.React = React;
 require.extensions['.css'] = (module, path) => { module.exports = Object.fromEntries([...readFileSync(path, 'utf8').matchAll(/\.([_a-zA-Z][\w-]*)/g)].map(match => [match[1], match[1]])); };
 after(() => { if (previousCss) require.extensions['.css'] = previousCss; else delete require.extensions['.css']; if (previousReact) globalReact.React = previousReact; else Reflect.deleteProperty(globalThis, 'React'); });
 
-test('Borrow history labels historical annualized figures as costs and exposes a keyboard-readable eight-hour chart', async () => {
+test('Borrow history labels historical annualized figures as costs and exposes a keyboard-readable APR chart with eight-hour units', async () => {
   const { BorrowFundingHistory } = await import('../src/components/BorrowFundingHistory');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const now = Math.floor(Date.now() / 1000);
@@ -23,16 +23,16 @@ test('Borrow history labels historical annualized figures as costs and exposes a
   client.setQueryData(['borrow-funding-history', 'ETH', '1Y'], { market: 'ETH', startAt: now - 365 * 86_400, endAt: now, indexedAt: now,
     averageRatio: ratio / 2n, snapshots: [{ timestamp: now - 30 * 86_400, ratio: 0n }, { timestamp: now - 15 * 86_400, ratio }] });
   const html = renderToStaticMarkup(React.createElement(QueryClientProvider, { client }, React.createElement(BorrowFundingHistory, { market: 'ETH' })));
-  assert.match(html, /Funding &amp; costs/);
+  assert.match(html, /Cost APR history · 1Y/);
   assert.doesNotMatch(html, /Funding status/);
   assert.doesNotMatch(html, /Current cost APR|Period average/);
   assert.match(html, /Average cost APR/);
   assert.match(html, /2\.2659%/);
   assert.match(html, /aria-pressed="true">1Y/);
-  assert.match(html, /Funding rate \/ 8h/);
-  assert.match(html, /0\.0041%/);
+  assert.match(html, /Funding chart units/);
+  assert.match(html, /4\.5318%/);
   assert.match(html, /role="slider"/);
-  assert.match(html, /aria-valuetext="[^"]*per eight hours"/);
+  assert.match(html, /aria-valuetext="[^"]*APR"/);
   assert.match(html, /https:\/\/fx\.aladdin\.club\/v2\/fxmint/);
   assert.match(html, /stETH collateral/);
   assert.doesNotMatch(html, /Gross collateral charge · stETH/);

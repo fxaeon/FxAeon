@@ -10,7 +10,8 @@
 .hero { display: flex; min-width: 0; align-items: center; gap: 16px; padding: 4px 0 8px; }
 .heroValue { display: grid; min-width: 0; gap: 4px; }
 .holdingValue { color: var(--text); font-size: clamp(32px, 9vw, 42px); font-variant-numeric: tabular-nums; font-weight: 600; line-height: 1.12; overflow-wrap: anywhere; }
-.holdingLabel { color: var(--mut); font-size: 12px; }
+.unitSwitch { display: inline-flex; justify-self: start; align-items: center; gap: 6px; min-height: 44px; margin-block: -8px; color: var(--mut); font-size: 13px; }
+.unitSwitch:hover { color: var(--text); }
 .holdingQuantity { min-width: 0; color: var(--mut); font-size: 15px; line-height: 1.45; font-weight: 400; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .addressPanel { display: grid; gap: 6px; padding: 4px 0 12px; }
 .addressHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

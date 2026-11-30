@@ -9,7 +9,7 @@ test('live and fallback headers share translated desktop navigation and More', (
   const fallback = read('ProviderLoadingState.tsx');
   const navigation = read('WorkspaceNavigation.tsx');
   assert.match(live, /<header className="app-topbar">[\s\S]*?<DesktopNavigation pathname=\{pathname\} \/>[\s\S]*?<\/header>/);
-  assert.match(live, /className="app-topbar-actions">\s*<WorkspaceSearch \/>\s*<HeaderWalletControl \/>\s*<DesktopMore pathname=\{pathname\} \/>/);
+  assert.match(live, /className="app-topbar-actions">\s*<WorkspaceSearch \/>\s*<HeaderWalletControl \/>\s*<DesktopMore pathname=\{pathname\} onOpen=\{openMenu\} \/>/);
   assert.match(fallback, /className="app-workspace"[^>]*\binert>\s*<ShellTopBar pathname=\{pathname\} \/>/);
   assert.match(fallback, /<DesktopNavigation pathname=\{pathname\} loading \/>/);
   assert.match(fallback, /<DesktopMore pathname=\{pathname\} loading \/>/);

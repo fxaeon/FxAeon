@@ -14,10 +14,13 @@ async function expectReachableControls(page: Page, context: string, timeout = 10
       const navigation = element?.closest('[data-fixed-navigation="true"]');
       return Boolean(navigation && getComputedStyle(navigation).position === 'fixed');
     };
+    // Closed disclosures can retain descendant layout boxes. Only rendered
+    // controls participate in hit testing, including as possible obstructions.
+    const rendered = new Set(nodes.filter(element => element.checkVisibility({ visibilityProperty: true })));
     return nodes.flatMap((element, index) => {
+      if (!rendered.has(element)) return [];
       const rect = element.getBoundingClientRect();
-      const style = getComputedStyle(element);
-      if (style.display === "none" || style.visibility === "hidden" || rect.width === 0 || rect.height === 0) return [];
+      if (rect.width === 0 || rect.height === 0) return [];
       const inlineHelp = element.hasAttribute("data-info-help-trigger");
       const minimum = inlineHelp ? 24 : 44;
       const visible = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
@@ -40,11 +43,10 @@ async function expectReachableControls(page: Page, context: string, timeout = 10
       const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
       const obscured = inlineHelp && fullyInView && (!hit || !element.contains(hit));
       const overlaps = inlineHelp ? nodes.filter(other => {
+        if (!rendered.has(other)) return false;
         if (other === element || element.contains(other) || other.contains(element)) return false;
         const box = other.getBoundingClientRect();
-        const otherStyle = getComputedStyle(other);
-        return otherStyle.display !== "none" && otherStyle.visibility !== "hidden"
-          && Math.min(rect.right, box.right) - Math.max(rect.left, box.left) > 1
+        return Math.min(rect.right, box.right) - Math.max(rect.left, box.left) > 1
           && Math.min(rect.bottom, box.bottom) - Math.max(rect.top, box.top) > 1;
       }) : [];
       return [{ index, label: element.getAttribute("aria-label"), text: element.innerText.trim().slice(0, 50),
@@ -131,6 +133,24 @@ test.describe("mobile browser accessibility contract", () => {
       }
     }
     assertNoBackendRequests(requests);
+  });
+
+  test("Trade controls remain reachable at 320px with the chart and scenario open", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.goto('/trade');
+    await page.getByRole('button', { name: 'Show chart', exact: true }).click();
+    await page.getByRole('region', { name: 'What if ETH moves?' }).locator('summary').click();
+    await expect(page.getByRole('button', { name: 'About Initial exposure sensitivity' })).toBeVisible();
+    await expectReachableControls(page, 'expanded Trade at 320px');
+  });
+
+  test("Borrow controls remain reachable at 320px in rate history and risk terms", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.goto('/borrow');
+    await expect(page.getByRole('group', { name: 'Funding chart units' })).toBeVisible();
+    await expectReachableControls(page, 'Borrow rate history at 320px');
+    await page.getByRole('button', { name: 'Risk & terms', exact: true }).click();
+    await expectReachableControls(page, 'Borrow risk terms at 320px');
   });
 
   test("plain browser launch does not pretend to be a connected wallet", async ({ page, requests }) => {

@@ -21,7 +21,7 @@ const previousWallet = require.cache[walletPath];
 require.cache[walletPath] = { id: walletPath, filename: walletPath, loaded: true,
   exports: { usePrivyWallet: () => ({ address: undefined, isEmbedded: false }) },
 } as NodeJS.Module;
-const { default: MobileMoreMenu } = require('../src/components/MobileMoreMenu') as typeof import('../src/components/MobileMoreMenu');
+const { default: WorkspaceDirectory } = require('../src/components/WorkspaceDirectory') as typeof import('../src/components/WorkspaceDirectory');
 after(() => {
   if (previousCss) require.extensions['.css'] = previousCss;
   else delete require.extensions['.css'];
@@ -33,17 +33,17 @@ after(() => {
 
 const unexpected = () => { throw new Error('Directory rendering must not navigate or request accounts'); };
 const router: AppRouterInstance = { bfcacheId: 'more-directory-test', back: unexpected, forward: unexpected, refresh: unexpected, push: unexpected, replace: unexpected, prefetch: unexpected };
-const render = () => renderToStaticMarkup(React.createElement(AppRouterContext.Provider, { value: router }, React.createElement(MobileMoreMenu)));
+const render = () => renderToStaticMarkup(React.createElement(AppRouterContext.Provider, { value: router }, React.createElement(WorkspaceDirectory)));
 test('the phone directory groups account controls, workspace search and resource links', () => {
   const html = render();
   assert.deepEqual([...html.matchAll(/<strong>(.*?)<\/strong>/g)].map(match => match[1]),
-    ['Wallet &amp; account', 'History', 'Transaction settings', 'Search workspace', 'FxAeon docs', 'Protocol docs', 'Feedback &amp; reports']);
+    ['Search workspace', 'Wallet &amp; account', 'History', 'Transaction settings', 'FxAeon docs', 'Protocol docs', 'Feedback &amp; reports']);
   assert.doesNotMatch(html, /<small|Account &amp; preferences|Help &amp; resources/);
   assert.match(html, /0\.5%/);
-  assert.match(html, /aria-labelledby="mobile-more-account"/);
-  assert.match(html, /<h2 id="mobile-more-account">Account<\/h2>/);
-  assert.match(html, /aria-labelledby="mobile-more-resources"/);
-  assert.match(html, /<h2 id="mobile-more-resources">Resources<\/h2>/);
+  assert.match(html, /aria-labelledby="[^"]+-account"/);
+  assert.match(html, /<h2 id="[^"]+-account">Account<\/h2>/);
+  assert.match(html, /aria-labelledby="[^"]+-resources"/);
+  assert.match(html, /<h2 id="[^"]+-resources">Resources<\/h2>/);
   assert.doesNotMatch(html, /Manage Accounts|Security &amp; Privacy|Connected Apps/);
 });
 test('directory destinations, external-link disclosure and settings button semantics are retained', () => {
@@ -58,12 +58,10 @@ test('directory destinations, external-link disclosure and settings button seman
   assert.match(html, /aria-expanded="false"/);
 });
 test('desktop and mobile directories keep the same real options and destination order', () => {
-  const mobile = readFileSync(new URL('../src/components/MobileMoreMenu.tsx', import.meta.url), 'utf8');
-  const desktop = readFileSync(new URL('../src/app/more/page.tsx', import.meta.url), 'utf8');
-  const rows = (source: string) => [...source.matchAll(/<(?:ActionRow|TransactionSettings) [^>]+\/>/g)].map(match => match[0]);
-  assert.deepEqual(rows(desktop), rows(mobile));
-  assert.doesNotMatch(desktop, /description=/);
-  assert.deepEqual([...desktop.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map(match => match[1]), ['Account', 'Resources']);
+  const route = readFileSync(new URL('../src/app/more/page.tsx', import.meta.url), 'utf8');
+  const shell = readFileSync(new URL('../src/components/ui.tsx', import.meta.url), 'utf8');
+  assert.match(route, /<WorkspaceDirectory standalone/);
+  assert.match(shell, /<WorkspaceDirectory onNavigate=/);
 });
 test('route-owned style keeps touch targets, neutral icons and visible keyboard focus', () => {
   const css = readFileSync(new URL('../src/app/more/More.module.css', import.meta.url), 'utf8');

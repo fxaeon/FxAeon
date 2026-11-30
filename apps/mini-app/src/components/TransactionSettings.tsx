@@ -51,7 +51,8 @@ function useStoredSettings() {
  * quiet at the defaults and shows a chip once something differs. Changes save
  * at once and reach every open form and review.
  */
-export function TransactionSettings({ slippage = false, slippagePercent, onSlippageChange, chainId = 1, children, scope, presentation = 'icon' }: {
+export function TransactionSettings({ slippage = false, slippagePercent, onSlippageChange, chainId = 1, children, scope, presentation = 'icon', requested = false }: {
+  requested?: boolean;
   presentation?: 'icon' | 'row';
   scope?: string;
   chainId?: 1 | 8453;
@@ -75,7 +76,7 @@ export function TransactionSettings({ slippage = false, slippagePercent, onSlipp
     slippage && Number(percent) !== DEFAULT_SLIPPAGE_PERCENT ? `${percent}% slippage` : null,
     !walletSetsFees && tier !== DEFAULT_GAS_TIER ? SPEED_LABELS[tier] : null,
   ].filter(Boolean);
-  return <SettingsPopover title={scope ? `${scope} settings` : 'Transaction settings'} summary={summary} chip={changes.length ? changes.join(' · ') : null}
+  return <SettingsPopover requested={requested} title={scope ? `${scope} settings` : 'Transaction settings'} summary={summary} chip={changes.length ? changes.join(' · ') : null}
     onDone={() => doneRef.current?.() ?? true}
     placement={presentation === 'row' ? 'center' : 'anchor'}
     triggerClassName={presentation === 'row' ? styles.rowTrigger : undefined}
