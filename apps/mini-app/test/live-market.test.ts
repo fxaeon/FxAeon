@@ -63,7 +63,17 @@ test('keeps candle data ordered, deduplicated, and within the selected range', (
   assert.deepEqual(snapshot.candles.map((candle) => candle.time), [NOW / 1000 - 120, NOW / 1000 - 60]);
   assert.equal(snapshot.candles.at(-1)?.high, 2403);
   assert.equal(snapshot.currentPrice, 2402);
+  assert.equal(snapshot.lastClosedPrice, 2402);
   assert.equal(snapshot.points.at(-1)?.price, 2402);
+});
+
+test('a five-minute bar stays provisional through the last millisecond of its interval', () => {
+  const start = NOW / 1000;
+  const candles = [[start - 300, 1150, 1250, 1190, 1200], [start, 1200, 1550, 1200, 1500]];
+  const open = parseCoinbaseCandlesResponse(candles, 'ETH', '1D', NOW + 299_999);
+  assert.equal(open.currentPrice, 1500);
+  assert.equal(open.lastClosedPrice, 1200);
+  assert.equal(parseCoinbaseCandlesResponse(candles, 'ETH', '1D', NOW + 300_000).lastClosedPrice, 1500);
 });
 
 test('updates only the active OHLC bucket for a fresh live quote', () => {
@@ -73,6 +83,7 @@ test('updates only the active OHLC bucket for a fresh live quote', () => {
     candles: [{ time: NOW / 1000 - 60, open: 2390, high: 2400, low: 2385, close: 2395 }],
     points: [{ timestamp: NOW - 60_000, price: 2395 }],
     currentPrice: 2395,
+    lastClosedPrice: 2395,
     percentChange: 0,
     high: 2400,
     low: 2385,

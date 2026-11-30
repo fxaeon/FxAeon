@@ -168,8 +168,8 @@ export function TradeMarketChart({ market, onMarketChange }: { market: MarketSym
   const dailyTicker = statsPeriod === '24h' ? (live.isFresh ? live.quote : day.quote) : undefined;
   const statsPeriodLabel = statsPeriod === '24h' ? '24 hour' : statsPeriod === '1H' ? '1 hour' : statsPeriod === '7D' ? '7 day' : '30 day';
   const quotePrice = live.isFresh ? live.quote?.price : day.quote?.price ?? fallbackPrice;
-  const price = quotePrice ?? historyStats?.currentPrice;
-  const showingLastClose = quotePrice == null && historyStats != null;
+  const price = quotePrice ?? historyStats?.lastClosedPrice;
+  const showingLastClose = quotePrice == null && price != null;
   const change = dailyTicker?.percentChange24h ?? fullWindow?.percentChange;
   // History loads only while the chart is open, so a closed chart never waits on it.
   const changeStatus = day.loading || liveQuotePending(live.status) || (expanded && history.status === 'loading') ? 'loading' : 'unavailable';
