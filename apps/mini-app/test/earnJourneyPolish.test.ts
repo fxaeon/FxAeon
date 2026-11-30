@@ -286,7 +286,8 @@ test('Earn keeps zero-balance guidance concise and keeps the editor before histo
   assert.doesNotMatch(withdraw, /No fxSAVE yet/);
   assert.ok(pageText.indexOf('<EarnClaimSheet') >= 0 && pageText.indexOf('aria-label="Earn details"') > pageText.indexOf('<EarnClaimSheet'), 'The action precedes historical detail in DOM reading order');
   assert.match(css, /grid-template-areas: 'identity' 'summary' 'action' 'information'/);
-  assert.match(css, /\.plotWell svg \{[^}]*height: 148px/);
+  assert.match(source('../src/components/FxSaveHistory.tsx'), /<svg className=\{styles\.plot\}/);
+  assert.match(source('../src/components/ProductAnalytics.module.css'), /\.plot \{[^}]*height: 148px[^}]*color: var\(--mint-text/);
   assert.doesNotMatch(source('../src/components/ProductSections.tsx'), /YieldFlow/);
   assert.match(css, /\.withdrawOptions :global\(label\) \{ min-height: 52px/);
 });
