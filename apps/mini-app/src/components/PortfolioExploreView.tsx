@@ -15,7 +15,7 @@ export function PortfolioExploreView({ connect, markets, apy, maxLtv }: Props) {
   ];
   return <div id="overview" data-portfolio-explore className={styles.explore}>
     <section className={styles.intro} aria-labelledby="portfolio-explore-heading">
-      <h2 id="portfolio-explore-heading">Portfolio</h2>
+      <h1 id="portfolio-explore-heading" data-page-heading>Portfolio</h1>
       <p>Connect your wallet to see your balances and positions.</p>
       {connect}
     </section>

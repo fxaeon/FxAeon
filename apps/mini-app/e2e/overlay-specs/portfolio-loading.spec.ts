@@ -557,8 +557,8 @@ test('wallet holdings reflow from stacked mobile values to aligned desktop colum
       expect(Math.abs(quantity.x + quantity.width - worth.x - worth.width)).toBeLessThanOrEqual(1);
       await expect(price).toBeHidden();
     } else {
-      expect(bridge.x).toBeGreaterThan(figure.x + figure.width);
-      expect(bridge.y).toBeLessThan(figure.y + figure.height);
+      expect(bridge.y).toBeGreaterThanOrEqual(figure.y + figure.height);
+      expect((await box(assets)).x).toBeGreaterThan(bridge.x + bridge.width);
       const quote = await box(price);
       await expect(price).toContainText('$2,400.00');
       expect(quote.x + quote.width).toBeLessThan(quantity.x);

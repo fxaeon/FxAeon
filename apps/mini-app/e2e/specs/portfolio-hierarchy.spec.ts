@@ -23,7 +23,7 @@ test.describe('Portfolio views and mobile hierarchy', () => {
       await expect(filters).toHaveAttribute('aria-expanded', 'false');
       await expect(filters).toBeEnabled();
       const tabBox = await tabs.boundingBox();
-      const contentBox = await page.locator('#overview').boundingBox();
+      const contentBox = await assets.boundingBox();
       expect(tabBox && contentBox ? Math.abs(tabBox.x - contentBox.x) : Infinity)
         .toBeLessThanOrEqual(2);
       for (const tab of [tokenTab, defiTab, activityTab]) {

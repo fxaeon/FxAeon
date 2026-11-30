@@ -73,7 +73,7 @@ const cases: Array<[AdmissionScreenState, string | null, AdmissionAction | null,
   ['invited', 'Set up my wallet', 'setup-wallet', 'Do this later', 'defer-setup'],
   ['deferred', 'Return to invitation', 'back-to-invitation', 'Use FxAeon on the web', 'open-web'],
   ['ready', 'Open FxAeon', 'open-app'],
-  ['setup-error', 'Try again', 'retry-setup', 'Back', 'back-to-invitation'],
+  ['setup-error', 'Try again', 'retry-setup', 'Set up later', 'defer-setup'],
   ['join-error', 'Try again', 'retry-join', 'Use FxAeon on the web', 'open-web'],
 ];
 
