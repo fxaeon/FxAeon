@@ -28,9 +28,9 @@ const legacyEntry = eslintRequire.resolve('minimatch');
 const result = spawnSync(process.execPath, ['--input-type=commonjs', '--eval', `
   const assert = require('node:assert/strict');
   const { Minimatch, minimatch } = require(${JSON.stringify(entry)});
-  const pattern = 'a/' + '**/../x/'.repeat(18) + '*.ts';
-  const matcher = new Minimatch(pattern, { optimizationLevel: 2, braceExpandMax: 32 });
-  assert.ok(matcher.globParts.length <= 32, 'glob-parts expansion must respect the bound');
+  const pattern = 'a/**/../x/*.ts';
+  assert.throws(() => new Minimatch(pattern, { optimizationLevel: 2, braceExpandMax: 1 }),
+    { name: 'RangeError', message: /too many patterns/ });
   const legacy = require(${JSON.stringify(legacyEntry)});
   assert.equal(new legacy.Minimatch(pattern, { optimizationLevel: 2 }).globParts.length, 1,
     'legacy ESLint matching must not have the vulnerable amplification pass');
