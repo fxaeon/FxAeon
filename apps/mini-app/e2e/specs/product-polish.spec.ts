@@ -27,7 +27,8 @@ for (const width of [390, 1440]) {
         await expect(field).toBeVisible();
         const input = field.locator('input').first();
         const box = await input.boundingBox();
-        expect(box!.height).toBeGreaterThanOrEqual(44);
+        // Chromium can report a 44px box as 43.9999847 after a transform.
+        expect(Number(box!.height.toFixed(3)), route + ' amount input height').toBeGreaterThanOrEqual(44);
         const picker = field.locator('button[aria-haspopup="dialog"]').first();
         if (await picker.count()) {
           const colors = await picker.evaluate(element => ({ button: getComputedStyle(element).backgroundColor, surface: getComputedStyle(element.closest('.amount-control')!).backgroundColor }));
