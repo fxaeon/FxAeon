@@ -9,7 +9,8 @@ const toolingRequire = createRequire(rootRequire.resolve('typescript-eslint'));
 const parserRequire = createRequire(toolingRequire.resolve('@typescript-eslint/parser'));
 const estreeRequire = createRequire(parserRequire.resolve('@typescript-eslint/typescript-estree'));
 const entry = estreeRequire.resolve('minimatch');
-assert.equal(estreeRequire('minimatch/package.json').version, '11.0.1');
+const typedVersion = estreeRequire('minimatch/package.json').version;
+assert.equal(typedVersion, '11.0.8');
 // ESLint's older callable API predates the vulnerable preprocessing feature.
 // Do not upgrade that API generation blindly or suppress the registry finding.
 const eslintRequire = createRequire(rootRequire.resolve('eslint'));
@@ -45,4 +46,4 @@ const result = spawnSync(process.execPath, ['--input-type=commonjs', '--eval', `
 `], { encoding: 'utf8', windowsHide: true, timeout: 15_000, maxBuffer: 128 * 1024 });
 assert.ifError(result.error);
 assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
-console.log('[audit] Verified minimatch: typed ESLint uses bounded 11.0.1; legacy 3.1.5 has no affected preprocessing pass. Registry findings remain visible.');
+console.log(`[audit] Verified minimatch: typed ESLint uses bounded ${typedVersion}; legacy 3.1.5 has no affected preprocessing pass. Registry findings remain visible.`);
