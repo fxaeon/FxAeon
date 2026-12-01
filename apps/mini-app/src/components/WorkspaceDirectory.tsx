@@ -13,7 +13,7 @@ export default function WorkspaceDirectory({ standalone = false, openSettings = 
 } = {}) {
   const id = useId();
   return <AccountWorkspace className={styles.workspace}>
-    <PageHeading title="More" visible={standalone} />
+    {standalone && <PageHeading title="More" visible />}
     <div className={styles.directory} data-utility-directory>
       <WorkspaceSearch fromMenu onNavigate={onNavigate} />
       <section className={styles.group} aria-labelledby={`${id}-account`}>

@@ -1473,6 +1473,16 @@ test('a pending browser handoff stops after five minutes without resubmitting', 
   expect(requests.some(r => r.action === 'sign/complete')).toBe(false);
 });
 
+test('an invite opened without its email link explains how to recover at phone width', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const { requests } = await mount(page, '/invite');
+  await expect(page.getByRole('heading', { name: 'Confirmation link missing.' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveText('Open the full confirmation link from your email.');
+  await expect(page.getByRole('button', { name: 'Confirm email' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Return to Telegram' })).toBeInViewport();
+  expect(requests).toEqual([]);
+});
+
 test('email link clears its secret and does not confirm until explicitly clicked', async ({ page }) => {
   const { requests, errors } = await mount(page, '/invite#token=email-secret');
   await expect(page.getByRole('button', { name: 'Confirm email' })).toBeVisible();

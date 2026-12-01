@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { Address } from 'viem';
-import { ArrowDownToLine, ArrowUpRight, ChevronRight, History, Layers2, ExternalLink, LogOut, RefreshCw, Settings, X } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpRight, ChevronRight, History, Layers2, ExternalLink, LogOut, RefreshCw, Settings, Wallet, X } from 'lucide-react';
 import { AssetListSkeleton, AssetRowContent, networkLabel } from '@/components/AssetPresentation';
 import { ActionRow } from '@/components/ProductUI';
 import presentation from '@/components/WalletProfile.module.css';
@@ -158,9 +158,11 @@ export default function WalletProfile() {
     <span className={`skeleton ${presentation.triggerAvatar}`} aria-hidden="true" /><span className={`skeleton ${presentation.triggerName}`} aria-hidden="true" />
   </span>;
   if (!activeAddress) {
+    const formEntry = /^\/(trade|earn|borrow|move|send|qr)\/?$/.test(pathname ?? '');
     return (
-      <ConnectWalletButton aria-label={telegramEntry ? 'Sign in' : 'Connect wallet'} loadingLabel="Opening…" className={`${styles.walletConnect} ${headerWalletControl.trigger} ${headerWalletControl.connectTrigger} glass-press`}>
-        {telegramEntry ? 'Sign in' : 'Connect'}
+      <ConnectWalletButton aria-label={telegramEntry ? 'Sign in' : 'Connect wallet'} loadingLabel="Opening…" data-secondary={formEntry || undefined} className={`${styles.walletConnect} ${headerWalletControl.trigger} ${headerWalletControl.connectTrigger} glass-press`}>
+        {formEntry && <Wallet size={16} strokeWidth={1.75} aria-hidden="true" />}
+        {telegramEntry ? 'Sign in' : formEntry ? 'Wallet' : 'Connect'}
       </ConnectWalletButton>
     );
   }

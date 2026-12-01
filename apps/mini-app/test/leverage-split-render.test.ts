@@ -85,35 +85,30 @@ test('both directions show the same leverages, so comparing them never changes t
   assert.deepEqual(leverages('short'), leverages('long'));
 });
 
-test('Trade sensitivity follows market, direction and selected leverage without inventing exposure', async () => {
+test('Disconnected Trade shows pool conditions and protection for both markets and directions', async () => {
   const { TradeSections } = await import('../src/components/ProductSections');
   for (const market of ['ETH', 'BTC'] as const) {
     for (const side of ['long', 'short'] as const) {
       const html = renderToStaticMarkup(React.createElement(TradeSections, {
-        market, side, leverage: { min: .1, max: 6 }, selectedLeverage: 3,
+        market, side,
         openPositions: null, positionsStatus: 'disconnected',
       }));
-      assert.ok(textOf(html).includes('What if '+market+' moves?'));
-      assert.ok(textOf(html).includes(`${side === 'long' ? 'Long' : 'Short'} · 3× initial leverage`));
-      assert.ok(textOf(html).includes(side === 'long' ? '-30.0%' : '+30.0%'));
-      assert.doesNotMatch(html, /Your existing exposure/);
-      assert.doesNotMatch(html, /Sensitivity is not projected PnL/);
-      assert.match(html, /About Initial exposure sensitivity/);
+      assert.doesNotMatch(html, /Your existing exposure|trade-scenario-change/);
+      assert.match(html, new RegExp((side === 'long' ? 'Long' : 'Short') + ' pool gross funding charge'));
       assert.match(html, /How protection works/);
     }
   }
 });
 
-test('each action page keeps its live facts and f(x) explainer, and leaves steps and questions to one Docs link', async () => {
-  const { BorrowSections, EarnSections, MoveSections, TradeSections } = await import('../src/components/ProductSections');
+test('Trade, Earn and Borrow keep their live facts and f(x) explainer, and leave steps and questions to one Docs link', async () => {
+  const { BorrowSections, EarnSections, TradeSections } = await import('../src/components/ProductSections');
   const pages = [
-    { docs: 'trade', html: renderToStaticMarkup(React.createElement(TradeSections, { market: 'ETH', side: 'long', leverage: { min: 1.1, max: 6.1 }, selectedLeverage: 2, openPositions: 2, positionsStatus: 'ready' })),
-      keeps: ['What if ETH moves?', 'Protocol conditions', 'Gross funding charge', 'Your existing exposure', 'How protection works'] },
+    { docs: 'trade', html: renderToStaticMarkup(React.createElement(TradeSections, { market: 'ETH', side: 'long', openPositions: 2, positionsStatus: 'ready' })),
+      keeps: ['Protocol conditions', 'Gross funding charge', 'Your existing exposure', 'How protection works'] },
     { docs: 'earn', html: renderToStaticMarkup(React.createElement(EarnSections, { cooldown: '1h', instantFee: '1%', vaultStatus: 'unavailable' })),
       keeps: ['Withdrawal terms', '1h', 'Instant withdrawal fee', 'How fxSAVE earns yield', 'stability pool shares', 'The APY is variable'] },
     { docs: 'borrow', html: renderToStaticMarkup(React.createElement(BorrowSections, { ltvLimit: '85.4%' })),
       keeps: ['Borrowing terms', '85.4%', 'ETH · WETH · stETH · wstETH · WBTC', 'A brake before liquidation'] },
-    { docs: 'move', html: renderToStaticMarkup(React.createElement(MoveSections)), keeps: ['Route and delivery', 'LayerZero', 'Ethereum', 'Base'] },
   ];
   for (const { docs, html, keeps } of pages) {
     // Visible copy, or an accessible name such as the split's list label.

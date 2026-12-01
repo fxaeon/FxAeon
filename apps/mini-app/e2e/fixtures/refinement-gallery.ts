@@ -2,7 +2,7 @@ import type { Page, Route } from '@playwright/test';
 import { decodeFunctionData, encodeFunctionResult, multicall3Abi, parseAbi, toFunctionSelector } from 'viem';
 import { resolveBridgeTokenAddress } from '../../src/lib/fx';
 import { FX_TOKENS, type FxTokenKey } from '../../src/lib/fx/tokens';
-import { positionPoolAddress } from '../../src/lib/fx/policy';
+import { FX_MINT_ROUTER_ADDRESS, positionPoolAddress } from '../../src/lib/fx/policy';
 import type { FxChainId } from '../../src/lib/fx/types';
 import { BORROW_FUNDING_HISTORY_URL } from '../../src/lib/fx/borrowFundingHistory';
 import { earnGalleryRpcResult, EARN_GALLERY_LABEL, installEarnMarketFixture, installGalleryProvenanceLabel } from './earn-market';
@@ -11,9 +11,10 @@ import { earnGalleryRpcResult, EARN_GALLERY_LABEL, installEarnMarketFixture, ins
 // market funding or risk parameters; unavailable mode fails these reads.
 const POOL_CONFIGURATION = '0x16b334f2644cc00b85DB1A1efF0C2C395e00C28d';
 const ANNUAL_FUNDING_RATIO = 45_318_576_060_452_136n;
-const FUNDING_READ_ABI = parseAbi([
+const POOL_CONFIGURATION_ABI = parseAbi([
   'function getLongPoolFundingRatio(address pool) view returns (uint256)',
   'function getShortPoolFundingRatio(address pool) view returns (uint256)',
+  'function getPoolFeeRatio(address pool, address recipient) view returns (uint256 supply, uint256 withdraw, uint256 borrow, uint256 repay)',
 ]);
 
 const erc20Balances: Partial<Record<FxTokenKey, bigint>> = {
@@ -76,12 +77,18 @@ export function galleryRpcResult(method: string, params: unknown[], chainId: FxC
       if (selector === toFunctionSelector('getLiquidateRatios()') && call.data.length === 10) return `0x${word(950_000_000_000_000_000n)}${word(40_000_000n)}`;
     }
     if (call.to.toLowerCase() === POOL_CONFIGURATION.toLowerCase()) {
-      const decoded = decodeFunctionData({ abi: FUNDING_READ_ABI, data: call.data as `0x${string}` });
+      const decoded = decodeFunctionData({ abi: POOL_CONFIGURATION_ABI, data: call.data as `0x${string}` });
+      if (decoded.functionName === 'getPoolFeeRatio') {
+        const [pool, recipient] = decoded.args;
+        const knownPool = (['ETH', 'BTC'] as const).some(market => positionPoolAddress(market, 'long').toLowerCase() === pool.toLowerCase());
+        if (!knownPool || recipient.toLowerCase() !== FX_MINT_ROUTER_ADDRESS.toLowerCase()) throw new Error('Unknown gallery fxMINT route');
+        return encodeFunctionResult({ abi: POOL_CONFIGURATION_ABI, functionName: decoded.functionName, result: [0n, 0n, 5_000_000n, 2_000_000n] });
+      }
       const side = decoded.functionName === 'getLongPoolFundingRatio' ? 'long' : 'short';
       if (call.data.length !== 74 || !(['ETH', 'BTC'] as const).some(market => positionPoolAddress(market, side).toLowerCase() === decoded.args[0].toLowerCase())) {
         throw new Error('gallery funding read requires its canonical pool');
       }
-      return encodeFunctionResult({ abi: FUNDING_READ_ABI, functionName: decoded.functionName, result: side === 'long' ? ANNUAL_FUNDING_RATIO : 0n });
+      return encodeFunctionResult({ abi: POOL_CONFIGURATION_ABI, functionName: decoded.functionName, result: side === 'long' ? ANNUAL_FUNDING_RATIO : 0n });
     }
     if (call.to.toLowerCase() === FX_TOKENS.wstETH.address.toLowerCase()
       && selector === toFunctionSelector('stEthPerToken()') && call.data.length === 10) return `0x${word(1_250_000_000_000_000_000n)}`;

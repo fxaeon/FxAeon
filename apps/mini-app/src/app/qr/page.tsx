@@ -10,7 +10,7 @@ import { WalletAvatar } from '@/components/WalletAvatar';
 import { haptic } from '@/lib/telegram';
 import { usePrivyWallet } from '@/lib/wallet';
 import styles from '@/components/UtilitySurfaces.module.css';
-import WalletConnectCTA from '@/components/WalletConnectCTA';
+import WalletTransferEntry from '@/components/WalletTransferEntry';
 import { StickyAction } from '@/components/StickyAction';
 import { PageHeading } from '@/components/ProductUI';
 
@@ -35,13 +35,8 @@ function WalletQr() {
   const [copyFailed, setCopyFailed] = useState(false);
   const wallet = walletState.selectedWallet;
 
-  if (!ready || !walletState.ready || !authenticated || !wallet) {
-    return <WalletConnectCTA
-      compact
-      ready={ready && walletState.ready}
-      authenticated={authenticated}
-      body={authenticated ? 'Choose a wallet to show its receive address.' : 'Connect a wallet to show its receive address.'}
-    />;
+  if (!ready || !authenticated || !wallet) {
+    return <WalletTransferEntry mode="receive" ready={ready} authenticated={authenticated} />;
   }
 
   const address = wallet.address;
@@ -72,7 +67,7 @@ function WalletQr() {
           </span>
         </div>
         <div className={styles.qrTile}>
-          <QRCodeSVG value={address} size={208} level="M" title="Your EVM wallet address for Ethereum or Base" />
+          <QRCodeSVG value={address} size={208} level="M" marginSize={4} title="Your EVM wallet address for Ethereum or Base" />
         </div>
         <p className={styles.addressValue} title="Select this address to copy it manually">
           <GroupedAddress address={address} align="center" />

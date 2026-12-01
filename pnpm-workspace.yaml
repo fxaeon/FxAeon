@@ -27,6 +27,7 @@ overrides:
   'brace-expansion@>=1.0.0 <1.1.21': '1.1.21'
   'brace-expansion@>=4.0.0 <5.0.12': '5.0.12'
   browserslist: '4.28.8'
+  'cross-spawn@>=7.0.0 <7.1.0': '7.1.0'
   decode-uri-component: '0.5.1'
   # GHSA-jggr-w7fw-pc2j: retain the version-bound fast-copy security policy.
   'fast-copy@>=3.0.0 <3.1.0': '3.1.0'
@@ -37,7 +38,7 @@ overrides:
   'form-data@>=4.0.0 <4.0.6': '>=4.0.6'
   hono: '4.13.11'
   # GHSA-g3hv-75wg-m249: bound glob-parts amplification in the typed ESLint tooling.
-  'minimatch@10.2.6': '11.0.1'
+  'minimatch@10.2.6': '11.0.8'
   'js-yaml@>=4.0.0 <4.3.2': '4.3.2'
   'nanoid@<3.3.18': '3.3.18'
   # GHSA-wq5f-xc86-pv6w: librsvg CVE-2026-96889 bundled with sharp < 0.35.5.
@@ -58,7 +59,7 @@ overrides:
   'uuid@<11.1.1': '11.1.1'
   # GHSA-xjj6-f33q-929c and related Undici 7.x advisories are fixed in 7.30.1.
   undici: '7.30.1'
-  ws: '8.21.3'
+  ws: '8.23.0'
 
 patchedDependencies:
   '@aladdindao/fx-sdk@1.0.5': patches/@aladdindao__fx-sdk@1.0.5.patch

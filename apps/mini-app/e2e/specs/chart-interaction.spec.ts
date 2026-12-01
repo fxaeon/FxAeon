@@ -16,11 +16,16 @@ test.beforeAll(async () => {
     stdin: { contents: `import React, { useState } from 'react'; import { createRoot } from 'react-dom/client';
       import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
       import { FxSaveHistory } from './src/components/FxSaveHistory';
-      import { BorrowFundingHistory } from './src/components/BorrowFundingHistory';
+      import { BorrowFundingHistory, useBorrowHistoryWindow } from './src/components/BorrowFundingHistory';
+      import { BorrowMarketCosts } from './src/app/borrow/BorrowMarketCosts';
       const client = new QueryClient();
       globalThis.refreshCharts = () => { globalThis.chartShift = 1; return client.invalidateQueries(); };
+      function FundingCards({market}) {
+        const {data, loading} = useBorrowHistoryWindow(market, '1Y');
+        return <div><BorrowFundingHistory market={market}/><BorrowMarketCosts market={market} data={data} funding={null} loading={loading}/></div>;
+      }
       function Lab() { const [market, setMarket] = useState('ETH'); return <><button onClick={() => setMarket(market === 'ETH' ? 'BTC' : 'ETH')}>Switch market</button>
-        {location.search.includes('borrow') ? <BorrowFundingHistory market={market}/> : <FxSaveHistory/>}</>; }
+        {location.search.includes('borrow-axis') ? <FundingCards market={market}/> : location.search.includes('borrow') ? <BorrowFundingHistory market={market}/> : <FxSaveHistory/>}</>; }
       createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}><Lab/></QueryClientProvider>);`, loader: 'tsx', resolveDir: appRoot },
     absWorkingDir: appRoot, tsconfig: resolve(appRoot, 'tsconfig.json'), bundle: true, write: false,
     outfile: 'chart-lab.js', format: 'iife', platform: 'browser', jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"' },
@@ -30,7 +35,10 @@ test.beforeAll(async () => {
       onLoad(options: { filter: RegExp; namespace: string }, callback: (args: { path: string }) => unknown): void;
     }) {
       build.onResolve({ filter: /^@\/lib\/(?:fxSaveShareHistory|fx\/borrowFundingHistory)$/ }, args => ({ path: args.path, namespace: 'fixture' }));
-      build.onLoad({ filter: /.*/, namespace: 'fixture' }, args => ({ loader: 'js', contents: args.path.endsWith('fxSaveShareHistory') ? `
+      build.onResolve({ filter: /^\.\/borrowMarketFees$/ }, () => ({ path: 'fees', namespace: 'fees' }));
+      build.onLoad({ filter: /.*/, namespace: 'fees' }, () => ({ loader: 'js',
+        contents: 'export async function readBorrowMarketFees(market) { return {market, readAt:Date.now(), borrow:3000000n, repay:0n, supply:0n, withdraw:0n}; }' }));
+      build.onLoad({ filter: /.*/, namespace: 'fixture' }, args => ({ loader: 'js', resolveDir: appRoot, contents: args.path.endsWith('fxSaveShareHistory') ? `
         export const HISTORY_DAY_MS = 86400000;
         export const FX_SAVE_SHARE_HISTORY_SOURCE = 'https://etherscan.io/address/0x7743e50F534a7f9F1791DdE7dCD89F7783Eefc39#readContract';
         export async function fetchFxSaveShareHistory(signal, days) {
@@ -38,6 +46,8 @@ test.beforeAll(async () => {
           return Array.from({length:days+31}, (_,i)=>{ const day = i + (globalThis.chartShift || 0); return { timestamp:end-(days+30-day)*HISTORY_DAY_MS, price:1.1+day*.001 }; })
             .filter((_,i)=>!location.search.includes('gap') || i < 40 || i > 45);
         }` : `
+        import { averageBorrowFundingRatio } from './src/lib/fx/borrowFundingHistory';
+        export { averageBorrowFundingRatio };
         export async function readBorrowFundingHistory(market, {range}) {
           const endAt = Math.floor(Date.now()/86400000)*86400;
           const startAt = endAt - (range === '1M' ? 30 : 365)*86400;
@@ -45,11 +55,15 @@ test.beforeAll(async () => {
           const rows = [{timestamp:startAt-86400, ratio:100000000000000000n},
             {timestamp:startAt+span*.2, ratio:300000000000000000n},
             {timestamp:startAt+span*.9, ratio:0n}];
+          if(location.search.includes('axis')) {
+            rows[0].ratio = 0n;
+            rows[1].ratio = 45318576060452136n;
+          }
           if(location.search.includes('duplicates')) rows.splice(1,1,
             {timestamp:startAt,ratio:120000000000000000n}, {timestamp:startAt,ratio:210000000000000000n},
             {timestamp:startAt+span*.2,ratio:300000000000000000n}, {timestamp:startAt+span*.2,ratio:500000000000000000n});
           if(globalThis.chartShift) rows.splice(1,0,{timestamp:startAt+span*.1,ratio:200000000000000000n});
-          return {market,startAt,endAt,indexedAt:endAt,averageRatio:210000000000000000n,snapshots:rows};
+          return {market,startAt,endAt,indexedAt:endAt,averageRatio:averageBorrowFundingRatio(rows,startAt,endAt),snapshots:rows};
         }` }));
     } }],
   });
@@ -61,7 +75,7 @@ async function open(page: import('@playwright/test').Page, chart = 'earn') {
   await page.route('http://charts.test/**', route => {
     const path = new URL(route.request().url()).pathname;
     return route.fulfill({ contentType: path === '/lab.js' ? 'text/javascript' : path === '/lab.css' ? 'text/css' : 'text/html',
-      body: path === '/lab.js' ? script : path === '/lab.css' ? css : '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/lab.css"><div id="scroll" style="height:100dvh;overflow-y:auto"><main id="root" style="max-width:520px;margin:auto;padding:16px"></main><div style="height:1600px"></div></div><script src="/lab.js"></script>' });
+      body: path === '/lab.js' ? script : path === '/lab.css' ? css : '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/lab.css"><div id="scroll" style="height:100dvh;overflow-y:auto"><main id="root" style="max-width:600px;margin:auto;padding:16px"></main><div style="height:1600px"></div></div><script src="/lab.js"></script>' });
   });
   await page.goto(`http://charts.test/?${chart}`);
   await expect(page.getByRole('slider')).toBeVisible();
@@ -221,4 +235,87 @@ test('Borrow step marker snaps both coordinates without ever animating the new r
     expect(frame.animations).toBe(0);
     expect(frame.x).toBeCloseTo(frame.targetX, 3); expect(frame.y).toBeCloseTo(frame.targetY, 3);
   }
+});
+
+for (const chart of ['earn', 'borrow']) {
+  for (const width of [320, 390, 575]) {
+    test(`${chart}: axes and controls fit a ${width}px viewport`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: 844 });
+      await open(page, chart);
+      if (chart === 'borrow') await page.getByRole('button', { name: '8h', exact: true }).click();
+      else await page.getByRole('button', { name: 'Share value', exact: true }).click();
+      const slider = page.getByRole('slider');
+      const region = page.getByRole('region', { name: chart === 'earn' ? 'fxSAVE performance' : 'ETH borrow funding history' });
+      const dates = region.getByRole('group', { name: 'Chart dates' });
+      const scale = region.getByRole('group', { name: 'Value axis' });
+      await expect(scale.locator('span')).toHaveCount(3);
+      await page.evaluate(() => document.fonts.ready);
+      const bounds = (await slider.boundingBox())!;
+      const regionBox = (await region.boundingBox())!;
+      const boxes = async (labels: import('@playwright/test').Locator) =>
+        labels.evaluateAll(nodes => nodes.map(node => {
+          const r = document.createRange(); r.selectNodeContents(node);
+          const { left, right, top, bottom } = r.getBoundingClientRect();
+          return { left, right, top, bottom };
+        }));
+      const valueLabels = await boxes(scale.locator('span'));
+      for (const [i, label] of valueLabels.entries()) {
+        expect(label.left).toBeGreaterThanOrEqual(bounds.x + bounds.width);
+        expect(label.right).toBeLessThanOrEqual(regionBox.x + regionBox.width);
+        expect(label.top).toBeGreaterThanOrEqual(bounds.y);
+        expect(label.bottom).toBeLessThanOrEqual(bounds.y + bounds.height);
+        expect(Math.abs((label.top + label.bottom) / 2 - (bounds.y + 14 + 56 * i))).toBeLessThan(3);
+      }
+      const dateLabels = await boxes(dates.locator('span:visible'));
+      expect(dateLabels.length).toBeGreaterThanOrEqual(2);
+      for (const [i, label] of dateLabels.entries()) {
+        expect(label.left).toBeGreaterThanOrEqual(i ? dateLabels[i - 1].right + 1 : bounds.x);
+        expect(label.right).toBeLessThanOrEqual(bounds.x + bounds.width);
+      }
+      for (const button of await region.locator('button[aria-pressed]').all()) {
+        const box = (await button.boundingBox())!;
+        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      }
+      expect(await region.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      await slider.focus();
+      await slider.press('Home');
+      await expect(slider).toHaveAttribute('aria-valuenow', '0');
+      await slider.press('Escape');
+      await slider.blur();
+      await region.screenshot({ path: info.outputPath(`${chart}-${width}.png`) });
+    });
+  }
+}
+
+test('Borrow scales the guides in the selected unit and separates the adjacent cost card', async ({ page }, info) => {
+  await page.setViewportSize({ width: 575, height: 844 });
+  await open(page, 'borrow-axis');
+  const history = page.getByRole('region', { name: 'ETH borrow funding history' });
+  const costs = page.getByRole('region', { name: 'Borrowing cost breakdown' });
+  const ticks = history.getByRole('group', { name: 'Value axis' }).locator('span');
+  const slider = history.getByRole('slider');
+  await expect(ticks).toHaveText(['5%', '2.5%', '0%']);
+  await slider.focus();
+  await slider.press('Home');
+  await slider.press('ArrowRight');
+  await expect(slider).toHaveAttribute('aria-valuetext', /≈ 4\.5318% APR$/);
+  await expect(history.locator('[data-active=true] strong')).toHaveText('≈ 4.5318% APR');
+  for (const width of [320, 390, 575]) {
+    await page.setViewportSize({ width, height: 844 });
+    const historyBox = (await history.boundingBox())!;
+    const costBox = (await costs.boundingBox())!;
+    const gap = costBox.y - (historyBox.y + historyBox.height);
+    expect(gap).toBeGreaterThanOrEqual(10);
+    expect(gap).toBeLessThanOrEqual(14);
+  }
+  await slider.blur();
+  const bounds = (await slider.boundingBox())!;
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  await history.locator('..').screenshot({ path: info.outputPath('funding-and-costs-575.png') });
+  await history.getByRole('button', { name: '8h', exact: true }).click();
+  await expect(ticks).toHaveText(['0.005%', '0.0025%', '0%']);
+  await slider.focus();
+  await slider.press('Home');
+  await slider.press('ArrowRight');
+  await expect(slider).toHaveAttribute('aria-valuetext', /≈ 0\.0041% per eight hours$/);
 });

@@ -35,7 +35,12 @@ for (const width of [320, 390, 768, 899, 900, 1280]) {
         return [key, [box.x, box.y, box.width, box.height].map(Math.round)];
       }));
     });
+    await expect(panel.getByRole('heading', { name: 'ETH / USD' })).toBeVisible();
+    await expect(panel.locator('.market-chart-token')).toBeVisible();
+    await expect(panel).not.toContainText(/USD · (Live quote|Market quote|Selected bar)/);
     const initial = await measure();
+    expect(initial.markets[1]).toBeGreaterThanOrEqual(initial.header[1] + initial.header[3] - 1);
+    await expect(page.getByRole('heading', { name: 'Open position' })).toBeVisible();
     if (width < 900) await toggle.click();
     const chart = panel.getByRole('slider');
     await expect(chart).toBeVisible();
@@ -45,8 +50,18 @@ for (const width of [320, 390, 768, 899, 900, 1280]) {
     expect(expanded.plot[3]).toBe(width < 900 ? 190 : 243);
     expect(initial.conditions[1]).toBeGreaterThan(initial.chart[1]);
     expect(initial.protection[1]).toBeGreaterThan(initial.conditions[1]);
-    expect(initial.ticket[1]).toBe(width < 900 ? initial.chart[1] + initial.chart[3] + 14 : initial.chart[1]);
-    if (width >= 900) expect(initial.ticket[2]).toBe(400);
+    const ticketGap = width <= 760 ? 10 : 14;
+    // The chart may start expanded on a tablet while the sidebar leaves
+    // too little workspace to place the order ticket beside it.
+    const sideBySide = width >= 900 && initial.layout[2] >= 772;
+    expect(initial.ticket[1]).toBe(sideBySide ? initial.chart[1] : initial.chart[1] + initial.chart[3] + ticketGap);
+    if (sideBySide) {
+      expect(initial.ticket[2]).toBeGreaterThanOrEqual(360);
+      expect(initial.ticket[2]).toBeLessThanOrEqual(400);
+      expect(initial.ticket[0]).toBeGreaterThanOrEqual(initial.chart[0] + initial.chart[2]);
+    } else {
+      expect(initial.ticket[0]).toBe(initial.chart[0]);
+    }
     await panel.screenshot({ path: info.outputPath('candles.png') });
     await chart.focus();
     await chart.press('Home');
@@ -65,10 +80,8 @@ for (const width of [320, 390, 768, 899, 900, 1280]) {
     await expect(chart).toHaveCount(0);
     await page.getByRole('radio', { name: 'Short', exact: true }).click();
     await page.getByRole('button', { name: '3×', exact: true }).click();
-    const scenario = page.getByRole('region', { name: 'What if ETH moves?' });
-    await scenario.locator('summary').click();
-    await scenario.getByRole('slider').fill('10');
-    await expect(scenario).toContainText('-30.0%');
+    await expect(page.getByRole('slider', { name: 'Target leverage slider' })).toHaveValue('3');
+    await page.locator('.trade-ticket').screenshot({ path: info.outputPath('short-ticket.png') });
     await expect(page.getByRole('link', { name: 'How rebalancing works' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });

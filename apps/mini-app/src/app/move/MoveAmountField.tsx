@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeftRight } from 'lucide-react';
 import { DecimalInput } from '@/components/DecimalInput';
 import { MissingValue } from '@/components/MissingValue';
@@ -43,7 +43,15 @@ export function MoveAmountField({ amount, onChange, symbol, balance, network, as
 }) {
   const id = useId();
   const input = useRef<HTMLDivElement>(null);
+  const selectOnUnitChange = useRef(false);
   const [unit, toggle] = useAmountUnit();
+  useLayoutEffect(() => {
+    if (!selectOnUnitChange.current) return;
+    selectOnUnitChange.current = false;
+    const field = input.current?.querySelector('input');
+    field?.focus();
+    field?.select();
+  }, [unit]);
   const prices = useUsdPrices();
   const key = priceKeyForSymbol(symbol);
   const price = key ? freshDisplayPrices(prices)[key] : undefined;
@@ -51,6 +59,7 @@ export function MoveAmountField({ amount, onChange, symbol, balance, network, as
   const dollars = unit === 'usd' && price !== undefined && worth !== null;
   const [cash, setCash] = useState<{ raw: string; token: string; price: number; symbol: string } | null>(null);
   const [inputError, setInputError] = useState('');
+  const showBalance = balance?.status !== 'disconnected';
   const available = balance?.status === 'ready' ? balance.amount : null;
   const spendable = Boolean(available && positiveDecimal(available, 18));
   const valid = positiveDecimal(amount, 18);
@@ -81,11 +90,11 @@ export function MoveAmountField({ amount, onChange, symbol, balance, network, as
   return <div data-amount-field="move" aria-label="Bridge amount">
     <div className={styles.sourceHeader}>
       <label htmlFor={id}>{network}</label>
-      <div className={styles.shortcuts} role="group" aria-label="Amount shortcuts">
+      {showBalance && <div className={styles.shortcuts} role="group" aria-label="Amount shortcuts">
         {percentages.map((pct, index) => <button key={pct} type="button" disabled={!spendable}
           aria-pressed={selected === index} aria-label={pct === 100 ? 'Use 100% of available balance' : undefined}
           onClick={() => applyPreset(presets[index])}><span>{pct === 100 ? 'Max' : `${pct}%`}</span></button>)}
-      </div>
+      </div>}
     </div>
     <div className={styles.entryRow}>
       <div ref={input} className={styles.amountEntry}>
@@ -108,15 +117,16 @@ export function MoveAmountField({ amount, onChange, symbol, balance, network, as
     <div className={styles.entryFooter}>
       {price !== undefined && worth ? <button type="button" data-unit-swap={dollars ? 'token' : 'usd'} aria-pressed={dollars}
         aria-label={dollars ? `Enter amount in ${symbol}` : 'Enter amount in US dollars'}
-        onClick={() => { haptic('selection'); toggle(); requestAnimationFrame(() => { const field = input.current?.querySelector('input'); field?.focus(); field?.select(); }); }}>
+        onClick={() => { haptic('selection'); selectOnUnitChange.current = true; toggle(); }}>
         <span data-amount-usd>{dollars ? `${formatBalanceDecimal(amount || '0')} ${symbol}` : worth.estimate}</span>
         <ArrowLeftRight size={12} aria-hidden="true" />
       </button> : <span data-amount-usd>{worth?.estimate ?? <MissingValue width="sm" status={prices.status === 'loading' ? 'loading' : 'unavailable'} label={prices.status === 'loading' ? 'Loading USD value' : 'USD value unavailable'} />}</span>}
-      <button className={styles.balanceButton} type="button" disabled={!spendable} onClick={() => applyPreset(presets[3])}
-        title={available != null ? `${available} ${symbol} · Use maximum` : balance?.reason}>
-        Bal: {available != null ? `${formatBalanceDecimal(available)} ${symbol}` : balance?.status === 'disconnected' ? '—'
-          : <MissingValue width="sm" status={balance?.status === 'loading' ? 'loading' : 'unavailable'} label="Available balance" />}
-      </button>
+      {available != null ? <button className={styles.balanceButton} type="button" disabled={!spendable}
+        onClick={() => applyPreset(presets[3])} title={`${available} ${symbol} · Use maximum`}>
+        Bal: {formatBalanceDecimal(available)} {symbol}
+      </button> : showBalance && <span className={styles.balanceButton} role="status" title={balance?.reason}>
+        {balance?.status === 'loading' ? 'Loading balance…' : 'Balance unavailable'}
+      </span>}
     </div>
     {issue && <p role="alert" id={`${id}-error`} className={styles.fieldError}>{issue}</p>}
   </div>;

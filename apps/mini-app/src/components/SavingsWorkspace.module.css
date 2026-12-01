@@ -12,15 +12,15 @@
 .panel[data-claim-flow='true'] > :global([data-review-surface]) { display: flex; flex-direction: column; min-height: 0; }
 .vaultIdentity { grid-area: identity; min-width: 0; }
 .titleRow, .metadata, .metadata > * { display: flex; align-items: center; }
-.titleRow { gap: 10px; min-height: 32px; }
+.titleRow { flex-wrap: wrap; gap: 0 10px; min-height: 32px; }
 .titleRow h2 { margin: 0; font-size: 26px; font-weight: 500; line-height: 1.2; }
-.titleRow .refresh { margin-left: auto; }
+.metadata .refresh { margin-left: auto; }
 .metadata { flex-wrap: wrap; gap: 0 14px; color: var(--mut); font-size: 12px; }
 .metadata > * { min-height: 30px; gap: 5px; }
 .metadata a:hover { color: var(--text); }
 /* Financial figures sit directly on the canvas; only the action owns a card. */
 .overview { grid-area: summary; display: flex; min-width: 0; flex-direction: column; padding: 0; border-bottom: 0; }
-.balanceTop { display: flex; flex-wrap: wrap; min-width: 0; max-width: 464px; align-items: start; gap: 12px; }
+.balanceTop { display: flex; flex-wrap: wrap; min-width: 0; align-items: start; gap: 12px; }
 /* Keep the two figures together at normal size, then let either intrinsic
    text width move its column onto a full row when text is enlarged. */
 .balanceTop > .rate, .balanceTop > .balanceCopy { flex: 1 1 auto; width: max-content; min-width: calc((100% - 12px) / 2); max-width: 100%; }
@@ -142,7 +142,7 @@
   .workspace { min-height: 100%; width: min(100%, 1056px); justify-content: flex-start; padding-block: 16px 32px; --page-sections-width: 100%; }
   .vaultLayout:not([data-review='true']) {
     grid-template-columns: minmax(0, 1fr) minmax(330px, 38%);
-    grid-template-areas: 'identity identity' 'summary action' 'information action';
+    grid-template-areas: 'identity .' 'summary action' 'information action';
     grid-template-rows: auto max-content auto; column-gap: 28px; row-gap: 16px;
   }
 }
@@ -168,39 +168,46 @@
 .rate button[aria-controls] { min-height: 44px; text-align: left; }
 .rate button:hover { color: var(--text); text-decoration: underline; }
 .rate > small:last-child, .balanceCopy small { margin-top: 4px; color: var(--mut); font-size: 12px; }
-.balanceTop { max-width: 460px; }
 .vaultHoldings dd small { color: var(--mut); font-weight: 400; }
 .workspace .outcome { min-height: 41px; align-content: center; gap: 7px; padding: 10px 15px; }
 .outcomeRow > span { display: inline-flex; align-items: center; gap: 6px; }
 .workspace .panel .actionTabs {gap: 6px; margin-bottom: 7px;}
 .workspace .panel .actionTabs :global(.segmented) { border-radius: 12px; padding: 3px; }
 .workspace .panel :global(.amount-control:focus-within) { box-shadow: inset 0 0 0 1px var(--focus-ring); }
-.termsCard, .activityCard, .historyCard, .breakdown { border-radius: 16px; background: var(--surface); padding: 18px 20px; min-width: 0; }
+.termsCard, .activityCard, .breakdown { border-radius: 16px; background: var(--surface); padding: 18px 20px; min-width: 0; }
 .breakdown { margin-top: 12px; }
-.cardTitle, .chartHeader, .sheet header, .activityCard header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pendingReading { display: flex; height: 1.2em; align-items: center; }
+.historyLoading {
+  position: relative;
+  display: grid;
+  place-items: center;
+  /* Match the plot, date axis and one-line observation summary. */
+  min-height: calc(148px + 16px + 10px + 1lh);
+  padding: 14px 8px 62px;
+  color: var(--mut);
+  font-size: 12px;
+  text-align: center;
+}
+.historyLoading::before {
+  content: '';
+  position: absolute;
+  inset: 14px 8px auto;
+  height: 112px;
+  border-block: 1px solid var(--line);
+  pointer-events: none;
+}
+.cardTitle, .sheet header, .activityCard header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .cardTitle h3, .activityCard h3, .breakdown h3, .sheet h3 { margin: 0; font-size: 15px; font-weight: 600; }
 .termsCard dl, .breakdown dl { margin: 12px 0; }
 .termsCard dl > div, .breakdown dl > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 29px; font-size: 13px; }
 .termsCard dl dt, .breakdown dt { color: var(--mut); }
 .termsCard dl dd, .breakdown dd { margin: 0; font-weight: 550; text-align: right; font-variant-numeric: tabular-nums; }
-.resources, .chartControls, .chartControls > div, .eventFilters, .pager { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.resources, .eventFilters, .pager { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .resources { gap: 8px; margin-top: 8px; }
 .resources button, .activityCard .sheetTrigger, .cardTitle a { min-height: 44px; background: var(--surface-2); padding: 5px 10px; border-radius: 12px; }
-.chartHeader { align-items: flex-start; flex-wrap: wrap; gap: 8px 12px; }
-.chartHeader h3 { display: inline-flex; align-items: center; margin: 0; color: var(--mut); font-size: 12px; font-weight: 500; }
-.chartHeader h3 :global([data-info-help-trigger]) { min-height: 24px; min-width: 24px; width: 24px; height: 24px; }
-.chartReading { display: flex; flex-wrap: wrap; gap: 3px 8px; align-items: baseline; font-variant-numeric: tabular-nums; }
-.chartReading span:first-child { flex-basis: 100%; color: var(--mut); font-size: 11px; }
-.chartReading strong { font-weight: 550; font-size: 24px; line-height: 1.15; }
-.chartReading small { color: var(--success); font-size: 11px; }
-.chartReading small[data-negative=true] { color: var(--danger); }
-.chartControls > div, .eventFilters { gap: 2px; padding: 2px; border-radius: 9px; background: var(--bg); }
-.chartControls button, .eventFilters button, .pager button { min-height: 44px; min-width: 44px; border-radius: 7px; padding: 4px 8px; color: var(--mut); font-size: 12px; }
-.chartControls button[aria-pressed=true], .eventFilters button[aria-pressed=true] { background: var(--surface-2); color: var(--text); }
-.plotWell { position: relative; margin-top: 12px; border-radius: 10px; background: var(--bg); }
-.plotWell :global([role=status]) { padding-inline: 10px; }
-.meanPill { position: absolute; left: 8px; transform: translateY(-100%); pointer-events: none; padding: 2px 6px; border-radius: 4px; color: var(--mut); background: var(--surface-2); font-size: 10px; }
-.dates { display: flex; justify-content: space-between; margin-top: 6px; color: var(--mut); font-size: 11px; }
+.eventFilters { gap: 2px; padding: 2px; border-radius: 9px; background: var(--bg); }
+.eventFilters button, .pager button { min-height: 44px; min-width: 44px; border-radius: 7px; padding: 4px 8px; color: var(--mut); font-size: 12px; }
+.eventFilters button[aria-pressed=true] { background: var(--surface-2); color: var(--text); }
 .breakdown p, .sheet p { margin: 8px 0; color: var(--mut); font-size: 13px; line-height: 1.5; }
 .breakdown button { min-height: 44px; color: var(--mint-text); font-size: 13px; }
 .backdrop { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / 65%); }
@@ -230,8 +237,7 @@
 @media (max-width: 600px) {
   .backdrop { align-items: end; padding: 0; }
   .sheet { width: 100%; padding: 16px 16px max(18px, env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0; }
-  .chartHeader { flex-direction: column; }
-  .historyCard, .activityCard, .termsCard, .breakdown { padding: 16px 15px; }
+  .activityCard, .termsCard, .breakdown { padding: 16px 15px; }
 }
 
 .vaultHoldings dd small { display: block; }

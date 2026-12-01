@@ -9,7 +9,8 @@ const toolingRequire = createRequire(rootRequire.resolve('typescript-eslint'));
 const parserRequire = createRequire(toolingRequire.resolve('@typescript-eslint/parser'));
 const estreeRequire = createRequire(parserRequire.resolve('@typescript-eslint/typescript-estree'));
 const entry = estreeRequire.resolve('minimatch');
-assert.equal(estreeRequire('minimatch/package.json').version, '11.0.1');
+const typedVersion = estreeRequire('minimatch/package.json').version;
+assert.equal(typedVersion, '11.0.8');
 // ESLint's older callable API predates the vulnerable preprocessing feature.
 // Do not upgrade that API generation blindly or suppress the registry finding.
 const eslintRequire = createRequire(rootRequire.resolve('eslint'));
@@ -27,9 +28,9 @@ const legacyEntry = eslintRequire.resolve('minimatch');
 const result = spawnSync(process.execPath, ['--input-type=commonjs', '--eval', `
   const assert = require('node:assert/strict');
   const { Minimatch, minimatch } = require(${JSON.stringify(entry)});
-  const pattern = 'a/' + '**/../x/'.repeat(18) + '*.ts';
-  const matcher = new Minimatch(pattern, { optimizationLevel: 2, braceExpandMax: 32 });
-  assert.ok(matcher.globParts.length <= 32, 'glob-parts expansion must respect the bound');
+  const pattern = 'a/**/../x/*.ts';
+  assert.throws(() => new Minimatch(pattern, { optimizationLevel: 2, braceExpandMax: 1 }),
+    { name: 'RangeError', message: /too many patterns/ });
   const legacy = require(${JSON.stringify(legacyEntry)});
   assert.equal(new legacy.Minimatch(pattern, { optimizationLevel: 2 }).globParts.length, 1,
     'legacy ESLint matching must not have the vulnerable amplification pass');
@@ -45,4 +46,4 @@ const result = spawnSync(process.execPath, ['--input-type=commonjs', '--eval', `
 `], { encoding: 'utf8', windowsHide: true, timeout: 15_000, maxBuffer: 128 * 1024 });
 assert.ifError(result.error);
 assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
-console.log('[audit] Verified minimatch: typed ESLint uses bounded 11.0.1; legacy 3.1.5 has no affected preprocessing pass. Registry findings remain visible.');
+console.log(`[audit] Verified minimatch: typed ESLint uses bounded ${typedVersion}; legacy 3.1.5 has no affected preprocessing pass. Registry findings remain visible.`);

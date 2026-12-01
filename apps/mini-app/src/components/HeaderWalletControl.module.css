@@ -96,6 +96,15 @@
   .control .connectTrigger:hover:not(:disabled) { color: var(--on-accent); background: color-mix(in srgb, var(--mint) 90%, white); }
 }
 
+.control .connectTrigger[data-secondary] {
+  gap: 6px;
+  color: var(--mut);
+  background: transparent;
+}
+@media (hover: hover) {
+  .control .connectTrigger[data-secondary]:hover:not(:disabled) { color: var(--text); background: var(--surface); }
+}
+
 .identityTrigger {
   max-width: 174px;
 }

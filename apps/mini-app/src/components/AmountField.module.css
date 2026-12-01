@@ -44,7 +44,12 @@
  * The asset wraps below instead of squeezing exact balances into a sliver. */
 @container (max-width: 280px) {
   .entryRow { display: flex; flex-wrap: wrap; }
-  .entryRow .entryFit { min-width: min(128px, 100%); }
+  /* A short amount can share the row with its asset even on a 320px phone. */
+  .entryRow .entryFit {
+    --entry-measure: clamp(92px, calc(var(--amount-entry-length, 4) * 22px), 128px);
+    flex-basis: var(--entry-measure);
+    min-width: min(var(--entry-measure), 100%);
+  }
   .token { margin-left: auto; }
 }
 /* The figure sizes to its own width at every phone size: each extra digit

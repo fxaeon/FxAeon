@@ -5,24 +5,21 @@ import { runInNewContext } from 'node:vm';
 import test from 'node:test';
 import type { ReactElement, ReactNode } from 'react';
 import { collateralScenarioLtv } from '../src/lib/borrowSensitivity';
-import { tradeSensitivity, tradeScenarioPrice, tradeMarketReference } from '../src/lib/tradeSensitivity';
 
 const require = createRequire(import.meta.url);
 const { transformSync } = createRequire(require.resolve('tsx/package.json'))('esbuild') as { transformSync: (source: string, options: object) => { code: string } };
 const MissingValue = () => null;
 const chartRef = () => undefined;
 let shock = -20;
-let liveStatus = 'paused';
 let priceStatus = 'unavailable';
 const imports: Record<string, unknown> = {
   react: { useState: () => [shock, () => undefined] },
   'next/link': { default: () => null },
-  './PriceProvider': { useLiveMarketQuote: () => ({ status: liveStatus, isFresh: false }), useUsdPrices: () => ({ status: priceStatus, prices: {}, updatedAt: null }) },
+  './PriceProvider': { useUsdPrices: () => ({ status: priceStatus, prices: {}, updatedAt: null }) },
   './MissingValue': { MissingValue }, './InfoHelp': { MetricLabel: () => null },
   './TokenIcon': { ChainIcon: () => null },
   './useChartWidth': { useChartWidth: () => ({ ref: chartRef, width: 260 }) },
   '@/lib/borrowSensitivity': { collateralScenarioLtv },
-  '@/lib/tradeSensitivity': { tradeSensitivity, tradeScenarioPrice, tradeMarketReference },
   '@/lib/fx/useTradeFundingRate': { useTradeFundingRate: () => ({ rate: null, status: 'unavailable' }) },
   '@/lib/fx/usePoolCapacity': { usePoolCapacity: () => ({ value: null, status: 'unavailable' }) },
   '@/lib/fx/useOracleObservation': { useOracleObservation: () => ({ value: null, status: 'unavailable' }) },
@@ -113,12 +110,12 @@ test('Borrow sensitivity distinguishes empty amounts from unavailable valuation 
   assert.equal((slider.props as { value: number }).value, -20);
 });
 
-test('Trade shows terminal price unavailability for a paused socket, and loading only for a pending source', () => {
+test('Trade distinguishes pending and unavailable fxUSD observations in protocol conditions', () => {
   const { TradeContext } = load('TradeContext');
-  for (const [socket, prices, expected] of [['paused', 'unavailable', 'unavailable'], ['paused', 'ready', 'unavailable'], ['paused', 'loading', 'loading'], ['connecting', 'unavailable', 'loading'], ['unavailable', 'unavailable', 'unavailable']]) {
-    liveStatus = socket; priceStatus = prices;
-    const tree = TradeContext({ market: 'ETH', side: 'long', leverage: 2, openPositions: null, positionsStatus: 'disconnected' });
-    const metric = elements(tree).find(node => node.type === MissingValue && (node.props as { label: string }).label === 'Scenario price')!;
-    assert.equal((metric.props as { status: string }).status, expected, socket + '/' + prices);
+  for (const status of ['loading', 'ready', 'stale', 'unavailable']) {
+    priceStatus = status;
+    const tree = TradeContext({ market: 'ETH', side: 'long', openPositions: null, positionsStatus: 'disconnected' });
+    const metric = elements(tree).find(node => node.type === MissingValue && (node.props as { label: string }).label === 'fxUSD reference price')!;
+    assert.equal((metric.props as { status: string }).status, status === 'loading' ? 'loading' : 'unavailable');
   }
 });

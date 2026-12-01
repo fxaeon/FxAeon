@@ -47,6 +47,8 @@ export type MarketCandleSnapshot = {
   /** Compatibility projection for lightweight instrument summaries. */
   points: Array<{ timestamp: number; price: number }>;
   currentPrice: number;
+  /** Close of the newest interval that had ended when history was requested. */
+  lastClosedPrice: number | null;
   percentChange: number;
   high: number;
   low: number;
@@ -326,6 +328,7 @@ function candleSnapshot(
   range: LiveMarketRange,
   candles: MarketCandle[],
   source: MarketCandleSnapshot['source'],
+  observedAt: number,
 ): MarketCandleSnapshot {
   const first = candles[0];
   const last = candles.at(-1);
@@ -338,6 +341,8 @@ function candleSnapshot(
     candles,
     points: candles.map((candle) => ({ timestamp: candle.time * 1_000, price: candle.close })),
     currentPrice: last.close,
+    lastClosedPrice: candles.findLast(candle =>
+      (candle.time + RANGE_GRANULARITY_SECONDS[range]) * 1_000 <= observedAt)?.close ?? null,
     percentChange,
     high: Math.max(...candles.map((candle) => candle.high)),
     low: Math.min(...candles.map((candle) => candle.low)),
@@ -371,7 +376,7 @@ export function parseCoinbaseCandlesResponse(
   }
 
   const candles = [...byTime.values()].sort((left, right) => left.time - right.time);
-  return candleSnapshot(market, range, candles, 'coinbase');
+  return candleSnapshot(market, range, candles, 'coinbase', nowMs);
 }
 
 export function marketHistoryToCandles(
@@ -397,7 +402,7 @@ export function marketHistoryToCandles(
   }
 
   const candles = [...buckets.values()].sort((left, right) => left.time - right.time);
-  return candleSnapshot(history.market, range, candles, 'coingecko');
+  return candleSnapshot(history.market, range, candles, 'coingecko', nowMs);
 }
 
 export async function fetchMarketCandles(
@@ -408,22 +413,24 @@ export async function fetchMarketCandles(
 ): Promise<MarketCandleSnapshot> {
   try {
     const candleSignal = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(12_000)]);
-    const response = await request(coinbaseCandlesEndpoint(market, range), {
+    const requestedAt = Date.now();
+    const response = await request(coinbaseCandlesEndpoint(market, range, requestedAt), {
       method: 'GET',
       headers: { Accept: 'application/json' },
       cache: 'no-store',
       signal: candleSignal,
     });
     if (!response.ok) throw new Error(`Coinbase candle service returned ${response.status}`);
-    return parseCoinbaseCandlesResponse(await response.json(), market, range);
+    return parseCoinbaseCandlesResponse(await response.json(), market, range, requestedAt);
   } catch (cause) {
     if (signal?.aborted || (cause instanceof DOMException && cause.name === 'AbortError')) throw cause;
   }
 
   const fallbackRange = range === '1H' ? '1D' : range;
   const fallbackSignal = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(15_000)]);
+  const requestedAt = Date.now();
   const history = await fetchMarketHistory(market, fallbackRange, request, fallbackSignal);
-  return marketHistoryToCandles(history, range);
+  return marketHistoryToCandles(history, range, requestedAt);
 }
 
 /**

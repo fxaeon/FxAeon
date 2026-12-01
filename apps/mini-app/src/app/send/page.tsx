@@ -9,7 +9,7 @@ import { DecimalInput } from '@/components/DecimalInput';
 import TokenIcon, { ChainIcon } from '@/components/TokenIcon';
 import { GroupedAddress } from '@/components/GroupedAddress';
 import { WalletAvatar } from '@/components/WalletAvatar';
-import WalletConnectCTA from '@/components/WalletConnectCTA';
+import WalletTransferEntry from '@/components/WalletTransferEntry';
 import { useWalletAssets } from '@/components/WalletDataProvider';
 import { useWalletDemand } from '@/components/WalletDemandProvider';
 import { usePrivyWallet } from '@/lib/wallet';
@@ -43,7 +43,7 @@ export default function SendPage() {
     ? <SendForm key={`${wallet.address.toLowerCase()}:${wallet.connectionVersion}`} />
     : <>
       <PageHeading title="Send" backHref="/more" visible />
-      <WalletConnectCTA compact ready={wallet.ready} authenticated={wallet.authenticated} body="Connect a wallet to send." />
+      <WalletTransferEntry mode="send" ready={wallet.ready} authenticated={wallet.authenticated} />
     </>}</AppShell>;
 }
 

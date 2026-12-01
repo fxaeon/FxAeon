@@ -19,7 +19,8 @@ import activity from './WalletActivity.module.css';
 import account from '@/app/AccountWorkspace.module.css';
 import history from '@/app/history/History.module.css';
 import filter from './FilterSelect.module.css';
-import { DesktopMore, DesktopNavigation, isTabActive, MORE_TAB, TABS } from './WorkspaceNavigation';
+import { DesktopSidebar } from './DesktopSidebar';
+import { isTabActive, MORE_TAB, TABS } from './WorkspaceNavigation';
 
 /*
  * The first paint, before the wallet providers load. It draws the app shell
@@ -51,6 +52,7 @@ export function ProviderLoadingState() {
   }, []);
   return <div data-product-ui="v2" data-portfolio-state={portfolioRoute ? 'unknown' : undefined} className="app-shell app-shell-tabs" role="status" aria-label="Loading FxAeon" aria-busy="true">
     <span className="sr-only">Loading FxAeon</span>
+    <DesktopSidebar pathname={pathname} loading />
     <div className="app-workspace" data-route={pathname} aria-hidden="true" inert>
       <ShellTopBar pathname={pathname} />
       {/* Shares .app-content's geometry but not the live page's scroll or card class names, which tests and scripts look up. */}
@@ -100,7 +102,6 @@ function HistorySilhouette() {
 function ShellTopBar({ pathname }: { pathname: string }) {
   return <div className="app-topbar">
     <a className="mobile-brand flex items-center gap-2.5"><FxLogo size={32} /><span className="brand-wordmark">FxAeon</span></a>
-    <DesktopNavigation pathname={pathname} loading />
     <span className="app-topbar-actions">
       <span className="desktop-utility"><Search size={20} /></span>
       <span className={control.control}>
@@ -108,7 +109,6 @@ function ShellTopBar({ pathname }: { pathname: string }) {
           <span className={`skeleton ${control.placeholderName}`} />
         </span>
       </span>
-      <DesktopMore pathname={pathname} loading />
       <button type="button" disabled tabIndex={-1} aria-label="More menu" data-mobile-more className={navigation.mobileMore} aria-current={isTabActive(pathname, MORE_TAB.href, MORE_TAB.also) ? 'page' : undefined}><Menu size={21} aria-hidden="true" /></button>
     </span>
   </div>;

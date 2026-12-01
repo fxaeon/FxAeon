@@ -119,8 +119,8 @@ test.describe('cohesive responsive design', () => {
     assertNoBackendRequests(requests);
   });
 
-  test('desktop header keeps navigation and wallet separate while content centers in the viewport', async ({ page, requests }, testInfo) => {
-    for (const width of [840, 1180, 1920]) {
+  test('desktop sidebar reserves space while content centers beside it and header controls stay accessible', async ({ page, requests }, testInfo) => {
+    for (const width of [840, 902, 1440, 1920]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto('/earn', { waitUntil: 'domcontentloaded' });
       // Only the live <header> top bar: ProviderLoadingState's div.app-topbar
@@ -128,11 +128,11 @@ test.describe('cohesive responsive design', () => {
       // the hidden live bar would measure as an empty rect before that.
       const topbar = page.locator('header.app-topbar');
       await expect(topbar).toBeVisible();
-      const nav = topbar.getByRole('navigation', { name: 'Primary navigation', exact: true });
-      await expect(nav.getByRole('link')).toHaveCount(5);
+      const nav = page.getByRole('navigation', { name: 'Primary navigation', exact: true });
+      await expect(nav.getByRole('link')).toHaveCount(6);
       await expect(nav.getByRole('link', { name: 'Earn', exact: true })).toHaveAttribute('aria-current', 'page');
       const actions = topbar.locator('.app-topbar-actions');
-      await expect(actions.getByRole('link', { name: 'More', exact: true })).toBeVisible();
+      await expect(nav.getByRole('link', { name: 'More', exact: true })).toBeVisible();
       await expect(actions.getByRole('button', { name: 'Search workspace', exact: true })).toBeVisible();
       await expect(actions.locator('[data-header-wallet-control]')).toBeVisible();
       const bounds = await topbar.evaluate((element) => {
@@ -142,30 +142,72 @@ test.describe('cohesive responsive design', () => {
         const padding = getComputedStyle(main);
         const contentLeft = content.left + parseFloat(padding.paddingLeft);
         const contentRight = content.right - parseFloat(padding.paddingRight);
-        const brand = element.querySelector('a[aria-label="FxAeon portfolio"]')!.getBoundingClientRect();
-        const nav = element.querySelector('.desktop-navigation')!.getBoundingClientRect();
+        const sidebar = element.closest('.app-shell')!.querySelector('[data-desktop-sidebar]')!.getBoundingClientRect();
         const actions = element.querySelector('.app-topbar-actions')!.getBoundingClientRect();
         return { left: rect.left, right: rect.right, viewport: window.innerWidth,
           scrollSurface: { left: content.left, right: content.right },
           content: { left: contentLeft, right: contentRight, width: contentRight - contentLeft },
-          brandLeft: brand.left, brandRight: brand.right, navLeft: nav.left, navRight: nav.right,
+          sidebarLeft: sidebar.left, sidebarRight: sidebar.right,
           actionsLeft: actions.left, actionsRight: actions.right };
       });
       expect(bounds.left).toBeGreaterThanOrEqual(0);
       expect(bounds.right).toBeLessThanOrEqual(bounds.viewport + 1);
-      expect(bounds.brandLeft).toBeGreaterThanOrEqual(bounds.left);
-      expect(bounds.brandRight).toBeLessThanOrEqual(bounds.navLeft);
-      expect(bounds.navRight).toBeLessThanOrEqual(bounds.actionsLeft);
+      expect(bounds.sidebarLeft).toBe(0);
+      expect(bounds.sidebarRight).toBe(width >= 1200 ? 224 : 72);
+      expect(bounds.left).toBe(bounds.sidebarRight);
+      expect(bounds.actionsLeft).toBeGreaterThanOrEqual(bounds.left);
       expect(bounds.actionsRight).toBeLessThanOrEqual(bounds.right + 1);
       expect(bounds.viewport - bounds.actionsRight).toBeLessThanOrEqual(40);
       // Gutters scroll with main; only its padded readable area is width-limited.
-      expect(Math.abs(bounds.scrollSurface.left)).toBeLessThanOrEqual(1);
+      expect(Math.abs(bounds.scrollSurface.left - bounds.sidebarRight)).toBeLessThanOrEqual(1);
       expect(Math.abs(bounds.scrollSurface.right - bounds.viewport)).toBeLessThanOrEqual(1);
       expect(bounds.content.width).toBeLessThanOrEqual(1120);
-      expect(Math.abs(bounds.content.left - (bounds.viewport - bounds.content.right))).toBeLessThanOrEqual(1);
+      expect(Math.abs(bounds.content.left - bounds.sidebarRight - (bounds.viewport - bounds.content.right))).toBeLessThanOrEqual(1);
       if (width === 1920) await page.screenshot({ path: testInfo.outputPath('earn-wide-navigation.png') });
     }
     assertNoBackendRequests(requests);
+  });
+
+  test.describe('with the desktop sidebar pinned open', () => {
+    test.use({ isMobile: false, hasTouch: false });
+
+    for (const width of [902, 960]) {
+      test(`Trade keeps BTC and Hide chart clickable at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto('/trade', { waitUntil: 'domcontentloaded' });
+        await page.getByRole('button', { name: 'Expand navigation' }).click();
+        await expect(page.getByRole('button', { name: 'Collapse navigation' })).toHaveAttribute('aria-expanded', 'true');
+
+        const hideChart = page.getByRole('button', { name: 'Hide chart', exact: true });
+        await expect(hideChart).toBeVisible();
+        const btc = page.getByRole('radiogroup', { name: 'Market', exact: true }).getByRole('radio', { name: 'BTC', exact: true });
+        await btc.click();
+        await expect(btc).toBeChecked();
+        const chart = page.getByRole('region', { name: 'BTC market chart', exact: true });
+        await expect(chart.locator('.market-chart-content')).toBeVisible();
+        await hideChart.click();
+        await expect(chart.locator('.market-chart-content')).toBeHidden();
+        expect((await chart.boundingBox())!.width).toBeGreaterThanOrEqual(320);
+      });
+    }
+
+    test('Borrow keeps both overview help controls clickable at 840px', async ({ page }) => {
+      await page.setViewportSize({ width: 840, height: 900 });
+      await page.goto('/borrow', { waitUntil: 'domcontentloaded' });
+      await page.getByRole('button', { name: 'Expand navigation' }).click();
+      await expect(page.getByRole('button', { name: 'Collapse navigation' })).toHaveAttribute('aria-expanded', 'true');
+
+      const overview = page.getByRole('region', { name: 'fxUSD borrowing overview' });
+      for (const label of ['Funding status', 'Pool maximum LTV']) {
+        const trigger = overview.getByRole('button', { name: `About ${label}`, exact: true });
+        await trigger.click();
+        const help = page.getByRole('dialog', { name: label, exact: true });
+        await expect(help).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(help).toBeHidden();
+      }
+      expect((await overview.boundingBox())!.width).toBeGreaterThanOrEqual(320);
+    });
   });
 
   test('collapsed mobile charts stay cold until explicitly expanded', async ({ page, requests }) => {

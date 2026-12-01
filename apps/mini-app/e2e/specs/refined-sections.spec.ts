@@ -59,32 +59,29 @@ for (const width of [320, 390, 1280]) {
     await expect(page.getByRole('region', { name: 'fxSAVE details' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
-  test(`Move route and delivery reflects the selected direction at ${width}px`, async ({ page }, info) => {
+  test(`Move centers the bridge ticket and quotes the chosen direction at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/move');
-    const disclosure = page.locator('details').filter({ has: page.locator('summary', { hasText: 'Route and delivery' }) });
-    await disclosure.locator('summary').click();
-    const summary = disclosure.locator('summary');
-    expect(await summary.evaluate(element => element.matches(':focus-visible'))).toBe(false);
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Shift+Tab');
-    await expect(summary).toBeFocused();
-    const focus = await summary.evaluate(element => {
-      const style = getComputedStyle(element);
-      return { visible: element.matches(':focus-visible'),
-        inset: Number.parseFloat(style.outlineOffset) + Number.parseFloat(style.outlineWidth) };
-    });
-    expect(focus.visible).toBe(true);
-    expect(focus.inset).toBeLessThanOrEqual(0);
-    await expect(disclosure).toContainText('Ethereum');
-    await expect(disclosure).toContainText('Base');
-    await expect(disclosure.getByRole('link', { name: /LayerZero Scan/ })).toHaveAttribute('href', 'https://layerzeroscan.com/');
-    await expect(disclosure).not.toContainText('After review');
-    await expect(disclosure).toContainText('bridge from Ethereum to Base using LayerZero');
+    const send = page.getByRole('region', { name: 'Send assets' });
+    const receive = page.getByRole('region', { name: 'Receive assets' });
+    await expect(send).toContainText('Ethereum');
+    await expect(receive).toContainText('Base');
+    await expect(page.getByText('Route and delivery', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Via LayerZero OFT', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Wallet balances by network' })).toHaveCount(0);
+    const quote = page.getByRole('region', { name: 'Bridge quote' });
+    await expect(quote).toHaveCount(0);
+    const box = await send.boundingBox();
+    const main = await page.locator('main:visible').boundingBox();
+    expect(Math.abs(box!.x + box!.width / 2 - main!.x - main!.width / 2)).toBeLessThanOrEqual(2);
+    await page.screenshot({ path: info.outputPath('move-empty.png') });
     await page.getByRole('button', { name: 'Reverse route to Ethereum', exact: true }).click();
-    await expect(disclosure).toContainText('bridge from Base to Ethereum using LayerZero');
-    await disclosure.screenshot({ path: info.outputPath('move-route.png') });
-    expect(await disclosure.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+    await expect(send).toContainText('Base');
+    await expect(receive).toContainText('Ethereum');
+    await send.getByRole('textbox').fill('1');
+    await expect(quote).toContainText('Minimum received');
+    await expect(quote).toContainText('Bridge fee');
+    await expect(quote.getByRole('button', { name: 'Refresh quote' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 }

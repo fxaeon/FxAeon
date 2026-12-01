@@ -22,7 +22,8 @@ import { useOverlayDialog } from '@/lib/useOverlayDialog';
 import headerWalletControl from '@/components/HeaderWalletControl.module.css';
 import navigation from '@/components/ShellNavigation.module.css';
 import { routeScrollMemory } from '@/lib/routeScroll';
-import { DesktopMore, DesktopNavigation, isTabActive, MORE_TAB, TABS } from '@/components/WorkspaceNavigation';
+import { DesktopSidebar } from '@/components/DesktopSidebar';
+import { isTabActive, MORE_TAB, TABS } from '@/components/WorkspaceNavigation';
 import { WorkspaceSearch } from '@/components/WorkspaceSearch';
 import WorkspaceDirectory from '@/components/WorkspaceDirectory';
 
@@ -63,8 +64,17 @@ export function AppShell({
   const menuOpener = useRef<HTMLElement | null>(null);
   const menuClose = useRef<HTMLButtonElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
+  const closeMenu = () => {
+    // The layout can cross the dock/sidebar breakpoint while the sheet is open.
+    if (!menuOpener.current?.getClientRects().length) {
+      menuOpener.current = mobileMoreTriggerRef.current?.getClientRects().length
+        ? mobileMoreTriggerRef.current
+        : shellRef.current?.querySelector<HTMLAnchorElement>('[data-desktop-sidebar] a[aria-haspopup="dialog"]') ?? null;
+    }
+    setMobileMoreOpen(false);
+  };
   const menuPanel = useOverlayDialog<HTMLElement>({
-    open: mobileMoreOpen, onClose: () => setMobileMoreOpen(false), triggerRef: menuOpener, initialFocusRef: menuClose,
+    open: mobileMoreOpen, onClose: closeMenu, triggerRef: menuOpener, initialFocusRef: menuClose,
   });
   const openMenu = (opener: HTMLElement | null) => {
     menuOpener.current = opener;
@@ -193,6 +203,7 @@ export function AppShell({
       className={`app-shell mx-auto w-full ${tabs ? 'app-shell-tabs' : 'app-shell-no-tabs pb-[calc(env(safe-area-inset-bottom,0px)+1rem)]'}`}
     >
       <a href="#main-content" className="skip-link">Skip to main content</a>
+      {tabs && <DesktopSidebar pathname={pathname} onOpenMore={openMenu} />}
       <div className="app-workspace" data-route={pathname ?? ''}>
         {tabs && (
           <header className="app-topbar">
@@ -200,11 +211,9 @@ export function AppShell({
               <FxLogo size={32} />
               <span className="brand-wordmark">FxAeon</span>
             </Link>
-            <DesktopNavigation pathname={pathname} />
             <span className="app-topbar-actions">
               <WorkspaceSearch />
               <HeaderWalletControl />
-              <DesktopMore pathname={pathname} onOpen={openMenu} />
               <MobileMoreToggle ref={mobileMoreTriggerRef} open={mobileMoreOpen} onToggle={() => openMenu(mobileMoreTriggerRef.current)} />
             </span>
           </header>
@@ -229,13 +238,16 @@ export function AppShell({
       {tabs && <TabBar />}
     </div>
     {mobileMoreOpen && createPortal(<div className={navigation.menuBackdrop} onClick={event => {
-      if (event.target === event.currentTarget) setMobileMoreOpen(false);
+      if (event.target === event.currentTarget) closeMenu();
     }}>
       <section ref={menuPanel} id="mobile-more-menu" className={navigation.mobileMenu} role="dialog" aria-modal="true" aria-label="More menu">
-        <button ref={menuClose} type="button" className={navigation.closeMenu} onClick={() => setMobileMoreOpen(false)} aria-label="Close menu">
-          <X size={19} aria-hidden="true" />
-        </button>
-        <WorkspaceDirectory onNavigate={() => setMobileMoreOpen(false)} />
+        <header className={navigation.menuHeader}>
+          <h2>More</h2>
+          <button ref={menuClose} type="button" className={navigation.closeMenu} onClick={closeMenu} aria-label="Close menu">
+            <X size={19} aria-hidden="true" />
+          </button>
+        </header>
+        <WorkspaceDirectory onNavigate={closeMenu} />
       </section>
     </div>, document.body)}
     </>

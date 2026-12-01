@@ -5,10 +5,8 @@
 .panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 2px; }
 .rowTrigger { display: flex; width: 100%; min-width: 0; align-items: center; text-align: left; color: var(--text); }
 .rowTrigger > svg { flex-shrink: 0; color: var(--mut); }
-.rowCopy { min-width: 0; flex: 1; }
-.rowCopy strong, .rowCopy small { display: block; }
-.rowCopy small { margin-top: 2px; color: var(--mut); }
-.rowValue { color: var(--mut); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rowCopy { display: flex; min-width: 0; flex: 1; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: inherit; overflow-wrap: anywhere; }
+.rowValue { color: var(--mut); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
 .rowTrigger:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .context { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 0 14px; color: var(--mut); font-size: 12px; }
 .context img, .context svg { flex-shrink: 0; }

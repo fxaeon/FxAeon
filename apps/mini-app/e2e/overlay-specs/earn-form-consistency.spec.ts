@@ -189,10 +189,16 @@ test('a resumed routed deposit retains its precise selected slippage', async ({ 
   expect(await latestPlan(page)).toMatchObject({ tokenIn: 'fxUSD', slippage: 0.291 });
 });
 
-test('disconnected Earn shows the deposit amount and keeps it through wallet connection', async ({ page }) => {
+test('disconnected Earn hides balance shortcuts and keeps the amount through wallet connection', async ({ page }) => {
   await mount(page, false);
   await page.evaluate(() => (globalThis as typeof globalThis & { __earnHarness: { disconnect: () => void } }).__earnHarness.disconnect());
   await expect(page.getByRole('button', { name: 'Connect wallet', exact: true })).toBeVisible();
+  const shortcuts = page.getByRole('group', { name: 'Amount shortcuts' });
+  await expect(shortcuts).toHaveCount(0);
+  await page.getByRole('button', { name: 'Withdraw', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Amount in fxSAVE' })).toBeVisible();
+  await expect(shortcuts).toHaveCount(0);
+  await page.getByRole('button', { name: 'Deposit', exact: true }).click();
   await page.getByRole('textbox', { name: /^Amount in (fxUSD|USDC|fxSP|fxSAVE)$/ }).fill('12');
   const outcome = page.getByRole('region', { name: 'Deposit outcome' });
   await expect(outcome).toContainText('Receive');
@@ -202,6 +208,11 @@ test('disconnected Earn shows the deposit amount and keeps it through wallet con
   await expect(page.getByRole('textbox', { name: /^Amount in (fxUSD|USDC|fxSP|fxSAVE)$/ })).toHaveValue('12');
   await expect(outcome).toContainText('24 fxSAVE');
   await expect(page.getByRole('button', { name: 'Review deposit', exact: true })).toBeEnabled();
+  await shortcuts.getByRole('button', { name: '25%' }).click();
+  await expect(page.getByRole('textbox', { name: 'Amount in fxUSD' })).toHaveValue('250');
+  await page.getByRole('button', { name: 'Withdraw', exact: true }).click();
+  await shortcuts.getByRole('button', { name: 'Use all' }).click();
+  await expect(page.getByRole('textbox', { name: 'Amount in fxSAVE' })).toHaveValue('600');
 });
 
 test('disconnected Earn retries one failed public quote for the same amount without planning', async ({ page }) => {
@@ -470,6 +481,19 @@ test('Earn keeps the decision before its detail tabs on phones and beside the su
     await mount(page, false, '2', 'deposit', { noExternal: width < 840 });
     const summary = page.getByRole('region', { name: 'Your fxSAVE earnings' });
     const form = page.locator('[data-flow-stage]').first();
+    const header = page.locator('header').filter({ has: page.getByRole('heading', { name: 'fxSAVE', exact: true }) });
+    const address = header.getByRole('button', { name: 'Copy vault contract address' });
+    const [titleBox, addressBox, networkBox, poolBox, refreshBox] = await Promise.all([
+      header.getByRole('heading').boundingBox(), address.boundingBox(),
+      header.getByText('Ethereum', { exact: true }).boundingBox(), header.getByText('f(x) Stability Pool', { exact: true }).boundingBox(),
+      header.getByRole('button', { name: 'Refresh fxSAVE state' }).boundingBox(),
+    ]);
+    expect(Math.abs(titleBox!.y + titleBox!.height / 2 - addressBox!.y - addressBox!.height / 2)).toBeLessThan(2);
+    expect(addressBox!.height).toBeGreaterThanOrEqual(44);
+    expect(Math.abs(networkBox!.y - poolBox!.y)).toBeLessThan(2);
+    expect(Math.abs(poolBox!.y + poolBox!.height / 2 - refreshBox!.y - refreshBox!.height / 2)).toBeLessThan(2);
+    expect(refreshBox!.height).toBeGreaterThanOrEqual(44);
+    await expect(form.locator('label').filter({ hasText: /^Amount$/ })).toHaveCount(1);
     const history = page.getByRole('region', { name: 'fxSAVE performance' });
     const [summaryBox, formBox, historyBox] = await Promise.all([summary.boundingBox(), form.boundingBox(), history.boundingBox()]);
     expect(summaryBox).not.toBeNull(); expect(formBox).not.toBeNull(); expect(historyBox).not.toBeNull();
@@ -514,6 +538,8 @@ test('Earn keeps the decision before its detail tabs on phones and beside the su
       await expect(page.locator('.reviewTrigger').getByRole('button', { name: 'Deposit', exact: true })).toBeDisabled();
       await page.screenshot({ path: info.outputPath(`earn-deposit-${width}x${height}-editor.png`), animations: 'disabled' });
       await page.getByRole('button', { name: 'Withdraw', exact: true }).click();
+      await expect(form.locator('label').filter({ hasText: /^Amount$/ })).toHaveCount(1);
+      await expect(form.getByRole('textbox', { name: 'Amount in fxSAVE', exact: true })).toBeVisible();
       const methods = page.getByRole('group', { name: 'Withdrawal method' });
       const instant = methods.getByRole('radio', { name: 'Instant 1% fee', exact: true });
       await expect(instant).toBeVisible();

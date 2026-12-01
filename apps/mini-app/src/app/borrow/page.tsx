@@ -17,7 +17,7 @@ import { BorrowPositionCard, BorrowPositionManager, BorrowPositionsState } from 
 import { freshDisplayPrices } from '@/lib/displayPrices';
 import { withReadDeadline } from '@/lib/fx/readFacade';
 import { borrowFundingDisplay } from '@/lib/fx/borrowFunding';
-import { BorrowMarketCosts, BorrowMean } from './BorrowMarketCosts';
+import { BorrowMarketCosts } from './BorrowMarketCosts';
 import { BorrowFundingHistory, useBorrowHistoryWindow } from '@/components/BorrowFundingHistory';
 import { useBorrowFundingRate } from '@/lib/fx/useBorrowFundingRate';
 import { calculateVerifiedNativeMax } from '@/lib/fx/nativeMax';
@@ -75,7 +75,7 @@ import { TransactionSettings } from '@/components/TransactionSettings';
 import { BorrowMarketTerms, useBorrowRebalance } from './BorrowMarketTerms';
 import { BorrowSensitivity } from '@/components/BorrowSensitivity';
 import { borrowCapacity, borrowMaximumPreset, BORROW_LIMIT_GUARD_BPS, collateralUsdWad, loanToValueBps, tokenAmountForUsdWad, withdrawableCollateralUsd } from '@/lib/fx/borrowLimits';
-import { decimalInputError, formatSignificantDecimal, formatSignificantDecimalUp } from '@/lib/amount';
+import { formatSignificantDecimal, formatSignificantDecimalUp } from '@/lib/amount';
 import { amountBlocker } from '@/lib/formBlockers';
 import { tokenSymbol } from '@/lib/fx/tokenPresentation';
 
@@ -685,34 +685,44 @@ export default function BorrowPage() {
         : managementAction === 'repay' ? 'Repay debt' : 'Withdraw collateral';
   // Presets use the same collateral valuation and guarded bounds as the editor.
   // Work in raw fxUSD units, including for sub-cent collateral and the pool minimum.
+  const usableCollateral = !amountBlocker(deposit, tokenDecimals(token), symbol, collateralBalance);
   const targetAmounts = [50, 60, 75, 'Max'].map(percent => {
-    if (!capacity || !collateralAfterUsd || decimalInputError(deposit, tokenDecimals(token), { allowZero: true })) return null;
+    if (!usableCollateral || !capacity || !collateralAfterUsd) return null;
     const amount = typeof percent === 'number' ? collateralAfterUsd * BigInt(percent) / 100n
       : borrowMaximumPreset(capacity.maxAdditional, capacity.minAdditional);
     return amount > 0n && amount >= capacity.minAdditional && amount <= capacity.maxAdditional ? amount : null;
   });
-  const actionEditor = <div className={presentation.editor}>
+  const borrowingOutcome = showPositionEstimate && <section className={presentation.outcome} aria-label="Borrowing outcome">
+    <dl className={presentation.outcomeRows} aria-label="Current amounts and estimated amounts after this action">
+      <div><dt>Total debt</dt><dd><span><ReviewFactValue fact={{ label: 'Current debt', value: `${positionTokenPresentation(existingDebt, 18).text} fxUSD` }} /></span><span aria-hidden="true"> → </span><strong><InlineAmount beside amount={formatUnits(debtAfter, 18)} symbol="fxUSD" token={<ReviewFactValue fact={{ label: 'After debt', value: `${positionTokenPresentation(debtAfter, 18).text} fxUSD` }} />} /></strong></dd></div>
+    </dl>
+    {ltvBps !== null && collateralAfterUsd !== null && limitBps > 0n && debtRange && <BorrowLimitMeter debt={debtAfter} collateralUsd={collateralAfterUsd} limitBps={limitBps} before={previousLtv} />}
+  </section>;
+  const actionEditor = <div className={presentation.editor} data-new-position={newPosition || undefined}>
     {!newPosition && <h2 className="sr-only">{actionTitle}</h2>}
     {/* Collateral first: the borrowing limit below is computed from it. */}
     {showDeposit && <AmountField compact label={newPosition ? 'Collateral' : 'Collateral to add'} labelContent={newPosition ? 'Supply collateral' : undefined} symbol={token} value={deposit}
       onChange={(value) => { cancelNativeMax(); setDeposit(value); }} allowZero maxDecimals={tokenDecimals(token)}
-      balanceState={balanceStateFor(token)} tokenSelector={picker} showPercentages={newPosition} showShortcuts={newPosition || undefined}
+      balanceState={collateralBalance ?? { status: 'disconnected' }} tokenSelector={picker} showPercentages={newPosition}
       maxAmount={token === 'ETH' ? null : undefined} onMax={token === 'ETH' ? nativeMax.resolveMax : undefined}
       maxPending={token === 'ETH' && nativeMax.pending} constraintError={token === 'ETH' ? nativeMax.error : undefined} />}
     {showMint && <div className={newPosition ? presentation.debtField : undefined}>
-      {newPosition && <div className={presentation.fieldHeading}><span>Borrow fxUSD</span>
-        <div className={presentation.targets} role="group" aria-label="Target loan-to-value">{['50%', '60%', '75%', 'Max'].map((label, index) => {
-          const amount = targetAmounts[index];
-          return <button type="button" key={label} disabled={amount === null}
-            aria-label={index === 3 ? 'Use borrowing maximum' : 'Target LTV ' + label}
-            aria-pressed={amount !== null && mintWei === amount} onClick={() => { if (amount !== null) setMint(formatUnits(amount, 18)); }}><span>{label}</span></button>;
-        })}</div></div>}
-      <AmountField compact label={newPosition ? 'fxUSD to borrow' : 'Additional fxUSD to borrow'} labelContent={newPosition ? 'Borrow fxUSD' : undefined} symbol="fxUSD" value={mint}
+      <AmountField compact label={newPosition ? 'fxUSD to borrow' : 'Additional fxUSD to borrow'} labelContent={newPosition ? 'Borrow amount' : undefined} symbol="fxUSD" value={mint}
       onChange={setMint} allowZero maxDecimals={18} showPercentages={false} showMax={!newPosition && Boolean(capacity && capacity.maxAdditional > 0n)}
       maxLabel="Use borrowing maximum"
       maxAmount={capacity && capacity.maxAdditional > 0n ? formatUnits(borrowMaximumPreset(capacity.maxAdditional, capacity.minAdditional), 18) : null}
       hint={capacity ? (capacity.maxAdditional > 0n ? `Up to ${fxUsdLimit(capacity.maxAdditional)} fxUSD with this collateral` : 'This collateral cannot borrow more')
-        : undefined} /></div>}
+        : undefined} />
+      {newPosition && targetAmounts.some(amount => amount !== null) && <div className={presentation.targets} role="group" aria-label="Target loan-to-value">
+        <span>Target LTV</span>
+        <div className={presentation.targetButtons}>{['50%', '60%', '75%', 'Max'].map((label, index) => {
+          const amount = targetAmounts[index];
+          return <button type="button" key={label} disabled={amount === null}
+            aria-label={index === 3 ? 'Use borrowing maximum' : 'Target LTV ' + label}
+            aria-pressed={amount !== null && mintWei === amount} onClick={() => { if (amount !== null) setMint(formatUnits(amount, 18)); }}><span>{label}</span></button>;
+        })}</div>
+      </div>}
+    </div>}
     {showRepay && <AmountField compact label="Repay amount" symbol="fxUSD" value={repay} onChange={setRepay} allowAll allowZero maxDecimals={18}
       balanceState={balanceStateFor('fxUSD')} showPercentages={false} hint={selected ? `Debt: ${formatReviewFactValue({ label: 'Debt', value: formatPositionDebt(selected) }).display}` : undefined} />}
     {showWithdraw && <AmountField compact label="Collateral to withdraw" symbol={token} value={withdraw} onChange={setWithdraw}
@@ -721,16 +731,14 @@ export default function BorrowPage() {
         : withdrawLimitWei > 0n ? `Up to ${formatSignificantDecimal(formatUnits(withdrawLimitWei, tokenDecimals(token)), 4)} ${symbol} at current prices`
         : 'Repay debt to withdraw collateral'} />}
     {!newPosition && !debtRange && !limitPending && (showMint || showWithdraw) && <div className={presentation.helper}>{retryLimit}</div>}
-    {showPositionEstimate && <section className={presentation.outcome} aria-label="Borrowing outcome">
-      <dl className={presentation.outcomeRows} aria-label="Current amounts and estimated amounts after this action">
-        <div><dt>Total debt</dt><dd><span><ReviewFactValue fact={{ label: 'Current debt', value: `${positionTokenPresentation(existingDebt, 18).text} fxUSD` }} /></span><span aria-hidden="true"> → </span><strong><InlineAmount beside amount={formatUnits(debtAfter, 18)} symbol="fxUSD" token={<ReviewFactValue fact={{ label: 'After debt', value: `${positionTokenPresentation(debtAfter, 18).text} fxUSD` }} />} /></strong></dd></div>
+    {newPosition ? <section className={presentation.riskSummary} aria-labelledby="borrow-position-risk">
+      <h3 id="borrow-position-risk">Position risk</h3>
+      {borrowingOutcome}
+      <dl className={presentation.brakeSummary}>
+        {(!showPositionEstimate || ltvBps === null) && <div><dt>Borrowing limit</dt><dd>{limitBps > 0n ? formatBorrowBasisPoints(limitBps) : limitPending ? <MissingValue status="loading" width="sm" label="Loading form borrowing limit" /> : 'Unavailable'}</dd></div>}
+        <div><dt>Rebalance threshold</dt><dd>{rebalance ?? 'Unavailable'}</dd></div>
       </dl>
-      {ltvBps !== null && collateralAfterUsd !== null && limitBps > 0n && debtRange && <BorrowLimitMeter debt={debtAfter} collateralUsd={collateralAfterUsd} limitBps={limitBps} before={previousLtv} />}
-    </section>}
-    {newPosition && <div className={presentation.brakeSummary}>
-      {!showPositionEstimate && <div><span>Loan-to-value / form limit</span><strong>— / {limitBps > 0n ? formatBorrowBasisPoints(limitBps) : '—'}</strong></div>}
-      <div><span>Rebalance threshold</span><strong>{rebalance ?? '—'}</strong></div>
-    </div>}
+    </section> : borrowingOutcome}
     {showManageEstimate && <section className={presentation.outcome} aria-label="Position changes">
       <dl className={presentation.outcomeRows} aria-label="Current amounts and estimated amounts after this action">
         <div><dt>Total debt</dt><dd><span><ReviewFactValue fact={{ label: 'Current debt', value: `${positionTokenPresentation(existingDebt, 18).text} fxUSD` }} /></span><span aria-hidden="true"> → </span><strong><InlineAmount beside amount={formatUnits(existingDebt - repayPreviewWei!, 18)} symbol="fxUSD" token={<ReviewFactValue fact={{ label: 'After debt', value: `${positionTokenPresentation(existingDebt - repayPreviewWei!, 18).text} fxUSD` }} />} /></strong></dd></div>
@@ -817,9 +825,8 @@ export default function BorrowPage() {
       {inputStage && <section className={presentation.overview} aria-label="fxUSD borrowing overview">
         <dl className={presentation.metrics}>
           <div><dt><MetricLabel minimalHelp label={fundingStatusLabel} visualLabel={fundingDisplay ? <>Funding status: <span className={fundingDisplay.status === 'On' ? presentation.fundingStatusOn : presentation.fundingStatusOff}>{fundingDisplay.status.toUpperCase()}</span></> : undefined} definition="borrowRate" help={fundingDisplay?.title ?? (funding.status !== 'loading' ? <>The current funding rate could not be verified. <a href="https://fx.aladdin.club/v2/fxmint" target="_blank" rel="noopener noreferrer">View funding on f(x)<span className="sr-only"> (opens in a new tab)</span></a>.</> : undefined)} /></dt><dd className={fundingDisplay ? presentation.fundingValue : presentation.rateUnavailable}>{fundingDisplay?.value ?? (funding.status === 'loading' ? <MissingValue width="md" status="loading" label="Loading funding rate" /> : <MissingValue width="md" status="unavailable" label="Funding rate unavailable" />)}</dd>{fundingDisplay && funding.rate?.netRatio === undefined ? <small role="status">Gross charge</small> : null}<button type="button" className={presentation.historyJump} onClick={openHistory} aria-controls="borrow-history-panel">View rate history ↘</button></div>
-          <div><dt><MetricLabel minimalHelp label="1Y mean cost APR" help="Time-weighted gross funding charge on collateral across a full year of indexed pool history." /></dt>
-            <dd><BorrowMean days={365} data={yearly.data} loading={yearly.loading} /></dd>
-            <small>{poolMax ? poolMax + ' pool maximum LTV' : <MissingValue status={limitPending ? 'loading' : 'unavailable'} label={limitPending ? 'Loading pool maximum LTV' : 'Pool maximum LTV unavailable'} />}</small>
+          <div><dt><MetricLabel minimalHelp label="Pool maximum LTV" help="The highest debt-to-collateral ratio allowed by this pool. The form applies a lower borrowing limit." /></dt>
+            <dd>{poolMax ?? (limitPending ? <MissingValue status="loading" width="sm" label="Loading pool maximum LTV" /> : <span className={presentation.unavailableMetric}>Unavailable</span>)}</dd>
             {!debtRange && !limitPending && retryLimit}</div>
         </dl>
       </section>}
@@ -833,7 +840,7 @@ export default function BorrowPage() {
         </div>
         <div id="borrow-history-panel" ref={historyRef} tabIndex={-1} hidden={detail !== 'rates'}>
           <BorrowFundingHistory market={limitMarket} />
-          <BorrowMarketCosts data={yearly.data} loading={yearly.loading} funding={funding.rate} />
+          <BorrowMarketCosts market={limitMarket} data={yearly.data} loading={yearly.loading} funding={funding.rate} />
         </div>
         <div id="borrow-risk-panel" hidden={detail !== 'risk'}>
           {detail === 'risk' && <>

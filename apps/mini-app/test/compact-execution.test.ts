@@ -4,8 +4,8 @@ import { compactExecutionStatus } from '../src/components/review/compactExecutio
 import type { TransactionStepResult } from '../src/lib/fx/types';
 const step = (changes: Partial<TransactionStepResult> = {}) => ({ index:0, transaction:{kind:'action'}, hash:`0x${'a'.repeat(64)}`,status:'submitted', ...changes }) as TransactionStepResult;
 test('pending labels preserve wallet approval versus action and no submission is called success', () => {
- assert.equal(compactExecutionStatus('awaiting-user',[],false,'approval').label,'Approve in wallet');
- assert.equal(compactExecutionStatus('awaiting-user',[],false,'action').label,'Confirm in wallet');
+ assert.equal(compactExecutionStatus('awaiting-user',[],false,'approval').label,'Awaiting wallet approval');
+ assert.equal(compactExecutionStatus('awaiting-user',[],false,'action').label,'Awaiting wallet confirmation');
  assert.deepEqual(compactExecutionStatus('submitted',[step()]),{label:'Submitted',warning:'Do not resubmit'});
  assert.equal(compactExecutionStatus('submitted',[],true).label,'Switching network');
 });

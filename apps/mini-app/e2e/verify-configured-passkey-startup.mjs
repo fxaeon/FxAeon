@@ -118,9 +118,9 @@ try {
         assert.equal(await page.evaluate(() => Boolean(window.Telegram?.WebApp)), false, 'Status must start before bridge availability.');
         await neutral(page, expectedPath);
         if (desktop) {
-          const fallbackNav = page.locator('[role="status"][aria-label="Loading FxAeon"] .app-topbar .desktop-navigation');
+          const fallbackNav = page.locator('[role="status"][aria-label="Loading FxAeon"] [data-desktop-sidebar] nav');
           await fallbackNav.waitFor({ state: 'visible' });
-          assert.equal(await fallbackNav.locator('a').count(), 5);
+          assert.equal(await fallbackNav.locator('a').count(), 6);
           assert.equal(await fallbackNav.evaluate(element => Boolean(element.closest('[inert]'))), true);
           // A real observation window while the server response is held;
           // inert navigation must not start Next's native route prefetches.
@@ -161,11 +161,11 @@ try {
       const actualPath = new URL(page.url()).pathname;
       if (desktop) {
         await seen(prefetchSeen.promise, 'Resolved desktop route prefetch');
-        const earn = page.locator('header.app-topbar .desktop-navigation').getByRole('link', { name: 'Earn', exact: true });
+        const earn = page.locator('[data-desktop-sidebar]:not([inert]) nav').getByRole('link', { name: 'Earn', exact: true });
         await earn.click();
         await page.waitForURL(url => url.pathname === '/earn');
         await page.locator('[data-route="/earn"]').waitFor({ state: 'visible' });
-        await page.locator('header.app-topbar .desktop-navigation a[href="/earn"][aria-current="page"]').waitFor({ state: 'visible' });
+        await page.locator('[data-desktop-sidebar]:not([inert]) nav a[href="/earn"][aria-current="page"]').waitFor({ state: 'visible' });
       }
       results.push({ savedTheme: theme, timing, caseName, expectedPath, actualPath, ok: true,
         ...(desktop ? { nativePrefetchRequests: prefetches, navigatedTo: new URL(page.url()).pathname } : {}),

@@ -226,7 +226,7 @@ function editor(token: 'fxUSD' | 'fxUSDBasePool', instant: boolean, config: obje
 }
 const config = { cooldownPeriodSeconds: 5400n, instantRedeemFeeRatio: 2n * 10n ** 16n, totalAssetsWei: 12n * 10n ** 18n, totalSupplyWei: 10n * 10n ** 18n };
 
-test('Earn keeps deposit and withdrawal presets visible while preserving disconnected balance authority', () => {
+test('Earn delegates deposit and withdrawal preset visibility to the wallet-aware field', () => {
   for (const mode of ['deposit', 'withdraw']) {
     const fields: Record<string, unknown>[] = [];
     const props = { mode, token: 'fxUSD', instant: false, shares: '', amount: '', config, estimateConfig: null, walletData: null,
@@ -236,7 +236,7 @@ test('Earn keeps deposit and withdrawal presets visible while preserving disconn
       labelToken: (key: string) => key, parseAmount: (value: string) => value ? parseUnits(value, 18) : null,
     }));
     assert.equal(fields.length, 1);
-    assert.equal(fields[0].showShortcuts, true);
+    assert.equal(fields[0].showShortcuts, undefined);
     assert.equal((fields[0].balanceState as { status: string }).status, 'disconnected');
     assert.equal(fields[0].value, '');
     assert.equal(fields[0].allowAll, mode === 'withdraw' ? true : undefined, 'withdrawal retains its exact whole-share sentinel');
@@ -286,8 +286,18 @@ test('Earn keeps zero-balance guidance concise and keeps the editor before histo
   assert.doesNotMatch(withdraw, /No fxSAVE yet/);
   assert.ok(pageText.indexOf('<EarnClaimSheet') >= 0 && pageText.indexOf('aria-label="Earn details"') > pageText.indexOf('<EarnClaimSheet'), 'The action precedes historical detail in DOM reading order');
   assert.match(css, /grid-template-areas: 'identity' 'summary' 'action' 'information'/);
-  assert.match(source('../src/components/FxSaveHistory.tsx'), /<svg className=\{styles\.plot\}/);
-  assert.match(source('../src/components/ProductAnalytics.module.css'), /\.plot \{[^}]*height: 148px[^}]*color: var\(--mint-text/);
+  const history = source('../src/components/FxSaveHistory.tsx');
+  const sharedPlot = source('../src/components/HistoryPlot.tsx');
+  const plotCss = source('../src/components/HistoryPlot.module.css');
+  assert.match(history, /import \{ HistoryPlot \} from '\.\/HistoryPlot'/);
+  assert.match(history, /<HistoryPlot\b/);
+  assert.match(sharedPlot, /import styles from '\.\/HistoryPlot\.module\.css'/);
+  assert.match(sharedPlot, /<svg className=\{styles\.plot\}/);
+  const svgRule = plotCss.match(/\.plot\s*\{([^}]*)\}/)?.[1] ?? '';
+  assert.match(svgRule, /height:\s*148px\b/);
+  assert.match(svgRule, /color:\s*var\(--mint-text\)/);
+  assert.match(history, /<path d=\{line\} className=\{plot\.trace\}/);
+  assert.match(plotCss, /\.trace\s*\{[^}]*stroke:\s*currentColor\b/);
   assert.doesNotMatch(source('../src/components/ProductSections.tsx'), /YieldFlow/);
   assert.match(css, /\.withdrawOptions :global\(label\) \{ min-height: 52px/);
 });
