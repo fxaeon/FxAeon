@@ -726,9 +726,14 @@ test('Trade field surfaces and leverage shortcuts fit at 320px and 575px', async
     const fill = await amount.evaluate(el => getComputedStyle(el).backgroundColor);
     await expect(ticket).not.toHaveCSS('background-color', fill);
     await expect(leverage).toHaveCSS('background-color', fill);
-    const figure = await amount.getByRole('textbox').boundingBox();
-    const asset = await amount.getByRole('button', { name: /Input asset/ }).boundingBox();
-    expect(Math.abs(figure!.y + figure!.height / 2 - asset!.y - asset!.height / 2)).toBeLessThan(2);
+    const controls = amount.getByRole('textbox').or(amount.getByRole('button', { name: /Input asset/ }));
+    await expect(controls).toHaveCount(2);
+    // Read both centers in the same frame while the responsive ticket settles.
+    const centers = await controls.evaluateAll(nodes => nodes.map(node => {
+      const rect = node.getBoundingClientRect();
+      return rect.top + rect.height / 2;
+    }));
+    expect(Math.abs(centers[0] - centers[1])).toBeLessThan(2);
     await expect(leverage).toHaveCSS('background-image', 'none');
     expect(parseFloat(await leverage.evaluate(el => getComputedStyle(el).borderRadius))).toBeGreaterThanOrEqual(22);
     const marks = await tickLayout(page);

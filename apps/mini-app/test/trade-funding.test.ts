@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readTradeFundingRate, tradeFundingIsFresh, tradeFundingDisplay, tradeFundingNetRatio, createTradeFundingCache, TRADE_FUNDING_MAX_AGE_MS } from '../src/lib/fx/tradeFunding';
+import { readGrossTradeFundingRate, readTradeFundingRate, tradeFundingIsFresh, tradeFundingDisplay, tradeFundingNetRatio, createTradeFundingCache, TRADE_FUNDING_MAX_AGE_MS } from '../src/lib/fx/tradeFunding';
 import { tradeFundingReviewFact } from '../src/lib/fx/reviewFormatting';
 import { positionPoolAddress } from '../src/lib/fx/policy';
 import type { FxPublicClient, PlannedRoute } from '../src/lib/fx/types';
@@ -37,6 +37,67 @@ test('a stalled optional read expires without extending its original read timest
   context.mock.timers.enable({ apis: ['setTimeout'] });
   const pending = assert.rejects(readTradeFundingRate('ETH', 'short', client(async () => new Promise(() => {}))), /read deadline exceeded after 4000ms/);
   context.mock.timers.tick(4_000); await pending;
+});
+
+test('review returns a verified zero by the original 4000ms deadline when a late block leaves offsets pending', async context => {
+  const start = 1_800_000_000_000;
+  context.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: start });
+  const advance = async (ms: number) => {
+    context.mock.timers.tick(ms);
+    await new Promise<void>(resolve => setImmediate(resolve));
+  };
+  const pool = positionPoolAddress('ETH', 'short');
+  let grossReadAt: number | undefined;
+  let optionalReads = 0;
+  const rpc = client(async ({ address, functionName }) => {
+    if (functionName === 'configuration' && address === pool) return configuration;
+    if (functionName === 'getShortPoolFundingRatio' && address === configuration) {
+      await new Promise<void>(resolve => setTimeout(resolve, 100));
+      grossReadAt = Date.now();
+      return 0n;
+    }
+    optionalReads++;
+    return new Promise(() => {});
+  });
+  context.mock.method(rpc, 'getBlockNumber', () => new Promise<bigint>(resolve => setTimeout(() => resolve(100n), 3_000)));
+
+  const outcome = readTradeFundingRate('ETH', 'short', rpc).then(
+    rate => ({ rate, resolvedAt: Date.now() }),
+    error => ({ error }),
+  );
+  await advance(0); // Let chain verification start the block read.
+  await advance(3_000);
+  await advance(100);
+  assert.equal(grossReadAt, start + 3_100);
+  await advance(899); // Let any earlier offset timeout settle before the total deadline.
+  await advance(1);
+
+  assert.ok(optionalReads > 0, 'the review attempted offset reads');
+  const result = await Promise.race([outcome, undefined]);
+  assert.ok(result, 'review must resolve by 4000ms from the start of the read');
+  if ('error' in result) throw result.error;
+  assert.ok(result.resolvedAt >= grossReadAt && result.resolvedAt <= start + 4_000);
+  assert.equal(result.rate.ratio, 0n);
+  assert.equal(result.rate.offset, undefined);
+  assert.equal(result.rate.readAt, start);
+});
+
+test('gross-only reads call just the selected pool configuration and its funding ratio', async () => {
+  for (const side of ['long', 'short'] as const) {
+    const pool = positionPoolAddress('BTC', side);
+    const ratioMethod = side === 'long' ? 'getLongPoolFundingRatio' : 'getShortPoolFundingRatio';
+    const calls: Array<{ address: string; functionName: string; args?: readonly unknown[] }> = [];
+    const rate = await readGrossTradeFundingRate('BTC', side, client(async ({ address, functionName, args }) => {
+      calls.push({ address, functionName, args });
+      return functionName === 'configuration' ? configuration : 123n;
+    }));
+    assert.deepEqual(calls, [
+      { address: pool, functionName: 'configuration', args: undefined },
+      { address: configuration, functionName: ratioMethod, args: [pool] },
+    ]);
+    assert.equal(rate.ratio, 123n);
+    assert.equal(rate.offset, undefined);
+  }
 });
 
 function route(market: 'ETH' | 'BTC' = 'ETH', side: 'long' | 'short' = 'long', now = Date.now()): PlannedRoute {

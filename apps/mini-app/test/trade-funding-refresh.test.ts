@@ -37,7 +37,7 @@ function harness() {
       useEffect: (callback: () => () => void) => { effect = callback; },
     } : name === './tradeFunding' ? {
       TRADE_FUNDING_MAX_AGE_MS, tradeFundingIsFresh: (rate: TradeFundingRate, market: 'ETH' | 'BTC', side: 'long' | 'short') => tradeFundingIsFresh(rate, market, side, now),
-      readTradeFundingRate: () => new Promise<TradeFundingRate>((resolve, reject) => requests.push({ resolve, reject })),
+      readGrossTradeFundingRate: () => new Promise<TradeFundingRate>((resolve, reject) => requests.push({ resolve, reject })),
     } : {},
   });
   function render(market: 'ETH' | 'BTC' = 'ETH', reactivate = false, side: 'long' | 'short' = 'long') {

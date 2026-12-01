@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { TRADE_FUNDING_MAX_AGE_MS, tradeFundingIsFresh, readTradeFundingRate, type TradeFundingRate, type TradeFundingSide } from './tradeFunding';
+import { TRADE_FUNDING_MAX_AGE_MS, tradeFundingIsFresh, readGrossTradeFundingRate, type TradeFundingRate, type TradeFundingSide } from './tradeFunding';
 import type { FxSdkMarket } from './tokens';
 
 /** Shared wallet-independent reads retain original expiry; no stale-zero fallback. */
@@ -22,7 +22,7 @@ export function useTradeFundingRate(market: FxSdkMarket, side: TradeFundingSide)
       rateRef.current = retained;
       setState({ market, side, rate: retained, status: retained ? 'ready' : 'loading' });
       if (retained) timer = setTimeout(expire, Math.max(1, retained.readAt + TRADE_FUNDING_MAX_AGE_MS - Date.now()));
-      void readTradeFundingRate(market, side).then(rate => {
+      void readGrossTradeFundingRate(market, side).then(rate => {
         if (!active || request !== generation) return;
         const fresh = tradeFundingIsFresh(rate, market, side);
         clearTimeout(timer);
