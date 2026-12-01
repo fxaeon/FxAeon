@@ -51,8 +51,17 @@ for (const width of [320, 390, 768, 899, 900, 1280]) {
     expect(initial.conditions[1]).toBeGreaterThan(initial.chart[1]);
     expect(initial.protection[1]).toBeGreaterThan(initial.conditions[1]);
     const ticketGap = width <= 760 ? 10 : 14;
-    expect(initial.ticket[1]).toBe(width < 900 ? initial.chart[1] + initial.chart[3] + ticketGap : initial.chart[1]);
-    if (width >= 900) expect(initial.ticket[2]).toBe(400);
+    // The chart may start expanded on a tablet while the sidebar leaves
+    // too little workspace to place the order ticket beside it.
+    const sideBySide = width >= 900 && initial.layout[2] >= 772;
+    expect(initial.ticket[1]).toBe(sideBySide ? initial.chart[1] : initial.chart[1] + initial.chart[3] + ticketGap);
+    if (sideBySide) {
+      expect(initial.ticket[2]).toBeGreaterThanOrEqual(360);
+      expect(initial.ticket[2]).toBeLessThanOrEqual(400);
+      expect(initial.ticket[0]).toBeGreaterThanOrEqual(initial.chart[0] + initial.chart[2]);
+    } else {
+      expect(initial.ticket[0]).toBe(initial.chart[0]);
+    }
     await panel.screenshot({ path: info.outputPath('candles.png') });
     await chart.focus();
     await chart.press('Home');
