@@ -67,7 +67,7 @@ function meanReturn(points: ReturnType<typeof trailingNavReturns>, days: number,
     ? window.reduce((sum, point) => sum + point.value, 0) / days : null;
 }
 
-export function FxSaveHistory({ breakdownFooter }: { breakdownFooter?: ReactNode }) {
+export function FxSaveHistory({ currentApy }: { currentApy?: ReactNode }) {
   const { ref, element, width } = useChartWidth();
   const visible = useVisible(element);
   const [breakdown, setBreakdown] = useState<HTMLElement | null>(null);
@@ -75,8 +75,8 @@ export function FxSaveHistory({ breakdownFooter }: { breakdownFooter?: ReactNode
   const [metric, setMetric] = useState<'yield' | 'share'>('yield');
   const [range, setRange] = useState<30 | 90>(30);
   const id = useId();
-  const recent = useQuery(historyQuery(30, visible && range === 30));
-  const extended = useQuery(historyQuery(90, (visible && range === 90) || (breakdownVisible && recent.isSuccess)));
+  const recent = useQuery(historyQuery(30, (visible && range === 30) || breakdownVisible));
+  const extended = useQuery(historyQuery(90, (visible && range === 90) || (breakdownVisible && (recent.isSuccess || recent.isError))));
   const history = range === 30 ? recent : extended;
   const observations = history.data ?? [];
   const latest = observations.at(-1)?.timestamp ?? 0;
@@ -119,7 +119,7 @@ export function FxSaveHistory({ breakdownFooter }: { breakdownFooter?: ReactNode
   // Both reads must cover the same end date to contribute a breakdown value.
   const latestDay = Math.max(recent.data?.at(-1)?.timestamp ?? 0, extended.data?.at(-1)?.timestamp ?? 0);
   const breakdownFresh = useFreshObservation(latestDay);
-  const breakdownPending = history.isPending || recent.isFetching || extended.isFetching || (recent.isSuccess && extended.isPending);
+  const breakdownPending = recent.isPending || recent.isFetching || extended.isPending || extended.isFetching;
   const means = [7, 30, 90].map(days => ({
     days, value: breakdownFresh ? meanReturn(longReturns, days, latestDay) ?? meanReturn(shortReturns, days, latestDay) : null,
   }));
@@ -183,13 +183,21 @@ export function FxSaveHistory({ breakdownFooter }: { breakdownFooter?: ReactNode
       </div>
       {ready && points.length < range + 1 && <small className={earn.coverage}>{points.length} of {range + 1} daily observations</small>}
     </section>
-  <section ref={setBreakdown} className={vault.breakdown} aria-label="APY Breakdown">
-    <header className={earn.breakdownHeader}><h3>APY Breakdown</h3><span>Auto-compounding</span></header>
-    <dl>{means.map(({ days, value }) => <div key={days}><dt><MetricLabel minimalHelp label={`${days}D Average APY`} help={`Mean of the daily annualized changes in share value over this ${days}-day period. Each observation uses the preceding 30 days of vault NAV.`} /></dt>
-        <dd>{value !== null ? percent(value) : breakdownPending
-          ? <MissingValue width="xs" announce={false} label={`Loading ${days}-day mean`} />
-          : 'Unavailable'}</dd></div>)}</dl>
-    {range === 30 && extended.isError && history.isSuccess && <button type="button" onClick={() => void extended.refetch()}>Retry 90D history</button>}
-    {breakdownFooter}
-  </section></>;
+    <section ref={setBreakdown} className={vault.breakdown} aria-label="APY Breakdown">
+      <header className={earn.breakdownHeader}><h3>APY Breakdown</h3><span>Auto-compounding</span></header>
+      {currentApy}
+      <div className={earn.averages}>
+        <MetricLabel minimalHelp label="Average NAV APY" help="Each daily observation measures the annualized change in vault NAV per share over the preceding 30 days. Each average uses a complete window of daily observations." />
+        <dl aria-label="Average NAV APY">{means.map(({ days, value }) => <div key={days}>
+          <dt>{days} days</dt>
+          <dd data-state={value !== null ? 'ready' : breakdownPending ? 'loading' : 'unavailable'}>
+            {value !== null ? percent(value) : breakdownPending
+              ? <MissingValue width="xs" announce={false} label={`Loading ${days}-day mean`} />
+              : 'Unavailable'}
+          </dd>
+        </div>)}</dl>
+      </div>
+      {range === 30 && extended.isError && <button type="button" disabled={extended.isFetching} onClick={() => void extended.refetch()}>Retry 90D history</button>}
+    </section>
+  </>;
 }

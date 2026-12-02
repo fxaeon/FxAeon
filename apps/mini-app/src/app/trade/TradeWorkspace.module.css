@@ -8,7 +8,6 @@
 .order { grid-area: order; }
 .context { grid-area: context; }
 .order .ticketHead { margin-bottom: 0; }
-.ticketHead h2 { margin: 0 0 8px; font-size: var(--fs-title); font-weight: 600; line-height: 1.25; }
 .order .ticketHead :global(.segmented-option) {
   display: flex;
   flex-wrap: wrap;

@@ -253,7 +253,8 @@ test('withdrawal fees, configured cooldown, queued payout units and unknown term
   assert.match(queued, /Instant 2% fee/);
   assert.match(queued, /Claim assets/);
   assert.match(queued, /fxUSD \/ USDC/);
-  assert.match(queued, /Network fees apply to the withdrawal request and claim/);
+  assert.match(queued, /Settlement<\/span><strong>Claim after cooldown/);
+  assert.doesNotMatch(queued, /Network fees apply to the withdrawal request and claim/);
   const missing = editor('fxUSD', false, null);
   assert.doesNotMatch(missing, /Cooldown and fee unavailable/);
   assert.match(missing, /Retry vault terms/);
@@ -265,6 +266,8 @@ test('withdrawal fees, configured cooldown, queued payout units and unknown term
 test('instant option retains the numeric fee during refresh and stays quiet without config', () => {
   const updating = editor('fxUSD', true, config, 'withdraw', false, true);
   assert.match(updating, /Instant 2% fee/);
+  assert.match(updating, /Settlement<\/span><strong>On confirmation/);
+  assert.doesNotMatch(updating, /Claim assets/);
   assert.doesNotMatch(updating, /Updating fee|Fee loading|Fee unavailable/);
   assert.match(editor('fxUSD', true, config), /Instant 2% fee/);
   assert.doesNotMatch(editor('fxUSD', true, null), /Fee unavailable/);
@@ -274,7 +277,7 @@ test('direct fxSP redemption keeps no-cooldown terms visible outside optional es
   const html = editor('fxUSDBasePool', false, config);
   assert.match(html, /Receive/);
   assert.match(html, /≈ 2\.4 fxSP/);
-  assert.match(html, /Direct redemption to fxSP has no cooldown or queued claim/);
+  assert.match(html, /Settlement<\/span><strong>No cooldown or claim/);
   assert.match(html, /Instant 2% fee/);
   assert.match(html, /data-help="Based on current vault assets and share supply\."/);
   assert.doesNotMatch(html, /data-help="[^"]*no cooldown|24h/);
@@ -302,13 +305,12 @@ test('Earn keeps zero-balance guidance concise and keeps the editor before histo
   assert.match(history, /<path d=\{line\} className=\{plot\.trace\}/);
   assert.match(plotCss, /\.trace\s*\{[^}]*stroke:\s*currentColor\b/);
   assert.doesNotMatch(source('../src/components/ProductSections.tsx'), /YieldFlow/);
-  assert.match(css, /\.withdrawOptions :global\(label\) \{ min-height: 52px/);
 });
 
 test('direct withdrawal omits token-only receive fallback without an estimate', () => {
   const html = editor('fxUSDBasePool', false, null);
   assert.doesNotMatch(html, />Receive<|Estimated fxSP received/);
-  assert.match(html, /Direct redemption to fxSP/);
+  assert.match(html, /Settlement<\/span><strong>No cooldown or claim/);
 });
 
 test('risk and audit access stays outside collapsed help and makes no UI audit claim', () => {

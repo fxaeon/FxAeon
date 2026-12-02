@@ -8,16 +8,16 @@ import { TransactionSettings } from '@/components/TransactionSettings';
 import styles from '@/app/more/More.module.css';
 import { WorkspaceSearch } from './WorkspaceSearch';
 
-export default function WorkspaceDirectory({ standalone = false, openSettings = false, onNavigate }: {
-  standalone?: boolean; openSettings?: boolean; onNavigate?: () => void;
+export default function WorkspaceDirectory({ standalone = false, openSettings = false }: {
+  standalone?: boolean; openSettings?: boolean;
 } = {}) {
   const id = useId();
   return <AccountWorkspace className={styles.workspace} data-standalone={standalone || undefined}>
     <div className={styles.directory} data-utility-directory>
-      <div className={styles.tools}>
-        {standalone && <PageHeading title="More" visible />}
-        <WorkspaceSearch fromMenu onNavigate={onNavigate} />
-      </div>
+      {standalone && <div className={styles.tools}>
+        <PageHeading title="More" visible />
+        <WorkspaceSearch fromMenu />
+      </div>}
       <section className={styles.group} aria-labelledby={`${id}-account`}>
         <h2 id={`${id}-account`}>Account</h2>
         <div className={styles.links}>

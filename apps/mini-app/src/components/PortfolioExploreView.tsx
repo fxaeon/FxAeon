@@ -20,10 +20,7 @@ export function PortfolioExploreView({ markets, apy, maxLtv }: Props) {
       <span className={styles.walletState}><Wallet size={16} aria-hidden="true" />Wallet disconnected</span>
     </header>
     <section className={styles.markets} aria-labelledby="portfolio-markets-heading">
-      <div className={styles.sectionHeading}>
-        <h2 id="portfolio-markets-heading">Markets</h2>
-        <span>24h change</span>
-      </div>
+      <h2 id="portfolio-markets-heading">Markets</h2>
       <div className={styles.quotes}>{markets}</div>
     </section>
     <section className={styles.products} aria-labelledby="portfolio-products-heading">

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import Link from 'next/link';
 import { BarChart3, ChartCandlestick, ChartLine, ChevronDown, RefreshCw } from 'lucide-react';
 import TokenIcon from '@/components/TokenIcon';
@@ -34,9 +34,9 @@ const RADIO_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', '
 
 /** Device-local display preference only; it never reaches protocol state. */
 function useChartStyle(): [ChartStyle, (style: ChartStyle) => void] {
-  const [style, setStyle] = useState<ChartStyle>('candles');
+  const [style, setStyle] = useState<ChartStyle>('line');
   useEffect(() => {
-    try { if (window.localStorage.getItem(CHART_STYLE_KEY) === 'line') setStyle('line'); } catch { /* storage unavailable */ }
+    try { if (window.localStorage.getItem(CHART_STYLE_KEY) === 'candles') setStyle('candles'); } catch { /* storage unavailable */ }
   }, []);
   const update = useCallback((next: ChartStyle) => {
     setStyle(next);
@@ -127,17 +127,17 @@ function useLiveCandles(market: MarketSymbol, range: LiveMarketRange, enabled: b
     });
   }, [enabled, market, range]);
   const baseSnapshot = baseSnapshotRef.current;
-  let displayedSnapshot = baseSnapshot;
-  if (baseSnapshot && live.isFresh && live.quote) {
+  const displayedSnapshot = useMemo(() => {
+    if (!baseSnapshot || !live.isFresh || !live.quote) return baseSnapshot;
     const next = liveQuoteCandle(baseSnapshot, live.quote);
-    if (next) {
-      const candles = baseSnapshot.candles.slice();
-      if (candles.at(-1)?.time === next.time) candles[candles.length - 1] = next;
-      else candles.push(next);
-      const first = candles[0];
-      if (first) displayedSnapshot = { ...baseSnapshot, candles, points: candles.map((candle) => ({ timestamp: candle.time * 1_000, price: candle.close })), currentPrice: next.close, high: Math.max(baseSnapshot.high, next.high), low: Math.min(baseSnapshot.low, next.low), percentChange: ((next.close - first.open) / first.open) * 100, updatedAt: live.quote.sourceAt };
-    }
-  }
+    if (!next) return baseSnapshot;
+    const candles = baseSnapshot.candles.slice();
+    if (candles.at(-1)?.time === next.time) candles[candles.length - 1] = next;
+    else candles.push(next);
+    return { ...baseSnapshot, candles, points: candles.map(candle => ({ timestamp: candle.time * 1_000, price: candle.close })),
+      currentPrice: next.close, high: Math.max(baseSnapshot.high, next.high), low: Math.min(baseSnapshot.low, next.low),
+      percentChange: ((next.close - candles[0].open) / candles[0].open) * 100, updatedAt: live.quote.sourceAt };
+  }, [baseSnapshot, live.isFresh, live.quote]);
   return { ...state, snapshot: enabled ? displayedSnapshot : null, retry: () => setAttempt((value) => value + 1) };
 }
 
@@ -182,6 +182,7 @@ export function TradeMarketChart({ market, onMarketChange }: { market: MarketSym
   // bar instead of the live quote; releasing returns it to live.
   const [scrub, setScrub] = useState<ChartScrubReading | null>(null);
   useEffect(() => setScrub(null), [market, range, expanded]);
+  const scrubRising = scrub?.changePercent != null && scrub.changePercent >= 0;
   useEffect(() => {
     // Treat compact tablets as mobile-first as well. The chart stays cold
     // until explicitly expanded below the desktop two-column breakpoint.
@@ -203,25 +204,26 @@ export function TradeMarketChart({ market, onMarketChange }: { market: MarketSym
   }, []);
   return <section className={`${styles.marketChart} market-chart-panel`} data-mobile-expanded={expanded} data-scrubbing={scrub ? true : undefined} aria-label={`${market} market chart`}>
     <header className="market-chart-header">
-      <div className={styles.instrument}>
+      <div className="flex min-w-0 items-center gap-3">
         <span className="market-chart-token"><TokenIcon symbol={market === 'BTC' ? 'WBTC' : 'ETH'} size={34} /></span>
-        <div className={styles.readout}>
-          <h2>{market} / USD</h2>
-          <div className={styles.quoteLine}>
-            <p className="text-display tabular-nums" data-scrub-price={scrub ? true : undefined}>
-              {scrub ? formatUsdPrice(scrub.price) : <ValueOrSkeleton
-                value={formatUsdPrice(price) === '—' ? '—' : <RollingFigure value={formatUsdPrice(price)} />}
-                width="lg" status={priceValueStatus} label={priceValueStatus === 'loading' ? 'Market price loading' : 'Market price unavailable'} />}
-            </p>
-            {scrub ? <p className={styles.quoteNote} data-scrub-time>Close · <time dateTime={new Date(scrub.unixSeconds * 1_000).toISOString()}>{formatScrubTime(scrub.unixSeconds, range, 'en-GB', 'UTC')} UTC</time></p> : <>
-              {showingLastClose && <p className={styles.quoteNote}>Last close</p>}
-              <p className={`inline-flex items-center gap-1 text-[11px] font-semibold ${change === undefined ? 'text-mut' : positive ? 'text-success' : 'text-danger'}`}>
-                <ValueOrSkeleton value={change === undefined ? '—' : <><span aria-hidden="true">{positive ? '↗' : '↘'}</span>{positive ? '+' : ''}{change.toFixed(2)}% {statsPeriod}</>}
-                  width="md" status={changeStatus} label={`${statsPeriodLabel} change ${changeStatus === 'loading' ? 'loading' : 'unavailable'}`} />
-              </p>
-            </>}
-          </div>
-        </div>
+        <h2 className="truncate">{market} / USD</h2>
+      </div>
+      <div className={styles.quote}>
+        <p className="text-display tabular-nums" data-scrub-price={scrub ? true : undefined}>
+          {scrub ? formatUsdPrice(scrub.price) : <ValueOrSkeleton
+            value={formatUsdPrice(price) === '—' ? '—' : <RollingFigure value={formatUsdPrice(price)} />}
+            width="lg" status={priceValueStatus} label={priceValueStatus === 'loading' ? 'Market price loading' : 'Market price unavailable'} />}
+        </p>
+        {scrub ? <p className={`mt-1 text-[11px] font-semibold ${scrub.changePercent === null ? 'text-mut' : scrubRising ? 'text-success' : 'text-danger'}`} data-scrub-time>
+          {scrub.changePercent !== null && <><span aria-hidden="true">{scrubRising ? '↗ ' : '↘ '}</span>{scrubRising ? '+' : ''}{scrub.changePercent.toFixed(2)}% · </>}
+          <time className="text-mut" dateTime={new Date(scrub.unixSeconds * 1_000).toISOString()}>{formatScrubTime(scrub.unixSeconds, range, 'en-GB', 'UTC')} UTC</time>
+        </p> : <>
+          {showingLastClose && <p className={styles.quoteNote}>Last close</p>}
+          <p className={`mt-1 inline-flex items-center gap-1 text-[11px] font-semibold ${change === undefined ? 'text-mut' : positive ? 'text-success' : 'text-danger'}`}>
+            <ValueOrSkeleton value={change === undefined ? '—' : <><span aria-hidden="true">{positive ? '↗' : '↘'}</span>{positive ? '+' : ''}{change.toFixed(2)}% {statsPeriod}</>}
+              width="md" status={changeStatus} label={`${statsPeriodLabel} change ${changeStatus === 'loading' ? 'loading' : 'unavailable'}`} />
+          </p>
+        </>}
       </div>
     </header>
     <div className="sr-only">
@@ -232,11 +234,8 @@ export function TradeMarketChart({ market, onMarketChange }: { market: MarketSym
     <div id={chartId} className="market-chart-content" hidden={!expanded}><div className="market-chart-frame">
       {history.status === 'loading' && <ChartSkeleton />}
       {history.status === 'unavailable' && <div className="market-chart-empty" role="status" aria-live="polite"><BarChart3 className="h-5 w-5 shrink-0 text-mut" aria-hidden="true" /><span><strong>Chart couldn’t load</strong><small>Price history for this range is unavailable right now.</small></span><button type="button" onClick={history.retry} className="glass-press flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold text-mint"><RefreshCw className="h-4 w-4" aria-hidden="true" />Retry</button></div>}
-      {history.status === 'ready' && historyStats && <TradeMarketPlot snapshot={historyStats} price={price ?? historyStats.currentPrice} chartStyle={chartStyle} onScrub={setScrub} />}
+      {history.status === 'ready' && historyStats && <TradeMarketPlot key={market + range} snapshot={historyStats} chartStyle={chartStyle} onScrub={setScrub} />}
     </div>
-    {historyStats?.candles.length ? <p className={styles.chartNote}>
-      {barMinutes[range] < 60 ? barMinutes[range] + ' min' : barMinutes[range] / 60 + ' hr'} {chartStyle === 'line' ? 'closes' : 'candles'} · {historyStats.source === 'coinbase' ? 'Coinbase' : 'CoinGecko'} · Latest bar <time dateTime={new Date(historyStats.candles.at(-1)!.time * 1000).toISOString()}>{new Date(historyStats.candles.at(-1)!.time * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC</time>
-    </p> : null}
     <footer className="market-chart-footer">
       <div role="radiogroup" aria-label="Chart range" className="chart-range-tabs" data-thumb="" style={{ '--seg-index': RANGE_OPTIONS.indexOf(range), '--seg-count': RANGE_OPTIONS.length } as CSSProperties}>{RANGE_OPTIONS.map((option) => <button key={option} type="button" role="radio" aria-checked={range === option} tabIndex={range === option ? 0 : -1} onClick={() => { setRange(option); haptic('selection'); }} onKeyDown={(event) => moveRadio(event, RANGE_OPTIONS, option, setRange)} className={range === option ? 'chart-range-active' : ''}>{option}</button>)}</div>
       <div role="radiogroup" aria-label="Chart style" className="chart-range-tabs chart-style-tabs" data-thumb="" style={{ '--seg-index': CHART_STYLES.indexOf(chartStyle), '--seg-count': CHART_STYLES.length } as CSSProperties}>{CHART_STYLES.map((option) => { const Icon = option === 'line' ? ChartLine : ChartCandlestick; return <button key={option} type="button" role="radio" aria-checked={chartStyle === option} aria-label={CHART_STYLE_LABELS[option]} title={CHART_STYLE_LABELS[option]} tabIndex={chartStyle === option ? 0 : -1} onClick={() => { setChartStyle(option); haptic('selection'); }} onKeyDown={(event) => moveRadio(event, CHART_STYLES, option, setChartStyle)} className={chartStyle === option ? 'chart-range-active' : ''}><Icon aria-hidden="true" /></button>; })}</div>

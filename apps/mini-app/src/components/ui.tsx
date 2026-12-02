@@ -242,12 +242,12 @@ export function AppShell({
     }}>
       <section ref={menuPanel} id="mobile-more-menu" className={navigation.mobileMenu} role="dialog" aria-modal="true" aria-label="More menu">
         <header className={navigation.menuHeader}>
-          <h2>More</h2>
+          <WorkspaceSearch fromMenu onNavigate={closeMenu} />
           <button ref={menuClose} type="button" className={navigation.closeMenu} onClick={closeMenu} aria-label="Close menu">
             <X size={19} aria-hidden="true" />
           </button>
         </header>
-        <WorkspaceDirectory onNavigate={closeMenu} />
+        <WorkspaceDirectory />
       </section>
     </div>, document.body)}
     </>

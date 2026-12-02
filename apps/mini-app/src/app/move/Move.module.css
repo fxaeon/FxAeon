@@ -19,7 +19,7 @@
 /* Center the 44px shortcuts on the source header's 26px network row. */
 .sourceHeader > [role='group'] { margin-block: -9px; margin-inline-start: auto; }
 .assetPicker:has(:focus-visible), .amountEntry input:focus-visible,
-.entryFooter button:focus-visible, .receiveAmount:focus-visible, .recipientWell:has(input:focus-visible),
+.entryFooter button:focus-visible, .receiveAmount:focus-visible,
 .recipientSection button:focus-visible, .routeSwap:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .entryRow { min-height: 44px; gap: 10px; }
 .amountEntry { flex: 1; min-width: 0; display: flex; gap: 3px; align-items: baseline; }
@@ -80,27 +80,25 @@
 .recipientMark { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 8px; background: var(--surface-2); color: var(--mut); }
 .recipientIdentity { display: flex; align-items: baseline; flex: 1; min-width: 0; gap: 4px; color: var(--mut); font-size: 12px; line-height: 1.25; white-space: nowrap; }
 .recipientIdentity strong { min-width: 0; overflow: hidden; color: var(--text); font-weight: 550; text-overflow: ellipsis; }
-.recipientWell input { font-family: var(--font-mono, ui-monospace, monospace); }
 .recipientChange, .saveRecipient, .recipientTextAction, .cancelRecipient { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; gap: 6px; font-size: 13px; font-weight: 550; }
 .recipientChange { flex: none; border-radius: var(--radius-full); }
 .recipientChange > span { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: inherit; background: var(--surface-3); line-height: 16px; white-space: nowrap; }
 .recipientChange > span svg { flex: none; }
-.recipientChange:hover > span, .recipientChange[aria-expanded='true'] > span { background: var(--mint-dim); color: var(--mint-text); }
-.saveRecipient { padding: 5px 12px; border-radius: var(--radius-full); background: var(--surface-2); }
-.recipientEditor { padding: 4px 12px 12px; }
-.recipientEditorHead { flex-wrap: wrap; justify-content: space-between; margin-bottom: 8px; }
-.recipientEditorHead .routeIdentity { color: var(--mut); font-size: 12px; }
-.recipientEditorHead label { font-weight: 600; font-size: 14px; }
-.recipientTextAction, .cancelRecipient { padding-inline: 5px; color: var(--mut); }
-.recipientWell { display: flex; align-items: center; gap: 8px; padding-inline: 10px; border: 1px solid var(--line); background: var(--input); border-radius: 10px; }
-.recipientWell:focus-within { border-color: var(--focus-ring); }
-.recipientWell:has([aria-invalid='true']) { border-color: var(--danger); }
-.recipientWell input { flex: 1; width: 100%; min-width: 0; min-height: 44px; border: 0; background: transparent; font-size: 16px; }
-.recipientWell input:focus-visible { outline: none; }
-.recipientActions { flex-wrap: wrap; gap: 4px 8px; margin-top: 8px; }
+.recipientChange:hover > span { background: var(--mint-dim); color: var(--mint-text); }
+.recipientEditor { padding: 16px 16px 10px; }
+.recipientEditorHead { flex-wrap: wrap; justify-content: space-between; margin-bottom: 12px; }
+.recipientEditorHead .routeIdentity { gap: 5px; color: var(--mut); font-size: 12px; font-weight: 500; }
+.recipientEditorHead label { font-weight: 600; font-size: 15px; }
+.recipientTextAction, .cancelRecipient { padding-inline: 6px; border-radius: 10px; color: var(--mut); }
+.recipientWell { display: block; box-sizing: border-box; width: 100%; resize: none; padding: 11px 12px; border: 0; border-radius: 12px; background: var(--surface-2); color: var(--text); font: 400 16px/1.4 var(--font-mono, ui-monospace, monospace); overflow-wrap: anywhere; }
+.recipientWell::placeholder { color: var(--mut); }
+.recipientWell:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.recipientWell[aria-invalid='true'] { box-shadow: inset 0 0 0 1px var(--danger); }
+.recipientActions { flex-wrap: wrap; gap: 4px 8px; margin-top: 10px; }
 .cancelRecipient { margin-inline-start: auto; }
-.saveRecipient:disabled { color: var(--mut); opacity: .6; }
-.saveRecipient:enabled { background: var(--mint); color: var(--on-accent); }
+.saveRecipient { padding-inline: 16px; border-radius: var(--radius-full); background: var(--mint-dim); color: var(--mint-text); }
+.saveRecipient:disabled { background: var(--surface-2); color: var(--mut); }
+.saveRecipient:enabled:hover { background: var(--mint); color: var(--on-accent); }
 .recipientTextAction:hover, .cancelRecipient:hover { color: var(--text); }
 .moveCard[data-flow-stage='input'] :global(.sticky-action), .moveCard[data-flow-stage='planning'] :global(.sticky-action) { position: static; margin: 0; padding: 0; }
 .moveCard :global(.sticky-action)::before { display: none; }

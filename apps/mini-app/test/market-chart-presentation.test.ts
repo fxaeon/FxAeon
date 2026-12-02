@@ -43,7 +43,7 @@ test('daily chart uses the fresh ticker for its 24-hour move and extrema', () =>
   assert.match(html, /5\.00% 24h/);
   assert.match(html, /24h high/);
   assert.match(html, /1,600\.00/);
-  assert.doesNotMatch(html, /7D high/);
+  assert.doesNotMatch(html, /7D high|Last close|Latest bar|Coinbase|CoinGecko|30 min (?:candles|closes)/);
 });
 test('a few hours of observations do not count as a 24-hour change or high', () => {
   const html = header('1D', false, { ...snapshot, range: '1D', candles: candles.map((bar, i) => ({ ...bar, time: 100 + i * 300 })) });

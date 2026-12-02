@@ -1,6 +1,13 @@
 section.performanceCard { padding: 14px clamp(14px, 3vw, 20px) 12px; }
 .breakdownHeader { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; }
 .breakdownHeader > span { color: var(--mut); font-size: 12px; }
+.averages { font-size: 13px; }
+.averages > span { color: var(--text); font-weight: 550; }
+.averages dl { display: grid; margin: 0; }
+.averages dl > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 10px; padding-block: 6px; }
+.averages dt { color: var(--mut); }
+.averages dd { margin: 0; text-align: end; font-weight: 550; font-variant-numeric: tabular-nums; }
+.averages dd[data-state='unavailable'] { color: var(--mut); font-size: 12px; font-weight: 400; }
 .source { display: flex; width: fit-content; min-height: 44px; align-items: center; gap: 4px; }
 .coverage { display: block; margin-top: 6px; color: var(--mut); font-size: 11px; }
 .header {

@@ -780,7 +780,7 @@ function MoveRecipient({ walletAddress, savedAddress, draft, error, destinationC
   }
 
   return <section className={moveStyles.recipientSection} aria-label="Transfer recipient">
-    <div className={moveStyles.recipientHeading}>
+    {!editing && <div className={moveStyles.recipientHeading}>
       <span className={moveStyles.recipientMark}><UserRound size={14} aria-hidden="true" /></span>
       <div className={moveStyles.recipientIdentity}>
         <span>Recipient</span><span aria-hidden="true">·</span>
@@ -796,10 +796,10 @@ function MoveRecipient({ walletAddress, savedAddress, draft, error, destinationC
       <button ref={trigger} type="button" className={moveStyles.recipientChange}
         aria-expanded={editing} aria-controls="move-recipient-address"
         aria-describedby={externalAddress ? 'move-saved-recipient' : undefined}
-        onClick={() => onEdit(editing ? null : savedAddress ?? '')}>
+        onClick={() => onEdit(savedAddress ?? '')}>
         <span><Pencil size={13} aria-hidden="true" />Set recipient</span>
       </button>
-    </div>
+    </div>}
     <div id="move-recipient-address" hidden={!editing}>
       {editing && <div className={moveStyles.recipientEditor} onKeyDown={event => {
         if (event.key === 'Escape') { event.preventDefault(); close(() => onEdit(null)); }
@@ -810,17 +810,16 @@ function MoveRecipient({ walletAddress, savedAddress, draft, error, destinationC
             <span aria-hidden="true"><ChainIcon chainId={destinationChainId} size={16} /></span>{destinationName}
           </span>
         </div>
-        <div className={moveStyles.recipientWell}>
-          <input id="move-destination-wallet" ref={focusRecipientAddress} value={draft} onChange={event => onEdit(event.target.value)}
-            placeholder="0x…" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
-            aria-invalid={Boolean(error)} aria-describedby={error ? 'move-recipient-error move-recipient-network' : 'move-recipient-network'}
-            onKeyDown={event => {
-              if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-                event.preventDefault();
-                if (canSave) close(() => onSelect(address));
-              }
-            }} />
-        </div>
+        <textarea className={moveStyles.recipientWell} id="move-destination-wallet" ref={focusRecipientAddress}
+          rows={2} dir="ltr" value={draft} onChange={event => onEdit(event.target.value)}
+          placeholder="0x…" enterKeyHint="done" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+          aria-invalid={Boolean(error)} aria-describedby={error ? 'move-recipient-error move-recipient-network' : 'move-recipient-network'}
+          onKeyDown={event => {
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              if (canSave) close(() => onSelect(address));
+            }
+          }} />
         {error && <p id="move-recipient-error" role="alert" className={moveStyles.fieldError}>{error}</p>}
         <div className={moveStyles.recipientActions}>
           {externalAddress && <button type="button" className={moveStyles.recipientTextAction}
@@ -834,10 +833,10 @@ function MoveRecipient({ walletAddress, savedAddress, draft, error, destinationC
   </section>;
 }
 
-function focusRecipientAddress(input: HTMLInputElement | null) {
+function focusRecipientAddress(input: HTMLTextAreaElement | null) {
   if (!input) return;
   input.focus();
-  // Select for replacement with the active end at the visible address prefix.
+  // Keep the address prefix in view when a saved recipient is reopened.
   input.setSelectionRange(0, input.value.length, 'backward');
   input.scrollLeft = 0;
 }

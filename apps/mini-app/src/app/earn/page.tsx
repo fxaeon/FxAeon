@@ -697,10 +697,10 @@ export default function EarnPage() {
           </div>
           <div id="earn-details-content" className={presentation.detailStack}>
             <div id="earn-performance" hidden={detail !== 'Overview' && detail !== 'Performance'}>
-              <FxSaveHistory breakdownFooter={<div className={presentation.quotedApy}>
+              <FxSaveHistory currentApy={<div className={presentation.quotedApy}>
                 <MetricLabel minimalHelp label="Current vault APY" definition="fxSaveApy" />
                 {fxSaveApy && fxSaveApyStatus === 'ready' ? <strong>{fxSaveApy.apy.toFixed(2)}%</strong>
-                  : <MissingValue width="sm" status={fxSaveApyStatus === 'loading' ? 'loading' : 'unavailable'} label="Current vault APY" />}
+                  : fxSaveApyStatus === 'loading' ? <MissingValue width="sm" label="Loading current vault APY" /> : <span>Unavailable</span>}
               </div>} />
             </div>
             {(detail === 'Overview' || detail === 'Configuration') &&
@@ -846,6 +846,7 @@ function EarnActionEditor({ mode, token, onTokenChange, amount, onAmountChange, 
     && typeof amountBalance.amount === 'string' && /^0+(?:\.0+)?$/.test(amountBalance.amount);
   const zeroShareBalance = mode === 'withdraw' && shareBalance.status === 'ready'
     && typeof shareBalance.amount === 'string' && /^0+(?:\.0+)?$/.test(shareBalance.amount);
+  const direct = token === 'fxUSDBasePool';
   const picker = <TokenSelect compact label={mode === 'deposit' ? 'Asset' : 'Receive'} value={token}
     options={mode === 'deposit' ? ['fxUSD', 'usdc', 'fxUSDBasePool'] as const : ['fxUSD', 'usdc'] as const} onChange={onTokenChange} balances={balances} balanceStatus={walletData ? balanceStatus : 'disconnected'} />;
   return <div className={presentation.editor} data-mode={mode}>
@@ -867,21 +868,23 @@ function EarnActionEditor({ mode, token, onTokenChange, amount, onAmountChange, 
         compact balanceState={shareBalance} allowAll maxDecimals={18} />
       {zeroShareBalance && <p className={presentation.fundingGuide}><button type="button" onClick={onDeposit}>Switch to Deposit</button> to use fxUSD, USDC, or fxSP.</p>}
       <section className={presentation.outcome} aria-label="Withdrawal outcome">
-      <div className={presentation.withdrawOptions}>
-        <ChoiceCards value={token === 'fxUSDBasePool' ? 'direct' : instant ? 'instant' : 'cooldown'}
-          onChange={(value) => onWithdrawalMethodChange(value as 'cooldown' | 'instant' | 'direct')} label="Withdrawal method" options={[
-            { value: 'cooldown', label: 'After cooldown', description: config ? formatCooldown(config.cooldownPeriodSeconds) : undefined },
-            { value: 'instant', label: 'Instant', description: config ? `${formatRatio(config.instantRedeemFeeRatio)} fee` : undefined },
-            { value: 'direct', label: 'fxSP' },
-          ]} />
-      </div>
-      {instant && token !== 'fxUSDBasePool' && <div className={presentation.receiveRow}><span>Receive asset</span>{picker}</div>}
-      {!config && <VaultTermsStatus loading={configLoading} onRetry={onRetryConfig} />}
-      {instant && token !== 'fxUSDBasePool' && <div className={presentation.outcomeRow}><span>Estimated payout</span><strong>{shares ? 'Quoted at review' : `0 ${labelToken(token)}`}</strong></div>}
-      {directEstimate && <EstimateRow label="Receive" value={directEstimate} note="Based on current vault assets and share supply." />}
-      {token !== 'fxUSDBasePool' && !instant && <div className={presentation.outcomeRow}><span>Claim assets</span><strong>fxUSD / USDC</strong></div>}
-      {token === 'fxUSDBasePool' && <p className={presentation.outcomeNote}>Direct redemption to fxSP has no cooldown or queued claim.</p>}
-      {token !== 'fxUSDBasePool' && !instant && <p className={presentation.outcomeNote}>Network fees apply to the withdrawal request and claim.</p>}
+        <div className={presentation.withdrawOptions}>
+          <ChoiceCards value={direct ? 'direct' : instant ? 'instant' : 'cooldown'}
+            onChange={(value) => onWithdrawalMethodChange(value as 'cooldown' | 'instant' | 'direct')} label="Withdrawal method" options={[
+              { value: 'cooldown', label: 'After cooldown', description: config ? formatCooldown(config.cooldownPeriodSeconds) : undefined },
+              { value: 'instant', label: 'Instant', description: config ? `${formatRatio(config.instantRedeemFeeRatio)} fee` : undefined },
+              { value: 'direct', label: 'fxSP', description: 'Direct' },
+            ]} />
+        </div>
+        {!config && <VaultTermsStatus loading={configLoading} onRetry={onRetryConfig} />}
+        <div className={presentation.withdrawResult}>
+          {direct ? directEstimate && <EstimateRow label="Receive" value={directEstimate} note="Based on current vault assets and share supply." />
+            : instant ? <>
+              <div className={presentation.receiveRow}><span>Receive asset</span>{picker}</div>
+              <div className={presentation.outcomeRow}><span>Estimated payout</span><strong>{shares ? 'Quoted at review' : `0 ${labelToken(token)}`}</strong></div>
+            </> : <div className={presentation.outcomeRow}><span>Claim assets</span><strong>fxUSD / USDC</strong></div>}
+          <div className={presentation.outcomeRow}><span>Settlement</span><strong>{direct ? 'No cooldown or claim' : instant ? 'On confirmation' : 'Claim after cooldown'}</strong></div>
+        </div>
       </section>
     </>}
     {mode === 'claim' && (walletData ? <ClaimState data={walletData} /> : <p className={presentation.helper}>Connect the requesting wallet to view its withdrawal.</p>)}

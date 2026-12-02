@@ -700,9 +700,11 @@ test('390px Trade restores the full-width direction switch ahead of the amount f
   const heading = ticket.getByRole('heading', { name: 'Open position' });
   const sides = ticket.getByRole('radiogroup', { name: 'Position side' });
   const amount = ticket.locator('[data-amount-field="unified"]');
-  await expect(heading).toBeVisible();
+  await expect(heading).toHaveCount(0);
   await expect(sides.getByRole('radio', { name: 'Long' })).toBeChecked();
   const [side, field] = await Promise.all([sides.boundingBox(), amount.boundingBox()]);
+  const contentTop = await ticket.evaluate(node => node.getBoundingClientRect().top + node.clientTop + parseFloat(getComputedStyle(node).paddingTop));
+  expect(Math.abs(side!.y - contentTop)).toBeLessThanOrEqual(1);
   expect(Math.abs(side!.x - field!.x)).toBeLessThanOrEqual(1);
   expect(Math.abs(side!.width - field!.width)).toBeLessThanOrEqual(1);
   expect(field!.y).toBeGreaterThanOrEqual(side!.y + side!.height);

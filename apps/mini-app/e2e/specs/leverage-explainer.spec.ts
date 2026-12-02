@@ -7,7 +7,7 @@ for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/trade', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Open position' })).toBeVisible();
+    await expect(page.getByRole('radiogroup', { name: 'Position side' })).toBeVisible();
     await expect(page.getByRole('slider', { name: 'Market change' })).toHaveCount(0);
     const side = page.getByRole('radiogroup', { name: 'Position side' });
     const conditions = page.getByRole('region', { name: 'Protocol conditions' });

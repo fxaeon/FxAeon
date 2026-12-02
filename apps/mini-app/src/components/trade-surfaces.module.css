@@ -709,12 +709,6 @@
 .marketColumn :global(.market-chart-header > div:last-child) { text-align: left; }
 .marketColumn :global(.market-chart-header .text-display) { font-family: Manrope, sans-serif; font-size: clamp(32px, 4vw, 46px); font-weight: 500; line-height: 1.12; }
 .marketColumn :global(.market-chart-header h2) { font-weight: 500; }
-.marketColumn :global(.market-chart-toggle) { color: var(--mut); }
-.marketColumn :global(.market-chart-toggle)::before { background: transparent; }
-@media (hover: hover) {
-  .marketColumn :global(.market-chart-toggle:hover) { color: var(--text); }
-  .marketColumn :global(.market-chart-toggle:hover)::before { background: var(--surface-2); }
-}
 .marketColumn :global(.market-chart-market-switch) { padding: 0 24px 18px; }
 .marketColumn :global(.market-chart-market-switch .segmented) { border-radius: 999px; padding: 4px; background: var(--surface-2); }
 .marketColumn :global(.market-chart-market-switch .segmented)::before { border-radius: 999px; background: var(--surface); box-shadow: none; }
