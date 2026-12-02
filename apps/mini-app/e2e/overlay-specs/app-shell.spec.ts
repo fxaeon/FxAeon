@@ -1140,9 +1140,10 @@ test('workspace menu stays usable across resize and respects reduced motion', as
   await expectMenuDismissed(page, originalBodyOverflow);
 });
 
-for (const [path, readableWidth, childWidth] of [['/trade', 1120, 1120], ['/more', 800, 560], ['/send', 560, 560]] as const) {
+for (const [path, readableWidth, childWidth] of [['/trade', 1120, 1120], ['/more', 800, 800], ['/send', 560, 560]] as const) {
   test(`desktop ${readableWidth}px content gutters scroll the same main at 1920px`, async ({ page }) => {
-    await open(page, {width: 1920, height: 480});
+    // Keep even the compact More directory scrollable in this gutter interaction test.
+    await open(page, {width: 1920, height: path === '/more' ? 360 : 480});
     await setLab(page, {path, wallet: STATES[2][1]});
     const main = page.locator('[data-shell-content]');
     const header = page.locator('header.app-topbar');

@@ -11,7 +11,7 @@ test.describe('Earn route-specific settings', () => {
     await page.goto('/earn', { waitUntil: 'domcontentloaded' });
     await expect(page.getByText('Total Deposits', { exact: true })).toHaveCount(1);
     await expect(page.getByRole('heading', { name: '$12.5M', exact: true })).toBeVisible();
-    await expect(page.getByText('6.25%', { exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'fxSAVE vault overview' }).getByText('6.25%', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: /^Transaction settings, .*slippage$/ }).click();
     const settings = page.getByRole('dialog', { name: 'Transaction settings', exact: true });
     await expect(settings.getByRole('textbox', { name: 'Slippage tolerance percentage' })).toBeVisible();

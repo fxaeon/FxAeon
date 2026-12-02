@@ -114,6 +114,7 @@ async function expectTouchTarget(control: Locator) {
 }
 
 for (const width of [320, 393, 768, 1440]) test(`Move form keeps amount, quote precision and route changes coherent at ${width}px`, async ({ page }, info) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await mount(page, width);
   const received = page.getByRole('region', { name: 'Receive assets' });
   await expect(received.getByText('—', { exact: true })).toHaveCount(0);
@@ -593,12 +594,14 @@ test('fxSAVE dollar entry, the receive button and source balance use the selecte
   await expect.poll(() => page.evaluate(() => (globalThis as any).__moveForm.quotes?.at(-1))).toEqual({
     amount: '50000000000000000000', token: 'fxSAVE', sourceChainId: 1,
   });
-  const output = receive.getByRole('button', { name: /Show token amount/ });
+  const output = receive.locator('[data-receive-amount]');
+  await expect(output).toHaveAccessibleName(/Show token amount/);
   await expect(output).toHaveAttribute('aria-pressed', 'true');
   await expect(output).toContainText('$52.00');
   await expect(receive.getByText('USD', { exact: true })).toBeVisible();
   await output.press('Enter');
-  await expect(receive.getByRole('button')).toBeFocused();
+  await expect(output).toBeFocused();
+  await expect(output).toHaveAccessibleName(/Show US dollar value/);
   await expect(send.getByRole('textbox')).toHaveValue('50');
   const count = await page.evaluate(() => (globalThis as any).__moveForm.quotes.length);
   await send.getByRole('button', { name: 'Enter amount in US dollars' }).click();

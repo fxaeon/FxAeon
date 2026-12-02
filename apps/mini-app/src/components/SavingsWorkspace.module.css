@@ -25,7 +25,7 @@
 .metadata .contractLinks { gap: 0; }
 .metadata .vaultOrigin { display: flex; flex-wrap: wrap; column-gap: 10px; }
 .vaultOrigin span { display: inline-flex; align-items: center; gap: 4px; }
-.contractLinks a { display: inline-grid; place-items: center; min-width: 24px; min-height: 44px; }
+.contractLinks a { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; }
 .metadata > * { min-height: 20px; gap: 5px; }
 .metadata a:hover { color: var(--text); }
 /* Financial figures sit directly on the canvas; only the action owns a card. */
@@ -49,7 +49,7 @@
 .vaultHoldings dt > :global(span), .estimateRow > div > span > :global(span) { display: flex; flex-wrap: wrap; align-items: center; }
 .vaultInfo { grid-area: information; min-width: 0; }
 .detailNav { display: flex; align-items: center; justify-content: space-between; gap: 6px; overflow-x: auto; margin: 0 0 8px; }
-.detailNav button { min-height: 44px; color: var(--mut); font-size: clamp(12px, 3.3vw, 14px); font-weight: 500; }
+.detailNav button { min-width: 44px; min-height: 44px; color: var(--mut); font-size: clamp(12px, 3.3vw, 14px); font-weight: 500; }
 .detailNav button[aria-pressed='true'] { color: var(--mint-text); }
 .detailNav button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .detailStack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
@@ -74,7 +74,8 @@
 .workspace .panel :global(.amount-control button[aria-haspopup="dialog"]) { background: var(--surface-2); }
 .actionTabs :global(.segmented) { border: 0; border-radius: 16px; background: var(--surface); }
 .workspace .panel .actionTabs :global(.segmented[data-thumb])::before { border-radius: 12px; background: var(--surface-2); box-shadow: none; }
-.workspace .actionTabs :global(.segmented-option) { min-height: 32px; border-radius: 9px; font-weight: 550; }
+/* Extend the two hit areas into the surrounding gap while keeping the visible rail compact. */
+.workspace .actionTabs :global(.segmented-option) { min-height: 44px; margin-block: -6px; border-radius: 9px; font-weight: 550; }
 .panel :global(.reviewTrigger .button-primary) { min-height: 52px; border-radius: 26px; }
 .panel :global(.reviewTrigger) { scroll-margin-bottom: 92px; }
 .outcome { display: grid; gap: 4px; min-width: 0; padding: 8px 15px; border-radius: 15px; background: var(--surface); }
@@ -221,14 +222,13 @@
 .termsCard dl, .breakdown dl { margin: 8px 0; }
 .termsCard dl { gap: 0; }
 .termsCard dl > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 27px; font-size: 13px; }
-.termsCard .addressChip, .cardTitle a { min-height: 32px; }
 .termsCard dl dt, .breakdown dt { color: var(--mut); }
 .termsCard dl dd, .breakdown dd { margin: 0; font-weight: 550; text-align: right; font-variant-numeric: tabular-nums; }
 .resources, .eventFilters, .pager { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .resources { gap: 8px; margin-top: 8px; }
 .resources button { flex: 1 1 auto; justify-content: space-between; }
-.resources button { min-height: 36px; background: var(--surface-2); padding: 5px 10px; border-radius: 10px; }
-.activityCard .sheetTrigger, .cardTitle a { min-height: 32px; color: var(--mut); }
+.resources button { min-height: 44px; background: var(--surface-2); padding: 5px 10px; border-radius: 10px; }
+.activityCard .sheetTrigger, .cardTitle a { min-height: 44px; color: var(--mut); }
 .eventFilters { gap: 2px; padding: 2px; border-radius: 9px; background: var(--bg); }
 .eventFilters button, .pager button { min-height: 44px; min-width: 44px; border-radius: 7px; padding: 4px 8px; color: var(--mut); font-size: 12px; }
 .eventFilters button[aria-pressed=true] { background: var(--surface-2); color: var(--text); }
@@ -271,8 +271,7 @@
 @media (max-width: 360px) {
   .titleRow { gap: 4px; }
   .vaultStandard { padding-inline: 5px; font-size: 11px; }
-  .vaultTools .refresh { min-width: 32px; }
-  .vaultTools button[aria-haspopup='dialog'] { min-width: 32px; padding-inline: 0; }
+  .vaultTools button[aria-haspopup='dialog'] { min-width: 44px; padding-inline: 0; }
   .vaultTools button[data-chip] > span { display: none; }
 }
 
