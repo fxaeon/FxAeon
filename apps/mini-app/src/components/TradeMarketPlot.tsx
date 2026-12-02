@@ -1,17 +1,17 @@
 'use client';
 
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { BarChart3 } from 'lucide-react';
+import type { DeepPartial, IChartApi, ISeriesApi, TimeChartOptions, UTCTimestamp } from 'lightweight-charts';
 import type { MarketCandleSnapshot, MarketCandle, LiveMarketRange } from '@/lib/liveMarket';
-import type { ChartScrubReading } from '@/lib/chartTime';
-import { scrubChangePercent } from '@/lib/chartTime';
+import { formatScrubTime, scrubChangePercent, type ChartScrubReading } from '@/lib/chartTime';
 import { formatUsdPrice } from '@/lib/prices';
-import { useChartInspection } from './useChartInspection';
-import { useChartWidth } from './useChartWidth';
-import styles from './TradeMarketChart.module.css';
 
 export const barMinutes: Record<LiveMarketRange, number> = { '1H': 1, '1D': 30, '7D': 180, '30D': 720 };
-const timeFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
-const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+type ChartStyle = 'line' | 'candles';
+type ChartModule = typeof import('lightweight-charts');
+type ChartTheme = { accent: string; axis: string; crosshair: string; label: string; surface: string; up: string; down: string; font: string };
+type SeriesEntry = { style: 'line'; series: ISeriesApi<'Area'> } | { style: 'candles'; series: ISeriesApi<'Candlestick'> };
 
 // Group observed exchange bars on UTC boundaries. A missing interval stays empty.
 export function groupTradeBars(candles: MarketCandle[], minutes: number) {
@@ -32,63 +32,179 @@ export function groupTradeBars(candles: MarketCandle[], minutes: number) {
   return bars;
 }
 
-export function TradeMarketPlot({ snapshot, chartStyle, price, onScrub }: {
-  snapshot: MarketCandleSnapshot; chartStyle: 'line' | 'candles'; price: number;
-  onScrub: (reading: ChartScrubReading | null) => void;
+/** The canvas cannot read CSS variables, so the chart samples the live tokens. */
+function readChartTheme(): ChartTheme {
+  const tokens = getComputedStyle(document.documentElement);
+  const token = (name: string, fallback: string) => tokens.getPropertyValue(name).trim() || fallback;
+  return {
+    accent: token('--mint', '#2973ff'),
+    axis: token('--mut-2', '#8d869d'),
+    crosshair: token('--line-strong', '#3f3a52'),
+    label: token('--surface-3', '#282535'),
+    surface: token('--surface', '#16151e'),
+    up: token('--success', '#53d5a0'),
+    down: token('--danger', '#ff5c70'),
+    font: getComputedStyle(document.body).fontFamily || 'Inter, system-ui, sans-serif',
+  };
+}
+
+/** `#rgb`/`#rrggbb` with an alpha channel; other color syntaxes pass through. */
+function withAlpha(color: string, alpha: number): string {
+  const hex = color.match(/^#([\da-f]{3}|[\da-f]{6})$/i)?.[1];
+  if (!hex) return alpha === 0 ? 'transparent' : color;
+  const full = hex.length === 3 ? [...hex].map((digit) => digit + digit).join('') : hex;
+  const [red, green, blue] = [0, 2, 4].map((offset) => parseInt(full.slice(offset, offset + 2), 16));
+  return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
+}
+
+const priceCents = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const priceWhole = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+/** Exact readings (crosshair and last price) always keep cents, grouped. */
+function formatPrice(price: number) { return priceCents.format(price); }
+/** Axis ticks drop cents once prices reach five figures, where they only add noise. */
+function formatTickmarks(prices: number[]) { return prices.map((price) => (Math.abs(price) >= 10_000 ? priceWhole : priceCents).format(price)); }
+
+function chartOptions(theme: ChartTheme, module: ChartModule): DeepPartial<TimeChartOptions> {
+  return {
+    layout: { background: { color: 'transparent' }, textColor: theme.axis, fontFamily: theme.font, fontSize: 11 },
+    localization: { priceFormatter: formatPrice, tickmarksPriceFormatter: formatTickmarks },
+    grid: { vertLines: { visible: false }, horzLines: { visible: false } },
+    // The bottom margin keeps the line clear of the attribution mark; the fill fades beneath it.
+    rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.14, bottom: 0.24 } },
+    timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false, rightOffset: 2, fixLeftEdge: true },
+    crosshair: {
+      mode: module.CrosshairMode.Magnet,
+      vertLine: { color: theme.crosshair, width: 1, style: module.LineStyle.Solid, labelBackgroundColor: theme.label },
+      horzLine: { visible: false, labelBackgroundColor: theme.label },
+    },
+    // A display chart: vertical swipes and the mouse wheel keep scrolling the page.
+    handleScroll: { mouseWheel: false, vertTouchDrag: false },
+    handleScale: { mouseWheel: false },
+    // A long press scrubs; lifting the finger ends it, so the header returns to live.
+    trackingMode: { exitMode: module.TrackingModeExitMode.OnTouchEnd },
+  };
+}
+
+function lineOptions(theme: ChartTheme) {
+  return {
+    lineColor: theme.accent,
+    lineWidth: 2 as const,
+    topColor: withAlpha(theme.accent, 0.3),
+    bottomColor: withAlpha(theme.accent, 0),
+    priceLineVisible: false,
+    crosshairMarkerRadius: 4,
+    crosshairMarkerBorderWidth: 2,
+    crosshairMarkerBorderColor: theme.surface,
+    crosshairMarkerBackgroundColor: theme.accent,
+  };
+}
+
+function candleOptions(theme: ChartTheme) {
+  return { upColor: theme.up, downColor: theme.down, borderVisible: false, wickUpColor: theme.up, wickDownColor: theme.down };
+}
+
+function addPriceSeries(chart: IChartApi, module: ChartModule, style: ChartStyle, theme: ChartTheme): SeriesEntry {
+  return style === 'line'
+    ? { style, series: chart.addSeries(module.AreaSeries, lineOptions(theme)) }
+    : { style, series: chart.addSeries(module.CandlestickSeries, candleOptions(theme)) };
+}
+
+type Plot = { chart: IChartApi; entry?: SeriesEntry };
+
+export function TradeMarketPlot({ snapshot, chartStyle, onScrub }: {
+  snapshot: MarketCandleSnapshot; chartStyle: ChartStyle; onScrub: (reading: ChartScrubReading | null) => void;
 }) {
-  const { ref, width } = useChartWidth();
-  const bars = useMemo(() => groupTradeBars(snapshot.candles, barMinutes[snapshot.range]), [snapshot.candles, snapshot.range]);
-  const first = bars[0];
-  const last = bars[bars.length - 1];
-  const { index, handlers, reset } = useChartInspection({ points: bars, start: first.timestamp, end: last.timestamp, width, scope: snapshot.market + snapshot.range, mode: 'nearest' });
-  const selected = index === null ? undefined : bars[index];
+  const [engine, setEngine] = useState<ChartModule | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [selectedTime, setSelectedTime] = useState<number | null>(null);
+  const host = useRef<HTMLDivElement>(null);
+  const plot = useRef<Plot | null>(null);
+  const bars = useMemo(() => chartStyle === 'line'
+    ? snapshot.candles.map(candle => ({ ...candle, timestamp: candle.time }))
+    : groupTradeBars(snapshot.candles, barMinutes[snapshot.range]), [chartStyle, snapshot.candles, snapshot.range]);
+
+  useEffect(() => {
+    let active = true;
+    void import('lightweight-charts').then(module => { if (active) setEngine(module); })
+      .catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!engine || !host.current) return;
+    let chart: IChartApi;
+    try {
+      chart = engine.createChart(host.current, { autoSize: true, ...chartOptions(readChartTheme(), engine) });
+    } catch {
+      setFailed(true);
+      return;
+    }
+    plot.current = { chart };
+    chart.subscribeCrosshairMove(({ point, time, seriesData }) => {
+      const entry = plot.current?.entry;
+      setSelectedTime(point && typeof time === 'number' && entry && seriesData.has(entry.series) ? time : null);
+    });
+    return () => { plot.current = null; chart.remove(); };
+  }, [engine]);
+
+  useEffect(() => {
+    const state = plot.current;
+    if (!engine || !state) return;
+    const replace = state.entry?.style !== chartStyle;
+    if (replace) {
+      if (state.entry) state.chart.removeSeries(state.entry.series);
+      state.entry = addPriceSeries(state.chart, engine, chartStyle, readChartTheme());
+      setSelectedTime(null);
+    }
+    const entry = state.entry!;
+    if (entry.style === 'line') {
+      entry.series.setData(bars.map(bar => ({ time: bar.timestamp as UTCTimestamp, value: bar.close })));
+    } else {
+      entry.series.setData(bars.map(bar => ({ ...bar, time: bar.timestamp as UTCTimestamp })));
+    }
+    if (replace) state.chart.timeScale().fitContent();
+  }, [engine, chartStyle, bars]);
+
+  const index = selectedTime == null ? -1 : bars.findIndex(bar => bar.timestamp === selectedTime);
+  const selected = bars[index];
+  const readout = selected ?? bars[bars.length - 1];
+  const firstOpen = bars[0].open;
   const close = selected?.close;
   const time = selected?.time;
   useEffect(() => {
-    onScrub(close !== undefined && time !== undefined ? { price: close, changePercent: scrubChangePercent(first.open, close), unixSeconds: time } : null);
-  }, [close, time, first.open, onScrub]);
+    onScrub(close !== undefined && time !== undefined ? { price: close, changePercent: scrubChangePercent(firstOpen, close), unixSeconds: time } : null);
+  }, [close, time, firstOpen, onScrub]);
   useEffect(() => () => onScrub(null), [onScrub]);
 
-  const high = Math.max(snapshot.high, price);
-  const low = Math.min(snapshot.low, price);
-  const pad = Math.max((high - low) * .12, price * .0015);
-  const ceiling = high + pad;
-  const floor = Math.max(0, low - pad);
-  const y = (value: number) => 4 + 92 * (ceiling - value) / (ceiling - floor);
-  const x = (stamp: number) => bars.length === 1 ? width / 2 : 8 + (width - 16) * (stamp - first.timestamp) / (last.timestamp - first.timestamp);
-  const ticks = [ceiling, (ceiling + floor) / 2, floor];
-  const bodyWidth = Math.max(1, Math.min(7, .62 * (width - 16) * barMinutes[snapshot.range] * 60 / Math.max(1, last.timestamp - first.timestamp)));
-  const ink = snapshot.percentChange < 0 ? 'var(--danger)' : 'var(--success)';
-  const axisTime = (stamp: number, middle: boolean) => {
-    const instant = stamp * 1000;
-    if (snapshot.range === '1H' || (snapshot.range === '1D' && middle)) return timeFormat.format(instant);
-    return dateFormat.format(instant) + (snapshot.range === '1D' ? ' ' + timeFormat.format(instant) : '');
-  };
-  return <div className={styles.stage} data-chart-style={chartStyle}>
-    <div className={styles.plot} ref={ref}>
-      <svg viewBox={`0 0 ${width} 100`} preserveAspectRatio="none" role="slider" tabIndex={0}
-        aria-label={`${snapshot.market} ${snapshot.range} USD price chart`} aria-orientation="horizontal"
-        aria-valuemin={0} aria-valuemax={bars.length - 1} aria-valuenow={index ?? bars.length - 1}
-        aria-valuetext={`${formatUsdPrice((selected ?? last).close)} · ${dateFormat.format((selected ?? last).time * 1000)} ${timeFormat.format((selected ?? last).time * 1000)} UTC`}
-        {...handlers} onPointerUp={event => { handlers.onPointerUp(event); if (event.pointerType !== 'mouse') reset(); }}>
-        {ticks.map(value => <line key={value} x1="0" x2={width} y1={y(value)} y2={y(value)} stroke="var(--line)" />)}
-        {chartStyle === 'line'
-          ? <polyline points={bars.map(bar => x(bar.timestamp) + ',' + y(bar.close)).join(' ')} fill="none" stroke={ink} strokeWidth="2" strokeLinejoin="round" />
-          : bars.map(bar => <g key={bar.timestamp} style={{ color: bar.close >= bar.open ? 'var(--success)' : 'var(--danger)' }}>
-              <line x1={x(bar.timestamp)} x2={x(bar.timestamp)} y1={y(bar.high)} y2={y(bar.low)} stroke="currentColor" />
-              <rect x={x(bar.timestamp) - bodyWidth / 2} y={y(Math.max(bar.open, bar.close))} width={bodyWidth} height={Math.max(.65, Math.abs(y(bar.open) - y(bar.close)))} fill="currentColor" />
-            </g>)}
-        <line x1="0" x2={width} y1={y(price)} y2={y(price)} stroke={ink} strokeDasharray="2 4" />
-        {selected && <line x1={x(selected.timestamp)} x2={x(selected.timestamp)} y1="0" y2="100" stroke="var(--mut)" strokeDasharray="3 4" />}
-      </svg>
-      {selected && <i className={styles.marker} style={{ left: x(selected.timestamp), top: y(selected.close) + '%' }} />}
-    </div>
-    <div className={styles.priceAxis} aria-hidden="true">
-      {ticks.map(value => Math.abs(y(value) - y(price)) > 11 && <span key={value} style={{ top: y(value) + '%' }}>{formatUsdPrice(value).slice(1)}</span>)}
-      <b style={{ top: y(price) + '%', background: ink }}>{formatUsdPrice(price)}</b>
-    </div>
-    <div className={styles.timeAxis} aria-hidden="true"><span>{axisTime(first.time, false)}</span>
-      {width > 210 && bars.length > 2 && <span>{axisTime((first.time + last.time) / 2, true)}</span>}
-      <span>{axisTime(last.time, false)}</span></div>
+  function clearSelection() {
+    setSelectedTime(null);
+    plot.current?.chart.clearCrosshairPosition();
+  }
+  function inspect(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === 'Escape') { event.preventDefault(); clearSelection(); return; }
+    if (!['Home', 'End', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowUp'].includes(event.key)) return;
+    const state = plot.current;
+    if (!state?.entry) return;
+    event.preventDefault();
+    const last = bars.length - 1;
+    const step = event.key === 'ArrowLeft' || event.key === 'ArrowDown' ? -1 : 1;
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? last : Math.max(0, Math.min(last, (index < 0 ? last : index) + step));
+    const bar = bars[next];
+    inspectBar(bar);
+  }
+  function inspectBar(bar: typeof readout) {
+    const state = plot.current;
+    if (state?.entry) state.chart.setCrosshairPosition(bar.close, bar.timestamp as UTCTimestamp, state.entry.series);
+    setSelectedTime(bar.timestamp);
+  }
+  if (failed) return <div className="market-chart-empty" role="status"><BarChart3 aria-hidden="true" />
+    <span><strong>Chart unavailable</strong><small>High {formatUsdPrice(snapshot.high)} · Low {formatUsdPrice(snapshot.low)}</small></span></div>;
+  return <div ref={host} className="market-chart-graphic" data-chart-style={chartStyle} role="slider" tabIndex={0}
+    aria-label={`${snapshot.market} ${snapshot.range} USD price chart`} aria-orientation="horizontal"
+    aria-valuemin={0} aria-valuemax={bars.length - 1} aria-valuenow={index < 0 ? bars.length - 1 : index}
+    aria-valuetext={`${formatUsdPrice(readout.close)} · ${formatScrubTime(readout.time, snapshot.range, 'en-GB', 'UTC')} UTC`}
+    onFocus={event => { if (event.target === event.currentTarget && event.currentTarget.matches(':focus-visible')) inspectBar(readout); }}
+    onKeyDown={inspect} onBlur={clearSelection}>
+    <span className="sr-only">Use arrow keys to inspect prices. Home and End select the first and last. Escape returns to the current quote.</span>
   </div>;
 }

@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Copy, ExternalLink, X } from 'lucide-react';
+import { ChevronRight, Copy, ExternalLink, X } from 'lucide-react';
 import { copyText } from '@/lib/clipboard';
 import { FX_SAVE_TOKEN_ADDRESS } from '@/lib/fxSaveApy';
 import { useOverlayDialog } from '@/lib/useOverlayDialog';
@@ -25,7 +25,7 @@ export function VaultSheet({ label, title, children }: { label: string; title: s
   const dialog = useOverlayDialog<HTMLElement>({ open, onClose: () => setOpen(false), triggerRef: trigger, initialFocusRef: close });
   return <>
     <button type="button" className={styles.sheetTrigger} ref={trigger} aria-haspopup="dialog" onClick={() => setOpen(true)}>
-      {label}<ExternalLink size={12} aria-hidden="true" />
+      {label}<ChevronRight size={14} aria-hidden="true" />
     </button>
     {open && createPortal(<div className={styles.backdrop} onMouseDown={e => { if (e.target === e.currentTarget) setOpen(false); }}>
       <section ref={dialog} role="dialog" aria-modal="true" aria-labelledby={heading} className={styles.sheet}>

@@ -75,7 +75,7 @@ test.describe('Earn route-specific settings', () => {
       }
       await page.goto('/earn?mode=withdraw&token=fxUSDBasePool', { waitUntil: 'domcontentloaded' });
       await expect(page.getByRole('radio', { name: /^fxSP/ })).toBeChecked();
-      await expect(page.getByText('Direct redemption to fxSP has no cooldown or queued claim.', { exact: true })).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Withdrawal outcome' }).getByText('No cooldown or claim', { exact: true })).toBeVisible();
       await expect(page.getByRole('region', { name: 'Withdrawal outcome' })).not.toContainText('Claim assets');
       await checkSettings(false);
       await page.screenshot({ path: testInfo.outputPath(`direct-base-pool-${width}.png`), fullPage: true, animations: 'disabled' });

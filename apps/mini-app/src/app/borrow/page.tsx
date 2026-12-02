@@ -2,7 +2,7 @@
 
 import { useNavigationInputs } from '@/lib/useNavigationInputs';
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppShell } from '@/components/ui';
 import { formatUnits } from 'viem';
 import Link from 'next/link';
@@ -18,7 +18,7 @@ import { freshDisplayPrices } from '@/lib/displayPrices';
 import { withReadDeadline } from '@/lib/fx/readFacade';
 import { copyText } from '@/lib/clipboard';
 import { positionPoolAddress } from '@/lib/fx/policy';
-import { formatUsdPrice } from '@/lib/prices';
+import { BorrowLimitMeter, BorrowRiskSummary } from './BorrowRiskSummary';
 import { borrowFundingDisplay, formatBorrowFundingEightHour } from '@/lib/fx/borrowFunding';
 import { BorrowMarketCosts, BorrowMean } from './BorrowMarketCosts';
 import { BorrowFundingHistory, useBorrowHistoryWindow } from '@/components/BorrowFundingHistory';
@@ -79,7 +79,7 @@ import { TransactionSettings } from '@/components/TransactionSettings';
 import { BorrowMarketTerms, useBorrowRebalance } from './BorrowMarketTerms';
 import { BorrowSensitivity } from '@/components/BorrowSensitivity';
 import { borrowCapacity, borrowMaximumPreset, BORROW_LIMIT_GUARD_BPS, collateralUsdWad, loanToValueBps, tokenAmountForUsdWad, withdrawableCollateralUsd } from '@/lib/fx/borrowLimits';
-import { formatSignificantDecimal, formatSignificantDecimalUp, positiveDecimal } from '@/lib/amount';
+import { decimalInputError, formatSignificantDecimal, formatSignificantDecimalUp, positiveDecimal } from '@/lib/amount';
 import { formatReviewTriggerAmount } from '@/components/review/actionReviewModel';
 import { amountBlocker } from '@/lib/formBlockers';
 import { tokenSymbol } from '@/lib/fx/tokenPresentation';
@@ -690,7 +690,11 @@ export default function BorrowPage() {
       : borrowMaximumPreset(capacity.maxAdditional, capacity.minAdditional);
     return amount > 0n && amount >= capacity.minAdditional && amount <= capacity.maxAdditional ? amount : null;
   });
-  const borrowingOutcome = showPositionEstimate && <section className={presentation.outcome} aria-label="Borrowing outcome">
+  // An omitted debt leg is zero for planning. A draft LTV needs an explicit amount.
+  const hasDraftCollateral = Boolean(positiveDecimal(deposit, tokenDecimals(token)));
+  const draftDebt = mint && !decimalInputError(mint, 18, { allowZero: true }) ? mintWei : null;
+  const completeDraft = hasDraftCollateral && draftDebt !== null;
+  const borrowingOutcome = showPositionEstimate && (!newPosition || completeDraft) && <section className={presentation.outcome} aria-label="Borrowing outcome">
     <dl className={presentation.outcomeRows} aria-label="Current amounts and estimated amounts after this action">
       <div><dt>Total debt</dt><dd><span><ReviewFactValue fact={{ label: 'Current debt', value: `${positionTokenPresentation(existingDebt, 18).text} fxUSD` }} /></span><span aria-hidden="true"> → </span><strong><InlineAmount beside amount={formatUnits(debtAfter, 18)} symbol="fxUSD" token={<ReviewFactValue fact={{ label: 'After debt', value: `${positionTokenPresentation(debtAfter, 18).text} fxUSD` }} />} /></strong></dd></div>
     </dl>
@@ -704,11 +708,6 @@ export default function BorrowPage() {
         aria-pressed={amount !== null && mintWei === amount} onClick={() => { if (amount !== null) setMint(formatUnits(amount, 18)); }}><span>{label}</span></button>;
     })}
   </div>;
-  // A display-price scenario in the entered collateral's units. Review uses
-  // quoted pool collateral and debt for the protocol's rebalance estimate.
-  const tokenPrice = limitPrice(token);
-  const brakePrice = newPosition && showPositionEstimate && collateralAfterUsd && mintWei && rebalance && tokenPrice
-    ? tokenPrice * Number(mintWei) / Number(collateralAfterUsd) * 100 / Number.parseFloat(rebalance) : null;
   const actionEditor = <div className={presentation.editor} data-new-position={newPosition || undefined}>
     {!newPosition && <h2 className="sr-only">{actionTitle}</h2>}
     {showDeposit && <AmountField compact referenceStyle={newPosition} label={newPosition ? 'Collateral' : 'Collateral to add'} labelContent={newPosition ? 'Supply Collateral' : undefined} symbol={token} value={deposit}
@@ -731,14 +730,9 @@ export default function BorrowPage() {
         : withdrawLimitWei > 0n ? `Up to ${formatSignificantDecimal(formatUnits(withdrawLimitWei, tokenDecimals(token)), 4)} ${symbol} at current prices`
         : 'Repay debt to withdraw collateral'} />}
     {!newPosition && !debtRange && !limitPending && (showMint || showWithdraw) && <div className={presentation.helper}>{retryLimit}</div>}
-    {newPosition ? <section className={presentation.riskSummary} aria-label="Position risk">
-      {showPositionEstimate && collateralAfterUsd && ltvBps !== null && limitBps > 0n && debtRange
-        ? <BorrowLimitMeter poolMaxRatio={debtRange.max} debt={debtAfter} collateralUsd={collateralAfterUsd} limitBps={limitBps} />
-        : <><div className={presentation.limitMeterRow}><span>LTV / Max LTV</span><strong>{poolMax ?? <MissingValue status={limitPending ? 'loading' : 'unavailable'} label="Pool maximum LTV" />}</strong></div><div className={presentation.limitTrack} /></>}
-      <div className={presentation.brakeRow}><span>Rebalance LTV{rebalance && ` (${rebalance})`}</span><strong>{brakePrice && Number.isFinite(brakePrice) && brakePrice > 0
-        ? <MetricLabel minimalHelp label={`Brake at ≈ ${formatUsdPrice(brakePrice)}`} help={`Estimated ${symbol} price using entered collateral and debt before fees or conversion. Review checks the quoted pool position.`} />
-        : <MissingValue status="unavailable" label="Estimated rebalance price unavailable" />}</strong></div>
-    </section> : borrowingOutcome}
+    {newPosition ? <BorrowRiskSummary hasCollateral={hasDraftCollateral} collateralUsd={collateralAfterUsd} debt={draftDebt}
+      poolMaxRatio={debtRange?.max ?? null} limitPending={limitPending} limitBps={limitBps}
+      rebalance={rebalance} tokenPrice={limitPrice(token)} symbol={symbol} /> : borrowingOutcome}
     {showManageEstimate && <section className={presentation.outcome} aria-label="Position changes">
       <dl className={presentation.outcomeRows} aria-label="Current amounts and estimated amounts after this action">
         <div><dt>Total debt</dt><dd><span><ReviewFactValue fact={{ label: 'Current debt', value: `${positionTokenPresentation(existingDebt, 18).text} fxUSD` }} /></span><span aria-hidden="true"> → </span><strong><InlineAmount beside amount={formatUnits(existingDebt - repayPreviewWei!, 18)} symbol="fxUSD" token={<ReviewFactValue fact={{ label: 'After debt', value: `${positionTokenPresentation(existingDebt - repayPreviewWei!, 18).text} fxUSD` }} />} /></strong></dd></div>
@@ -813,20 +807,21 @@ export default function BorrowPage() {
       </> : <>
       <div className={presentation.layout} data-review={!inputStage}>
       {inputStage && <header className={presentation.vaultIdentity}>
-        <h2 className={presentation.marketTitle} ref={overviewHeadingRef} tabIndex={-1} aria-label={`Borrow fxUSD / ${symbol}`}>
-          <TokenIcon symbol="fxUSD" size={30} />fxUSD <span>/</span> <TokenIcon symbol={symbol} size={30} />{symbol}
-          {poolMax && <small title="Pool maximum LTV">{poolMax}</small>}
-        </h2>
+        <div className={presentation.identityRow}>
+          <h2 className={presentation.marketTitle} ref={overviewHeadingRef} tabIndex={-1} aria-label={`Borrow fxUSD / ${symbol}`}>
+            <TokenIcon symbol="fxUSD" size={30} />fxUSD <span>/</span> <TokenIcon symbol={symbol} size={30} />{symbol}
+          </h2>
+          <button type="button" className={presentation.positionsAction} onClick={() => chooseView('positions')}>
+            Your positions <ChevronRight size={15} aria-hidden="true" />
+          </button>
+        </div>
         <div className={presentation.marketContext}>
           <div className={presentation.addressRow}>
             <a href={`https://etherscan.io/address/${poolAddress}`} target="_blank" rel="noopener noreferrer" aria-label={`View ${limitMarket} pool on Etherscan`} title={poolAddress}>{poolAddress.slice(0, 6)}…{poolAddress.slice(-4)} <ExternalLink size={12} /></a>
             <button type="button" aria-label="Copy pool address" onClick={async () => setCopiedPool(await copyText(poolAddress) ? poolAddress : '')}>{copiedPool === poolAddress ? 'Copied' : <Copy size={13} />}</button>
             <span className={presentation.network}><ChainIcon chainId={1} size={14} />Ethereum</span>
           </div>
-          <div className={presentation.marketActions}>
-            <button type="button" onClick={() => chooseView('positions')}>Your positions <ChevronRight size={14} aria-hidden="true" /></button>
-            <TransactionSettings scope="Borrow" />
-          </div>
+          <TransactionSettings scope="Borrow" />
         </div>
       </header>}
       {inputStage && <section className={presentation.overview} aria-label="fxUSD borrowing overview">
@@ -855,7 +850,7 @@ export default function BorrowPage() {
           {detail !== 'rates' && <BorrowMarketTerms market={limitMarket} collateral={collateralTokensForMarket(limitMarket)} poolMax={poolMax}
             formMax={limitBps > 0n ? formatBorrowBasisPoints(limitBps) : null} rebalance={rebalance} />}
           {detail === 'risk' && borrowingOutcome}
-          {detail === 'risk' && <BorrowSensitivity debt={debtAfter} collateralUsd={collateralAfterUsd} limitBps={limitBps} />}
+          {detail === 'risk' && completeDraft && <BorrowSensitivity debt={debtAfter} collateralUsd={collateralAfterUsd} limitBps={limitBps} />}
         </div>
       </div>}
       </div>
@@ -864,29 +859,6 @@ export default function BorrowPage() {
   </AppShell>;
 }
 
-/** Loan-to-value against the borrowing limit, filling toward it as the borrow grows. */
-function BorrowLimitMeter({ debt, collateralUsd, limitBps, before, poolMaxRatio }: { debt: bigint; collateralUsd: bigint; limitBps: bigint; before?: string | null; poolMaxRatio?: bigint }) {
-  const ltvBps = debt * 10_000n / collateralUsd;
-  const maximumRatio = poolMaxRatio ?? limitBps * 10n ** 14n;
-  const maximumPercent = formatUnits(maximumRatio, 16);
-  const used = Number(debt * 10n ** 21n / (collateralUsd * maximumRatio)) / 10;
-  // The meter shows the pool ceiling. The form can block borrowing before it.
-  const nearFormLimit = debt * 1_000_000n >= collateralUsd * limitBps * 85n;
-  const tone = debt * 10_000n > collateralUsd * limitBps ? 'over' : nearFormLimit ? 'near' : 'ok';
-  const ltvLabel = borrowLtvCeiling(debt, collateralUsd);
-  const limitLabel = maximumPercent + '%';
-  return <div className={presentation.limitMeter} data-tone={tone}>
-    <div className={presentation.limitMeterRow}>
-      <MetricLabel minimalHelp label={poolMaxRatio ? "LTV / Max LTV" : "Loan-to-value"} help={poolMaxRatio ? `Debt divided by estimated collateral value, compared with the pool maximum. The form reserves a buffer and limits borrowing to ${formatBorrowBasisPoints(limitBps)}.` : undefined} definition="loanToValue" />
-      <strong>{before && <><small>{before}</small><span aria-hidden="true"> → </span></>}{ltvLabel}{poolMaxRatio !== undefined && ` / ${limitLabel}`}</strong>
-    </div>
-    {poolMaxRatio === undefined && <div className={presentation.limitCaption}><MetricLabel label="Borrowing limit" help="This is lower than the pool maximum because the form reserves a safety buffer. It uses display prices, not a guaranteed borrowing quote; the route is checked again before signing." /><span>{limitLabel}</span></div>}
-    <div className={presentation.limitTrack} role="meter" aria-label={poolMaxRatio ? "Loan-to-value against the pool maximum" : "Loan-to-value against the borrowing limit"}
-      aria-valuemin={0} aria-valuemax={Number(maximumPercent)} aria-valuenow={Math.min(Number(ltvBps) / 100, Number(maximumPercent))} aria-valuetext={`${ltvLabel} of a ${limitLabel} limit`}>
-      <span style={{ '--fill': `${Math.min(used, 100)}%` } as CSSProperties} />
-    </div>
-  </div>;
-}
 
 function formatPositionCollateral(position: UiPosition): string { return `${positionTokenPresentation(position.info.rawColls, positionCollateralDecimals(position)).text} ${positionCollateralSymbol(position)}`; }
 function formatPositionDebt(position: UiPosition): string { return `${positionTokenPresentation(position.info.rawDebts, positionDebtDecimals(position)).text} ${position.info.rawDebtsToken}`; }

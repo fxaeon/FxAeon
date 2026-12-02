@@ -38,10 +38,10 @@ function render(standalone = false) {
   const directory = React.createElement<typeof props>(WorkspaceDirectory, props);
   return renderToStaticMarkup(React.createElement(AppRouterContext.Provider, { value: router }, directory));
 }
-test('the phone directory groups account controls, workspace search and resource links', () => {
+test('the phone directory groups account controls and resource links', () => {
   const html = render();
   assert.deepEqual([...html.matchAll(/<strong>(.*?)<\/strong>/g)].map(match => match[1]),
-    ['Search', 'Wallet &amp; account', 'History', 'Transaction settings', 'FxAeon docs', 'Protocol docs', 'Feedback &amp; reports']);
+    ['Wallet &amp; account', 'History', 'Transaction settings', 'FxAeon docs', 'Protocol docs', 'Feedback &amp; reports']);
   assert.doesNotMatch(html, /<small|Account &amp; preferences|Help &amp; resources/);
   assert.match(html, /0\.5%/);
   assert.match(html, /aria-labelledby="[^"]+-account"/);
@@ -65,9 +65,11 @@ test('desktop and mobile directories keep the same real options and destination 
   const route = readFileSync(new URL('../src/app/more/page.tsx', import.meta.url), 'utf8');
   const shell = readFileSync(new URL('../src/components/ui.tsx', import.meta.url), 'utf8');
   assert.match(route, /<WorkspaceDirectory standalone/);
-  assert.match(shell, /<WorkspaceDirectory onNavigate=/);
+  assert.match(shell, /<WorkspaceDirectory \/>/);
+  assert.match(shell, /<WorkspaceSearch fromMenu onNavigate=\{closeMenu\}/);
 });
-test('standalone More supplies its page title and the embedded directory leaves it to the sheet header', () => {
+test('standalone More supplies its page title and search action', () => {
   assert.match(render(true), /<h1[^>]*>More<\/h1>/);
+  assert.match(render(true), /aria-label="Search"/);
   assert.doesNotMatch(render(), /<h1/);
 });

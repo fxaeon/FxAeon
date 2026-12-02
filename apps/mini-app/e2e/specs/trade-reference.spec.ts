@@ -38,16 +38,23 @@ for (const width of [320, 390, 768, 899, 900, 1280]) {
     await expect(panel.getByRole('heading', { name: 'ETH / USD' })).toBeVisible();
     await expect(panel.locator('.market-chart-token')).toBeVisible();
     await expect(panel).not.toContainText(/USD · (Live quote|Market quote|Selected bar)/);
+    if (width <= 640) {
+      const name = await panel.getByRole('heading').boundingBox();
+      const quote = await panel.locator('.market-chart-header .text-display').boundingBox();
+      expect(quote!.x).toBeGreaterThanOrEqual(name!.x + name!.width);
+    }
     const initial = await measure();
     expect(initial.markets[1]).toBeGreaterThanOrEqual(initial.header[1] + initial.header[3] - 1);
-    await expect(page.getByRole('heading', { name: 'Open position' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Open position' })).toHaveCount(0);
     if (width < 900) await toggle.click();
     const chart = panel.getByRole('slider');
     await expect(chart).toBeVisible();
-    await expect(chart.locator('g rect').first()).toBeVisible();
+    await expect(chart).toHaveAttribute('data-chart-style', 'line');
+    await expect(chart.locator('canvas').first()).toBeVisible();
+    await expect(panel).not.toContainText(/Latest bar|Coinbase|CoinGecko|(?:min|hr) (?:candles|closes)/i);
     const expanded = await measure();
     await info.attach('geometry', { body: JSON.stringify({ initial, expanded }), contentType: 'application/json' });
-    expect(expanded.plot[3]).toBe(width < 900 ? 190 : 243);
+    expect(expanded.plot[3]).toBe(width <= 640 ? 168 : width < 840 ? 220 : 240);
     expect(initial.conditions[1]).toBeGreaterThan(initial.chart[1]);
     expect(initial.protection[1]).toBeGreaterThan(initial.conditions[1]);
     const ticketGap = width <= 760 ? 10 : 14;
@@ -62,20 +69,24 @@ for (const width of [320, 390, 768, 899, 900, 1280]) {
     } else {
       expect(initial.ticket[0]).toBe(initial.chart[0]);
     }
-    await panel.screenshot({ path: info.outputPath('candles.png') });
+    await panel.screenshot({ path: info.outputPath('line.png') });
     await chart.focus();
     await chart.press('Home');
     await expect(chart).toHaveAttribute('aria-valuenow', '0');
     await expect(panel.locator('[data-scrub-time]')).toContainText('UTC');
     await chart.press('Escape');
     await expect(panel.locator('[data-scrub-time]')).toHaveCount(0);
-    await panel.getByRole('radio', { name: 'Line chart' }).click();
-    await expect(chart.locator('polyline')).toBeVisible();
+    const lines = panel.getByRole('radio', { name: 'Line chart' });
+    const candles = panel.getByRole('radio', { name: 'Candlestick chart' });
+    await lines.press('ArrowRight');
+    await expect(candles).toBeFocused();
+    await expect(candles).toBeChecked();
+    await expect(chart).toHaveAttribute('data-chart-style', 'candles');
+    await panel.screenshot({ path: info.outputPath('candles.png') });
     for (const range of ['1H', '7D', '30D', '1D']) {
       await panel.getByRole('radio', { name: range }).click();
       await expect(chart).toHaveAccessibleName('ETH ' + range + ' USD price chart');
     }
-    await panel.screenshot({ path: info.outputPath('line.png') });
     await toggle.click();
     await expect(chart).toHaveCount(0);
     await page.getByRole('radio', { name: 'Short', exact: true }).click();

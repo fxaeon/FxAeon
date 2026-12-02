@@ -112,9 +112,11 @@ for (const width of [320, 393, 575, 1280]) {
     await expect(chart).toHaveAccessibleName('Explore fxSAVE annualized return');
     await expect(chart).toHaveAttribute('aria-valuemax', '30');
     const breakdown = page.getByRole('region', { name: 'APY Breakdown' });
-    await expect(breakdown.locator('dt')).toHaveText(['7D Average APY', '30D Average APY', '90D Average APY']);
+    await expect(breakdown.locator('dt')).toHaveText(['7 days', '30 days', '90 days']);
     await expect(breakdown.getByRole('heading', { name: 'APY Breakdown' })).toBeVisible();
-    await expect(breakdown.getByText('Auto-compounding')).toBeVisible();
+    await expect(breakdown.getByRole('button', { name: 'About Average NAV APY' })).toBeVisible();
+    const rightEdges = await breakdown.locator('dd').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().right));
+    expect(new Set(rightEdges).size).toBe(1);
     const region = page.getByRole('region', { name: 'fxSAVE performance' });
     const plotBox = (await chart.boundingBox())!;
     const dateBox = (await reading.boundingBox())!;
@@ -189,6 +191,7 @@ test('negative annualized returns remain visible and gaps break the trace', asyn
   await openChart(page, 'negative');
   const chart = page.getByRole('slider');
   await expect(chart).toHaveAttribute('aria-valuetext', /-8.00% annualized return/);
+  await expect(page.getByRole('region', { name: 'APY Breakdown' }).locator('dd')).toHaveText(['-8.00%', '-8.00%', '-8.00%']);
   await expect(page.getByRole('group', { name: 'Value axis' }).locator('span').last()).toContainText('-');
   await openChart(page, 'gap');
   await expect(chart).toBeVisible();

@@ -227,7 +227,7 @@ for (const [width, height, gutter] of [[320, 640, 14], [393, 844, 14], [1440, 96
     await page.screenshot({ path: info.outputPath('input.png'), animations: 'disabled' });
     await trigger.click();
     const address = recipient.getByRole('textbox', { name: 'Destination wallet' });
-    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await expect(trigger).toBeHidden();
     await expect(address).toBeFocused();
     await expect(address).toHaveAccessibleDescription('Base');
     await page.screenshot({ path: info.outputPath('editor.png'), animations: 'disabled' });
@@ -396,8 +396,9 @@ test('Move commits a valid recipient, cancels edits and restores the connected w
   await edit.click();
   await expect(field).toBeFocused();
   await expect(page.getByRole('button', { name: 'Review bridge', exact: true })).toBeDisabled();
-  expect(await field.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd, el.scrollLeft]))
+  expect(await field.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd, el.scrollLeft]))
     .toEqual([0, external.length, 0]);
+  expect(await field.evaluate((el: HTMLTextAreaElement) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight + 1)).toBe(true);
   await field.press('0');
   await field.press('x');
   await expect(field).toHaveValue('0x');

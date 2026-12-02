@@ -710,7 +710,6 @@ export default function TradePage() {
               replaces this content in place, keeping the user's exact draft stable while the wallet is opened. */}
           <Card data-result-container className={`${styles.tradeTicket} trade-ticket ${isReviewInputStage(reviewStage) ? '' : styles.tradeTicketReview}`}>
             {isReviewInputStage(reviewStage) && <div className={`${styles.sideControl} ${workspace.ticketHead}`} inert={reviewStage === 'planning'}>
-              <h2>Open position</h2>
               <Segmented tone="sides" value={side} onChange={changeSide} ariaLabel="Position side" options={[
                 { value: 'long', label: 'Long', sub: 'Price rises' },
                 { value: 'short', label: 'Short', sub: 'Price falls' },

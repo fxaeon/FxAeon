@@ -243,20 +243,20 @@ test('search opens transaction settings without another menu tap', async ({ page
   await expect(page).toHaveURL(LAB_ORIGIN + '/more');
 });
 
-test('phone sheet keeps its title and close control visible while the directory scrolls', async ({ page }) => {
+test('phone sheet keeps Search and Close visible while the directory scrolls', async ({ page }) => {
   await open(page, { width: 320 });
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await page.getByRole('button', { name: 'Open menu', exact: true }).click();
     const menu = page.getByRole('dialog', { name: 'More menu', exact: true });
     await expect(menu).toBeVisible();
-    await expect(menu.getByRole('heading', { level: 2, name: 'More', exact: true })).toBeVisible();
+    await expect(menu.getByRole('heading', { name: 'More', exact: true })).toHaveCount(0);
     expect(await menu.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
     await page.setViewportSize({ width, height: 340 });
     const feedback = menu.getByRole('link', { name: /Feedback/ });
     await feedback.focus();
     await expect(feedback).toBeInViewport();
-    await expect(menu.getByRole('heading', { name: 'More', exact: true })).toBeInViewport();
+    await expect(menu.getByRole('button', { name: 'Search', exact: true })).toBeInViewport();
     await expect(menu.getByRole('button', { name: 'Close menu' })).toBeInViewport();
     await menu.getByRole('button', { name: 'Close menu', exact: true }).click();
     await expect(menu).toHaveCount(0);
@@ -1035,7 +1035,7 @@ test('mobile menu toggles in place and preserves the live form, URL, history sta
     const menu = page.getByRole('dialog', { name: 'More menu', exact: true });
     await expect(menu).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe('hidden');
-    await expect(menu.getByRole('heading', { level: 2, name: 'More', exact: true })).toBeVisible();
+    await expect(menu.getByRole('button', { name: 'Search', exact: true })).toBeVisible();
     const close = menu.getByRole('button', { name: 'Close menu', exact: true });
     await expect(page.locator('.app-shell')).toHaveAttribute('inert');
     await expect(input).toBeHidden();
@@ -1100,12 +1100,17 @@ test('menu keyboard focus stays in visible controls and nested settings dismiss 
   await expect(menu.getByRole('button', { name: 'Close menu', exact: true })).toBeFocused();
   const initialUrl = page.url();
   const close = menu.getByRole('button', { name: 'Close menu', exact: true });
+  const search = menu.getByRole('button', { name: 'Search', exact: true });
   await page.keyboard.press('Tab');
-  await expect(menu.getByRole('button', { name: 'Search' })).toBeFocused();
+  await expect(menu.getByRole('link', { name: /Wallet & account/ })).toBeFocused();
   await page.keyboard.press('Shift+Tab');
   await expect(close).toBeFocused();
   await page.keyboard.press('Shift+Tab');
+  await expect(search).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
   await expect(menu.getByRole('link', { name: /Feedback & reports/ })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(search).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(close).toBeFocused();
   await expect(page).toHaveURL(initialUrl);

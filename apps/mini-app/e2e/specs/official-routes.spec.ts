@@ -417,7 +417,7 @@ test.describe("market price context", () => {
     await showChart.click();
     await expect(page.getByRole("button", { name: "Hide chart", exact: true })).toHaveAttribute("aria-expanded", "true");
     await expect(page.getByRole("slider", { name: /^ETH 1D USD price chart/ })).toBeVisible({ timeout: 15_000 });
-    await expect.poll(async () => page.locator(".market-chart-frame").evaluate((element) => element.getBoundingClientRect().height)).toBe(190);
+    await expect.poll(async () => page.locator(".market-chart-frame").evaluate((element) => element.getBoundingClientRect().height)).toBe(168);
     const oneDay = page.getByRole("radio", { name: "1D" });
     await oneDay.focus();
     await oneDay.press("ArrowRight");

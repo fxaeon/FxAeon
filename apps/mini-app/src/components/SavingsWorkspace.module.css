@@ -56,15 +56,6 @@
 .termsCard, .activityCard { min-width: 0; padding: 15px; background: var(--surface); border-radius: 16px; }
 .termsCard > :global([aria-label='fxSAVE details']) { width: 100%; margin: 0; padding: 0; }
 .termsCard > details { margin: 0; }
-.activityCard header, .activityCard li, .activityCard [role='status'] { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.activityCard h3 { margin: 0; font-size: 15px; font-weight: 550; }
-.activityCard p, .activityCard small { color: var(--mut); font-size: 12px; }
-.activityCard small { display: block; }
-.activityCard ul { padding: 0; list-style: none; }
-.activityCard li { border-top: 1px solid var(--line); min-height: 48px; font-size: 13px; }
-.activityCard strong { margin-left: auto; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.activityCard a, .activityCard button { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; color: var(--mint-text, var(--mint)); font-size: 12px; }
-.activityCard li a, .activityCard button { justify-content: center; min-width: 44px; }
 .refresh { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; margin: 0; color: var(--mut); border-radius: 50%; transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease; }
 .refresh:hover { color: var(--text); background: var(--surface-2); }
 .actionTabs { display: flex; min-width: 0; align-items: center; gap: 8px; margin: 0 0 8px; }
@@ -82,7 +73,6 @@
 .outcomeRow { display: flex; align-items: center; justify-content: space-between; min-width: 0; gap: 8px; font-size: 12px; line-height: 1.35; }
 .outcomeRow > span { color: var(--mut); }
 .outcomeRow > strong { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-weight: 500; text-align: right; }
-.outcomeNote { margin: 0; color: var(--mut); font-size: var(--fs-caption); line-height: 1.5; }
 .estimateRow { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
 .estimateRow > div { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 8px; }
 .estimateRow span { color: var(--mut); font-size: 12px; }
@@ -116,13 +106,23 @@
 .termsStatus button { flex: 0 0 auto; min-height: 44px; min-width: 44px; padding: 8px; color: var(--mint-text, var(--mint)); border-radius: 8px; text-decoration: underline; text-underline-offset: 3px; }
 .termsStatus button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .termsStatus button:disabled { color: var(--mut-2); cursor: wait; text-decoration: none; }
-.withdrawOptions :global(fieldset) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.withdrawOptions :global(legend) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); padding: 0; margin: -1px; white-space: nowrap; }
-.withdrawOptions :global(label) { align-items: center; gap: 6px; min-height: 52px; padding: 9px 10px; border-radius: 12px; background: var(--surface-2); box-shadow: none; }
-.withdrawOptions :global(label[data-selected='true']) { background: var(--mint-dim); box-shadow: none; }
-.withdrawOptions :global(label strong) { font-size: 12px; font-weight: 500; line-height: 1.35; }
-.withdrawOptions :global(label small) { margin-top: 3px; font-size: 11px; line-height: 1.35; }
+.withdrawOptions :global(fieldset) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.withdrawOptions :global(legend) { margin-bottom: 8px; font-size: 13px; font-weight: 600; }
+.withdrawOptions :global(label) { min-height: 52px; align-items: start; gap: 4px; padding: 8px; border-radius: 10px; }
+.withdrawOptions :global(label > span:first-of-type) { display: grid; align-self: stretch; align-content: space-between; gap: 3px; }
+.withdrawOptions :global(label strong) { font-size: 12px; font-weight: 550; line-height: 1.3; }
+.withdrawOptions :global(label small) { margin: 0; font-size: 11px; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .withdrawOptions :global(label > span:last-child) { width: 16px; height: 16px; flex-basis: 16px; }
+.withdrawOptions :global(label[data-selected='true']) { border-color: var(--mint-text); background: var(--mint-dim, var(--surface-2)); box-shadow: none; }
+.withdrawResult { display: grid; min-width: 0; gap: 8px; margin-top: 3px; border-top: 1px solid var(--line); padding-block: 12px 4px; }
+.withdrawResult .outcomeRow, .withdrawResult .estimateRow > div, .withdrawResult .receiveRow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: baseline; gap: 8px; }
+.withdrawResult .outcomeRow strong, .withdrawResult .estimateRow strong, .withdrawResult .receiveRow > :last-child { justify-self: end; max-width: 100%; text-align: end; overflow-wrap: anywhere; }
+.withdrawResult .receiveRow { align-items: center; }
+@container (max-width: 340px) {
+  .withdrawOptions :global(label) { padding: 7px 5px; text-align: center; }
+  .withdrawOptions :global(label > span:last-child) { display: none; }
+  .withdrawOptions :global(label[data-selected='true']) { box-shadow: inset 0 -2px var(--mint-text); }
+}
 .helper { margin: 0; color: var(--mut); font-size: var(--fs-small); line-height: 1.55; }
 .workspace > details { margin-top: 8px; }
 .workspace > details p { margin-bottom: 16px; }
@@ -163,8 +163,6 @@
   .vaultLayout { row-gap: 10px; }
   .rate > small, .balanceCopy > p { font-size: 12px; }
   .vaultHoldings { margin-top: 4px; }
-  .withdrawOptions :global(label) { min-height: 52px; padding: 6px; }
-  .withdrawOptions :global(fieldset) { gap: 6px; }
 }
 .outcome { container-type: inline-size; }
 @container (max-width: 220px) {
@@ -190,12 +188,9 @@
 .workspace .panel :global(.amount-control:focus-within) { box-shadow: inset 0 0 0 1px var(--focus-ring); }
 .termsCard, .activityCard, .breakdown { border-radius: 16px; background: var(--surface); padding: 18px 20px; min-width: 0; }
 .breakdown { margin-top: 12px; }
-.breakdown dl { display: grid; gap: 8px; }
-.breakdown dl > div { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 24px; font-size: 13px; }
-.quotedApy { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-block: 8px 0; font-size: 14px; }
-.quotedApy strong { color: var(--success); font-variant-numeric: tabular-nums; }
-.detailStack .breakdown dl { margin-bottom: 0; }
-.breakdown dl dd { font-size: var(--fs-body); text-align: start; overflow-wrap: anywhere; }
+.quotedApy { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-block: 8px; border-bottom: 1px solid var(--line); padding-bottom: 8px; font-size: 14px; font-weight: 550; }
+.quotedApy strong { color: var(--text); font-size: 20px; font-variant-numeric: tabular-nums; }
+.quotedApy > span:last-child { color: var(--mut); font-weight: 400; }
 .vaultFactsHeading { margin: 16px 0 0; border-top: 1px solid var(--line); padding-top: 12px; color: var(--mut); font-size: var(--fs-small); font-weight: 550; }
 .pendingReading { display: flex; height: 1.2em; align-items: center; }
 .historyLoading {
@@ -219,21 +214,24 @@
 }
 .cardTitle, .sheet header, .activityCard header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .cardTitle h3, .activityCard h3, .breakdown h3, .sheet h3 { margin: 0; font-size: 15px; font-weight: 600; }
-.termsCard dl, .breakdown dl { margin: 8px 0; }
-.termsCard dl { gap: 0; }
+.termsCard dl { margin: 8px 0; gap: 0; }
 .termsCard dl > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 27px; font-size: 13px; }
-.termsCard dl dt, .breakdown dt { color: var(--mut); }
-.termsCard dl dd, .breakdown dd { margin: 0; font-weight: 550; text-align: right; font-variant-numeric: tabular-nums; }
-.resources, .eventFilters, .pager { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.termsCard dl dt { color: var(--mut); }
+.termsCard dl dd { margin: 0; font-weight: 550; text-align: right; font-variant-numeric: tabular-nums; }
+.resources, .pager { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .resources { gap: 8px; margin-top: 8px; }
 .resources button { flex: 1 1 auto; justify-content: space-between; }
 .resources button { min-height: 44px; background: var(--surface-2); padding: 5px 10px; border-radius: 10px; }
 .activityCard .sheetTrigger, .cardTitle a { min-height: 44px; color: var(--mut); }
-.eventFilters { gap: 2px; padding: 2px; border-radius: 9px; background: var(--bg); }
-.eventFilters button, .pager button { min-height: 44px; min-width: 44px; border-radius: 7px; padding: 4px 8px; color: var(--mut); font-size: 12px; }
-.eventFilters button[aria-pressed=true] { background: var(--surface-2); color: var(--text); }
-.breakdown p, .sheet p { margin: 8px 0; color: var(--mut); font-size: 13px; line-height: 1.5; }
-.breakdown > button { min-height: 44px; color: var(--mint-text); font-size: 13px; }
+.activityCard .sheetTrigger { flex: 0 0 auto; max-width: 55%; text-align: end; justify-content: end; }
+.activityCard .sheetTrigger svg { flex-shrink: 0; }
+.eventList { container-type: inline-size; }
+.eventFilters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; margin: 4px 0 10px; padding: 3px; border-radius: 10px; background: var(--bg); }
+.eventFilters button, .pager button { min-height: 44px; min-width: 44px; border-radius: 7px; color: var(--mut); font-size: 12px; }
+.eventFilters button:hover, .pager button:enabled:hover { color: var(--text); background: var(--surface-2); }
+.eventFilters button[aria-pressed=true] { color: var(--text); background: var(--surface-2); font-weight: 600; }
+.eventList :is(button, a):focus-visible, .eventStatus button:focus-visible, .breakdown > button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.sheet p { margin: 8px 0; color: var(--mut); font-size: 13px; line-height: 1.5; }
 .backdrop { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / 65%); }
 .sheet { width: min(100%, 480px); max-height: min(85dvh, 680px); overflow: auto; overscroll-behavior: contain; padding: 18px 20px; border-radius: 20px; background: var(--surface); color: var(--text); }
 .sheet header { margin-bottom: 12px; }
@@ -242,20 +240,29 @@
 .sheet header button { border-radius: 50%; }
 .sheet h3 { margin-top: 15px; }
 .sheet a { min-height: 44px; color: var(--mint-text); }
-.eventFilters { width: fit-content; margin-bottom: 9px; }
-.eventFilters button[aria-pressed=true] { color: var(--text); }
-.events { border-collapse: collapse; width: 100%; text-align: left; font-size: 12px; line-height: 1.4; }
-.events th { font-weight: 450; color: var(--mut); }
-.events td, .events th { padding: 4px; border-bottom: 1px solid var(--line); }
-.events td:first-child { color: var(--mut); }
-.events td svg { display: inline; vertical-align: middle; }
-.events b { font-weight: 550; overflow-wrap: anywhere; }
-.events b[data-kind=Mint] { color: var(--success); }
-.events th:last-child, .events td:last-child { text-align: right; }
-.events a { display: inline-flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 3px; min-height: 44px; color: var(--mut); }
-.events a span { overflow-wrap: anywhere; }
-.pager { justify-content: center; gap: 10px; margin-top: 8px; color: var(--mut); font-size: 12px; }
-.pager button:disabled { opacity: .4; }
+.events { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: start; font-size: 13px; font-variant-numeric: tabular-nums; }
+.events th { padding-bottom: 6px; color: var(--mut); font-size: 11px; font-weight: 500; text-align: start; }
+.events td { border-top: 1px solid var(--line); padding-block: 7px; line-height: 1.4; overflow-wrap: anywhere; }
+.events td:first-child strong, .events td:first-child small { display: block; }
+.events td:first-child small { margin-top: 2px; color: var(--mut); font-size: 11px; }
+.events :is(th, td):nth-child(2) { padding-inline: 6px; text-align: end; }
+.events td:nth-child(2) { font-weight: 600; }
+.events td[data-kind=Mint] { color: var(--success); }
+.events :is(th, td):last-child { width: 112px; text-align: end; }
+.events a { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 44px; min-height: 44px; color: var(--mint-text); font-size: 12px; border-radius: 8px; }
+@container (max-width: 365px) {
+  .events :is(th, td):last-child { width: 44px; text-align: center; }
+  .events a span { display: none; }
+}
+.eventStatus { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; margin: 4px 0 0; padding: 8px 10px; background: var(--surface-2); border-radius: 10px; color: var(--mut); font-size: 13px; }
+.eventStatus button, .breakdown > button { min-height: 44px; min-width: 44px; color: var(--mint-text); font-size: 13px; }
+.eventStatus button:disabled, .breakdown > button:disabled { opacity: .65; cursor: wait; }
+.pager { justify-content: end; gap: 10px; border-top: 1px solid var(--line); padding-top: 8px; color: var(--mut); font-size: 12px; font-variant-numeric: tabular-nums; }
+.pager button:disabled { opacity: .45; cursor: default; }
+@media (forced-colors: active) {
+  .eventFilters button[aria-pressed=true], .withdrawOptions :global(label[data-selected='true']) { outline: 2px solid Highlight; outline-offset: -3px; }
+  .eventFilters button:focus-visible, .withdrawOptions :global(label:focus-within) { outline: 2px dotted ButtonText; outline-offset: 1px; }
+}
 @media (min-width: 840px) {
   .vaultLayout[data-review=false] > .actionColumn { position: sticky; top: 80px; }
 }
