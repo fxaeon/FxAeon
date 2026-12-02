@@ -185,12 +185,10 @@ export function FxSaveHistory({ breakdownFooter }: { breakdownFooter?: ReactNode
     </section>
   <section ref={setBreakdown} className={vault.breakdown} aria-label="APY Breakdown">
     <header className={earn.breakdownHeader}><h3>APY Breakdown</h3><span>Auto-compounding</span></header>
-    {breakdownPending || means.some(row => row.value !== null)
-      ? <dl>{means.map(({ days, value }) => <div key={days}><dt><MetricLabel minimalHelp label={`${days}D Average APY`} help={`Mean of the daily annualized changes in share value over this ${days}-day period. Each observation uses the preceding 30 days of vault NAV.`} /></dt>
+    <dl>{means.map(({ days, value }) => <div key={days}><dt><MetricLabel minimalHelp label={`${days}D Average APY`} help={`Mean of the daily annualized changes in share value over this ${days}-day period. Each observation uses the preceding 30 days of vault NAV.`} /></dt>
         <dd>{value !== null ? percent(value) : breakdownPending
           ? <MissingValue width="xs" announce={false} label={`Loading ${days}-day mean`} />
           : 'Unavailable'}</dd></div>)}</dl>
-      : <p>Daily returns unavailable</p>}
     {range === 30 && extended.isError && history.isSuccess && <button type="button" onClick={() => void extended.refetch()}>Retry 90D history</button>}
     {breakdownFooter}
   </section></>;
