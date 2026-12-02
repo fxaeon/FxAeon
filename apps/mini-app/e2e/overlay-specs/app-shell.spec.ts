@@ -1100,12 +1100,17 @@ test('menu keyboard focus stays in visible controls and nested settings dismiss 
   await expect(menu.getByRole('button', { name: 'Close menu', exact: true })).toBeFocused();
   const initialUrl = page.url();
   const close = menu.getByRole('button', { name: 'Close menu', exact: true });
+  const search = menu.getByRole('button', { name: 'Search', exact: true });
   await page.keyboard.press('Tab');
-  await expect(menu.getByRole('button', { name: 'Search' })).toBeFocused();
+  await expect(menu.getByRole('link', { name: /Wallet & account/ })).toBeFocused();
   await page.keyboard.press('Shift+Tab');
   await expect(close).toBeFocused();
   await page.keyboard.press('Shift+Tab');
+  await expect(search).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
   await expect(menu.getByRole('link', { name: /Feedback & reports/ })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(search).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(close).toBeFocused();
   await expect(page).toHaveURL(initialUrl);
