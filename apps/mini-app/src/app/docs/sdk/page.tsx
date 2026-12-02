@@ -5,16 +5,13 @@ import { legacyDocsDestinations } from '../docsSearch';
 import { sdkSections } from './SdkArticle';
 import { sdkHref, sdkNavigation } from '../sdkNavigation';
 import LegacyDocsRedirect from '../LegacyDocsRedirect';
-import Link from 'next/link';
-import styles from '../Docs.module.css';
+import DocsTopicIndex from '../DocsTopicIndex';
 
 export const metadata: Metadata = routeMetadata('docsSdk');
 
 export default function SdkPage() {
   return <DocsShell page="SDK reference">
     <LegacyDocsRedirect destinations={legacyDocsDestinations(sdkSections, sdkHref)} />
-    <div className={styles.topicGrid}>{sdkNavigation.map(item => <Link key={item.id} href={sdkHref(item.id)} className={styles.topicCard}>
-      <strong>{item.title}</strong><span>{item.description}</span>
-    </Link>)}</div>
+    <DocsTopicIndex topics={sdkNavigation} href={sdkHref} />
   </DocsShell>;
 }

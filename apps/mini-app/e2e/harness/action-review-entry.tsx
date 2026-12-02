@@ -26,6 +26,7 @@ type HarnessState = {
   financialFacts?: boolean;
   deferReceipt: boolean; receiptResolvers: Array<() => void>;
   reviewRoute?: PlannedRoute; reviewOperationLabel?: string;
+  triggerLabel?: string; blocker?: string;
   savingsApy?: import('@/lib/fxSaveApy').FxSaveApyResponse | null;
   savingsApyStatus?: 'loading' | 'ready' | 'unavailable';
   wallet: WalletState; version: number; mode: 'auto' | 'deferred'; failNextPrepare: boolean; executeVersion?: number; partialResult: boolean;
@@ -207,6 +208,8 @@ function Harness() {
     {reviewMounted && <ActionReview
       planBuilder={builderAvailable ? planBuilder : null}
       label="Review position"
+      triggerLabel={H.triggerLabel}
+      blocker={H.blocker}
       operationLabel={H.reviewOperationLabel ?? (presentationMode ? 'Increase ETH Long' : `Open position v${version}`)}
       surface={presentationMode ? 'card' : 'content'}
       resumeReview={resumeReview}

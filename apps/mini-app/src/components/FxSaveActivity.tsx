@@ -59,19 +59,19 @@ function TransferList({ events }: { events: VaultEvent[] }) {
     <div role="group" aria-label="Event type" className={styles.eventFilters}>{filters.map(kind =>
       <button key={kind} type="button" aria-pressed={filter === kind} onClick={() => { setFilter(kind); setPage(1); }}>{kind}</button>)}</div>
     <table className={styles.events}>
-      <thead><tr><th>Date (UTC)</th><th>Type</th><th>Amount</th><th>Tx</th></tr></thead>
+      <thead><tr><th scope="col" title="UTC">Date</th><th scope="col">Type</th><th scope="col">Amount</th><th scope="col">Transaction</th></tr></thead>
       <tbody>{matches.slice((current - 1) * pageSize, current * pageSize).map(event => <tr key={`${event.hash}:${event.index}`}>
         <td><BlockTime event={event} /></td><td>{event.kind}</td>
         <td title={`${event.amount} fxSAVE`}><TokenIcon symbol="fxSAVE" size={14} /> <b data-kind={event.kind}>{event.kind === 'Mint' ? '+' : event.kind === 'Burn' ? '−' : ''}{formatSignificantDecimal(event.amount, 6)}</b> fxSAVE</td>
-        <td><a href={`https://etherscan.io/tx/${event.hash}`} target="_blank" rel="noopener noreferrer" aria-label={`View transaction ${event.hash} on Etherscan`}><ExternalLink size={14} /></a></td>
+        <td><a href={`https://etherscan.io/tx/${event.hash}`} target="_blank" rel="noopener noreferrer" aria-label={`View transaction ${event.hash} on Etherscan`}><span>{event.hash.slice(0, 6)}…{event.hash.slice(-4)}</span><ExternalLink size={11} /></a></td>
       </tr>)}</tbody>
     </table>
     {!matches.length && <p role="status">{events.length ? 'No matching share events.' : 'No share transfers in this block range.'}</p>}
-    <div className={styles.pager}>
+    {pages > 1 && <div className={styles.pager}>
       <button type="button" disabled={current <= 1} aria-label="Previous page" onClick={() => setPage(current - 1)}><ArrowLeft size={15} /></button>
       <span aria-live="polite">{pages ? `${current} of ${pages}` : '0 pages'}</span>
       <button type="button" disabled={current >= pages} aria-label="Next page" onClick={() => setPage(current + 1)}><ArrowRight size={15} /></button>
-    </div>
+    </div>}
   </>;
 }
 
@@ -82,7 +82,7 @@ export function FxSaveActivity() {
   const list = query.isError ? <div role="status">Share activity unavailable <button type="button" onClick={() => void query.refetch()} disabled={query.isFetching}>Retry</button></div>
     : !query.data ? <p role="status">Reading share transfers…</p> : <TransferList events={query.data} />;
   return <section className={styles.activityCard} aria-label="Vault share activity">
-    <header><h3>Vault activity</h3>
+    <header><h3>Recent Vault Activity</h3>
       <VaultSheet label="All transactions" title="All transactions">
         <p>Vault share events in the latest 512 finalized Ethereum blocks.</p>
         {list}

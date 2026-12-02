@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import Link from 'next/link';
 import { formatUnits } from 'viem';
 import { compactAddress } from '@/lib/addressPresentation';
@@ -112,7 +112,8 @@ function statusPresentation(params: Parameters<typeof buildStatusPresentation>[0
 export function ActionReview(props: ActionReviewProps) {
   const router = useRouter();
   const lifecycle = useActionReviewLifecycle(props);
-  const { label = 'Review action', disabled = false, blocker = null, operationLabel, destructive = false, editor, decisionBefore, executionCost, surface = 'card', planBuilder, onViewNewPosition, onReturnToPosition, confirmedPosition } = props;
+  const triggerDescriptionId = useId();
+  const { label = 'Review action', triggerLabel, disabled = false, blocker = null, operationLabel, destructive = false, editor, decisionBefore, executionCost, surface = 'card', planBuilder, onViewNewPosition, onReturnToPosition, confirmedPosition } = props;
   const { canSelectReviewedRoute, endConnectFlow, error, execute, feeSelection, gasCost, headingRef, loading, networkSwitching, quoteChanges, quoteExpired, refreshReviewedQuote, refreshing, reset, result, review, reviewTitle, route, routeSummaries, routes, selectedRoute, selectReviewedRoute, selectGasTier, startConnectFlow, stage, status, statusDetail, stepResults, triggerRef, wallet } = lifecycle;
   const [, refreshQuoteDisplay] = useState(0);
   // Keep the accepted amount identity through wallet requests and receipts.
@@ -161,11 +162,14 @@ export function ActionReview(props: ActionReviewProps) {
     const preparing = stage === 'planning';
     const progress = statusPresentation({ stage, status, detail: statusDetail, stepResults, stepCount: 0 });
     const disconnected = !wallet.authenticated || !wallet.address;
-    const reviewLabel = quoteExpired ? 'Review updated quote' : reviewActionLabel(label, operationLabel);
+    const triggerDisabled = preparing || Boolean(blocker) || !planBuilder || disabled || !wallet.ready;
+    const readyTriggerLabel = !disconnected && !triggerDisabled && !loading && !quoteExpired ? triggerLabel : undefined;
+    const reviewLabel = quoteExpired ? 'Review updated quote' : readyTriggerLabel || reviewActionLabel(label, operationLabel);
     const trigger = (
       <StickyAction>
       <div className={`${styles.reviewTrigger} reviewTrigger flex flex-col gap-2.5`}>
         {error && <InlineError message={error} />}
+        {readyTriggerLabel && <span id={triggerDescriptionId} className="sr-only">Opens transaction review.</span>}
         {disconnected ? (
           <ConnectWalletButton
             className={`button button-primary glass-press ${styles.primaryAction} flex w-full items-center justify-center`}
@@ -179,7 +183,7 @@ export function ActionReview(props: ActionReviewProps) {
             Connect wallet
           </ConnectWalletButton>
         ) : (
-          <Button ref={triggerRef} data-review-trigger variant={destructive ? 'danger' : 'primary'} className={styles.primaryAction} data-blocked={blocker ? true : undefined} disabled={preparing || Boolean(blocker) || !planBuilder || disabled || !wallet.ready} loading={loading} onClick={() => void review()}>
+          <Button ref={triggerRef} data-review-trigger variant={destructive ? 'danger' : 'primary'} className={styles.primaryAction} data-blocked={blocker ? true : undefined} aria-describedby={readyTriggerLabel ? triggerDescriptionId : undefined} disabled={triggerDisabled} loading={loading} onClick={() => void review()}>
             {preparing ? 'Preparing review…' : blocker || reviewLabel}
           </Button>
         )}

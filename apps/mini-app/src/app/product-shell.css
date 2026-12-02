@@ -61,3 +61,32 @@
   [data-product-ui='v2'] .app-topbar-actions > button { padding-inline: 8px; border-radius: var(--radius-full); }
 }
 @media (prefers-reduced-motion: reduce) { [data-product-ui='v2'] :where(.glass-press, .button, .nav-item) { transition: none; } }
+
+@media (max-width: 760px) {
+  [data-product-ui='v2']:has(> .app-workspace:is([data-route='/earn'], [data-route='/borrow'], [data-route='/move'])) {
+    --shell-inline-padding: 14px;
+    --shell-top-padding: 0px;
+    --header-gap: 0px;
+    --tabbar-edge-gap: max(10px, env(safe-area-inset-bottom, 0px));
+  }
+  [data-product-ui='v2'] .app-workspace:is([data-route='/earn'], [data-route='/borrow'], [data-route='/move']) .app-topbar {
+    min-height: 64px;
+    padding-block: 8px;
+  }
+  .app-workspace:is([data-route='/earn'], [data-route='/borrow'], [data-route='/move']) .mobile-brand {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    min-height: 44px;
+    margin-inline-start: -8px;
+  }
+  .app-workspace:is([data-route='/earn'], [data-route='/borrow'], [data-route='/move']) .mobile-brand .brand-wordmark { display: none; }
+  .app-workspace:is([data-route='/earn'], [data-route='/borrow'], [data-route='/move']) .mobile-brand svg { width: 26px; height: 26px; }
+  [data-product-ui='v2'] .app-topbar-actions > [data-mobile-more]:not([data-active]) {
+    background: var(--surface);
+    border-radius: 13px;
+  }
+  [data-product-ui='v2'] .tabbar { border-radius: 26px; }
+  [data-product-ui='v2'] .tabbar::before { border-radius: 20px; }
+  [data-product-ui='v2'] .nav-item-mobile .nav-icon svg { width: 19px; height: 19px; }
+}

@@ -35,8 +35,8 @@ test.beforeAll(async () => {
           if (globalThis.__navFailure) throw Error('Archive unavailable');
           const count = mode === 'short' ? 20 : days + 31;
           const end = Math.floor(Date.now()/HISTORY_DAY_MS)*HISTORY_DAY_MS - (mode === 'stale' ? 4*HISTORY_DAY_MS : 0);
-          return Array.from({length:count}, (_,i)=>({timestamp:end-(count-1-i)*HISTORY_DAY_MS, price:1.1*Math.pow(mode === 'negative' ? .92 : 1.08,i/365)}))
-            .filter((_,i) => (mode !== 'gap' || i < 40 || i > 45) && (mode !== 'lagging-yield' || (i !== 29 && i !== 30)));
+          return Array.from({length:count}, (_,i)=>({timestamp:end-(count-1-i)*HISTORY_DAY_MS, price:mode === 'irregular' ? 1+i*i/100000 : 1.1*Math.pow(mode === 'negative' ? .92 : 1.08,i/365)}))
+            .filter((_,i) => (mode !== 'irregular' || i !== days + 8) && (mode !== 'gap' || i < 40 || i > 45) && (mode !== 'lagging-yield' || (i !== 29 && i !== 30)));
         }` }));
     } }],
   });
@@ -56,7 +56,7 @@ async function openChart(page: import('@playwright/test').Page, mode = '') {
 test('pending history reserves its heading and preserves verified means through a range change and retry', async ({ page }, info) => {
   await openChart(page, 'deferred');
   const chart = page.getByRole('region', { name: 'fxSAVE performance' });
-  const breakdown = page.getByRole('region', { name: 'Yield breakdown' });
+  const breakdown = page.getByRole('region', { name: 'APY Breakdown' });
   const reads = () => page.evaluate(() => (window as Window & { __navReads?: number }).__navReads);
   const release = (days: number) => page.evaluate(days => { dispatchEvent(new Event('release-' + days)); }, days);
   await expect.poll(reads).toBe(1);
@@ -99,26 +99,44 @@ test('pending history reserves its heading and preserves verified means through 
   await expect(breakdown.locator('dd')).toHaveText(['8.00%', '8.00%', '8.00%']);
 });
 
-for (const width of [320, 390, 575, 1280]) {
+for (const width of [320, 393, 575, 1280]) {
   test(`Yield and NAV inspection fit ${width}px with touch, keyboard and reduced motion`, async ({ page, requests }, testInfo) => {
     await page.setViewportSize({ width, height: 844 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openChart(page);
+    if (width === 393) await page.addStyleTag({ content: '#root{padding-inline:14px!important}' });
     const reading = page.locator('section[aria-label="fxSAVE performance"] div[aria-live="off"] time');
-    await expect(reading).toHaveText(/^[A-Z][a-z]{2} \d{1,2}$/);
+    await expect(reading).toHaveText(/^\d{1,2} [A-Z][a-z]{2,3}$/);
     await expect(page.getByText(/Latest observation|trailing 30 days/)).toHaveCount(0);
     const chart = page.getByRole('slider');
     await expect(chart).toHaveAccessibleName('Explore fxSAVE annualized return');
     await expect(chart).toHaveAttribute('aria-valuemax', '30');
-    const breakdown = page.getByRole('region', { name: 'Yield breakdown' });
-    await expect(breakdown.locator('dt')).toHaveText(['7 days', '30 days', '90 days']);
-    await expect(breakdown.getByText(/annualized return/i)).toHaveCount(1);
-    const chartHeight = (await chart.boundingBox())!.height;
-    expect(chartHeight).toBeGreaterThanOrEqual(100);
-    expect(chartHeight).toBeLessThanOrEqual(148);
+    const breakdown = page.getByRole('region', { name: 'APY Breakdown' });
+    await expect(breakdown.locator('dt')).toHaveText(['7D Average APY', '30D Average APY', '90D Average APY']);
+    await expect(breakdown.getByRole('heading', { name: 'APY Breakdown' })).toBeVisible();
+    await expect(breakdown.getByText('Auto-compounding')).toBeVisible();
+    const region = page.getByRole('region', { name: 'fxSAVE performance' });
+    const plotBox = (await chart.boundingBox())!;
+    const dateBox = (await reading.boundingBox())!;
+    for (const name of ['Performance metric', 'Performance range']) {
+      const controls = (await region.getByRole('group', { name }).boundingBox())!;
+      expect(controls.x).toBeGreaterThanOrEqual(dateBox.x + dateBox.width);
+      expect(controls.y + controls.height).toBeLessThanOrEqual(plotBox.y);
+    }
+    const dates = region.getByRole('group', { name: 'Chart dates' });
+    expect((await dates.boundingBox())!.y).toBeGreaterThanOrEqual(plotBox.y + plotBox.height);
+    const chartHeight = plotBox.height;
+    expect(chartHeight).toBe(152);
+    if (width === 393) {
+      const card = (await region.boundingBox())!;
+      expect(card.x).toBe(14);
+      expect(card.height).toBe(263);
+      await region.screenshot({ path: testInfo.outputPath('earn-history-393.png') });
+    }
     await expect(chart).toHaveAttribute('aria-valuetext', /8.00% annualized return/);
-    await page.getByRole('button', { name: 'About Annualized return', exact: true }).click();
-    await expect(page.getByText('Based on 30 days of vault value; includes valuation changes. Not the current quoted APY.', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'About Realized APY', exact: true }).click();
+    await expect(page.getByRole('link', { name: /Performance source/ })).toHaveAttribute('href', /etherscan.io/);
+    await expect(page.getByText('Annualized change in USD NAV per fxSAVE over the preceding 30 days. The quoted vault APY is a separate rate.', { exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: '90D', exact: true }).click();
     await expect(chart).toHaveAttribute('aria-valuemax', '90');
@@ -135,18 +153,19 @@ for (const width of [320, 390, 575, 1280]) {
     await chart.dispatchEvent('pointerdown', { clientX: bounds.x + 9, clientY: bounds.y + 50, pointerType: 'touch', pointerId: 1, button: 0, isPrimary: true });
     await chart.dispatchEvent('pointerleave', { pointerType: 'touch' });
     await expect(chart).toHaveAttribute('aria-valuenow', '0');
-    await page.getByRole('button', { name: 'Share value', exact: true }).click();
-    await expect(reading).toHaveText(/^[A-Z][a-z]{2} \d{1,2} · per fxSAVE$/);
+    await page.getByRole('button', { name: 'Unit price', exact: true }).click();
+    await expect(reading).toHaveText(/^\d{1,2} [A-Z][a-z]{2,3}$/);
     await expect(chart).toHaveAccessibleName('Explore fxSAVE share value');
     await chart.focus(); await chart.press('Home');
     await expect(chart).toHaveAttribute('aria-valuetext', /per fxSAVE/);
-    await expect(page.getByText(/NAV change/)).toBeVisible();
-    await page.getByRole('button', { name: 'Yield', exact: true }).click();
+    await chart.press('Escape');
+    await expect(page.getByTitle('90D NAV change')).toBeVisible();
+    await page.getByRole('button', { name: 'APY', exact: true }).click();
     expect(await page.evaluate(() => (window as Window & { __navReads?: number }).__navReads), 'switching metric never refetches NAV').toBe(2);
-    await expect(page.getByRole('button', { name: 'APY', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: /Performance source/ })).toHaveAttribute('href', /etherscan.io/);
+    await expect(page.getByRole('button', { name: 'APY', exact: true })).toHaveAttribute('aria-pressed', 'true');
+
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    for (const name of ['Yield', 'Share value', '30D', '90D']) {
+    for (const name of ['APY', 'Unit price', '30D', '90D']) {
       const box = (await page.getByRole('button', { name, exact: true }).boundingBox())!;
       expect(box.height).toBeGreaterThanOrEqual(44);
       expect(box.x + box.width).toBeLessThanOrEqual(width);
@@ -177,11 +196,46 @@ test('negative annualized returns remain visible and gaps break the trace', asyn
   expect(path!.split('M').length - 1).toBeGreaterThan(1);
 });
 
+test('both metrics plot the observed arithmetic mean and stop the fill at each missing day', async ({ page }) => {
+  await openChart(page, 'irregular');
+  const chart = page.getByRole('region', { name: 'fxSAVE performance' });
+  const slider = chart.getByRole('slider');
+  for (const days of [30, 90]) {
+    await chart.getByRole('button', { name: days + 'D' }).click();
+    for (const metric of ['APY', 'Unit price']) {
+      await chart.getByRole('button', { name: metric, exact: true }).click();
+      const price = (i: number) => 1 + i * i / 100000;
+      const values: number[] = [];
+      const missing = days + 8;
+      for (let i = 30; i <= 30 + days; i++) {
+        if (i === missing || (metric === 'APY' && i - 30 === missing)) continue;
+        values.push(metric === 'APY' ? ((price(i) / price(i - 30)) ** (365 / 30) - 1) * 100 : price(i));
+      }
+      const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+      const formatted = metric === 'APY' ? mean.toFixed(2) + '%' : mean.toLocaleString('en-US', {
+        style: 'currency', currency: 'USD', maximumFractionDigits: 4,
+      });
+      await expect(chart.getByText('Avg ' + formatted, { exact: true })).toBeVisible();
+      await expect(chart.getByText(`${values.length} of ${days + 1} daily observations`)).toBeVisible();
+      await expect(slider.locator('polygon')).toHaveCount(2);
+      const trace = await slider.locator('path').getAttribute('d');
+      const segments = trace!.split('M').slice(1).map(run => run.trim().split(' L'));
+      const fillRuns = await slider.locator('polygon').evaluateAll(nodes => nodes.map(node =>
+        node.getAttribute('points')!.split(' ').slice(1, -1)));
+      expect(fillRuns).toEqual(segments);
+      const ordinates = segments.flat().map(pair => Number(pair.split(',')[1]));
+      const meanY = ordinates.reduce((sum, value) => sum + value, 0) / ordinates.length;
+      const lineY = await slider.locator(':scope > line').last().getAttribute('y1');
+      expect(Number(lineY)).toBeCloseTo(meanY, 2);
+    }
+  }
+});
+
 test('insufficient warmup leaves Yield unavailable while valid share values remain usable', async ({ page }) => {
   await openChart(page, 'short');
   await expect(page.getByText('Yield history unavailable')).toBeVisible();
   await expect(page.getByRole('slider')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Share value', exact: true }).click();
+  await page.getByRole('button', { name: 'Unit price', exact: true }).click();
   await expect(page.getByRole('slider')).toBeVisible();
   await expect(page.getByText(/NAV change/)).toHaveCount(0);
 });
@@ -195,12 +249,12 @@ test('stale archive history cannot masquerade as a current return', async ({ pag
 test('Yield expires on its own observation time even when newer NAV has no full return window', async ({ page }) => {
   await page.clock.install({ time: new Date(Date.UTC(2026, 10, 3)) });
   await openChart(page, 'lagging-yield');
-  await expect(page.getByRole('slider')).toHaveAttribute('aria-valuetext', /Nov 1: 8.00%/);
+  await expect(page.getByRole('slider')).toHaveAttribute('aria-valuetext', /1 Nov: 8.00%/);
   await expect(page.getByText(/NAV change/)).toHaveCount(0);
   await page.clock.fastForward(86_400_001);
   await expect(page.getByText('Yield history unavailable')).toBeVisible();
-  await page.getByRole('button', { name: 'Share value', exact: true }).click();
-  await expect(page.getByRole('slider')).toHaveAttribute('aria-valuetext', /Nov 3:/);
+  await page.getByRole('button', { name: 'Unit price', exact: true }).click();
+  await expect(page.getByRole('slider')).toHaveAttribute('aria-valuetext', /3 Nov:/);
   // The missing 30-day boundary also prevents a full-range period summary.
   await expect(page.getByText(/NAV change/)).toHaveCount(0);
 });
@@ -221,7 +275,7 @@ test('unconfigured archive reads leave the real Earn form usable', async ({ page
 test('Earn quote omits the routine read date and exposes a failed rate read', async ({ page }) => {
   await installEarnMarketFixture(page, true);
   await page.goto('/earn');
-  const summary = page.getByRole('region', { name: 'Your fxSAVE earnings' });
+  const summary = page.getByRole('region', { name: 'fxSAVE vault overview' });
   await expect(summary.getByText('8.40%', { exact: true })).toBeVisible();
   await expect(summary.getByText(/^Read [A-Z][a-z]{2} \d/)).toHaveCount(0);
   await installEarnMarketFixture(page, false);

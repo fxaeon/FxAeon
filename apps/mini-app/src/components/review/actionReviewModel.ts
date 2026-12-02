@@ -1,3 +1,5 @@
+import { formatUnits } from 'viem';
+import { groupDigits } from '@/lib/amount';
 import type { PlannedRoute } from '@/lib/fx';
 import type { ReviewFact } from '@/lib/fx/reviewFormatting';
 
@@ -65,6 +67,12 @@ export function reviewActionLabel(label: string, operationLabel?: string): strin
   if (/^review\b/i.test(label)) return label;
   const action = operationLabel ?? label;
   return `Review ${action.replace(/^(open|send)\s+/i, '')}`;
+}
+
+/** Group exact token units for the trigger without rounding away input precision. */
+export function formatReviewTriggerAmount(units: bigint, decimals = 18): string {
+  const [whole, fraction = ''] = formatUnits(units, decimals).split('.');
+  return groupDigits(`${whole}.${fraction.padEnd(2, '0')}`);
 }
 
 export function updatedRouteTermsRequired(acceptedTerms: string | null, freshRoute: PlannedRoute): boolean {

@@ -1,4 +1,4 @@
-import { decimalInputError } from './amount';
+import { decimalInputError, groupDigits } from './amount';
 
 /** Display copy only: never replaces the exact input or transaction amount. */
 export function compactAmountEntry(value: string, maxDecimals: number): string | null {
@@ -14,4 +14,10 @@ export function compactAmountEntry(value: string, maxDecimals: number): string |
   const preview = `${shortened ? '≈ ' : ''}${grouped}${kept ? `.${kept}` : ''}`;
   // Preserve dust and large whole amounts when a preview buys no space.
   return preview.length < value.length ? preview : null;
+}
+/** Group the resting figure without rounding the amount that opens in the editor. */
+export function formatRestingAmount(value: string): string | null {
+  if (!/^\d+(?:\.\d+)?$/.test(value)) return null;
+  const [whole, fraction = ''] = value.split('.');
+  return groupDigits(whole) + '.' + fraction.padEnd(2, '0');
 }

@@ -89,8 +89,8 @@ export function AdmissionLayout({ state, mark = 'sealed', titleId, title, lead, 
             <strong aria-hidden="true">FxAeon</strong>
             <span>Early access</span>
           </div>
+          <InvitationEnvelope mark={mark} />
         </header>
-        <InvitationEnvelope mark={mark} />
         <div className={styles.content}>
           <div className={styles.message} aria-live="polite" aria-atomic="true">
             <h1 tabIndex={-1} id={titleId} className={styles.title}>{title}</h1>

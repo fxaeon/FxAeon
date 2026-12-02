@@ -144,12 +144,14 @@ test.describe('short phone trade interactions', () => {
 test.describe('shared amount shortcuts', () => {
   test.use({ telegram: false });
   for (const route of ['/trade', '/borrow', '/move']) {
-    test(`keeps manual entry available without wallet balance shortcuts on ${route}`, async ({ page }) => {
+    test(`keeps manual entry available with inactive balance shortcuts on ${route}`, async ({ page }) => {
       await page.setViewportSize({ width: 393, height: 852 });
       await page.goto(route, { waitUntil: 'domcontentloaded' });
       const field = page.locator('[data-amount-field]').first();
       await expect(field.getByRole('textbox')).toBeEnabled();
-      await expect(field.getByRole('group', { name: 'Amount shortcuts' })).toHaveCount(0);
+      const presets = field.getByRole('group', { name: /shortcuts$/i });
+      await expect(presets).toBeVisible();
+      await expect(presets.locator('button:disabled')).toHaveCount(4);
       expect(await page.getByRole('main').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     });
   }
@@ -158,7 +160,8 @@ test.describe('shared amount shortcuts', () => {
     for (const action of ['Deposit', 'Withdraw']) {
       await page.getByRole('radio', { name: action, exact: true }).click();
       const shortcuts = page.getByRole('group', { name: 'Amount shortcuts', exact: true });
-      await expect(shortcuts).toHaveCount(0);
+      await expect(shortcuts).toBeVisible();
+      await expect(shortcuts.locator('button:disabled')).toHaveCount(4);
       await expect(page.getByRole('textbox', { name: /^Amount in / })).toBeEnabled();
       await expect(page.locator('.reviewTrigger').getByRole('button', { name: 'Connect wallet', exact: true })).toBeVisible();
     }

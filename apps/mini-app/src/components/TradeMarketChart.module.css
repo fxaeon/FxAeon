@@ -5,6 +5,17 @@
 }
 .marketChart :global(.market-chart-header),
 .marketChart :global(.market-chart-content) { grid-column: 1 / -1; }
+.instrument {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+}
+.readout { flex: 1; min-width: 0; text-align: start; }
+.readout h2 { color: var(--mut); font-size: var(--fs-small); line-height: 1.35; }
+.quoteLine { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+.quoteNote { color: var(--mut); font-size: var(--fs-caption); }
 .marketChart :global(.market-chart-toggle) { display: inline-flex; width: fit-content; justify-self: end; }
 @media (min-width: 641px) {
   .marketChart :global(.market-chart-toggle) { align-self: start; margin: 0 24px 0 0; }

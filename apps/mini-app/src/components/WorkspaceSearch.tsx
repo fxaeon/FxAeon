@@ -75,16 +75,16 @@ export function WorkspaceSearch({ fromMenu = false, onNavigate }: { fromMenu?: b
     words.every(word => `${label} ${detail} ${terms}`.toLowerCase().includes(word)));
 
   return <>
-    <button type="button" ref={trigger} className={fromMenu ? styles.menuTrigger : 'desktop-utility'} aria-label="Search workspace" aria-haspopup="dialog"
-      aria-keyshortcuts="Control+k Meta+k" title="Search workspace" onClick={show}><Search size={20} aria-hidden="true" />{fromMenu && <><strong>Search workspace</strong><ChevronRight size={16} aria-hidden="true" /></>}</button>
+    <button type="button" ref={trigger} className={fromMenu ? styles.menuTrigger : 'desktop-utility'} aria-label="Search" aria-haspopup="dialog"
+      aria-keyshortcuts="Control+k Meta+k" title="Search" onClick={show}><Search size={20} aria-hidden="true" />{fromMenu && <><strong>Search</strong><ChevronRight size={16} aria-hidden="true" /></>}</button>
     {open && createPortal(<div className={styles.backdrop} onClick={event => { if (event.target === event.currentTarget) setOpen(false); }}>
-      <div ref={panel} className={styles.panel} role="dialog" aria-modal="true" aria-label="Search workspace">
-        <header className={styles.heading}><h2>Search workspace</h2>
+      <div ref={panel} className={styles.panel} role="dialog" aria-modal="true" aria-label="Search">
+        <header className={styles.heading}><h2>Search</h2>
           <button type="button" aria-label="Close search" onClick={() => setOpen(false)}><X size={18} aria-hidden="true" /></button>
         </header>
         <div className={styles.entry}>
           <Search size={19} aria-hidden="true" />
-          <input ref={input} role="combobox" aria-label="Search workspace" aria-autocomplete="list" aria-expanded="true"
+          <input ref={input} role="combobox" aria-label="Search" aria-autocomplete="list" aria-expanded="true"
             aria-controls={listId} aria-activedescendant={results[active] ? `${listId}-${active}` : undefined} placeholder="Asset, market or action" autoComplete="off" spellCheck={false}
             value={query} onChange={event => {
               setQuery(event.target.value);

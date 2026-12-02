@@ -133,7 +133,7 @@ test.describe('cohesive responsive design', () => {
       await expect(nav.getByRole('link', { name: 'Earn', exact: true })).toHaveAttribute('aria-current', 'page');
       const actions = topbar.locator('.app-topbar-actions');
       await expect(nav.getByRole('link', { name: 'More', exact: true })).toBeVisible();
-      await expect(actions.getByRole('button', { name: 'Search workspace', exact: true })).toBeVisible();
+      await expect(actions.getByRole('button', { name: 'Search', exact: true })).toBeVisible();
       await expect(actions.locator('[data-header-wallet-control]')).toBeVisible();
       const bounds = await topbar.evaluate((element) => {
         const rect = element.getBoundingClientRect();
@@ -198,7 +198,7 @@ test.describe('cohesive responsive design', () => {
       await expect(page.getByRole('button', { name: 'Collapse navigation' })).toHaveAttribute('aria-expanded', 'true');
 
       const overview = page.getByRole('region', { name: 'fxUSD borrowing overview' });
-      for (const label of ['Funding status', 'Pool maximum LTV']) {
+      for (const label of ['Borrow Rate (8h)', 'Avg Cost (1Y)']) {
         const trigger = overview.getByRole('button', { name: `About ${label}`, exact: true });
         await trigger.click();
         const help = page.getByRole('dialog', { name: label, exact: true });

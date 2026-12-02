@@ -594,14 +594,14 @@ function TelegramPasskeySession({ children }: { children: ReactNode }) {
   if ((session && opened || disconnected) && pathname !== '/login' && pathname !== '/login/') return <FxWalletContext.Provider value={wallet}>
     <WalletRouteProviders>{children}</WalletRouteProviders>
     {recovery ? <dialog ref={dialog} className={styles.dialog} aria-labelledby="passkey-recovery-title" onCancel={event => event.preventDefault()}>
-      <FxLogo size={32} /><h1 id="passkey-recovery-title">{recovery.operation?.state === 'submitted' ? 'Transaction submitted.' : 'Check your transaction.'}</h1>
+      <header className={styles.heading}><FxLogo size={28} /><h1 id="passkey-recovery-title">{recovery.operation?.state === 'submitted' ? 'Transaction submitted.' : 'Check your transaction.'}</h1></header>
       {recovery.operation?.hash ? <><p>Review this transaction before continuing.</p><p className={styles.hash}>{recovery.operation.hash}</p>
         <button className={styles.primary} disabled={busy} onClick={() => void acknowledgeTransaction()}>I’ve reviewed this transaction</button></>
         : <><p>We can’t confirm the result yet.</p><button className={styles.primary} disabled={busy} onClick={() => void refresh().catch(() => undefined)}>Check status</button></>}
       {error && <p role="alert">{error}</p>}
       <button className={styles.secondary} disabled={busy} onClick={() => void disconnect()}>Disconnect wallet</button>
     </dialog> : pending && <dialog ref={dialog} className={styles.dialog} aria-labelledby="passkey-approval-title" onCancel={event => { event.preventDefault(); invalidate(); }}>
-      <FxLogo size={32} /><h1 id="passkey-approval-title">Approve transaction.</h1>
+      <header className={styles.heading}><FxLogo size={28} /><h1 id="passkey-approval-title">Approve transaction.</h1></header>
       <WalletApprovalDetails transaction={pending.transaction} walletId={pending.walletId} />
       {error && <p role="alert">{error}</p>}
       {browserPending && <p role="status">Complete approval in your browser. Waiting up to five minutes.</p>}

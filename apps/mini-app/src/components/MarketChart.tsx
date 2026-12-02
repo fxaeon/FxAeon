@@ -203,13 +203,26 @@ export function TradeMarketChart({ market, onMarketChange }: { market: MarketSym
   }, []);
   return <section className={`${styles.marketChart} market-chart-panel`} data-mobile-expanded={expanded} data-scrubbing={scrub ? true : undefined} aria-label={`${market} market chart`}>
     <header className="market-chart-header">
-      <div className="flex min-w-0 items-center gap-3"><span className="market-chart-token"><TokenIcon symbol={market === 'BTC' ? 'WBTC' : 'ETH'} size={34} /></span><div className="min-w-0"><span className="micro-label text-[11px] text-mut">Market</span><h2 className="truncate text-[18px] font-semibold">{market} / USD</h2></div></div>
-      <div className="min-w-0 tabular-nums">{scrub ? <>
-        {/* A scrub reading follows the finger, so it never rolls digits. */}
-        <p className="text-display text-[24px] font-semibold tabular-nums" data-scrub-price>{formatUsdPrice(scrub.price)}</p>
-        <p className="mt-1 text-[12px] text-mut" data-scrub-time>Close · <time dateTime={new Date(scrub.unixSeconds * 1_000).toISOString()}>{formatScrubTime(scrub.unixSeconds, range, 'en-GB', 'UTC')} UTC</time>
-        </p>
-      </> : <><p className="text-display text-[24px] font-semibold tabular-nums"><ValueOrSkeleton value={formatUsdPrice(price) === '—' ? '—' : <RollingFigure value={formatUsdPrice(price)} />} width="lg" status={priceValueStatus} label={priceValueStatus === 'loading' ? 'Market price loading' : 'Market price unavailable'} /></p>{showingLastClose && <p className="text-[12px] text-mut">Last close</p>}<p className={`mt-1 inline-flex items-center gap-1 text-[11px] font-semibold ${change === undefined ? 'text-mut' : positive ? 'text-success' : 'text-danger'}`}><ValueOrSkeleton value={change === undefined ? '—' : <><span aria-hidden="true">{positive ? '↗' : '↘'}</span>{positive ? '+' : ''}{change.toFixed(2)}% {statsPeriod}</>} width="md" status={changeStatus} label={`${statsPeriodLabel} change ${changeStatus === 'loading' ? 'loading' : 'unavailable'}`} /></p></>}</div>
+      <div className={styles.instrument}>
+        <span className="market-chart-token"><TokenIcon symbol={market === 'BTC' ? 'WBTC' : 'ETH'} size={34} /></span>
+        <div className={styles.readout}>
+          <h2>{market} / USD</h2>
+          <div className={styles.quoteLine}>
+            <p className="text-display tabular-nums" data-scrub-price={scrub ? true : undefined}>
+              {scrub ? formatUsdPrice(scrub.price) : <ValueOrSkeleton
+                value={formatUsdPrice(price) === '—' ? '—' : <RollingFigure value={formatUsdPrice(price)} />}
+                width="lg" status={priceValueStatus} label={priceValueStatus === 'loading' ? 'Market price loading' : 'Market price unavailable'} />}
+            </p>
+            {scrub ? <p className={styles.quoteNote} data-scrub-time>Close · <time dateTime={new Date(scrub.unixSeconds * 1_000).toISOString()}>{formatScrubTime(scrub.unixSeconds, range, 'en-GB', 'UTC')} UTC</time></p> : <>
+              {showingLastClose && <p className={styles.quoteNote}>Last close</p>}
+              <p className={`inline-flex items-center gap-1 text-[11px] font-semibold ${change === undefined ? 'text-mut' : positive ? 'text-success' : 'text-danger'}`}>
+                <ValueOrSkeleton value={change === undefined ? '—' : <><span aria-hidden="true">{positive ? '↗' : '↘'}</span>{positive ? '+' : ''}{change.toFixed(2)}% {statsPeriod}</>}
+                  width="md" status={changeStatus} label={`${statsPeriodLabel} change ${changeStatus === 'loading' ? 'loading' : 'unavailable'}`} />
+              </p>
+            </>}
+          </div>
+        </div>
+      </div>
     </header>
     <div className="sr-only">
       <dl className="market-chart-stats"><div><dt>{statsPeriod} high</dt><dd><ValueOrSkeleton value={formatUsdPrice(high)} width="lg" status={changeStatus} label={`${statsPeriodLabel} high ${changeStatus === 'loading' ? 'loading' : 'unavailable'}`} /></dd></div><div><dt>{statsPeriod} low</dt><dd><ValueOrSkeleton value={formatUsdPrice(low)} width="lg" status={changeStatus} label={`${statsPeriodLabel} low ${changeStatus === 'loading' ? 'loading' : 'unavailable'}`} /></dd></div></dl>

@@ -146,9 +146,10 @@ test.describe("mobile browser accessibility contract", () => {
   test("Borrow controls remain reachable at 320px in rate history and risk terms", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 844 });
     await page.goto('/borrow');
+    await page.getByRole('button', { name: 'Rates', exact: true }).click();
     await expect(page.getByRole('group', { name: 'Funding chart units' })).toBeVisible();
     await expectReachableControls(page, 'Borrow rate history at 320px');
-    await page.getByRole('button', { name: 'Risk & terms', exact: true }).click();
+    await page.getByRole('button', { name: 'Risk', exact: true }).click();
     await expectReachableControls(page, 'Borrow risk terms at 320px');
   });
 

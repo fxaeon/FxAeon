@@ -1,0 +1,88 @@
+section.performanceCard { padding: 14px clamp(14px, 3vw, 20px) 12px; }
+.breakdownHeader { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; }
+.breakdownHeader > span { color: var(--mut); font-size: 12px; }
+.source { display: flex; width: fit-content; min-height: 44px; align-items: center; gap: 4px; }
+.coverage { display: block; margin-top: 6px; color: var(--mut); font-size: 11px; }
+.header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0 6px;
+  min-height: 54px;
+  margin-bottom: 8px;
+}
+.observation { min-width: 0; }
+.header h3 { align-self: center; line-height: 1.35; }
+.header time { white-space: nowrap; }
+.header h3 { font-size: 12px; }
+.actions { grid-area: 1 / 2; display: flex; align-items: start; gap: 4px; }
+.actions button { padding-inline: 5px; white-space: nowrap; }
+.readout {
+
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+.readout strong { font-size: clamp(24px, 4vw, 30px); line-height: 1.2; font-weight: 500; }
+.readout small { font-size: 12px; font-weight: 550; color: var(--mut); }
+.readout small[data-direction='1'] { color: var(--success); }
+.readout small[data-direction='-1'] { color: var(--danger); }
+
+.chart {
+  --well: color-mix(in srgb, var(--surface-2) 76%, var(--surface));
+  position: relative;
+  display: flow-root;
+}
+.chart > div:first-child { grid-template-columns: minmax(0, 1fr); }
+.chart svg[role='slider'] { height: 152px; color: #548af1; background: var(--well); border-radius: 10px; }
+.chart svg[role='slider'] > line:nth-child(2) { display: none; }
+.chart [aria-label='Value axis'] {
+  position: absolute;
+  inset: 0 9px auto auto;
+  pointer-events: none;
+}
+.chart [aria-label='Value axis'] span { padding-inline: 2px; background: var(--well); }
+.chart [aria-label='Value axis'] span:nth-child(2) { display: none; }
+.chart [aria-label='Chart dates'] { margin-top: 7px; }
+.chart [aria-label='Chart dates'] span:nth-child(n) { display: inline; }
+.meanLine { stroke: var(--mut); stroke-opacity: .55; stroke-dasharray: 3 4; }
+.mean {
+  position: absolute;
+  left: 9px;
+  transform: translateY(calc(-100% - 2px));
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--surface-3);
+  color: var(--text);
+  font-size: 11px;
+  line-height: 16px;
+  pointer-events: none;
+}
+.loading {
+  display: grid;
+  place-items: center;
+  height: 152px;
+  margin-bottom: 23px;
+  border-radius: 10px;
+  background: var(--well);
+  color: var(--mut);
+  font-size: 12px;
+}
+@container (min-width: 311px) and (max-width: 345px) {
+  .header { column-gap: 2px; }
+  .actions { gap: 1px; }
+  .actions button { padding-inline: 3px; }
+}
+@container (max-width: 310px) {
+  .actions { flex-direction: column; align-items: end; gap: 0; grid-row: 1; }
+  .header h3 { min-height: 28px; }
+
+}
+@container (max-width: 235px) {
+  .chart [aria-label='Chart dates'] span:nth-child(even) { display: none; }
+}
+@media (forced-colors: active) {
+  .meanLine { stroke: CanvasText; }
+  .chart polygon { opacity: .15; }
+}

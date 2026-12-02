@@ -23,7 +23,8 @@ test('Borrow history labels historical annualized figures as costs and exposes a
   client.setQueryData(['borrow-funding-history', 'ETH', '1Y'], { market: 'ETH', startAt: now - 365 * 86_400, endAt: now, indexedAt: now,
     averageRatio: ratio / 2n, snapshots: [{ timestamp: now - 30 * 86_400, ratio: 0n }, { timestamp: now - 15 * 86_400, ratio }] });
   const html = renderToStaticMarkup(React.createElement(QueryClientProvider, { client }, React.createElement(BorrowFundingHistory, { market: 'ETH' })));
-  assert.match(html, /Funding &amp; costs/);
+  assert.match(html, /Average cost APR \(1Y\)/);
+  assert.match(html, /<text[^>]*>Avg ≈ 2\.2659%<\/text>/);
   assert.equal((html.match(/>1Y</g) ?? []).length, 1, 'The selected range is labelled once');
   assert.match(html, /aria-label="Value axis"><span>5%<\/span><span>2\.5%<\/span><span>0%<\/span>/);
   assert.match(html, /<time dateTime=/);
@@ -40,6 +41,24 @@ test('Borrow history labels historical annualized figures as costs and exposes a
   assert.match(html, /stETH collateral/);
   assert.doesNotMatch(html, /Gross collateral charge · stETH/);
   assert.doesNotMatch(html, /APY|Earned|Yield history/);
+  client.clear();
+});
+
+test('Borrow overview rounds the average APR only for display and keeps tiny charges visible', async () => {
+  const { BorrowFundingHistory } = await import('../src/components/BorrowFundingHistory');
+  const client = new QueryClient();
+  const now = Math.floor(Date.now() / 1000);
+  for (const [ratio, visible, exact] of [
+    [45587500000000001n, '≈ 4.56%', '4.5587500000000001%'],
+    [13950000000000000n, '≈ 1.40%', '1.395%'],
+    [1n, '&lt;0.0001%', '0.0000000000000001%'],
+    [0n, '0.00%', '0%'],
+  ] as const) {
+    client.setQueryData(['borrow-funding-history', 'ETH', '1Y'], { market: 'ETH', startAt: now - 86400, endAt: now, indexedAt: now,
+      averageRatio: ratio, snapshots: [{ timestamp: now - 86400, ratio }] });
+    const html = renderToStaticMarkup(React.createElement(QueryClientProvider, { client }, React.createElement(BorrowFundingHistory, { market: 'ETH', overview: true })));
+    assert.ok(html.includes(`title="${exact}">${visible}</b>`), `headline for ${exact}`);
+  }
   client.clear();
 });
 

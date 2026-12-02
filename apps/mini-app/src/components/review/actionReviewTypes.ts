@@ -19,6 +19,8 @@ export interface ActionReviewProps {
   /** Read a short-lived prepared route for the current form intent. */
   prefetchedPlan?: () => Promise<PlannedRoute | readonly PlannedRoute[] | null>;
   label?: string;
+  /** Display copy for a ready input action that opens transaction review. */
+  triggerLabel?: string;
   disabled?: boolean;
   /** What the form still needs; shown on the disabled primary action instead of the review label. */
   blocker?: string | null;

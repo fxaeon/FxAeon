@@ -13,9 +13,9 @@ const previousReact = globalReact.React;
 globalReact.React = React;
 const testRequire = createRequire(import.meta.url);
 const previousCssLoader = testRequire.extensions['.css'];
-const stylesPath = fileURLToPath(new URL('../src/components/AmountField.module.css', import.meta.url)).toLowerCase();
+const stylesPaths = ['AmountField', 'AmountShortcuts'].map(name => fileURLToPath(new URL('../src/components/' + name + '.module.css', import.meta.url)).toLowerCase());
 testRequire.extensions['.css'] = (loadedModule, filename) => {
-  if (filename.toLowerCase() !== stylesPath) {
+  if (!stylesPaths.includes(filename.toLowerCase())) {
     if (previousCssLoader) return previousCssLoader(loadedModule, filename);
     throw new Error(`Unexpected CSS import in amount field render test: ${filename}`);
   }
@@ -55,12 +55,12 @@ test('a route maximum can name its own authority without changing wallet maximum
   assert.match(wallet.html, /aria-label="Use 100% of available balance"/);
 });
 
-test('disconnected fields omit unusable balance shortcuts but preserve a verified public maximum', async () => {
+test('disconnected fields show presets and keep a verified public maximum distinct', async () => {
   const disconnected = { status: 'disconnected' as const };
   const wallet = await field({ balanceState: disconnected, showPercentages: true });
-  assert.doesNotMatch(wallet.html, /shortcuts|Use 100% of available balance/);
+  assert.match(wallet.text, /25%50%75%Max/);
   const publicLimit = await field({ symbol: 'fxUSD', label: 'Borrow', balanceState: disconnected,
-    maxAmount: '1992.600237', maxLabel: 'Use borrowing maximum', showPercentages: true });
+    maxAmount: '1992.600237', maxLabel: 'Use borrowing maximum', showPercentages: false });
   assert.match(publicLimit.html, /aria-label="Use borrowing maximum"/);
   assert.doesNotMatch(publicLimit.text, /25%|50%|75%/);
 });
@@ -76,6 +76,19 @@ test('the Available figure rounds down, so it never reads as more than the walle
   assert.match((await field({ balanceState: { status: 'ready', amount: '0.123456789' } })).html, /title="0\.123456789 ETH"/);
 });
 
+test('product amount figures group exact digits and keep route presets and capacity together', async () => {
+  const result = await field({ referenceStyle: true, value: '6032.61007', shortcutContent: 'Target LTV options',
+    balanceContent: 'Max 8,596.47 fxUSD', balanceState: { status: 'ready', amount: '12' } });
+  assert.match(result.html, /value="6032\.61007"/);
+  assert.match(result.text, /6,032\.61007/);
+  assert.match(result.text, /Target LTV options/);
+  assert.match(result.text, /Max 8,596\.47 fxUSD/);
+  assert.doesNotMatch(result.text, /25%50%75%|Available: 12/);
+  const whole = await field({ referenceStyle: true, value: '12450' });
+  assert.match(whole.text, /12,450\.00/);
+  assert.match(whole.html, /value="12450"/);
+});
+
 test('persistent shortcuts expose disabled presets without granting an unavailable balance', async () => {
   for (const balanceState of [{ status: 'disconnected' as const }, { status: 'loading' as const }, { status: 'unavailable' as const }, { status: 'ready' as const, amount: '0' }]) {
     for (const allowAll of [false, true]) {
@@ -89,6 +102,15 @@ test('persistent shortcuts expose disabled presets without granting an unavailab
   }
   assert.doesNotMatch((await field({ showShortcuts: false, balanceState: { status: 'ready', amount: '1' } })).html, /role="group"/);
   assert.doesNotMatch((await field({ showShortcuts: true, showPercentages: false, showMax: false })).html, /role="group"/);
+});
+
+test('preset selection uses the exact token fraction, including fractional dust', async () => {
+  const balanceState = { status: 'ready' as const, amount: '0.000007' };
+  for (const [value, expected] of [['0.000001', '25%'], ['0.000003', '50%'], ['0.000005', '75%'], ['0.000007', 'Max'], ['0.000004', undefined]]) {
+    const { html } = await field({ balanceState, value, symbol: 'USDC', maxDecimals: 6 });
+    const selected = [...html.matchAll(/<button\b[^>]*aria-pressed="true"[^>]*><span>(25%|50%|75%|Max)<\/span>/g)];
+    assert.deepEqual(selected.map(match => match[1]), expected ? [expected] : []);
+  }
 });
 
 test('the USD line marks only a priced estimate with ≈', async () => {

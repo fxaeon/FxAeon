@@ -8,7 +8,7 @@ test('Workspace Search can select ETH and BTC on the mounted Trade route', async
   await expect(page.getByRole('radio', { name: 'BTC', exact: true })).toBeChecked();
   for (const market of ['ETH', 'BTC'] as const) {
     await page.getByRole('textbox', { name: /^Amount in/ }).fill('0.25');
-    await page.getByRole('button', { name: 'Search workspace' }).click();
+    await page.getByRole('button', { name: 'Search' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('combobox').fill('Trade ' + market);
     await dialog.getByRole('option', { name: new RegExp('Trade ' + market) }).click();

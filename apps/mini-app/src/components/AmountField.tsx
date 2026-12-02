@@ -12,17 +12,22 @@ import { useAmountUnit } from '@/lib/amountUnit';
 import { formatUsd, formatUsdPrice, priceKeyForSymbol, usdValueForDecimal } from '@/lib/prices';
 import { ASSET_PRICE_MAX_AGE_MS } from '@/lib/walletAssets';
 import { tokenSymbol } from '@/lib/fx/tokenPresentation';
-import { compactAmountEntry } from '@/lib/amountEntryPresentation';
+import { compactAmountEntry, formatRestingAmount } from '@/lib/amountEntryPresentation';
 import { haptic } from '@/lib/telegram';
 import styles from './AmountField.module.css';
+import presetStyles from './AmountShortcuts.module.css';
 
 export type AmountFieldProps = {
   value: string; onChange: (value: string) => void; symbol: string; label: string;
   /** Visual context for a compact field; the plain label remains its input name. */
   labelContent?: ReactNode;
+  /** A pool-owned preset group or capacity readout in the field's normal slots. */
+  shortcutContent?: ReactNode;
+  balanceContent?: ReactNode;
+  referenceStyle?: boolean;
   hint?: string; balance?: string | null; balanceState?: TokenBalanceView;
   allowAll?: boolean; allowZero?: boolean; showPercentages?: boolean; showMax?: boolean;
-  /** Keep unavailable presets visible, or hide the group; omitted uses wallet-aware visibility. */
+  /** Set false for an editor with its own route-specific shortcuts. */
   showShortcuts?: boolean;
   showUsdValue?: boolean; showUnitPrice?: boolean; compact?: boolean; disabled?: boolean;
   maxDecimals?: number; placeholder?: string; constraintError?: string | null;
@@ -73,7 +78,7 @@ function submitNearestAction(event: KeyboardEvent<HTMLInputElement>) {
 }
 
 /** Provider-independent field view for isolated use and component testing. */
-export function AmountFieldView({ value, onChange, symbol, label, labelContent, hint, balance, balanceState,
+export function AmountFieldView({ value, onChange, symbol, label, labelContent, shortcutContent, balanceContent, referenceStyle = false, hint, balance, balanceState,
   allowAll = false, allowZero = false, showPercentages = true, showMax = true, showShortcuts,
   showUsdValue = true, showUnitPrice = false, compact = false, disabled = false,
   maxDecimals = 18, placeholder = '0.00', constraintError, maxAmount, onMax,
@@ -93,7 +98,8 @@ export function AmountFieldView({ value, onChange, symbol, label, labelContent, 
   // is known; an unavailable balance remains visibly empty instead of showing
   // a non-numeric sentinel or implying a guessed amount.
   const displayValue = allowAll && entered.toLowerCase() === 'all' ? available ?? '' : value;
-  const preview = compactAmountEntry(displayValue, maxDecimals);
+  const preview = compactAmountEntry(displayValue, maxDecimals)
+    ?? (referenceStyle ? formatRestingAmount(displayValue) : null);
   useEffect(() => { if (displayValue.length <= 12) setEntryExpanded(false); }, [displayValue]);
   // "all" spends the whole balance, so it is worth what the balance is worth.
   const worthOf = allowAll && entered.toLowerCase() === 'all' ? available ?? '' : entered;
@@ -125,11 +131,16 @@ export function AmountFieldView({ value, onChange, symbol, label, labelContent, 
       : `This wallet has no ${tokenSymbol(symbol)}. Add some${tokenSelector ? ' or choose another asset' : ''} to continue.`);
   const showBalance = balanceState?.status !== 'disconnected' && (balance !== undefined || balanceState !== undefined);
   const canUseMax = allowAll ? hasBalance : hasMaximum || (maxAmount === null && hasBalance);
-  const percentagesVisible = showShortcuts !== false && showPercentages && (showShortcuts === true || balanceState?.status !== 'disconnected');
-  const maxVisible = showShortcuts !== false && showMax && (showShortcuts === true || balanceState?.status !== 'disconnected' || typeof maxAmount === 'string');
+  const percentagesVisible = showShortcuts !== false && showPercentages;
+  const maxVisible = showShortcuts !== false && showMax;
   const hasShortcuts = percentagesVisible || maxVisible;
   const isMax = allowAll ? value.toLowerCase() === 'all' : Boolean(maximum && hasMaximum && compareExactDecimals(value, maximum, maxDecimals) === 0);
-  const describedBy = [hint && `${id}-hint`, showBalance && `${id}-balance`, error && `${id}-error`, maxError && `${id}-max-error`].filter(Boolean).join(' ') || undefined;
+  const fractions = percentagesVisible ? [25, 50, 75].map(percent => ({
+    percent,
+    amount: positiveDecimal(calculateFractionDecimal(available, percent, maxDecimals), maxDecimals),
+  })) : [];
+  const selectedFraction = !isMax && fractions.find(preset => preset.amount && compareExactDecimals(preset.amount, value, maxDecimals) === 0);
+  const describedBy = [hint && `${id}-hint`, (showBalance || balanceContent != null) && `${id}-balance`, error && `${id}-error`, maxError && `${id}-max-error`].filter(Boolean).join(' ') || undefined;
   const inactive = disabled || !hydrated;
   const change = (next: string) => { setMaxError(''); setEntryError(''); onChange(next); };
   const changeUsd = (next: string) => {
@@ -155,17 +166,17 @@ export function AmountFieldView({ value, onChange, symbol, label, labelContent, 
     const next = maximum ? calculateFractionDecimal(maximum, 100, maxDecimals) : null;
     if (next) change(next);
   };
-  return <div className={styles.field} data-amount-field="unified" data-compact={compact || undefined}>
+  return <div className={styles.field} data-amount-field="unified" data-compact={compact || undefined} data-product-amount={referenceStyle || undefined}>
     <div className={`${styles.surface} amount-control`} data-focus-field data-invalid={Boolean(error) || undefined}>
       <div className={styles.labelRow}>
         <label htmlFor={id}>{labelContent ?? label}</label>
-      {hasShortcuts && <div role="group" aria-label={`${label} shortcuts`} className={styles.shortcuts}>
-        {percentagesVisible && [25, 50, 75].map((percent) => <button key={percent} type="button" disabled={inactive || !hasBalance} onClick={() => {
-          haptic('selection'); const next = calculateFractionDecimal(available, percent, maxDecimals); if (next) change(next);
-        }}><span>{percent}%</span></button>)}
+      {shortcutContent != null ? <div className={styles.shortcutPlacement}>{shortcutContent}</div> : hasShortcuts && <div role="group" aria-label={`${label} shortcuts`} className={`${presetStyles.shortcuts} ${styles.shortcutPlacement}`}>
+        {fractions.map(({ percent, amount }) => <button key={percent} type="button" disabled={inactive || !amount}
+          aria-pressed={!!selectedFraction && selectedFraction.percent === percent}
+          onClick={() => { if (amount) { haptic('selection'); change(amount); } }}><span>{percent}%</span></button>)}
         {maxVisible && <button type="button" onClick={() => void chooseMax()} disabled={inactive || !canUseMax || maxPending || !allowAll && maxAmount === null && !onMax}
           aria-busy={maxPending || undefined} aria-label={maxLabel ?? (allowAll ? 'Use all' : onMax ? 'Calculate 100% after gas reserve' : 'Use 100% of available balance')}
-          title={onMax ? 'Reserve network fees before using the maximum' : undefined} data-selected={isMax || undefined}><span>Max{maxPending && <span className={styles.maxSpinner} aria-hidden="true" />}</span></button>}
+          title={onMax ? 'Reserve network fees before using the maximum' : undefined} aria-pressed={isMax} data-selected={isMax || undefined}><span>Max{maxPending && <span className={styles.maxSpinner} aria-hidden="true" />}</span></button>}
       </div>}
       </div>
       {hint && <span className={styles.meta} id={`${id}-hint`}>{hint}</span>}
@@ -182,15 +193,16 @@ export function AmountFieldView({ value, onChange, symbol, label, labelContent, 
         </span>
         <div className={styles.token}>{tokenSelector ?? <span className={styles.tokenLabel} title={tokenSymbol(symbol)}><TokenIcon symbol={symbol} size={24} /><span>{tokenSymbol(symbol)}</span></span>}</div>
       </div>
-      {(showUsdValue || showBalance) && <div className={styles.usd} data-amount-usd>
+      {(showUsdValue || showBalance || balanceContent != null) && <div className={styles.usd} data-amount-usd>
         {showUsdValue && <span>{usd !== null && price
           ? <button type="button" className={styles.unitToggle} onClick={switchUnit} disabled={!hydrated} data-unit-swap={usdEntry ? 'token' : 'usd'}
             title={usdEntry ? `Enter the amount in ${tokenSymbol(symbol)}` : 'Enter the amount in US dollars'}>
             <span>{usdEntry ? tokenWorth : usd}</span><ArrowUpDown aria-hidden="true" />
           </button>
           : usd ?? <ValueOrSkeleton value="—" width="sm" status={priceStatus === 'loading' ? 'loading' : 'unavailable'} label={priceStatus === 'loading' ? 'Loading USD value' : 'USD value unavailable'} />}</span>}
-        {showBalance && <span className={styles.balance} id={`${id}-balance`} title={balanceState?.reason ?? (available ? `${available} ${tokenSymbol(symbol)}` : 'Balance unavailable')}>
-          Available: <strong><ValueOrSkeleton value={available != null ? `${formatBalanceDecimal(available, 8)} ${tokenSymbol(symbol)}` : '—'} width="sm"
+        {balanceContent != null ? <span className={styles.balance} id={`${id}-balance`}>{balanceContent}</span> :
+          showBalance && <span className={styles.balance} id={`${id}-balance`} title={balanceState?.reason ?? (available ? `${available} ${tokenSymbol(symbol)}` : 'Balance unavailable')}>
+          {referenceStyle ? 'Bal:' : 'Available:'} <strong><ValueOrSkeleton value={available != null ? `${formatBalanceDecimal(available, 8)} ${tokenSymbol(symbol)}` : '—'} width="sm"
             status={balanceState?.status === 'loading' || !balanceState && available == null ? 'loading' : 'unavailable'} label="Available balance" /></strong>
         </span>}
         {showUnitPrice && price && <span>{formatUsdPrice(price)} / {tokenSymbol(symbol)}</span>}

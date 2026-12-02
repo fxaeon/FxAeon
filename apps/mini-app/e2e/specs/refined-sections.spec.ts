@@ -30,20 +30,20 @@ for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/borrow');
     const funding = page.getByRole('region', { name: 'ETH borrow funding history' });
-    await expect(funding).toContainText('Funding & costs');
+    await expect(funding).toContainText('Average cost APR (1Y)');
     const tabs = page.getByRole('group', { name: 'Borrow details', exact: true });
     const overview = page.getByRole('region', { name: 'fxUSD borrowing overview' });
     const editor = page.getByTestId('borrow-workspace-card');
-    await expect(tabs.getByRole('button', { name: 'Rate history' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(tabs.getByRole('button', { name: 'Market', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expectDetailLayout(width, overview, editor, tabs, funding);
     expect(await funding.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
     await funding.screenshot({ path: info.outputPath('borrow-funding.png') });
-    await tabs.getByRole('button', { name: 'Risk & terms' }).click();
+    await tabs.getByRole('button', { name: 'Risk', exact: true }).click();
     await expect(funding).toBeHidden();
     const terms = page.getByRole('region', { name: 'Borrowing details', exact: true });
     await expect(page.getByRole('region', { name: 'Collateral sensitivity' })).toHaveCount(0);
-    await terms.getByText('Borrowing terms & risk', { exact: true }).click();
-    await expect(terms.getByRole('link', { name: 'Borrowing details', exact: true })).toBeVisible();
+    await expect(terms.getByRole('heading', { name: 'Market & Risk' })).toBeVisible();
+    await expect(terms.getByRole('link', { name: 'How rebalancing works', exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
   test(`Earn performance follows the primary decision at ${width}px`, async ({ page }) => {
@@ -52,11 +52,11 @@ for (const width of [320, 390, 1280]) {
     const performance = page.getByRole('region', { name: 'fxSAVE performance', exact: true });
     const tabs = page.getByRole('group', { name: 'Earn details', exact: true });
     const editor = page.locator('[data-result-container]').filter({ has: page.getByRole('textbox', { name: 'Amount in fxUSD' }) });
-    await expect(tabs.getByRole('button', { name: 'Yield history' })).toHaveAttribute('aria-pressed', 'true');
-    await expectDetailLayout(width, page.getByRole('region', { name: 'Your fxSAVE earnings' }), editor, tabs, performance);
-    await tabs.getByRole('button', { name: 'Vault terms' }).click();
+    await expect(tabs.getByRole('button', { name: 'Overview' })).toHaveAttribute('aria-pressed', 'true');
+    await expectDetailLayout(width, page.getByRole('region', { name: 'fxSAVE vault overview' }), editor, tabs, performance);
+    await tabs.getByRole('button', { name: 'Configuration' }).click();
     await expect(performance).toBeHidden();
-    await expect(page.getByRole('region', { name: 'fxSAVE details' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Vault Configuration' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
   test(`Move centers the bridge ticket and quotes the chosen direction at ${width}px`, async ({ page }, info) => {
@@ -79,6 +79,8 @@ for (const width of [320, 390, 1280]) {
     await expect(send).toContainText('Base');
     await expect(receive).toContainText('Ethereum');
     await send.getByRole('textbox').fill('1');
+    await expect(quote).toHaveCount(0);
+    await receive.getByRole('button', { name: 'Quote details', exact: true }).click();
     await expect(quote).toContainText('Minimum received');
     await expect(quote).toContainText('Bridge fee');
     await expect(quote.getByRole('button', { name: 'Refresh quote' })).toBeVisible();

@@ -1,9 +1,11 @@
-.workspace { display: flex; flex-direction: column; gap: 24px; width: 100%; max-width: 720px; margin-inline: auto; padding-top: 28px; }
+.workspace { display: flex; flex-direction: column; gap: 20px; width: min(100%, 720px); margin-inline: auto; padding-top: 24px; }
 .workspace > header { margin: 0; }
-.workspace > header h1 { font-size: 30px; line-height: 1.2; }
-@media (max-width: 700px) { .workspace { padding-top: 12px; gap: 20px; } .workspace > header h1 { font-size: 28px; } }
-.connectState { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 40px 24px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); text-align: center; }
-.connectState > svg { box-sizing: content-box; padding: 14px; margin-bottom: 4px; border-radius: 16px; background: var(--surface-2); color: var(--mut); }
-.connectState h2 { font-size: 20px; font-weight: 600; }
-.connectState p { max-width: 38ch; color: var(--mut); font-size: 13px; line-height: 1.6; }
-.connectState > button { min-height: 44px; margin-top: 8px; padding-inline: 24px; border-radius: 10px; font-size: 13px; font-weight: 600; }
+.workspace > header h1 { font-size: var(--fs-display); line-height: 1.2; }
+
+.connectState { display: grid; align-items: center; gap: 16px 24px; padding-block: 20px; border-block: 1px solid var(--line); }
+.connectState h2 { display: flex; align-items: center; gap: 10px; font-size: var(--fs-title); font-weight: 600; line-height: 1.4; }
+.connectState h2 svg { color: var(--mut); }
+.connectState p { max-width: 44ch; margin-top: 6px; color: var(--mut); font-size: var(--fs-body); line-height: 1.5; }
+.connectState :global(.button) { padding-inline: 20px; }
+@media (min-width: 700px) { .connectState { grid-template-columns: minmax(0, 1fr) auto; } }
+@media (max-width: 700px) { .workspace { padding-top: 12px; } }

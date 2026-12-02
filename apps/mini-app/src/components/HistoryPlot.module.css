@@ -7,6 +7,23 @@
   font-variant-numeric: tabular-nums;
 }
 .fundingCard { margin-block-end: 12px; }
+.fundingHeader { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; column-gap: 6px; margin-bottom: 12px; }
+.observation { min-width: 0; flex: 1 1 100px; }
+.fundingHeadline { display: block; font-size: clamp(23px, 5vw, 30px); font-weight: 550; overflow-wrap: anywhere; }
+.fundingWell { border-radius: 10px; background: var(--surface-2); }
+.fundingFooter { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; }
+.fundingFooter .readout { margin: 4px 0; gap: 0 6px; }
+.fundingFooter .readout strong { font-size: 12px; }
+.fundingFooter .readout[data-active='true'] strong { color: var(--mint-bright); }
+.fundingPeriods { flex-shrink: 0; }
+.fundingCard .fundingWell .plot { color: var(--mint-bright); }
+.fundingWell .dates { background: var(--surface); margin: 0; padding: 5px 8px 0; }
+.averageGuide { stroke: var(--mut); stroke-opacity: .65; stroke-dasharray: 3 4; }
+.meanLabel { fill: var(--text); font: 500 10px var(--font-sans), sans-serif; paint-order: stroke; stroke: var(--surface-2); stroke-width: 4px; stroke-linejoin: round; }
+@container (max-width: 320px) {
+  .fundingHeader .fundingPeriods { margin-inline-start: 0; }
+}
+@media (forced-colors: active) { .averageGuide { stroke: CanvasText; } }
 .heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; }
 .card h3 { display: flex; align-items: center; margin: 0; color: var(--mut); font-size: 13px; font-weight: 500; }
 .card :global([data-info-help-trigger]) { width: 24px; height: 24px; min-width: 24px; min-height: 24px; }
@@ -15,11 +32,16 @@
 .readout time, .readout small, .stat { font-size: 12px; color: var(--mut); }
 .stat { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 10px; margin-top: 10px; }
 .stat b { font-weight: 500; color: var(--text); }
-.controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; margin-block: 6px 4px; }
-.choices, .controls > div { display: inline-flex; flex-wrap: wrap; max-width: 100%; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 2px; margin-top: 4px; border-bottom: 1px solid var(--line); }
+.choices { display: inline-flex; flex-wrap: wrap; max-width: 100%; margin-inline-start: auto; }
 .choices button, .controls button { position: relative; min-width: 44px; min-height: 44px; padding-inline: 8px; color: var(--mut); font-size: 12px; font-weight: 500; }
 .choices button[aria-pressed='true'], .controls button[aria-pressed='true'] { color: var(--text); }
-.choices button[aria-pressed='true']::after, .controls button[aria-pressed='true']::after { content: ''; position: absolute; inset: auto 8px 4px; height: 2px; border-radius: 1px; background: var(--mint-text); }
+.choices button { isolation: isolate; }
+.choices button::before { content: ''; position: absolute; z-index: -1; inset: 7px 0; background: var(--bg); }
+.choices button:first-child::before { border-radius: var(--radius-xs) 0 0 var(--radius-xs); }
+.choices button:last-child::before { border-radius: 0 var(--radius-xs) var(--radius-xs) 0; }
+.choices button[aria-pressed='true']::before { border-radius: var(--radius-xs); background: var(--surface-2); }
+.controls button[aria-pressed='true']::after { content: ''; position: absolute; inset: auto 10px 2px; height: 2px; border-radius: 1px; background: var(--mint-text); }
 .choices button:hover, .controls button:hover { color: var(--text); }
 .choices button:focus-visible, .controls button:focus-visible, .plot:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; border-radius: 4px; }
 
@@ -38,10 +60,51 @@
 .dates span:nth-child(4) { left: 75%; }
 @container (max-width: 460px) { .dates span:nth-child(even) { display: none; } }
 @container (max-width: 275px) { .dates span:nth-child(3) { display: none; } }
-.meta { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 12px; margin-top: 10px; color: var(--mut); font-size: 12px; }
+.fundingWell .dates { container: funding-dates / inline-size; }
+@container funding-dates (min-width: 11rem) { .fundingWell .dates span:nth-child(3) { display: inline; } }
+@container funding-dates (min-width: 25rem) { .fundingWell .dates span:nth-child(even) { display: inline; } }
+.meta { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 12px; margin-top: 2px; color: var(--mut); font-size: var(--fs-caption); }
 .meta a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-left: auto; }
 .meta a:hover { color: var(--text); text-decoration: underline; }
 .mean { display: inline-flex; gap: 6px; align-items: center; }
 .mean::before { content: ''; width: 14px; border-top: 1px dashed currentColor; }
 @media (prefers-contrast: more) { .trace { stroke-width: 2.5; } .rule { stroke: var(--mut); } }
 @media (forced-colors: active) { .trace { stroke: Highlight; } .choices button[aria-pressed='true'], .controls button[aria-pressed='true'] { outline: 1px solid Highlight; } }
+
+/* Mobile market overview: reserve the same plot area while data is pending. */
+.fundingCard[data-overview] { min-height: 263px; padding: 13px 15px; }
+.fundingCard[data-overview] .fundingHeader {
+  display: grid;
+  grid-template: 'title periods' auto 'value value' auto / minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 4px;
+  margin-bottom: 4px;
+}
+.fundingCard[data-overview] .observation { display: contents; }
+.fundingCard[data-overview] .fundingHeader h3 { grid-area: title; font-size: 12px; line-height: 1.15; }
+.fundingCard[data-overview] .fundingHeader h3 > span { display: inline; }
+.fundingCard[data-overview] .fundingHeader h3 :global([data-info-help-trigger]) { margin-left: 2px; }
+.fundingCard[data-overview] .fundingPeriods { grid-area: periods; margin: -4px 0; }
+.fundingCard[data-overview] .fundingHeadline {
+  grid-area: value;
+  min-width: 0;
+  white-space: nowrap;
+  line-height: 1.15;
+  overflow-x: auto;
+}
+.fundingCard[data-overview] .fundingPeriods button { padding-inline: 5px; }
+.fundingCard[data-overview] .fundingWell { min-height: 152px; }
+.fundingCard[data-overview] .axes { position: relative; grid-template-columns: minmax(0, 1fr); }
+.fundingCard[data-overview] .plot { height: 152px; }
+.fundingCard[data-overview] .scale { position: absolute; inset: 0 8px auto auto; pointer-events: none; text-shadow: 0 0 3px var(--surface-2); }
+.fundingCard[data-overview] .dates { margin: 0; padding-top: 6px; }
+@container (min-width: 290px) {
+  .fundingCard[data-overview] .dates span:nth-child(even) { display: inline; }
+}
+
+@container (max-width: 280px) {
+  .fundingCard[data-overview] .fundingHeader {
+    grid-template: 'title' auto 'periods' auto 'value' auto / minmax(0, 1fr);
+  }
+  .fundingCard[data-overview] .fundingPeriods { justify-self: start; margin: 0; }
+}

@@ -114,7 +114,8 @@ function summary({ claimable = ready as typeof ready | null, redeemStatus = pend
   const before = structuredClone(data);
   const html = renderToStaticMarkup(evaluate<React.ReactNode>([
     helpers, declaration(page, 'ReadyClaimBanner'), declaration(source('../src/components/ProductUI.tsx'), 'StatusNotice'),
-    declaration(page, 'SavingsSummary'), 'SavingsSummary(props);',
+    declaration(page, 'SavingsSummary'), declaration(page, 'WalletEarnings'),
+    '<><SavingsSummary {...props} />{props.connected && <WalletEarnings {...props} />}</>;',
   ].join('\n'), { props, useUsdPrices: () => snapshot }));
   assert.deepEqual(data, before, 'summary rendering must not mutate a wallet/claim read');
   return html;
@@ -147,9 +148,9 @@ test('pending, unavailable and fallback redemption reads never gain a ready acti
 
 test('overview omits per-share row and retains connected vault holdings', () => {
   assert.doesNotMatch(summary(), /Value per fxSAVE/);
-  assert.match(summary(), /Total deposits/);
+  assert.match(summary(), /Total Deposits/);
   assert.doesNotMatch(summary({ connected: false }), /Value per fxSAVE/);
-  assert.match(summary({ connected: false }), /Total deposits/);
+  assert.match(summary({ connected: false }), /Total Deposits/);
 });
 
 function transitions(mode = 'withdraw', token = 'fxUSD') {
@@ -226,7 +227,7 @@ function editor(token: 'fxUSD' | 'fxUSDBasePool', instant: boolean, config: obje
 }
 const config = { cooldownPeriodSeconds: 5400n, instantRedeemFeeRatio: 2n * 10n ** 16n, totalAssetsWei: 12n * 10n ** 18n, totalSupplyWei: 10n * 10n ** 18n };
 
-test('Earn delegates deposit and withdrawal preset visibility to the wallet-aware field', () => {
+test('Earn keeps the shared percentage and Max defaults for deposits and whole-share withdrawals', () => {
   for (const mode of ['deposit', 'withdraw']) {
     const fields: Record<string, unknown>[] = [];
     const props = { mode, token: 'fxUSD', instant: false, shares: '', amount: '', config, estimateConfig: null, walletData: null,
@@ -237,6 +238,8 @@ test('Earn delegates deposit and withdrawal preset visibility to the wallet-awar
     }));
     assert.equal(fields.length, 1);
     assert.equal(fields[0].showShortcuts, undefined);
+    assert.equal(fields[0].showPercentages, undefined);
+    assert.equal(fields[0].showMax, undefined);
     assert.equal((fields[0].balanceState as { status: string }).status, 'disconnected');
     assert.equal(fields[0].value, '');
     assert.equal(fields[0].allowAll, mode === 'withdraw' ? true : undefined, 'withdrawal retains its exact whole-share sentinel');
@@ -293,7 +296,7 @@ test('Earn keeps zero-balance guidance concise and keeps the editor before histo
   assert.match(history, /<HistoryPlot\b/);
   assert.match(sharedPlot, /import styles from '\.\/HistoryPlot\.module\.css'/);
   assert.match(sharedPlot, /<svg className=\{styles\.plot\}/);
-  const svgRule = plotCss.match(/\.plot\s*\{([^}]*)\}/)?.[1] ?? '';
+  const svgRule = plotCss.match(/^\.plot\s*\{([^}]*)\}/m)?.[1] ?? '';
   assert.match(svgRule, /height:\s*148px\b/);
   assert.match(svgRule, /color:\s*var\(--mint-text\)/);
   assert.match(history, /<path d=\{line\} className=\{plot\.trace\}/);
@@ -311,6 +314,7 @@ test('direct withdrawal omits token-only receive fallback without an estimate', 
 test('risk and audit access stays outside collapsed help and makes no UI audit claim', () => {
   const controls = source('../src/app/earn/VaultControls.tsx');
   const html = renderToStaticMarkup(evaluate<React.ReactNode>(`${declaration(controls, 'VaultRiskNotice')}\nVaultRiskNotice();`, {
+    EarnSections: () => null,
     VaultSheet: ({ label, children }: { label: string; children: React.ReactNode }) => React.createElement('section', { 'aria-label': label }, children),
   }));
   assert.match(html, /aria-label="Risk disclosures"/);
@@ -325,7 +329,7 @@ test('risk and audit access stays outside collapsed help and makes no UI audit c
 test('optional help does not introduce signing authority, price-oracle derivation or local-clock readiness', () => {
   const helper = readFileSync(new URL('../src/lib/fxSaveShareValue.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(helper, /planWithdraw|planRedeem|balanceWei|totalSupplyWei|totalAssetsWei|tvlUsd|fetch\(/);
-  const summarySource = declaration(page, 'SavingsSummary');
+  const summarySource = declaration(page, 'WalletEarnings');
   assert.match(summarySource, /!claimUnavailable && claim.status === 'ready'/);
   assert.match(pageText, /aria-label="View yield history"/);
   assert.doesNotMatch(pageText, /label="Value per fxSAVE"/);
@@ -342,7 +346,7 @@ test('large vault totals keep compact USD summary and exact underlying amounts i
   ].join('\n'), { props, useUsdPrices: () => quote({ prices: { fxSAVE: 1.12, fxUSDBasePool: 1.01 }, updatedAt: Date.now() }) }));
   assert.match(html, /title="\$71,602,618\.47"/);
   assert.match(html, />\$71\.60?M<\/h2>/);
-  assert.doesNotMatch(html, /Underlying vault assets|70,893,681 fxSP/);
+  assert.doesNotMatch(html, /Underlying Assets|70,893,681 fxSP/);
   const config = { totalAssetsWei, totalSupplyWei: parseUnits('63000000.123456', 18), expenseRatio: 0n, harvesterRatio: 0n, threshold: 0n, instantRedeemFeeRatio: 0n, cooldownPeriodSeconds: 3600n };
   const details = renderToStaticMarkup(evaluate<React.ReactElement>([
     helpers, declaration(page, 'formatVaultRatio'), declaration(page, 'VaultDetails'), 'VaultDetails({ config });',
@@ -352,7 +356,7 @@ test('large vault totals keep compact USD summary and exact underlying amounts i
     MetricRows: ({ rows }: { rows: { label: string; value: React.ReactNode }[] }) => React.createElement('dl', null, rows.map(row => React.createElement('div', { key: row.label }, React.createElement('dt', null, row.label), React.createElement('dd', null, row.value)))),
     VaultRiskNotice: () => null, VaultAddress: () => null, FX_SAVE_TOKEN_ADDRESS: FX_TOKENS.fxSAVE.address,
   }));
-  assert.match(details, /Underlying vault assets/);
+  assert.match(details, /Underlying Assets/);
   assert.match(details, /title="70893681\.65091987654321 fxSP"/);
   assert.match(details, /≈ 70,893,681 fxSP<\/span>/);
   assert.match(details, /title="63000000\.123456 fxSAVE"/);

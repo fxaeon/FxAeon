@@ -17,12 +17,12 @@
 .valueNumber :global(.missing-value-bar) { height: .66em; border-radius: 6px; }
 .valueCard .valueNumber[data-value-size='long'] { font-size: clamp(24px, 7vw, 42px); }
 .valueCard .valueNumber[data-value-size='extended'] { font-size: clamp(18px, 5vw, 32px); }
-.quickActions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-inline: 4px; }
-.quickAction { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 7px; border-radius: 10px; background: transparent; color: var(--text); }
-.quickAction > span { display: grid; flex: none; width: 50px; height: 50px; place-items: center; border-radius: 50%; background: var(--surface); transition: background-color var(--dur-fast); }
+.quickActions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: var(--radius-xl); background: var(--surface); }
+.quickAction { display: flex; min-width: 0; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 66px; padding: 6px 2px; border-radius: var(--radius-lg); background: transparent; color: var(--text); }
+.quickAction > span { display: grid; flex: none; width: 26px; height: 26px; place-items: center; color: var(--text); }
 .quickAction > span > svg { width: 19px; height: 19px; }
 .quickAction > strong { font-size: 12.5px; line-height: 18px; font-weight: 600; }
-.quickAction:hover > span { background: var(--surface-2); }
+.quickAction:is(:hover, :focus-visible) { background: var(--surface-2); }
 .quickAction:focus-visible, .sectionNav button:focus-visible, .protocolGroup > summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 
 .sectionToolbar { position: sticky; top: 0; z-index: 25; display: flex; min-width: 0; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; background: var(--bg); }

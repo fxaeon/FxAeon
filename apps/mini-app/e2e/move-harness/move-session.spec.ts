@@ -18,12 +18,11 @@ const mocks: Record<string, string> = {
   '@/components/ui': `import React from 'react'; export const AppShell = ({children}) => <main>{children}</main>; export const Card = ({children, ...props}) => <section {...props}>{children}</section>;`,
   '@/components/ProductUI': `import React from 'react'; export const PageHeading = ({title}) => <h1>{title}</h1>;`,
   '@/components/ProductLayout': `import React from 'react'; export const ActionWorkspace = ({children}) => <main>{children}</main>;`,
-  '@/components/ActionReview': `import React from 'react'; export const ActionReview = ({editor, onStageChange, blocker, disabled, label='Review transfer'}) => { const [stage,setStage] = React.useState('input'); const move = (next) => { setStage(next); onStageChange?.(next); }; if (stage === 'input') return <>{editor}<button type="button" disabled={Boolean(blocker || disabled)} onClick={() => move('review')}>{blocker || label}</button></>; if (stage === 'review') return <section><h2>Reviewed bridge route</h2><button type="button" onClick={() => { globalThis.__moveSessionHarness.executionCount++; move('executing'); }}>Confirm transfer</button><button type="button" onClick={() => move('input')}>Edit</button></section>; return <section><h2>Bridge execution in progress</h2><button type="button" onClick={() => move('input')}>Edit</button></section>; };`,
+  '@/components/ActionReview': `import React from 'react'; export const ActionReview = ({editor, onStageChange, blocker, disabled, triggerLabel, label='Review transfer'}) => { const [stage,setStage] = React.useState('input'); const move = (next) => { setStage(next); onStageChange?.(next); }; if (stage === 'input') return <>{editor}<button type="button" disabled={Boolean(blocker || disabled)} onClick={() => move('review')}>{blocker || (!disabled && triggerLabel) || label}</button></>; if (stage === 'review') return <section><h2>Reviewed bridge route</h2><button type="button" onClick={() => { globalThis.__moveSessionHarness.executionCount++; move('executing'); }}>Confirm transfer</button><button type="button" onClick={() => move('input')}>Edit</button></section>; return <section><h2>Bridge execution in progress</h2><button type="button" onClick={() => move('input')}>Edit</button></section>; };`,
   '@/components/WalletDataProvider': `export const useMoveBalances = () => ({ data: { balances: {} }, status: 'ready', refresh: async () => {} });`,
   '@/lib/fx': `export const asFxSdkRpcTransport = (value) => value; export const assertAddress = (value) => value; export const assertBridgeActionTarget = () => {}; export const advancedBridgePolicy = () => ({}); export const assertChecksummedAddress = (value) => value; export const assertPublicClientChain = () => {}; export const bridgeDeliveryLowerBound = () => 0n; export const getBridgeApprovalAllowance = async () => 0n; export const getFxReadFacade = () => ({}); export const withReadDeadline = (value) => value; export const getPublicClient = () => ({ readContract: async () => 0n }); export const planBridgeRoute = async () => ({}); export const resolveBridgeApprovalTokenAddress = () => '0x0000000000000000000000000000000000000001'; export const resolveBridgeTokenAddress = () => '0x0000000000000000000000000000000000000001'; export const requireRpcUrl = () => 'http://localhost'; export const restoreSignatureRequiredDraftFromSearch = () => undefined; export const validateAdvancedBridgeContracts = async () => ({});`,
   '@/lib/fx/bridgePreview': `export const BRIDGE_PREVIEW_TTL = 30000; export const fetchBridgePreview = (params,onUpdate) => { const h = globalThis.__moveSessionHarness; h.preview ??= { calls: [], pending: [], responses: [], defaultResponse: { readAt: Date.now(), nativeFee: 10n ** 15n, minimumReceived: 9n * 10n ** 17n, estimatedReceived: 95n * 10n ** 16n, nativeBalance: 10n ** 18n, sourceGas: 2n * 10n ** 15n } }; h.executionCount ??= 0; h.preview.calls.push(params); if (h.preview.fetch) return h.preview.fetch(params,onUpdate); return Promise.resolve(h.preview.responses.shift() ?? h.preview.defaultResponse); }; export const fetchCanonicalBridgeEstimate = (params) => { const h = globalThis.__moveSessionHarness; h.canonicalPreview ??= { calls: [] }; h.canonicalPreview.calls.push(params); if (h.canonicalPreview.fetch) return h.canonicalPreview.fetch(params); const minimumReceived = params.amount - 10n ** 15n; return Promise.resolve({ readAt: Date.now(), nativeFee: 10n ** 15n, minimumReceived, estimatedReceived: minimumReceived }); }; export const isFreshBridgePreview = (preview, now = Date.now()) => Boolean(preview && preview.readAt <= now && now - preview.readAt < BRIDGE_PREVIEW_TTL); export const readBridgeReceiptEstimate = async () => undefined;`,
   '@/lib/wallet': `export const usePrivyWallet = () => ({ ...globalThis.__moveSessionHarness.wallet, sendTransaction: async () => ({ hash: '0x' }) });`,
-  '@/app/trade/fxUi': `export const parseAmount = (value) => { const parsed = Number(value); return Number.isFinite(parsed) && parsed > 0 ? BigInt(Math.round(parsed * 1e18)) : null; };`,
   '@/lib/transactionState': `export const resetTransactionAmounts = () => ({amount:'',deposit:'',mint:'',repay:'',withdraw:'',shares:'',fraction:0.5,leverage:2});`,
   '@/components/TokenIcon': `export const ChainIcon = () => null; export default () => null;`,
 };
@@ -59,8 +58,10 @@ test('the Move page preserves execution through its destination-chain switch and
   await page.addScriptTag({ content: bundle });
   await expect(page.locator('html[data-harness-ready="true"]')).toHaveCount(1);
   const amount = page.getByRole('textbox', { name: 'Amount in fxUSD', exact: true });
-  await amount.fill('12');
-  await page.getByRole('button', { name: 'Review bridge' }).click();
+  await amount.fill('2500');
+  await page.getByRole('button', { name: 'Bridge 2,500.00 fxUSD to Base', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Reviewed bridge route' })).toBeVisible();
+  expect(await page.evaluate(() => (globalThis as any).__moveSessionHarness.executionCount ?? 0)).toBe(0);
   await page.getByRole('button', { name: 'Confirm transfer' }).click();
   const progress = page.getByRole('heading', { name: 'Bridge execution in progress' });
   await expect(progress).toBeVisible();
@@ -108,7 +109,7 @@ test('the recipient row is a status, and the developer disclosure reads as exper
     harness.wallet = { ...harness.wallet, address: undefined, authenticated: false };
     harness.rerender?.();
   });
-  await expect(page.getByText('Not connected', { exact: true })).toHaveCount(0);
+  await expect(recipient.getByText('Not connected', { exact: true })).toBeVisible();
   await expect(page.getByText('Recipient', { exact: true })).toBeVisible();
   await expect(page.getByText('Connect wallet', { exact: true })).toHaveCount(0);
   const setRecipient = page.getByRole('button', { name: 'Set recipient', exact: true });
@@ -134,6 +135,7 @@ test('disconnected Move shows canonical amount and fee estimates without wallet-
   });
 
   await page.getByRole('textbox', { name: 'Amount in fxUSD', exact: true }).fill('1');
+  await page.getByRole('button', { name: 'Quote details', exact: true }).click();
   const quote = page.getByRole('region', { name: 'Bridge quote' });
   await expect(quote).toBeVisible();
   await expect(quote.locator('dt').filter({ hasText: /^Minimum received$/ }).locator('xpath=following-sibling::dd')).toContainText('0.999 fxUSD');
@@ -159,6 +161,7 @@ test('Move quote pending state uses labeled placeholders without unavailable or 
   await page.getByRole('textbox', { name: 'Amount in fxUSD', exact: true }).fill('1');
   await expect.poll(() => page.evaluate(() => (window as Window & { __moveSessionHarness: any }).__moveSessionHarness.canonicalPreview.pending.length)).toBe(1);
 
+  await page.getByRole('button', { name: 'Quote details', exact: true }).click();
   const quote = page.getByRole('region', { name: 'Bridge quote' });
   await expect(quote.getByRole('status', { name: 'Loading minimum received' })).toHaveCount(1);
   await expect(quote.getByRole('status', { name: 'Loading bridge fee' })).toHaveCount(1);
@@ -203,7 +206,8 @@ test('Move keeps a late quote bound to the current amount and recipient', async 
     h.preview.pending[0].resolve({ readAt: Date.now(), nativeFee: 10n ** 16n, minimumReceived: 80n * 10n ** 16n, estimatedReceived: 81n * 10n ** 16n, nativeBalance: 1n, sourceGas: 2n * 10n ** 15n });
   });
   await expect(page.locator('section[aria-label="Receive assets"] [data-receive-amount]').first()).toHaveText('0.99');
-  await expect(page.locator('dt').filter({ hasText: /^Minimum received$/ }).locator('xpath=following-sibling::dd')).toContainText('0.95 fxUSD');
+  await page.getByRole('button', { name: 'Quote details', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Bridge quote' }).locator('dt').filter({ hasText: /^Minimum received$/ }).locator('xpath=following-sibling::dd')).toContainText('0.95 fxUSD');
   await expect(page.locator('dt').filter({ hasText: /^Bridge fee$/ }).locator('xpath=following-sibling::dd')).toContainText('0.01 ETH');
   await expect(page.getByRole('alert')).toHaveCount(0);
   await page.evaluate(() => {
@@ -235,6 +239,7 @@ test('Move expires and refreshes its quote, and blocks zero or invalid recipient
   await page.getByRole('textbox', { name: 'Amount in fxUSD', exact: true }).fill('1');
   await expect(page.getByRole('status').filter({ hasText: 'Quote expired' })).toContainText('Quote expired');
   await page.evaluate((response) => { (window as Window & { __moveSessionHarness: any }).__moveSessionHarness.preview.responses.push(response); }, fresh());
+  await page.getByRole('button', { name: 'Quote details', exact: true }).click();
   await page.getByRole('button', { name: 'Refresh quote' }).click();
   await expect(page.locator('section[aria-label="Receive assets"] [data-receive-amount]').first()).toHaveText('0.95');
   const callCount = await page.evaluate(() => (window as Window & { __moveSessionHarness: any }).__moveSessionHarness.preview.calls.length);

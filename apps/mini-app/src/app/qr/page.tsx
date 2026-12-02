@@ -12,7 +12,7 @@ import { usePrivyWallet } from '@/lib/wallet';
 import styles from '@/components/UtilitySurfaces.module.css';
 import WalletTransferEntry from '@/components/WalletTransferEntry';
 import { StickyAction } from '@/components/StickyAction';
-import { PageHeading } from '@/components/ProductUI';
+import WalletTransferWorkspace from '@/components/WalletTransferWorkspace';
 
 /**
  * Receive screen. The address is read from the selected Privy wallet only;
@@ -22,8 +22,7 @@ import { PageHeading } from '@/components/ProductUI';
 export default function QRPage() {
   return (
     <AppShell>
-      <PageHeading title="Receive" backHref="/more" visible />
-      <WalletQr />
+      <WalletTransferWorkspace mode="receive"><WalletQr /></WalletTransferWorkspace>
     </AppShell>
   );
 }

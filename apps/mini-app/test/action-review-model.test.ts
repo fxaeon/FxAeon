@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { acceptedRouteTerms, canAcceptReviewedRoute, changedConsequenceFacts, consequenceSummary, pairVerifiedPositionFacts, reviewActionLabel, reviewCompletionSessionIsCurrent, reviewGenerationIsCurrent, reviewSessionMismatch, transitionReviewStage, updatedRouteTermsRequired } from '../src/components/review/actionReviewModel';
+import { acceptedRouteTerms, canAcceptReviewedRoute, changedConsequenceFacts, consequenceSummary, formatReviewTriggerAmount, pairVerifiedPositionFacts, reviewActionLabel, reviewCompletionSessionIsCurrent, reviewGenerationIsCurrent, reviewSessionMismatch, transitionReviewStage, updatedRouteTermsRequired } from '../src/components/review/actionReviewModel';
 import type { PlannedRoute } from '../src/lib/fx';
 
 const route = (data = '0x1234'): PlannedRoute => ({
@@ -67,6 +67,13 @@ test('consequence summary exposes only facts supported by route display facts', 
 test('review action copy preserves token and network branding', () => {
   assert.equal(reviewActionLabel('Send fxUSD to Base', 'Send fxUSD to Base'), 'Review fxUSD to Base');
   assert.equal(reviewActionLabel('Review fxSAVE withdrawal'), 'Review fxSAVE withdrawal');
+  assert.equal(reviewActionLabel('Borrow 6,032.61 fxUSD', 'Open collateral position'), 'Review collateral position');
+});
+
+test('trigger amounts group whole units and preserve tiny quantities and token decimals', () => {
+  assert.equal(formatReviewTriggerAmount(2500n * 10n ** 18n), '2,500.00');
+  assert.equal(formatReviewTriggerAmount(1n), '0.000000000000000001');
+  assert.equal(formatReviewTriggerAmount(6032610000n, 6), '6,032.61');
 });
 
 test('quote refresh change summary lists only changed supported consequences', () => {

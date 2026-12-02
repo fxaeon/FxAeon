@@ -14,7 +14,9 @@ test('Borrow and Earn review grids have definite responsive width rather than au
 });
 test('Move widens only its review state while shared inline content stays bounded and shrinkable', () => {
   assert.match(read('app/move/page.tsx'), /data-review=\{!isReviewInputStage\(reviewStage\)\}/);
-  assert.match(read('app/move/Move.module.css'), /\.moveWorkspace\.moveWorkspace\[data-review='true'\] \{ width: min\(100%, 480px\); max-width: 480px;/);
+  const move = read('app/move/Move.module.css');
+  assert.match(move, /\.moveWorkspace\.moveWorkspace \{ width: min\(100%, 440px\)/);
+  assert.match(move, /\.moveWorkspace\.moveWorkspace\[data-review='true'\] \{ width: min\(100%, 480px\);/);
   const css = read('components/FlowWorkspace.module.css');
   const rule = css.slice(css.indexOf('.reviewInlineContent {')).split('}')[0];
   assert.match(rule, /width: 100%/);

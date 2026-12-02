@@ -100,8 +100,10 @@ export default function WalletApprovalPage() {
   };
 
   if (request?.kind === 'sign') return <main className={styles.screen}><div className={styles.panel}>
-    <FxLogo size={36} />
-    <h1>{done ? 'Transaction submitted.' : 'Approve transaction.'}</h1>
+    <header className={styles.heading}>
+      <FxLogo size={28} />
+      <h1>{done ? 'Transaction submitted.' : 'Approve transaction.'}</h1>
+    </header>
     {!done && transaction && <WalletApprovalDetails transaction={transaction} walletId={walletId} />}
     {busy && <p role="status">Waiting for approval…</p>}
     {error && <p role="alert">{error}</p>}

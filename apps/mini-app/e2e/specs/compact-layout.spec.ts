@@ -8,7 +8,7 @@ test.describe('fixed dock clearance', () => {
 
   test('Borrow settled unavailable limit and retry retain the initial action inside the scrollport', async ({ page }) => {
     await page.setViewportSize({ width: 393, height: 852 });
-    await installRefinementGalleryFixtures(page);
+    await installRefinementGalleryFixtures(page, 'unavailable');
     await page.goto('/borrow');
     await expect(page.getByRole('button', { name: 'Retry borrowing limit', exact: true })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText('Live limit unavailable', { exact: true })).toHaveCount(0);
@@ -116,9 +116,9 @@ test('disconnected Borrow opens with public risk and empty collateral', async ({
   await page.setViewportSize({ width: 390, height: 852 });
   await page.goto('/borrow');
   await expect(page.getByRole('textbox', { name: 'Collateral in ETH', exact: true })).toBeEnabled();
-  await expect(page.getByRole('group', { name: 'Collateral shortcuts' })).toHaveCount(0);
-  await expect(page.getByRole('group', { name: 'Target loan-to-value' })).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'Position risk' })).toContainText('Rebalance threshold');
+  await expect(page.getByRole('group', { name: 'Collateral shortcuts' }).locator('button:disabled')).toHaveCount(4);
+  await expect(page.getByRole('group', { name: 'Target loan-to-value' }).locator('button:disabled')).toHaveCount(4);
+  await expect(page.getByRole('region', { name: 'Position risk' })).toContainText('Rebalance LTV');
   await page.screenshot({ path: info.outputPath('borrow-disconnected-390.png'), animations: 'disabled' });
 });
 

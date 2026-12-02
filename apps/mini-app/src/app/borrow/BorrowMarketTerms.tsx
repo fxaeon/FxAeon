@@ -46,24 +46,23 @@ export function BorrowMarketTerms({ market, collateral, poolMax, formMax, rebala
   const [copyStatus, setCopyStatus] = useState('');
   const loanAddress = tokenAddress('fxUSD');
   return <section className={styles.termsCard} aria-label="Borrowing details">
-    <header className={styles.detailHeading}><h3>Borrowing terms &amp; risk</h3>
+    <header className={styles.detailHeading}><h3>Market &amp; Risk</h3>
       <a href="https://fx.aladdin.club/v2/fxmint" target="_blank" rel="noopener noreferrer">f(x) Advanced <ExternalLink size={13} /></a>
     </header>
     <dl className={styles.factRows}>
-      <div><dt>Form borrowing limit</dt><dd>{formMax ?? 'Unavailable'}</dd></div>
-      <div><dt>Pool maximum LTV</dt><dd>{poolMax ?? 'Unavailable'}</dd></div>
-      <div><dt>Rebalance threshold</dt><dd>{rebalance ?? 'Unavailable'}</dd></div>
+      <div><dt>Loan Asset</dt><dd><TokenIcon symbol="fxUSD" size={16} />fxUSD
+        <button type="button" aria-label="Copy fxUSD address" title={loanAddress} onClick={async () => setCopyStatus(await copyText(loanAddress) ? 'Copied' : loanAddress)}><Copy size={14} /></button><span role="status">{copyStatus}</span></dd></div>
+      <div><dt>Collateral Assets</dt><dd>{collateral.join(' · ')}</dd></div>
+      <div><dt>Max Origination LTV</dt><dd title={formMax ? `Guarded form borrowing limit: ${formMax}` : undefined}>{poolMax ?? 'Unavailable'}</dd></div>
+      <div><dt>Rebalance Brake Threshold (LLTV)</dt><dd>{rebalance ?? 'Unavailable'}</dd></div>
+      <div><dt>Oracle Price</dt><dd>{oracle.value ? `1 ${oracle.value.token} = ${formatUsdPrice(oracle.value.usd)}` : <MissingValue status={oracle.status === 'loading' ? 'loading' : 'unavailable'} label="Pool oracle price" />}</dd></div>
+      <div><dt>Oracle Provider</dt><dd><a href={'https://etherscan.io/address/' + FX_ORACLES[market].long} target="_blank" rel="noopener noreferrer">f(x) · {market === 'ETH' ? 'stETH' : 'WBTC'}/USD <ExternalLink size={12} /></a></dd></div>
+      <div><dt>Realized Bad Debt</dt><dd>Not reported</dd></div>
+      <div><dt>Pool Utilization</dt><dd title={pool ? formatUnits(pool.debtBalance, 18) + ' of ' + formatUnits(pool.debtCapacity, 18) + ' fxUSD' : undefined}>{pool && pool.debtCapacity > 0n ? formatBorrowBasisPoints((pool.debtBalance * 10000n + pool.debtCapacity - 1n) / pool.debtCapacity) : <MissingValue status={capacity.status === 'loading' ? 'loading' : 'unavailable'} label="Pool debt utilization" />}</dd></div>
     </dl>
-    <p className={styles.riskNote}>At the rebalance threshold, f(x) can use collateral to repay part of your debt. A further price drop can still trigger liquidation.{' '}
-      <a href="https://fxprotocol.gitbook.io/fx-docs/f-x-protocol-mechanisms/rebalancing-the-position-liquidation-brake" target="_blank" rel="noopener noreferrer">Borrowing details <ExternalLink size={12} /></a>
-    </p>
-    <details className={styles.rateComponents}><summary>Pool details</summary><dl className={styles.factRows}>
-      <div><dt>Loan asset</dt><dd><TokenIcon symbol="fxUSD" size={18} />fxUSD
-        <button type="button" aria-label="Copy fxUSD address" title={loanAddress} onClick={async () => setCopyStatus(await copyText(loanAddress) ? 'Copied' : loanAddress)}><Copy size={15} /></button><span role="status">{copyStatus}</span></dd></div>
-      <div><dt>Collateral assets</dt><dd>{collateral.join(' · ')}</dd></div>
-      <div><dt>Oracle price</dt><dd>{oracle.value ? <a href={'https://etherscan.io/address/' + FX_ORACLES[market].long} target="_blank" rel="noopener noreferrer">{formatUsdPrice(oracle.value.usd)} per {oracle.value.token} <ExternalLink size={12} /></a> : <MissingValue status={oracle.status === 'loading' ? 'loading' : 'unavailable'} label="Pool oracle price" />}</dd></div>
-      <div><dt>Realized bad debt</dt><dd>Not reported</dd></div>
-      <div><dt>Debt capacity used</dt><dd title={pool ? formatUnits(pool.debtBalance, 18) + ' of ' + formatUnits(pool.debtCapacity, 18) + ' fxUSD' : undefined}>{pool && pool.debtCapacity > 0n ? formatBorrowBasisPoints((pool.debtBalance * 10000n + pool.debtCapacity - 1n) / pool.debtCapacity) : <MissingValue status={capacity.status === 'loading' ? 'loading' : 'unavailable'} label="Pool debt utilization" />}</dd></div>
-    </dl></details>
+    <div className={styles.riskLinks}>
+      <a href="https://fxprotocol.gitbook.io/fx-docs/f-x-protocol-mechanisms/rebalancing-the-position-liquidation-brake" target="_blank" rel="noopener noreferrer">How rebalancing works <ExternalLink size={12} /></a>
+      <a href="https://fxprotocol.gitbook.io/fx-docs/f-x-protocol-mechanisms/fees" target="_blank" rel="noopener noreferrer">Borrowing fee schedule <ExternalLink size={12} /></a>
+    </div>
   </section>;
 }

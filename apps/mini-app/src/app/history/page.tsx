@@ -25,10 +25,11 @@ export default function HistoryPage() {
       <PageHeading title="History" backHref="/more" visible />
       <div className={`${styles.workspace} ${styles.activitySection} ${styles.activityCompactWorkspace}`} data-history-route-content data-continued={continued || undefined}>
         {wallet.ready && !wallet.authenticated ? <section className={presentation.connectState}>
-          <History size={24} aria-hidden="true" />
-          <h2>Your activity, in one place</h2>
-          <p>Connect your wallet to see your trades, transfers and vault activity.</p>
-          <ConnectWalletButton className="button button-primary">Connect wallet</ConnectWalletButton>
+          <div>
+            <h2><History size={20} aria-hidden="true" />Wallet activity</h2>
+            <p>Connect your wallet to see your trades, transfers and vault activity.</p>
+          </div>
+          <div><ConnectWalletButton className="button button-primary">Connect wallet</ConnectWalletButton></div>
         </section> : !wallet.address ? (
           <WalletConnectCTA compact ready={wallet.ready} authenticated={wallet.authenticated} body="Connect to see your activity." placeholder={<HistoryFeedSkeleton />} />
         ) : (
