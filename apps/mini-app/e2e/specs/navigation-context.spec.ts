@@ -49,7 +49,8 @@ for (const route of [
 ]) test.describe(route.tab + ' navigation context', () => {
   test.use({ telegram: false, marketPrices: true, browserWallet: { address: '0x930f0000000000000000000000000000000098b9', initiallyConnected: true } });
   test('restores editable inputs and the inner scroller through actual product links', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 560 });
+    const compactMove = route.path === '/move';
+    await page.setViewportSize({ width: 390, height: compactMove ? 520 : 560 });
     await page.goto(route.path, { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('button', { name: 'Open wallet profile', exact: true })).toBeVisible({ timeout: 15_000 });
     const amount = page.getByRole('textbox', { name: route.amount, exact: true });
@@ -66,15 +67,18 @@ for (const route of [
     const contentBox = await content.boundingBox();
     expect(contentBox).not.toBeNull();
     await page.mouse.move(contentBox!.x + contentBox!.width / 2, contentBox!.y + contentBox!.height * .7);
-    // Native wheel intent cancels restoration; no programmatic scroll event
-    // is misclassified as a person choosing a new position.
-    await page.mouse.wheel(0, 220);
-    await expect.poll(() => content.evaluate(element => element.scrollTop)).toBeGreaterThan(80);
+    const startingScroll = await content.evaluate(element => element.scrollTop);
+    // The centered Move ticket has much less overflow than the longer routes.
+    // Keep its saved offset distinct from the top without scrolling to the end.
+    const minimumScroll = compactMove ? startingScroll + 20 : 80;
+    // Use native wheel intent so restoration can distinguish it from JS scrolls.
+    await page.mouse.wheel(0, compactMove ? 40 : 220);
+    await expect.poll(() => content.evaluate(element => element.scrollTop)).toBeGreaterThan(minimumScroll);
     const savedScroll = await content.evaluate(async element => {
       await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
       return element.scrollTop;
     });
-    expect(savedScroll, 'the test must actually move the app-owned scroller').toBeGreaterThan(80);
+    expect(savedScroll, 'the test must actually move the app-owned scroller').toBeGreaterThan(minimumScroll);
     await navigate(page, route.away, route.awayPath);
     await navigate(page, route.tab, route.path);
     await expect.poll(() => page.locator('[data-shell-content]').evaluate(element => element.scrollTop)).toBeGreaterThan(savedScroll - 3);

@@ -2,6 +2,7 @@
 
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeftRight } from 'lucide-react';
+import shortcutStyles from '@/components/AmountShortcuts.module.css';
 import { DecimalInput } from '@/components/DecimalInput';
 import { MissingValue } from '@/components/MissingValue';
 import { useUsdPrices } from '@/components/PriceProvider';
@@ -90,11 +91,11 @@ export function MoveAmountField({ amount, onChange, symbol, balance, network, as
   return <div data-amount-field="move" aria-label="Bridge amount">
     <div className={styles.sourceHeader}>
       <label htmlFor={id}>{network}</label>
-      {showBalance && <div className={styles.shortcuts} role="group" aria-label="Amount shortcuts">
-        {percentages.map((pct, index) => <button key={pct} type="button" disabled={!spendable}
+      <div className={shortcutStyles.shortcuts} role="group" aria-label="Amount shortcuts">
+        {percentages.map((pct, index) => <button key={pct} type="button" disabled={!positiveDecimal(presets[index], 18)}
           aria-pressed={selected === index} aria-label={pct === 100 ? 'Use 100% of available balance' : undefined}
           onClick={() => applyPreset(presets[index])}><span>{pct === 100 ? 'Max' : `${pct}%`}</span></button>)}
-      </div>}
+      </div>
     </div>
     <div className={styles.entryRow}>
       <div ref={input} className={styles.amountEntry}>

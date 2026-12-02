@@ -7,6 +7,19 @@
 .market { grid-area: market; }
 .order { grid-area: order; }
 .context { grid-area: context; }
+.order .ticketHead { margin-bottom: 0; }
+.ticketHead h2 { margin: 0 0 8px; font-size: var(--fs-title); font-weight: 600; line-height: 1.25; }
+.order .ticketHead :global(.segmented-option) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: center;
+  justify-content: center;
+  gap: 0 6px;
+  min-height: 44px;
+}
+.order .ticketHead :global(.segmented-option > span + span) { margin-top: 0; }
+.order :global(.trade-ticket .amount-control) { padding-block: 8px; }
 .layout:not([data-review]) { grid-template-areas: 'market' 'order' 'context'; }
 .layout[data-review] { grid-template-areas: 'order'; width: min(100%, 480px); margin-inline: auto; }
 @media (min-width: 900px) {

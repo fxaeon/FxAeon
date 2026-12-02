@@ -19,24 +19,36 @@
 .positionRow.positionRow[aria-current='true'] { border-color: var(--line-strong); box-shadow: none; background: #242429; }
 .positionLayout.positionLayout:not([data-selection]):not([data-review]) { grid-template-columns: minmax(0, 1fr); }
 .positionLayout:not([data-selection]):not([data-review]) .desktopSlot { display: none; }
-.blankState {
-  min-width: 0;
-  width: 100%;
+.blankState { min-width: 0; border-block: 1px solid var(--line); }
+.blankState :global(.empty-state) {
   display: grid;
-  min-height: 152px;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  background: #17181b;
+  gap: 16px 12px;
+  padding: 20px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
 }
-.blankState :global(.empty-state) { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 16px; width: 100%; margin-inline: auto; padding: 28px; border: 0; background: transparent; box-shadow: none; text-align: left; }
-.blankState :global(.empty-icon) { width: 48px; height: 48px; margin: 0; border-radius: 14px; background: #24262c; }
-.blankState :global(.empty-icon svg) { width: 25px; height: 25px; color: var(--mut); }
-.blankState :global(.empty-state) > p:first-of-type { margin: 0; font-size: 20px; line-height: 1.35; font-weight: 600; }
-.blankState :global(.empty-state) > p:not(:first-of-type) { margin-top: 8px; }
-.blankState :global(.empty-state) > div:last-child { min-width: 180px; margin: 0; }
-.blankState :global(.button-primary) { width: 100%; min-height: 48px; border-radius: 12px; padding-inline: 20px; }
-.retry { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.blankState :global(.empty-icon) { width: 24px; height: 24px; background: transparent; }
+.blankState :global(.empty-icon svg) { width: 20px; height: 20px; color: var(--mut); }
+.blankState :global(.empty-state) > p { margin: 0; font-size: var(--fs-title); font-weight: 550; line-height: 1.4; }
+.blankState :global(.empty-state) > div:last-child { grid-column: 1 / -1; min-width: 0; margin: 0; }
+.entryActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.entryActions > div { min-width: 0; max-width: 100%; }
+.entryActions > div:has(:global(.wallet-connect-cta), [role='alert'], [role='status']) { flex-basis: 100%; }
+.entryActions :global(.button-primary), .retry { min-height: 52px; padding-inline: 20px; }
+.createPosition, .retry { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.createPosition { min-height: 44px; padding-inline: 12px; border-radius: var(--radius-full); color: var(--text); font-size: var(--fs-small); font-weight: 550; }
+.createPosition:hover { background: var(--surface-2); }
+@media (min-width: 840px) {
+  .workspace.workspace.workspace:has(> .blankState) { max-width: 720px; gap: 20px; }
+  .blankState :global(.empty-state) { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .blankState :global(.empty-state) > div:last-child { grid-column: auto; }
+  .blankState :global(.empty-state):has(.entryActions [role='alert'], .entryActions [role='status'], :global(.wallet-connect-cta)) > div:last-child { grid-column: 1 / -1; }
+}
 @media (max-width: 839px) {
   .workspace.workspace.workspace { padding-block: 16px; gap: 24px; }
   .overview { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; padding-block: 0 24px; }
@@ -46,16 +58,9 @@
   .overview dd { font-size: 22px; }
   .positionRow.positionRow[aria-current='true'] { border-color: transparent; background: #1b1b1f; }
   .positionRow.positionRow { padding: 20px 16px; }
-  .blankState { min-height: 0; border-radius: 18px; }
-  .blankState :global(.empty-state) { grid-template-columns: 36px minmax(0, 1fr); padding: 24px; gap: 16px 12px; }
-  .blankState :global(.empty-icon) { width: 36px; height: 36px; border-radius: 0; background: transparent; }
-  .blankState :global(.empty-state) > p:first-of-type { font-size: 19px; }
-  .blankState :global(.empty-state) > div:last-child { grid-column: 1 / -1; width: 100%; margin: 0; }
 }
 @media (max-width: 359px) {
   .positionRow.positionRow { padding: 14px 12px; }
-  .blankState :global(.empty-state) { padding-inline: 16px; }
-  .blankState :global(.empty-state) > p:first-of-type { font-size: 19px; }
 }
 .manager.manager.manager {
   border: 1px solid var(--line);

@@ -1,30 +1,24 @@
 /* The ticket and its live quote share one centered column. */
-.moveWorkspace.moveWorkspace { width: min(100%, 440px); max-width: 440px; min-height: 100%; margin-inline: auto; padding-block: 16px 24px; }
-.moveWorkspace.moveWorkspace[data-review='false'] { justify-content: flex-start; padding-top: 4px; }
-.moveWorkspace.moveWorkspace[data-review='true'] { width: min(100%, 480px); max-width: 480px; justify-content: center; }
-.centerStage { min-width: 0; }
+.moveWorkspace.moveWorkspace { width: min(100%, 440px); min-height: 100%; margin-inline: auto; padding-block: 16px; }
+.moveWorkspace.moveWorkspace[data-review='true'] { width: min(100%, 480px); }
+.centerStage { min-width: 0; margin-block: auto; }
 .moveCard.moveCard { display: flow-root; width: 100%; min-width: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
-.cardHead { display: flex; align-items: center; justify-content: space-between; min-height: 36px; margin: 0 2px 14px; }
-.cardHead h2 { margin: 0; font-size: 26px; line-height: 36px; font-weight: 700; letter-spacing: -.03em; }
+.cardHead { display: flex; align-items: center; justify-content: space-between; min-height: 44px; gap: 12px; margin: 0 2px 14px; }
+.cardHead h2 { margin: 0; font-size: 26px; line-height: 1.2; font-weight: 700; letter-spacing: -.03em; }
 .moveCard .moveFormFields { display: flex; flex-direction: column; gap: 0; min-width: 0; }
-.sourcePanel, .destinationPanel, .recipientSection { min-width: 0; border-radius: 16px; background: var(--surface); }
-.sourcePanel, .destinationPanel { border: 1px solid transparent; padding: 9px 15px; }
+.routePair { min-width: 0; }
+.sourcePanel, .destinationPanel { min-width: 0; border: 1px solid transparent; border-radius: 16px; padding-inline: 15px; background: var(--surface); }
 .sourcePanel { padding-block: 6px; }
 .sourcePanel:has([aria-invalid='true']) { border-color: var(--danger); }
 .sourcePanel:focus-within, .destinationPanel:focus-within { outline: 1px solid var(--focus-ring); outline-offset: 2px; }
 
 .sourceHeader, .entryRow, .entryFooter, .receiveLine { display: flex; align-items: center; justify-content: space-between; min-width: 0; }
 .sourceHeader { min-height: 26px; flex-wrap: wrap; gap: 18px 6px; margin-bottom: 2px; }
-.sourceHeader label { display: inline-flex; flex: 1; min-width: min-content; }
+.sourceHeader label { display: inline-flex; flex: 0 0 auto; }
 .sourceHeader label .routeNode { flex-wrap: wrap; row-gap: 0; margin-block: -5px; }
-.shortcuts { display: flex; flex-wrap: wrap; justify-content: flex-end; row-gap: 18px; max-width: 100%; margin-inline-start: auto; }
-.shortcuts button { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 14px 2px 0; margin: -16px 0 -2px; color: var(--mut); font-size: 11px; font-weight: 600; line-height: 1.3; }
-.shortcuts button > span { padding: 3px 6px; border-radius: 999px; background: var(--surface-2); }
-.shortcuts button:is(:enabled:hover,[aria-pressed='true']) > span, .recipientChange[aria-expanded='true'] { background: var(--mint-dim); color: var(--mint-text); }
-.shortcuts button:disabled { color: var(--mut-2); }
-.shortcuts button:disabled > span { background: transparent; font-weight: 500; }
-.shortcuts button:focus-visible { outline: none; }
-.shortcuts button:focus-visible span, .assetPicker:has(:focus-visible), .amountEntry input:focus-visible,
+/* Center the 44px shortcuts on the source header's 26px network row. */
+.sourceHeader > [role='group'] { margin-block: -9px; margin-inline-start: auto; }
+.assetPicker:has(:focus-visible), .amountEntry input:focus-visible,
 .entryFooter button:focus-visible, .receiveAmount:focus-visible, .recipientWell:has(input:focus-visible),
 .recipientSection button:focus-visible, .routeSwap:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .entryRow { min-height: 44px; gap: 10px; }
@@ -39,23 +33,27 @@
    input's hit area clear and the two controls to either side of the flip. */
 .entryFooter button { display: inline-flex; align-items: center; gap: 4px; min-width: 44px; min-height: 44px; margin-bottom: -20px; padding-bottom: 20px; max-width: calc(50% - 22px); overflow-wrap: anywhere; }
 .entryFooter button:enabled:hover { color: var(--text); }
-.balanceButton { margin-inline-start: auto; padding-inline: 2px; text-align: end; }
-.assetPicker { position: relative; display: inline-flex; align-items: center; flex: none; height: 36px; border-radius: 999px; background: var(--surface-2); }
+.entryFooter [data-unit-swap] svg { flex: none; rotate: 90deg; }
+.entryFooter .balanceButton { justify-content: flex-end; margin-inline-start: auto; text-align: end; }
+.assetPicker, .receiveAsset { display: inline-flex; align-items: center; flex: none; min-height: 32px; border-radius: var(--radius-full); }
+.assetPicker { position: relative; }
+.assetPicker::before { content: ""; position: absolute; inset: 6px 0; border-radius: inherit; background: var(--surface-2); pointer-events: none; }
 .assetPicker > :first-child, .assetPicker > svg { position: absolute; pointer-events: none; }
 .assetPicker > :first-child { inset-inline-start: 8px; }
 .assetPicker > svg { inset-inline-end: 8px; color: var(--mut); }
-.assetPicker select { appearance: none; height: 44px; padding: 0 27px 0 34px; color: var(--text); background: transparent; border: 0; outline: none; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.assetPicker select { position: relative; appearance: none; height: 44px; padding: 0 27px 0 34px; color: var(--text); background: transparent; border: 0; outline: none; font-size: 13.5px; font-weight: 600; cursor: pointer; }
 .assetPicker option { color: var(--text); background: var(--surface-2); }
 @media (forced-colors: active) { .assetPicker select { appearance: auto; padding-right: 4px; } .assetPicker > svg { display: none; } }
 
-.routeNode, .routeIdentity, .receiveAsset { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; line-height: 18px; }
-.routeNode { gap: 5px; color: var(--mut); font-size: 12px; font-weight: 500; }
-.routeIdentity, .receiveAsset { color: var(--text); font-weight: 600; }
-.chainLogo, .receiveAsset { flex: none; }
-.routeSwap { position: relative; z-index: 1; align-self: center; display: grid; place-items: center; width: 44px; height: 44px; margin: -15px 0; color: var(--text); }
-.routeSwapFace { display: grid; place-items: center; width: 38px; height: 38px; border: 3px solid var(--bg); border-radius: 11px; box-shadow: 0 0 0 4px var(--bg); background: var(--surface-2); }
-.routeSwap svg { transform: rotate(90deg); transition: transform 140ms ease; }
-.routeSwap[data-direction='reverse'] svg { transform: rotate(270deg); }
+.routeNode, .routeIdentity { display: inline-flex; align-items: center; gap: 7px; line-height: 18px; }
+.routeNode { gap: 6px; color: var(--mut); font-size: 13px; font-weight: 500; }
+.routeIdentity, .receiveAsset { color: var(--text); font-size: 13px; font-weight: 600; }
+.chainLogo { flex: none; }
+.routeSeam { display: flex; justify-content: center; align-items: center; height: 14px; }
+.routeSwap { position: relative; z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; color: var(--text); }
+.routeSwapFace { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: var(--surface-2); box-shadow: 0 0 0 4px var(--bg); }
+.routeSwap svg { transition: transform 140ms ease; }
+.routeSwap[data-direction='reverse'] svg { transform: rotate(180deg); }
 .routeSwap:hover .routeSwapFace { background: var(--surface-3); }
 @media (prefers-reduced-motion: reduce) { .routeSwap svg { transition: none; } }
 .destinationPanel { display: flex; flex-direction: column; padding-block: 15px 3px; }
@@ -65,58 +63,74 @@
 .receiveValue .receiveAmount { min-height: 38px; max-width: 100%; text-align: start; overflow-wrap: anywhere; font-size: clamp(14px, calc(100cqi / (var(--receive-length, 4) * .62 + .4)), clamp(28px,7vw,32px)); }
 .receiveAmount[data-empty] { display: flex; align-items: center; color: var(--mut-2); }
 .receiveValue button.receiveAmount { min-width: 44px; min-height: 44px; margin-block: -3px; }
-.receiveAsset strong { font-weight: 600; }
-.receiveCaption { display: flex; align-items: center; min-height: 15px; margin: 0; color: var(--mut); font-size: 12px; line-height: 1.25; overflow-wrap: anywhere; }
+.receiveAsset { gap: 6px; padding-inline: 8px 12px; background: var(--surface-2); white-space: nowrap; }
+.receiveAsset strong { font-weight: inherit; }
+.receiveMeta { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.receiveCaption { display: flex; flex: 1; min-width: 0; flex-wrap: wrap; align-items: center; gap: 5px; min-height: 15px; margin: 0; color: var(--mut); font-size: 12px; line-height: 1.25; overflow-wrap: anywhere; }
 .receiveCaptionPlaceholder { width: 6em; height: 8px; border-radius: 99px; background: var(--surface-2); }
+/* Keep the disclosure in the caption row while giving it a 24px target. */
+.quoteToggle { display: inline-flex; align-items: center; gap: 4px; flex: none; min-height: 24px; margin-block: -4.5px; color: var(--mut); font-size: 12px; white-space: nowrap; }
+.quoteToggle:hover { color: var(--text); }
+.quoteToggle[aria-expanded='true'] svg { rotate: 180deg; }
+.quoteToggle:focus-visible, .quoteHeading button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
-.recipientSection { margin-top: 16px; padding: 6px 14px; }
-.recipientHeading, .recipientEditorHead, .recipientActions { display: flex; align-items: center; gap: 10px; }
-.recipientMark { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 9px; background: var(--surface-2); color: var(--mut); }
-.recipientIdentity { flex: 1; min-width: 0; line-height: 1.35; }
-.recipientIdentity small { display: block; color: var(--mut); font-size: 12px; }
-.recipientIdentity strong { display: block; font-size: 14px; font-weight: 550; }
-.walletAddress { display: inline-block; color: var(--mut); font-size: 12px; font-weight: 450; }
-.externalAddress, .walletAddress, .recipientWell input { font-family: var(--font-mono, ui-monospace, monospace); }
-.externalAddress { margin: 4px 0 6px; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; user-select: all; }
-.recipientChange, .saveRecipient, .recipientTextAction { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; gap: 6px; font-size: 13px; font-weight: 550; }
-.recipientChange, .saveRecipient { padding: 5px 12px; border-radius: 12px; background: var(--surface-2); }
-.recipientEditor { padding-bottom: 6px; }
-.recipientEditorHead, .recipientActions { flex-wrap: wrap; justify-content: space-between; }
-.recipientEditorLabel { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 8px; }
-.recipientEditorLabel .routeIdentity { color: var(--mut); font-size: 12px; }
+.recipientSection { min-width: 0; margin-top: 16px; border-radius: var(--radius-xl); background: var(--surface); }
+.recipientHeading { min-height: 48px; padding: 2px 12px; }
+.recipientHeading, .recipientEditorHead, .recipientActions { display: flex; align-items: center; gap: 8px; }
+.recipientMark { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 8px; background: var(--surface-2); color: var(--mut); }
+.recipientIdentity { display: flex; align-items: baseline; flex: 1; min-width: 0; gap: 4px; color: var(--mut); font-size: 12px; line-height: 1.25; white-space: nowrap; }
+.recipientIdentity strong { min-width: 0; overflow: hidden; color: var(--text); font-weight: 550; text-overflow: ellipsis; }
+.recipientWell input { font-family: var(--font-mono, ui-monospace, monospace); }
+.recipientChange, .saveRecipient, .recipientTextAction, .cancelRecipient { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; gap: 6px; font-size: 13px; font-weight: 550; }
+.recipientChange { flex: none; border-radius: var(--radius-full); }
+.recipientChange > span { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: inherit; background: var(--surface-3); line-height: 16px; white-space: nowrap; }
+.recipientChange > span svg { flex: none; }
+.recipientChange:hover > span, .recipientChange[aria-expanded='true'] > span { background: var(--mint-dim); color: var(--mint-text); }
+.saveRecipient { padding: 5px 12px; border-radius: var(--radius-full); background: var(--surface-2); }
+.recipientEditor { padding: 4px 12px 12px; }
+.recipientEditorHead { flex-wrap: wrap; justify-content: space-between; margin-bottom: 8px; }
+.recipientEditorHead .routeIdentity { color: var(--mut); font-size: 12px; }
 .recipientEditorHead label { font-weight: 600; font-size: 14px; }
-.recipientTextAction { padding-inline: 5px; color: var(--mut); }
+.recipientTextAction, .cancelRecipient { padding-inline: 5px; color: var(--mut); }
 .recipientWell { display: flex; align-items: center; gap: 8px; padding-inline: 10px; border: 1px solid var(--line); background: var(--input); border-radius: 10px; }
 .recipientWell:focus-within { border-color: var(--focus-ring); }
 .recipientWell:has([aria-invalid='true']) { border-color: var(--danger); }
 .recipientWell input { flex: 1; width: 100%; min-width: 0; min-height: 44px; border: 0; background: transparent; font-size: 16px; }
 .recipientWell input:focus-visible { outline: none; }
-.recipientActions { margin-top: 8px; }
-.saveRecipient { margin-inline-start: auto; }
+.recipientActions { flex-wrap: wrap; gap: 4px 8px; margin-top: 8px; }
+.cancelRecipient { margin-inline-start: auto; }
 .saveRecipient:disabled { color: var(--mut); opacity: .6; }
-.recipientChange:hover { background: var(--surface-3); }
 .saveRecipient:enabled { background: var(--mint); color: var(--on-accent); }
-.recipientTextAction:hover { color: var(--text); }
+.recipientTextAction:hover, .cancelRecipient:hover { color: var(--text); }
 .moveCard[data-flow-stage='input'] :global(.sticky-action), .moveCard[data-flow-stage='planning'] :global(.sticky-action) { position: static; margin: 0; padding: 0; }
 .moveCard :global(.sticky-action)::before { display: none; }
 .moveCard :global(.reviewTrigger) { padding: 0; margin-top: 14px; }
-.moveCard :global(.reviewTrigger .button-primary) { min-height: 52px; border-radius: 26px; }
+.moveCard :global(.reviewTrigger .button-primary) { width: 100%; min-height: 52px; border-radius: var(--radius-full); font-size: 15px; overflow-wrap: anywhere; }
 
 @media (min-width: 900px) {
   .moveWorkspace.moveWorkspace[data-review='false'] { max-width: 494px; width: 100%; }
   .cardHead { margin: 0 0 22px; }
 }
-@media (max-width: 640px) { .moveWorkspace.moveWorkspace { padding-block: 4px 16px; } }
+@media (max-width: 640px) {
+  .sourcePanel { padding-block: 10px 14px; }
+  .routeSeam { height: 12px; }
+  .destinationPanel { padding-block: 18px 4px; }
+  .recipientSection { margin-top: 20px; }
+  .recipientHeading { min-height: 46px; padding-block: 1px; }
+  .moveCard :global(.reviewTrigger) { margin-top: 12px; }
+}
 @media (min-width: 375px) and (max-width: 420px) {
-  .sourcePanel, .destinationPanel { padding-inline: 12px; }
   .sourceHeader { column-gap: 2px; }
   .sourceHeader .routeNode, .sourceHeader .routeIdentity { column-gap: 4px; }
 }
 @media (max-width: 374px) {
-  .sourcePanel { padding-inline: 8px; }
-  .shortcuts button { padding-inline: 1px; }
-  .shortcuts button > span { padding-inline: 3px; }
-  .routeNode, .routeIdentity { gap: 4px; }
+  .sourcePanel { padding-inline: 6px; }
+  .entryRow, .entryFooter { padding-inline: 7px; }
+  .sourceHeader { column-gap: 2px; }
+  .sourceHeader .routeNode, .sourceHeader .routeIdentity { gap: 3px; font-size: 11px; }
+  .sourceHeader .chainLogo { width: 16px; height: 16px; }
+  .recipientHeading { gap: 6px; padding-inline: 8px; }
+  .recipientChange > span { gap: 4px; padding-inline: 8px; font-size: 12px; }
 }
 @media (max-width: 275px) { .recipientHeading { flex-wrap: wrap; } }
 
@@ -127,8 +141,8 @@
 .modeBadge { display: inline-block; margin-left: 8px; color: var(--warn); font-size: 11px; font-weight: 400; }
 .fieldError { display: block; margin-top: 6px; color: var(--danger); font-size: 12px; line-height: 1.5; }
 
-.quoteSummary { container-type: inline-size; margin: 12px 2px 0; }
-.quoteHeading { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+.quoteSummary { container-type: inline-size; margin-top: 8px; border-top: 1px solid var(--line); }
+.quoteHeading { display: flex; justify-content: flex-end; }
 .quoteHeading button { min-height: 44px; color: var(--mint-text); font-size: 12px; }
 .quoteHeading button:disabled { color: var(--mut); }
 .quoteSummary dl { margin: 0; font-size: 12px; line-height: 1.35; }

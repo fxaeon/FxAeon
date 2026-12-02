@@ -30,24 +30,7 @@
 }
 .amountPanel { padding: 12px 16px 14px; }
 
-.panelHead { display: flex; min-height: 30px; align-items: center; justify-content: space-between; gap: 12px; }
-.max {
-  display: flex;
-  min-width: 44px;
-  min-height: 44px;
-  align-items: center;
-  justify-content: center;
-  margin: -8px -10px -8px 0;
-  color: var(--mut);
-  font-size: var(--fs-caption);
-  font-weight: 600;
-  transition: color var(--dur-fast) ease, transform var(--dur-slow) var(--ease-spring);
-}
-.max > span { padding: 5px 10px; border-radius: 999px; background: var(--surface-3); transition: background-color var(--dur-fast) ease; }
-.max:hover:not(:disabled) { color: var(--mint-bright); }
-.max:hover:not(:disabled) > span { background: var(--mint-dim); }
-.max:active:not(:disabled) { transform: scale(0.94); transition-duration: var(--dur-press); }
-.max:disabled { cursor: not-allowed; color: var(--mut-2); }
+.panelHead { display: flex; flex-wrap: wrap; min-height: 30px; align-items: center; justify-content: space-between; gap: 12px; }
 /* The amount keeps a readable width; on the narrowest phones the asset pill
  * wraps below it. The figure sizes to its own width, like every amount field. */
 .amountRow { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 6px; }
@@ -55,7 +38,7 @@
 .amountInput {
   width: 100%;
   min-width: 0;
-  min-height: 52px;
+  min-height: 44px;
   background: transparent;
   color: var(--text);
   font-size: clamp(14px, calc(100cqi / (var(--amount-length, 1) * 0.62 + 0.4)), var(--fs-amount));
@@ -95,14 +78,14 @@
   min-width: 0;
   min-height: 44px;
   flex: 1 1 auto;
-  padding: 11px 0;
+  padding: 10px 0;
   resize: none;
   overflow: hidden;
   background: transparent;
   color: var(--text);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: 16px;
+  line-height: 1.4;
   word-break: break-all;
   field-sizing: content;
   outline: none;

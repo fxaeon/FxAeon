@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
+import { History, SlidersHorizontal } from 'lucide-react';
 import { AppShell, Skeleton } from '@/components/ui';
 import { AccountSummary, SessionControl } from '@/components/AccountControls';
-import { Disclosure, PageHeading } from '@/components/ProductUI';
+import { ActionRow, Disclosure, PageHeading } from '@/components/ProductUI';
 import { usePrivyWallet } from '@/lib/wallet';
 import styles from '@/components/SettingsWorkspace.module.css';
 import { AccountWorkspace } from '@/components/ProductLayout';
@@ -27,6 +28,10 @@ export default function SettingsPage() {
             <WalletSection />
           </Disclosure>
         </div>}
+        <nav className={styles.accountLinks} aria-label="Account navigation">
+          <ActionRow icon={History} title="History" href="/history" />
+          <ActionRow icon={SlidersHorizontal} title="Transaction settings" href="/more?panel=transaction" />
+        </nav>
       </section>
       <div className={styles.disconnect}><SessionControl /></div>
     </AccountWorkspace>

@@ -634,18 +634,24 @@ export default function PositionsPage() {
   // Phones show the list or one position while editing; a review takes the
   // page whichever view it started from. Wide screens show both columns.
   const inputStage = isReviewInputStage(reviewStage);
+  const needsWallet = !wallet.address && !preserveActionReview;
+  const emptyList = !!wallet.address && positionState.status === 'ready' && !positions.length && !positionState.pendingPositions.length && inputStage;
+
   const positionView = phoneLayout ? 'list' : !inputStage ? 'review' : positionViewOpen && selected ? 'position' : 'list';
 
   return (
     <AppShell>
       <div className={`${styles.positionsRoot} ${styles.positionsCompactRoot} ${positionStyles.root} ${!wallet.address ? styles.positionsDisconnectedRoot : ''}`} inert={phoneLayout && (positionViewOpen || !inputStage) || undefined} data-position-stage={reviewStage} data-position-view={positionView}>
       <div className={`${styles.positionsWorkspace} ${positionStyles.workspace}`}>
-        {(inputStage || phoneLayout) ? <PositionsPageHeader product="Trade" /> : <h1 className="sr-only">Positions</h1>}
+        {(inputStage || phoneLayout) ? <PositionsPageHeader product="Trade" showCreate={!needsWallet && !emptyList} /> : <h1 className="sr-only">Positions</h1>}
         {inputStage && positions.length > 0 && <PositionOverview positions={positions} complete={positionState.status === 'ready' && !positionState.pendingPositions.length} />}
-        {!wallet.address && !preserveActionReview ? (
+        {needsWallet ? (
           <div className={positionStyles.blankState}>
             <EmptyState icon={WalletCards} title="Connect to view positions"
-              action={<WalletConnectCTA compact ready={wallet.ready} authenticated={wallet.authenticated} body="Choose the wallet holding your positions." />} />
+              action={<div className={positionStyles.entryActions}>
+                <div><WalletConnectCTA compact ready={wallet.ready} authenticated={wallet.authenticated} body="Choose the wallet holding your positions." /></div>
+                <Link href="/trade" className={positionStyles.createPosition}>New position</Link>
+              </div>} />
           </div>
         ) : positions.length > 0 || positionState.pendingPositions.length > 0 ? (
           inputStage ? <ProtocolPositionNotice
@@ -669,9 +675,9 @@ export default function PositionsPage() {
             <EmptyState icon={CircleAlert} title="Couldn’t load all positions"
               action={<button type="button" aria-label="Reload positions" disabled={positionState.refreshing} onClick={() => void positionState.refresh()} className={`button button-primary ${positionStyles.retry}`}><RefreshCw size={16} className={positionState.refreshing ? 'animate-spin' : ''} aria-hidden="true" />{positionState.refreshing ? 'Loading positions…' : 'Reload positions'}</button>} />
           </div>
-        ) : wallet.address && positionState.status === 'ready' && !positions.length && !positionState.pendingPositions.length && inputStage ? (
+        ) : emptyList ? (
           <div className={positionStyles.blankState}>
-            <EmptyState icon={Layers2} title="No open positions" action={<Link href="/trade" className="button button-primary inline-flex min-h-11 items-center justify-center rounded-full px-5 font-medium">Open a position</Link>} />
+            <EmptyState icon={Layers2} title="No open positions" action={<Link href="/trade" className={`button button-primary ${positionStyles.retry}`}>New position</Link>} />
           </div>
         ) : wallet.address && positions.length > 0 || preserveActionReview ? (
           <div className={`${styles.positionManagerGrid} ${positionStyles.positionLayout}`} data-selection={positionViewOpen || undefined} data-review={!inputStage && !phoneLayout || undefined}>

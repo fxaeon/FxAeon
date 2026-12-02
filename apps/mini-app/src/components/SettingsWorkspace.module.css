@@ -1,16 +1,24 @@
-.workspace { width: min(100%, 640px); margin-inline: auto; }
-.settingsWorkspace { gap: 24px; padding-block: 28px 12px; }
-.settingsWorkspace > header h1 { font-size: 30px; line-height: 1.2; }
-.section { min-width: 0; }
-.walletManagement { margin-top: 16px; }
-.walletManagement :global(details) { border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
-.walletManagement :global(details > summary) { min-height: 56px; padding: 0 16px; border-radius: 17px; color: var(--text); font-weight: 500; }
-.walletManagement :global(details[open] > summary) { border-bottom: 1px solid var(--line); border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-.walletManagement :global(details > div) { padding: 0; }
-.walletManagement :global([data-wallet-options]) { border: 0; border-radius: 0 0 17px 17px; background: transparent; }
-.disconnect { padding: 0; }
-.disconnect :global(button) { justify-content: flex-start; padding-inline: 16px; font-size: 13px; font-weight: 500; }
-@media (max-width: 700px) {
-  .settingsWorkspace { padding-top: 12px; gap: 20px; }
-  .settingsWorkspace > header h1 { font-size: 26px; }
+.settingsWorkspace { width: min(100%, 600px); margin-inline: auto; padding-block: 12px; }
+.workspace.settingsWorkspace { gap: 16px; }
+.settingsWorkspace > header { margin: 0; }
+.settingsWorkspace > header h1 { font-size: var(--fs-display); line-height: 1.2; }
+.section { min-width: 0; padding-bottom: 4px; border-radius: var(--radius-lg); background: var(--surface); }
+.walletManagement { border-top: 1px solid var(--line); }
+.walletManagement details { border-radius: var(--radius-md); background: var(--surface); }
+.walletManagement details > summary { min-height: 48px; padding: 0 16px; color: var(--text); font-weight: 500; }
+.walletManagement details[open] > summary { border-bottom: 1px solid var(--line); }
+.walletManagement details > div { padding: 0; }
+.walletManagement [data-wallet-options] { border: 0; border-radius: 0 0 var(--radius-md) var(--radius-md); background: transparent; }
+.accountLinks { display: grid; margin-inline: 8px; padding-top: 4px; border-top: 1px solid var(--line); }
+.accountLinks > a { min-height: 48px; gap: 12px; padding: 6px 12px; border: 0; border-radius: var(--radius-xs); background: transparent; }
+.accountLinks > a > svg:first-child { box-sizing: border-box; width: 18px; height: 18px; flex: 0 0 18px; padding: 0; border-radius: 0; background: transparent; color: var(--mut); }
+.accountLinks > a strong { font-size: var(--fs-body); font-weight: 500; }
+.accountLinks > a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.accountLinks > a:hover { background: var(--surface-2); }
+.disconnect:empty { display: none; }
+.disconnect > div { border: 0; margin: 0; padding: 0; }
+.disconnect button { justify-content: flex-start; padding-inline: 12px; font-size: var(--fs-small); font-weight: 500; }
+@media (min-width: 840px) {
+  .settingsWorkspace { padding-block: 24px; }
+  .workspace.settingsWorkspace { gap: 20px; }
 }

@@ -51,7 +51,7 @@ for (const width of [840, 902, 1440]) {
     const toggle = rail.getByRole('button');
     const brand = rail.getByRole('link', { name: 'FxAeon portfolio' });
     const header = page.locator('header.app-topbar');
-    const search = header.getByRole('button', { name: 'Search workspace' });
+    const search = header.getByRole('button', { name: 'Search' });
     const dock = page.locator('nav.mobile-tabbar');
     await expect(rail).toBeHidden();
     await expect(search).toBeHidden();
@@ -179,9 +179,9 @@ test('phone menu search returns to the menu or navigates to a product', async ({
   await open(page, { width: 320, height: 640 });
   const menu = page.getByRole('button', { name: 'Open menu', exact: true });
   await menu.click();
-  const trigger = page.getByRole('button', { name: 'Search workspace', exact: true });
+  const trigger = page.getByRole('button', { name: 'Search', exact: true });
   await trigger.click();
-  const search = page.getByRole('dialog', { name: 'Search workspace', exact: true });
+  const search = page.getByRole('dialog', { name: 'Search', exact: true });
   await expect(search.getByRole('combobox')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(trigger).toBeFocused();
@@ -195,12 +195,12 @@ test('phone menu search returns to the menu or navigates to a product', async ({
 test('Ctrl+K focuses workspace search and Escape closes it', async ({ page }) => {
   await open(page, { width: 1280 });
   const header = page.locator('header.app-topbar');
-  const trigger = header.locator('.app-topbar-actions').getByRole('button', { name: 'Search workspace', exact: true });
+  const trigger = header.locator('.app-topbar-actions').getByRole('button', { name: 'Search', exact: true });
   const brand = page.getByRole('link', { name: 'FxAeon portfolio', exact: true });
-  const dialog = page.getByRole('dialog', { name: 'Search workspace', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Search', exact: true });
   await expect(trigger).toBeVisible();
   await brand.press('Control+k');
-  const search = dialog.getByRole('combobox', { name: 'Search workspace', exact: true });
+  const search = dialog.getByRole('combobox', { name: 'Search', exact: true });
   await expect(search).toBeFocused();
   await search.fill('leverage');
   const trade = dialog.getByRole('option', { name: 'Trade BTC Leveraged market', exact: true });
@@ -218,8 +218,8 @@ test('Ctrl+K focuses workspace search and Escape closes it', async ({ page }) =>
 test('search reaches wallet actions and positions by name', async ({ page }) => {
   await open(page, { width: 390 });
   await page.getByRole('button', { name: 'Open menu', exact: true }).click();
-  await page.getByRole('dialog', { name: 'More menu' }).getByRole('button', { name: 'Search workspace' }).click();
-  const search = page.getByRole('combobox', { name: 'Search workspace' });
+  await page.getByRole('dialog', { name: 'More menu' }).getByRole('button', { name: 'Search' }).click();
+  const search = page.getByRole('combobox', { name: 'Search' });
   for (const [query, href] of [['positions', '/positions'], ['send', '/send'], ['qr code', '/qr']]) {
     await search.fill(query);
     const result = page.getByRole('option', { selected: true });
@@ -232,8 +232,8 @@ test('search reaches wallet actions and positions by name', async ({ page }) => 
 
 test('search opens transaction settings without another menu tap', async ({ page }) => {
   await open(page, { width: 1280 });
-  await page.getByRole('button', { name: 'Search workspace', exact: true }).click();
-  const search = page.getByRole('combobox', { name: 'Search workspace' });
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  const search = page.getByRole('combobox', { name: 'Search' });
   await search.fill('slippage');
   await search.press('Enter');
   const settings = page.getByRole('dialog', { name: 'Transaction settings', exact: true });
@@ -1101,7 +1101,7 @@ test('menu keyboard focus stays in visible controls and nested settings dismiss 
   const initialUrl = page.url();
   const close = menu.getByRole('button', { name: 'Close menu', exact: true });
   await page.keyboard.press('Tab');
-  await expect(menu.getByRole('button', { name: 'Search workspace' })).toBeFocused();
+  await expect(menu.getByRole('button', { name: 'Search' })).toBeFocused();
   await page.keyboard.press('Shift+Tab');
   await expect(close).toBeFocused();
   await page.keyboard.press('Shift+Tab');
@@ -1140,9 +1140,10 @@ test('workspace menu stays usable across resize and respects reduced motion', as
   await expectMenuDismissed(page, originalBodyOverflow);
 });
 
-for (const [path, readableWidth, childWidth] of [['/trade', 1120, 1120], ['/more', 800, 560], ['/send', 560, 560]] as const) {
+for (const [path, readableWidth, childWidth] of [['/trade', 1120, 1120], ['/more', 800, 800], ['/send', 560, 560]] as const) {
   test(`desktop ${readableWidth}px content gutters scroll the same main at 1920px`, async ({ page }) => {
-    await open(page, {width: 1920, height: 480});
+    // Keep even the compact More directory scrollable in this gutter interaction test.
+    await open(page, {width: 1920, height: path === '/more' ? 360 : 480});
     await setLab(page, {path, wallet: STATES[2][1]});
     const main = page.locator('[data-shell-content]');
     const header = page.locator('header.app-topbar');

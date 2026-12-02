@@ -28,10 +28,12 @@ import { displayAssetSymbol } from '@/components/AssetPresentation';
 import { WalletAssetPicker } from '@/components/WalletAssetPicker';
 import { StickyAction } from '@/components/StickyAction';
 import { TransactionSettings } from '@/components/TransactionSettings';
-import { PageHeading, StatusNotice } from '@/components/ProductUI';
+import { StatusNotice } from '@/components/ProductUI';
+import WalletTransferWorkspace from '@/components/WalletTransferWorkspace';
 import { useRefreshAction } from '@/lib/useRefreshAction';
 import type { WalletAsset } from '@/lib/walletAssets';
 import styles from './send.module.css';
+import presets from '@/components/AmountShortcuts.module.css';
 const SEND_DEMAND = { expandedAssets: true, chainPulse: true, positions: false } as const;
 
 const networkName = (chainId: number) => (chainId === 1 ? 'Ethereum' : 'Base');
@@ -39,12 +41,12 @@ const shortAddress = (address: string) => `${address.slice(0, 6)}…${address.sl
 
 export default function SendPage() {
   const wallet = usePrivyWallet();
-  return <AppShell title={wallet.address ? 'Send' : undefined}>{wallet.address
-    ? <SendForm key={`${wallet.address.toLowerCase()}:${wallet.connectionVersion}`} />
-    : <>
-      <PageHeading title="Send" backHref="/more" visible />
-      <WalletTransferEntry mode="send" ready={wallet.ready} authenticated={wallet.authenticated} />
-    </>}</AppShell>;
+  return <AppShell>
+    <WalletTransferWorkspace mode="send">
+      {wallet.address ? <SendForm key={`${wallet.address.toLowerCase()}:${wallet.connectionVersion}`} />
+        : <WalletTransferEntry mode="send" ready={wallet.ready} authenticated={wallet.authenticated} />}
+    </WalletTransferWorkspace>
+  </AppShell>;
 }
 
 function SendForm() {
@@ -255,7 +257,20 @@ function SendForm() {
       <div data-focus-field className={styles.amountPanel}>
         <div className={styles.panelHead}>
           <label htmlFor="send-amount">Amount</label>
-          <button type="button" className={styles.max} disabled={busy || nativeMax.pending || !fundedAsset || !asset?.tokenAddress && !selectedNetworkReady} aria-busy={nativeMax.pending || undefined} onClick={maximum}><span>{nativeMax.pending ? 'Checking Max…' : 'Max'}</span></button>
+          <div role="group" aria-label="Amount shortcuts" className={presets.shortcuts}>
+            {[25n, 50n, 75n].map(percent => {
+              const units = (fundedAsset?.balanceWei ?? 0n) * percent / 100n;
+              return <button type="button" key={String(percent)} disabled={busy || units === 0n}
+                aria-pressed={units > 0n && units === amountUnits} onClick={() => {
+                  if (!fundedAsset || !units) return;
+                  nativeMax.cancel();
+                  setAmount(formatUnits(units, fundedAsset.decimals));
+                  setAmountEntryError('');
+                  setError('');
+                }}><span>{String(percent)}%</span></button>;
+            })}
+            <button type="button" disabled={busy || nativeMax.pending || !fundedAsset || !asset?.tokenAddress && !selectedNetworkReady} aria-busy={nativeMax.pending || undefined} onClick={maximum}><span>{nativeMax.pending ? 'Checking Max…' : 'Max'}</span></button>
+          </div>
         </div>
         <div className={styles.amountRow}>
           <span className={styles.amountFit}><DecimalInput id="send-amount" className={styles.amountInput} style={{ '--amount-length': Math.max(trimmedAmount.length, 4) } as CSSProperties} autoComplete="off" spellCheck={false} placeholder="0.00" value={amount} disabled={busy} aria-invalid={Boolean(amountProblem || amountEntryError) || undefined} onKeyDown={reviewOnEnter} onInvalidInput={setAmountEntryError} onValueChange={(next) => { nativeMax.cancel(); setAmount(next); setError(''); setAmountEntryError(''); }} maxLength={100} /></span>

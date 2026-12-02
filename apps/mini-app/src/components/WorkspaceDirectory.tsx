@@ -12,10 +12,12 @@ export default function WorkspaceDirectory({ standalone = false, openSettings = 
   standalone?: boolean; openSettings?: boolean; onNavigate?: () => void;
 } = {}) {
   const id = useId();
-  return <AccountWorkspace className={styles.workspace}>
-    {standalone && <PageHeading title="More" visible />}
+  return <AccountWorkspace className={styles.workspace} data-standalone={standalone || undefined}>
     <div className={styles.directory} data-utility-directory>
-      <WorkspaceSearch fromMenu onNavigate={onNavigate} />
+      <div className={styles.tools}>
+        {standalone && <PageHeading title="More" visible />}
+        <WorkspaceSearch fromMenu onNavigate={onNavigate} />
+      </div>
       <section className={styles.group} aria-labelledby={`${id}-account`}>
         <h2 id={`${id}-account`}>Account</h2>
         <div className={styles.links}>

@@ -11,7 +11,7 @@ const esbuild = createRequire(appRequire.resolve('tsx/package.json'))('esbuild')
 const address = '0x930f0000000000000000000000000000000098b9';
 const routes = [
   { path: '/send', title: 'Send', context: 'Choose an asset, amount, and recipient.' },
-  { path: '/qr', title: 'Receive', context: 'Use your address or QR code on Ethereum and Base.' },
+  { path: '/qr', title: 'Receive', context: 'Use your wallet address or QR code to receive assets.' },
 ] as const;
 
 // Mount the two real pages inside their normal data providers. Supply wallet
@@ -89,20 +89,17 @@ for (const route of routes) {
       await page.evaluate(() => document.fonts.ready);
       const action = (await button.boundingBox())!;
       const body = (await copy.boundingBox())!;
-      const mark = (await entry.locator(':scope > svg[aria-hidden="true"]').boundingBox())!;
-      const content = (await main.boundingBox())!;
-      const centerX = content.x + content.width / 2;
-      for (const box of [mark, body, action]) {
-        expect(Math.abs(box.x + box.width / 2 - centerX)).toBeLessThan(2);
-      }
-      expect(mark.y + mark.height).toBeLessThanOrEqual(body.y);
+      const heading = (await main.getByRole('heading', { level: 1 }).boundingBox())!;
+      expect(body.y).toBeGreaterThanOrEqual(heading.y + heading.height);
+      expect(body.y - (heading.y + heading.height)).toBeLessThanOrEqual(32);
+      const sending = route.path === '/send';
+      await expect(main.getByRole('link', { name: sending ? 'Receive' : 'Send', exact: true }))
+        .toHaveAttribute('href', sending ? '/qr' : '/send');
+      if (sending) await expect(entry.getByText('No wallet connected')).toBeVisible();
+      else await expect(entry.getByRole('listitem')).toHaveText(['Ethereum', 'Base']);
       expect(body.y + body.height).toBeLessThanOrEqual(action.y);
-      expect(action.y + action.height).toBeLessThanOrEqual(content.y + content.height);
-      const groupCenterY = (mark.y + action.y + action.height) / 2;
-      expect(groupCenterY).toBeGreaterThan(height * 0.4);
-      expect(groupCenterY).toBeLessThan(height * 0.6);
-      expect(action.height).toBeGreaterThanOrEqual(44);
-      expect(action.width).toBeLessThan(180);
+      expect(action.y + action.height).toBeLessThanOrEqual(height);
+      expect(action.height).toBeGreaterThanOrEqual(52);
       expect(action.x + action.width).toBeLessThanOrEqual(width);
       expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
       await page.screenshot({ path: testInfo.outputPath(`${width}-${route.path.slice(1)}.png`) });

@@ -9,9 +9,9 @@ test.describe('Earn route-specific settings', () => {
       body: JSON.stringify({ code: 200, data: { fxSave: { address: '0x7743e50F534a7f9F1791DdE7dCD89F7783Eefc39', apy: '6.25', tvl: '12500000' } } }),
     }));
     await page.goto('/earn', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByText('Total deposits', { exact: true })).toHaveCount(1);
+    await expect(page.getByText('Total Deposits', { exact: true })).toHaveCount(1);
     await expect(page.getByRole('heading', { name: '$12.5M', exact: true })).toBeVisible();
-    await expect(page.getByText('6.25%', { exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'fxSAVE vault overview' }).getByText('6.25%', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: /^Transaction settings, .*slippage$/ }).click();
     const settings = page.getByRole('dialog', { name: 'Transaction settings', exact: true });
     await expect(settings.getByRole('textbox', { name: 'Slippage tolerance percentage' })).toBeVisible();
@@ -100,13 +100,13 @@ test.describe('Earn unavailable reads', () => {
       await page.setViewportSize(viewport);
       await page.goto('/earn', { waitUntil: 'domcontentloaded' });
       await expect(page.getByRole('button', { name: 'Open wallet profile', exact: true })).toBeVisible();
-      const holdings = page.getByText('Total deposits', { exact: true });
+      const holdings = page.getByText('Total Deposits', { exact: true });
       await expect(holdings).toHaveCount(1);
       const holdingsRow = page.locator('[class*="balanceCopy"]').filter({ has: holdings });
       await expect(holdingsRow.locator('h2')).toHaveText('$12.5M');
       await expect(holdingsRow.locator('h2')).toBeVisible();
       await expect(page.getByText('Total fxSAVE vault value', { exact: true })).toHaveCount(0);
-      await expect(page.locator('details').getByText('Total deposits', { exact: true })).toHaveCount(0);
+      await expect(page.locator('details').getByText('Total Deposits', { exact: true })).toHaveCount(0);
       // The larger product heading changes the summary height; the holdings
       // row must still be readable in the first viewport without scrolling.
       await expect(holdingsRow).toBeInViewport({ ratio: 1 });

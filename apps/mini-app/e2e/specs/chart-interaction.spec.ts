@@ -59,6 +59,8 @@ test.beforeAll(async () => {
             rows[0].ratio = 0n;
             rows[1].ratio = 45318576060452136n;
           }
+          if(location.search.includes('same-minute')) rows.splice(1, 0,
+            {timestamp:startAt+30,ratio:200000000000000000n}, {timestamp:startAt+45,ratio:400000000000000000n});
           if(location.search.includes('duplicates')) rows.splice(1,1,
             {timestamp:startAt,ratio:120000000000000000n}, {timestamp:startAt,ratio:210000000000000000n},
             {timestamp:startAt+span*.2,ratio:300000000000000000n}, {timestamp:startAt+span*.2,ratio:500000000000000000n});
@@ -86,7 +88,7 @@ for (const chart of ['earn', 'borrow']) {
   test(`${chart}: exact keyboard readouts, bounded motion, stable selection on refresh and context reset`, async ({ page, requests }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await open(page, chart);
-    if (chart === 'earn') await page.getByRole('button', { name: 'Share value', exact: true }).click();
+    if (chart === 'earn') await page.getByRole('button', { name: 'Unit price', exact: true }).click();
     const slider = page.getByRole('slider');
     await slider.focus(); await slider.press('Home'); await slider.press('ArrowRight');
     await expect(slider).toHaveAttribute('aria-valuenow', '1');
@@ -156,7 +158,7 @@ for (const chart of ['earn', 'borrow']) {
 
 test('Earn gaps break both the trace and indicator motion; pointer cancellation resets inspection', async ({ page }) => {
   await open(page, 'earn-gap');
-  await page.getByRole('button', { name: 'Share value', exact: true }).click();
+  await page.getByRole('button', { name: 'Unit price', exact: true }).click();
   const slider = page.getByRole('slider');
   expect((await slider.locator('path').getAttribute('d'))!.split('M').length).toBeGreaterThan(2);
   await slider.focus(); await slider.press('Home');
@@ -178,13 +180,33 @@ test('Borrow pointer holds the previous snapshot across an uneven interval and r
   const bounds = (await slider.boundingBox())!;
   await page.mouse.move(bounds.x + 8, bounds.y + 80);
   const baseline = await slider.getAttribute('aria-valuetext');
-  const expectedDate = await page.evaluate(() => new Date(Math.floor(Date.now()/86400000)*86400000-366*86400000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }));
-  expect(baseline).toContain(expectedDate);
+  const baselineIso = await page.evaluate(() => new Date((Math.floor(Date.now() / 86_400_000) - 366) * 86_400_000).toISOString());
+  expect(baseline).toContain(baselineIso);
   await page.mouse.move(bounds.x + 8 + (bounds.width - 16) * .85, bounds.y + 80);
   await expect(slider).toHaveAttribute('aria-valuenow', '1');
   await expect(slider).toHaveAttribute('aria-valuetext', /0.0273% per eight hours/);
   await page.mouse.move(bounds.x + 8 + (bounds.width - 16) * .95, bounds.y + 80);
   await expect(slider).toHaveAttribute('aria-valuetext', /0% per eight hours/);
+});
+
+test('Borrow shows seconds only between distinct snapshots in the same UTC minute', async ({ page }) => {
+  await open(page, 'borrow-same-minute');
+  const clock = page.locator('time');
+  const slider = page.getByRole('slider');
+  await expect(clock).not.toContainText('UTC');
+  await slider.focus();
+  await slider.press('Home');
+  await expect(clock).toContainText('00:00 UTC');
+  for (const seconds of ['30', '45']) {
+    await slider.press('ArrowRight');
+    await expect(clock).toContainText(`00:00:${seconds} UTC`);
+    const iso = await clock.getAttribute('datetime');
+    expect(iso).toMatch(new RegExp(`T00:00:${seconds}\\.000Z$`));
+    await expect(clock).toHaveAttribute('title', iso!);
+    await expect(slider).toHaveAttribute('aria-valuetext', new RegExp('^' + iso!.replace('.', '\\.')));
+  }
+  await slider.press('Escape');
+  await expect(clock).not.toContainText('UTC');
 });
 
 test('Borrow duplicate timestamps use the last held rate and every keyboard stop advances', async ({ page }) => {
@@ -238,12 +260,12 @@ test('Borrow step marker snaps both coordinates without ever animating the new r
 });
 
 for (const chart of ['earn', 'borrow']) {
-  for (const width of [320, 390, 575]) {
+  for (const width of [320, 390, 548, 575]) {
     test(`${chart}: axes and controls fit a ${width}px viewport`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 844 });
       await open(page, chart);
       if (chart === 'borrow') await page.getByRole('button', { name: '8h', exact: true }).click();
-      else await page.getByRole('button', { name: 'Share value', exact: true }).click();
+      else await page.getByRole('button', { name: 'Unit price', exact: true }).click();
       const slider = page.getByRole('slider');
       const region = page.getByRole('region', { name: chart === 'earn' ? 'fxSAVE performance' : 'ETH borrow funding history' });
       const dates = region.getByRole('group', { name: 'Chart dates' });
@@ -258,13 +280,14 @@ for (const chart of ['earn', 'borrow']) {
           const { left, right, top, bottom } = r.getBoundingClientRect();
           return { left, right, top, bottom };
         }));
-      const valueLabels = await boxes(scale.locator('span'));
+      const valueLabels = await boxes(scale.locator('span:visible'));
+      expect(valueLabels).toHaveLength(chart === 'earn' ? 2 : 3);
       for (const [i, label] of valueLabels.entries()) {
-        expect(label.left).toBeGreaterThanOrEqual(bounds.x + bounds.width);
-        expect(label.right).toBeLessThanOrEqual(regionBox.x + regionBox.width);
+        expect(label.left).toBeGreaterThanOrEqual(chart === 'earn' ? bounds.x + bounds.width / 2 : bounds.x + bounds.width);
+        expect(label.right).toBeLessThanOrEqual(chart === 'earn' ? bounds.x + bounds.width : regionBox.x + regionBox.width);
         expect(label.top).toBeGreaterThanOrEqual(bounds.y);
         expect(label.bottom).toBeLessThanOrEqual(bounds.y + bounds.height);
-        expect(Math.abs((label.top + label.bottom) / 2 - (bounds.y + 14 + 56 * i))).toBeLessThan(3);
+        expect(Math.abs((label.top + label.bottom) / 2 - (bounds.y + 14 + (chart === 'earn' ? 112 : 56) * i))).toBeLessThan(3);
       }
       const dateLabels = await boxes(dates.locator('span:visible'));
       expect(dateLabels.length).toBeGreaterThanOrEqual(2);
@@ -287,20 +310,28 @@ for (const chart of ['earn', 'borrow']) {
   }
 }
 
-test('Borrow scales the guides in the selected unit and separates the adjacent cost card', async ({ page }, info) => {
-  await page.setViewportSize({ width: 575, height: 844 });
+test('Borrow scales the guides and time-weighted average in the selected unit and keeps the cost card separate', async ({ page }, info) => {
+  await page.setViewportSize({ width: 548, height: 844 });
   await open(page, 'borrow-axis');
   const history = page.getByRole('region', { name: 'ETH borrow funding history' });
   const costs = page.getByRole('region', { name: 'Borrowing cost breakdown' });
   const ticks = history.getByRole('group', { name: 'Value axis' }).locator('span');
   const slider = history.getByRole('slider');
   await expect(ticks).toHaveText(['5%', '2.5%', '0%']);
+  const average = history.locator('b');
+  // 4.531857606…% applies for 70% of the covered time. The rest has a verified zero rate.
+  await expect(average).toHaveText('≈ 3.1723%');
+  await expect(history.getByRole('button', { name: 'About Average cost APR' })).toBeVisible();
   await slider.focus();
   await slider.press('Home');
   await slider.press('ArrowRight');
   await expect(slider).toHaveAttribute('aria-valuetext', /≈ 4\.5318% APR$/);
   await expect(history.locator('[data-active=true] strong')).toHaveText('≈ 4.5318% APR');
-  for (const width of [320, 390, 575]) {
+  const expectedSnapshot = await page.evaluate(() => new Date((Math.floor(Date.now() / 86_400_000) - 292) * 86_400_000).toISOString());
+  await expect(history.locator('time')).toHaveAttribute('datetime', expectedSnapshot);
+  await expect(history.locator('time')).toHaveAttribute('title', expectedSnapshot);
+  await expect(history.locator('time')).toContainText('00:00 UTC');
+  for (const width of [320, 390, 548, 575]) {
     await page.setViewportSize({ width, height: 844 });
     const historyBox = (await history.boundingBox())!;
     const costBox = (await costs.boundingBox())!;
@@ -314,6 +345,8 @@ test('Borrow scales the guides in the selected unit and separates the adjacent c
   await history.locator('..').screenshot({ path: info.outputPath('funding-and-costs-575.png') });
   await history.getByRole('button', { name: '8h', exact: true }).click();
   await expect(ticks).toHaveText(['0.005%', '0.0025%', '0%']);
+  await expect(average).toHaveText('≈ 0.0028%');
+  await expect(history.getByRole('button', { name: 'About Average cost / 8h' })).toBeVisible();
   await slider.focus();
   await slider.press('Home');
   await slider.press('ArrowRight');

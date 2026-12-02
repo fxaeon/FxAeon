@@ -52,8 +52,9 @@ test('privacy disclosure remains reachable and accurately separates device and p
   const topic = await readFile(resolve(root, 'apps/mini-app/src/app/docs/guide/[topic]/page.tsx'), 'utf8');
   // The compact guide links to the privacy topic; the topic renders its
   // shared article content. Browser tests verify the complete reachable path.
-  assert.match(docs, /productNavigation\.map\(/);
-  assert.match(docs, /href=\{productHref\(item\.id\)\}/);
+  const index = await readFile(resolve(root, 'apps/mini-app/src/app/docs/DocsTopicIndex.tsx'), 'utf8');
+  assert.match(docs, /<DocsTopicIndex topics=\{productNavigation\} href=\{productHref\}/);
+  assert.match(index, /<Link key=\{topic\.id\} href=\{href\(topic\.id\)\}/);
   assert.match(navigation, /id: 'privacy'/);
   assert.match(topic, /productSections\.find\(\(\{ id \}\) => id === topic\)/);
   assert.match(topic, /topicContent\(section\.content\)/);

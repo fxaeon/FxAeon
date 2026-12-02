@@ -1,21 +1,36 @@
-/* One quiet directory rhythm on mobile and desktop. Route-owned selectors keep
-   these compact rows from changing transaction or account surfaces elsewhere. */
-.workspace[data-product-layout] { width: 100%; max-width: 560px; margin-inline: auto; gap: 20px; }
-.workspace:has(> h1) { padding-block: 12px 20px; }
-.workspace > h1 { margin: 0; font-size: 28px; line-height: 1.2; font-weight: 600; }
-.directory { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.workspace { width: 100%; min-width: 0; margin-inline: auto; }
+.workspace[data-standalone] { max-width: 800px; padding-block: 12px 20px; }
+.directory, .tools { display: grid; min-width: 0; gap: 12px; }
+.directory { gap: 16px; }
+.tools h1 { margin: 0; font-size: var(--fs-display); font-weight: 600; line-height: 1.2; }
 .group { min-width: 0; }
-.group h2 { margin: 0 12px 4px; color: var(--mut); font-size: 13px; font-weight: 600; }
-.directory .links > :is(a, button) { min-height: 46px; padding: 8px 12px; gap: 12px; border: 0; border-radius: 10px; background: transparent; }
-.directory .links > :is(a, button) > svg:first-child { box-sizing: content-box; flex: 0 0 20px; width: 20px; height: 20px; padding: 0; border-radius: 0; background: transparent; color: var(--mut); }
-.directory .links > :is(a, button) strong { font-size: 0.9375rem; font-weight: 500; line-height: 1.4; }
-/* Leave room for the settings summary to flow below its title. */
-.directory .links > button[aria-haspopup='dialog'] { padding-block: 4px; }
+.group h2 { margin: 0 0 4px; padding-inline: 12px; color: var(--mut); font-size: 0.8125rem; font-weight: 600; }
+.links { min-width: 0; }
+.directory .links > :is(a, button) { min-height: 44px; padding: 6px 12px; gap: 12px; border: 0; border-radius: var(--radius-xs); background: transparent; }
+.directory .links > :is(a, button) > svg:first-child { box-sizing: content-box; flex: 0 0 18px; width: 18px; height: 18px; padding: 0; border-radius: 0; background: transparent; color: var(--mut); }
+.directory .links > :is(a, button) strong { font-size: 0.9375rem; font-weight: 500; line-height: 1.35; }
+.directory .links > button[aria-haspopup='dialog'] { padding-block: 2px; }
 .directory .links > :is(a, button) > svg:last-child { color: var(--mut-2); }
-.directory .links > :is(a, button):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -3px; }
+.directory .links > :is(a, button):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .directory .links > :is(a, button):active { background: var(--surface-3); }
 @media (hover: hover) { .directory .links > :is(a, button):hover { background: var(--surface-3); } }
+
+/* The sheet already supplies its surface. Separate its two groups with a rule. */
+.group + .group { border-top: 1px solid var(--line); padding-top: 12px; }
+
+/* The standalone directory has room for a grouped account panel and a resource list. */
+.workspace[data-standalone] .directory { gap: 20px; }
+.workspace[data-standalone] .group { padding-top: 12px; }
+.workspace[data-standalone] .group:first-of-type { padding: 16px 4px 4px; border-radius: var(--radius-lg); background: var(--surface); }
+.workspace[data-standalone] .group h2 { font-size: 1rem; color: var(--text); }
+.workspace[data-standalone] .links > :is(a, button) { min-height: 48px; }
+@media (min-width: 680px) {
+  .workspace[data-standalone] { padding-block: 24px; }
+  .workspace[data-standalone] .directory { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .workspace[data-standalone] .tools { grid-column: 1 / -1; grid-template-columns: 1fr minmax(12rem, 40%); align-items: center; }
+  .workspace[data-standalone] .group + .group { border-top: 0; padding-top: 16px; }
+}
 @media (max-width: 360px) {
-  .directory .links > :is(a, button) { gap: 10px; }
+  .directory .links > :is(a, button) { gap: 8px; }
   .directory .links > :is(a, button) strong { font-size: 0.875rem; }
 }

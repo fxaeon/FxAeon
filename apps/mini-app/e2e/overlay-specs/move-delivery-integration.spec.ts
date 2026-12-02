@@ -39,6 +39,10 @@ test('Move source confirmation remains pending for a mismatched event until matc
   }, { source: SOURCE, destination: DESTINATION, wallet: WALLET, hash: SOURCE_HASH, sent,
     mismatch: destinationLog(`0x${'cd'.repeat(32)}`), match: destinationLog(GUID) });
   await page.getByRole('button', { name:'Review position', exact:true }).click();
+  const terms = page.getByRole('region', { name: 'Bridge terms', exact: true });
+  await expect(terms.locator('[data-review-fact="Minimum received"]')).toContainText('0.99 fxUSD');
+  await expect(terms.locator('[data-review-fact="Bridge fee"]')).toContainText('0 ETH');
+  expect(await page.evaluate(() => (globalThis as any).__actionReviewHarness.sendCount)).toBe(0);
   await page.locator('[data-review-actions] button').click();
   await expect.poll(() => page.evaluate(() => (globalThis as any).__actionReviewHarness.receiptResolvers.length)).toBe(1);
   await page.evaluate(() => (globalThis as any).__actionReviewHarness.receiptResolvers.shift()());

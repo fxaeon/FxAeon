@@ -1,0 +1,41 @@
+/* The visible pills are inset within adjacent 44px targets. */
+.shortcuts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  max-width: 100%;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.shortcuts button {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: inherit;
+  font: 600 var(--fs-caption)/1.25 var(--font-sans), sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.shortcuts button > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 20px;
+  padding-inline: 6px;
+  background: var(--surface-2);
+  border-radius: inherit;
+  transition: background-color var(--dur-fast), color var(--dur-fast);
+}
+.shortcuts button:enabled:hover > span { background: var(--line-strong); }
+.shortcuts button[aria-pressed='true'] > span { background: var(--line-strong); color: var(--text); }
+.shortcuts button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.shortcuts button:disabled { color: var(--mut-2); cursor: default; opacity: 1; }
+.shortcuts button:disabled > span { background: color-mix(in srgb, var(--surface-2) 75%, transparent); }
+@media (forced-colors: active) { .shortcuts button[aria-pressed='true'] > span { outline: 1px solid Highlight; } }
+@media (prefers-reduced-motion: reduce) { .shortcuts button > span { transition: none; } }

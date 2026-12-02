@@ -31,7 +31,7 @@ export default function InvitePage() {
     } catch (cause) { if (generation.current === version) setError(accessErrorMessage(cause)); }
     finally { if (generation.current === version) { busyRef.current = false; setBusy(false); } }
   };
-  return <AdmissionLayout state={verified ? 'verified' : 'verify'} titleId="invite-title" busy={busy}
+  return <AdmissionLayout state={verified ? 'verified' : 'verify'} mark={verified ? 'check' : 'sealed'} titleId="invite-title" busy={busy}
     title={verified ? 'Email confirmed.' : !available && error ? 'Confirmation link missing.' : 'Confirm your email.'}
     lead={verified ? 'Check this email address for your invitation once you’re approved.'
       : available ? 'Confirm this address for your FxAeon invitation.' : undefined}>

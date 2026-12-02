@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ExternalLink } from 'lucide-react';
 import { fetchFxSaveShareHistory, FX_SAVE_SHARE_HISTORY_SOURCE, HISTORY_DAY_MS } from '@/lib/fxSaveShareHistory';
 import { navHistoryRange, navPeriodReturn, trailingNavReturns } from '@/lib/fxSavePerformance';
-import { formatUsd } from '@/lib/prices';
+
 import { MetricLabel } from './InfoHelp';
 import { MissingValue } from './MissingValue';
 import { useChartWidth } from './useChartWidth';
@@ -16,9 +16,13 @@ import { HistoryPlot } from './HistoryPlot';
 import plot from './HistoryPlot.module.css';
 import styles from './ProductAnalytics.module.css';
 import vault from './SavingsWorkspace.module.css';
+import earn from './FxSaveHistory.module.css';
 
-const date = (timestamp: number) => new Date(timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const date = (timestamp: number) => new Date(timestamp).toLocaleDateString('en-GB', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const percent = (value: number) => `${value.toFixed(2)}%`;
+
+const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 4 });
+const gapLimit = 1.5 * HISTORY_DAY_MS;
 
 function useVisible(element: HTMLElement | null) {
   const [visible, setVisible] = useState(false);
@@ -63,7 +67,7 @@ function meanReturn(points: ReturnType<typeof trailingNavReturns>, days: number,
     ? window.reduce((sum, point) => sum + point.value, 0) / days : null;
 }
 
-export function FxSaveHistory() {
+export function FxSaveHistory({ breakdownFooter }: { breakdownFooter?: ReactNode }) {
   const { ref, element, width } = useChartWidth();
   const visible = useVisible(element);
   const [breakdown, setBreakdown] = useState<HTMLElement | null>(null);
@@ -82,14 +86,16 @@ export function FxSaveHistory() {
   const points = metric === 'yield'
     ? navHistoryRange(range === 30 ? shortReturns : longReturns, range, latest)
     : shares.map(point => ({ timestamp: point.timestamp, value: point.price }));
-  const label = metric === 'yield' ? 'Annualized return' : 'Share value';
-  const format = (value: number) => metric === 'yield' ? percent(value) : formatUsd(value, 4);
+  const label = metric === 'yield' ? 'Realized APY' : 'Unit price';
+  const format = (value: number) => metric === 'yield' ? percent(value) : usd.format(value);
   const first = points[0];
   const last = points.at(-1);
   const period = navPeriodReturn(shares.filter(point => point.timestamp >= (first?.timestamp ?? Infinity) && point.timestamp <= (last?.timestamp ?? 0)));
   const chartFresh = useFreshObservation(last?.timestamp);
   const ready = points.length >= 6 && last && chartFresh;
-  const inspection = useChartInspection({ points, start: first?.timestamp ?? 0, end: last?.timestamp ?? 0, width, scope: `${metric}:${range}`, mode: 'nearest' });
+  // Keep uncovered days on the time axis when a metric lacks its first or last sample.
+  const start = Math.min(first?.timestamp ?? latest, latest - range * HISTORY_DAY_MS);
+  const inspection = useChartInspection({ points, start, end: latest, width, scope: `${metric}:${range}`, mode: 'nearest' });
   const active = inspection.index === null ? undefined : points[inspection.index];
   const values = points.map(point => point.value);
   const low = values.length ? Math.min(...values) : 0;
@@ -97,12 +103,19 @@ export function FxSaveHistory() {
   const padding = Math.max(metric === 'yield' ? .1 : .0001, (high - low) * .15);
   const minimum = metric === 'yield' ? low - padding : Math.max(0, low - padding);
   const maximum = Math.max(high + padding, minimum + padding * 2);
-  const x = (timestamp: number) => 8 + (timestamp - (first?.timestamp ?? 0)) / Math.max(1, (last?.timestamp ?? 0) - (first?.timestamp ?? 0)) * (width - 16);
+  const x = (timestamp: number) => 8 + (timestamp - start) / Math.max(1, latest - start) * (width - 16);
   const y = (price: number) => 126 - (price - minimum) / (maximum - minimum) * 112;
-  const line = points.map((point, index) => `${index === 0 || point.timestamp - points[index - 1].timestamp > 1.5 * HISTORY_DAY_MS ? 'M' : 'L'}${x(point.timestamp).toFixed(2)},${y(point.value).toFixed(2)}`).join(' ');
+  const segments: (typeof points)[] = [];
+  for (const point of points) {
+    const segment = segments.at(-1);
+    if (!segment || point.timestamp - segment[segment.length - 1].timestamp > gapLimit) segments.push([point]);
+    else segment.push(point);
+  }
+  const coords = (point: typeof points[number]) => `${x(point.timestamp).toFixed(2)},${y(point.value).toFixed(2)}`;
+  const line = segments.map(segment => 'M' + segment.map(coords).join(' L')).join(' ');
+  const average = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
   const change = first && last && period && period.days >= range
     ? metric === 'yield' ? last.value - first.value : period.percent : null;
-  const average = values.length > 1 ? values.slice(1).reduce((sum, value) => sum + value, 0) / (values.length - 1) : null;
   // Both reads must cover the same end date to contribute a breakdown value.
   const latestDay = Math.max(recent.data?.at(-1)?.timestamp ?? 0, extended.data?.at(-1)?.timestamp ?? 0);
   const breakdownFresh = useFreshObservation(latestDay);
@@ -112,52 +125,71 @@ export function FxSaveHistory() {
   }));
   const observation = active ?? last;
   return <>
-    <section className={plot.card} aria-label="fxSAVE performance">
-      <header>
-        <h3><MetricLabel minimalHelp label={label} help={metric === 'yield'
-          ? 'Based on 30 days of vault value; includes valuation changes. Not the current quoted APY.'
-          : 'USD net asset value per fxSAVE, read at its actual Ethereum block time. Gaps are not interpolated.'} /></h3>
-        <div className={plot.readout} aria-live="off">
-          <strong>{ready && observation ? format(observation.value) : <span className={vault.pendingReading} aria-hidden="true"><MissingValue width="md" status={history.isPending ? 'loading' : 'unavailable'} announce={false} /></span>}</strong>
-          {ready && observation && <time dateTime={new Date(observation.timestamp).toISOString()} title={new Date(observation.timestamp).toISOString()}>{date(observation.timestamp)}{metric === 'share' ? ' · per fxSAVE' : ''}</time>}
+    <section className={`${plot.card} ${earn.performanceCard}`} aria-label="fxSAVE performance">
+      <header className={earn.header}>
+        <div className={earn.observation} aria-live="off">
+          <h3><MetricLabel minimalHelp label={label} visualLabel={<>
+            {metric === 'yield' ? 'NAV APY' : label}
+            {ready && observation && <> · <time dateTime={new Date(observation.timestamp).toISOString()} title={new Date(observation.timestamp).toISOString()}>{date(observation.timestamp)}</time></>}
+          </>} help={<><span>{metric === 'yield'
+            ? 'Annualized change in USD NAV per fxSAVE over the preceding 30 days. The quoted vault APY is a separate rate.'
+            : 'USD net asset value per fxSAVE, read at the observed Ethereum block time.'}</span>
+            <a className={earn.source} aria-label="Performance source: fxSAVE contract (opens in a new tab)" href={FX_SAVE_SHARE_HISTORY_SOURCE} target="_blank" rel="noopener noreferrer">fxSAVE contract<ExternalLink size={12} aria-hidden="true" /></a>
+          </>} /></h3>
+          <div className={earn.readout}>
+            <strong>{ready && observation ? format(observation.value) : <span className={vault.pendingReading} aria-hidden="true"><MissingValue width="md" status={history.isPending ? 'loading' : 'unavailable'} announce={false} /></span>}</strong>
+            {ready && change !== null && Math.abs(change) >= .005 && !active && <small data-direction={Math.sign(change)}
+              title={`${range}D ${metric === 'yield' ? 'change in annualized NAV return' : 'NAV change'}`}>
+              <span className="sr-only">{range}D {metric === 'yield' ? 'return change' : 'NAV change'} </span>
+              {change > 0 ? '+' : ''}{change.toFixed(2)}{metric === 'yield' ? ' pp' : '%'}
+            </small>}
+          </div>
+        </div>
+        <div className={earn.actions}>
+          <div className={plot.choices} role="group" aria-label="Performance metric">
+            {(['yield', 'share'] as const).map(value => <button key={value} type="button" aria-pressed={metric === value} onClick={() => setMetric(value)}>{value === 'yield' ? 'APY' : 'Unit price'}</button>)}
+          </div>
+          <div className={plot.choices} role="group" aria-label="Performance range">
+            {([30, 90] as const).map(days => <button key={days} type="button" aria-pressed={range === days} onClick={() => setRange(days)}>{days}D</button>)}
+          </div>
         </div>
       </header>
-      <div className={plot.controls}>
-        <div role="group" aria-label="Performance metric">{(['yield', 'share'] as const).map(value => <button key={value} type="button" aria-pressed={metric === value} onClick={() => setMetric(value)}>{value === 'yield' ? 'Yield' : 'Share value'}</button>)}</div>
-        <div role="group" aria-label="Performance range">{([30, 90] as const).map(days => <button key={days} type="button" aria-pressed={range === days} onClick={() => setRange(days)}>{days}D</button>)}</div>
-      </div>
-      {ready && observation ? <>
+      <div className={earn.chart}>
+      {ready && observation && average !== null ? <>
         <HistoryPlot plotRef={ref} width={width} ticks={[format(maximum), format((minimum + maximum) / 2), format(minimum)]}
-          dates={[0, .25, .5, .75, 1].map(fraction => date(first.timestamp + (last.timestamp - first.timestamp) * fraction))}
-          slider={{ 'aria-label': `Explore fxSAVE ${metric === 'yield' ? 'annualized return' : 'share value'}`, 'aria-valuemin': 0,
+          dates={[0, .25, .5, .75, 1].map(fraction => date(start + (latest - start) * fraction))}
+          slider={{ viewBox: `0 0 ${width} 152`, 'aria-label': `Explore fxSAVE ${metric === 'yield' ? 'annualized return' : 'share value'}`, 'aria-valuemin': 0,
             'aria-valuemax': points.length - 1, 'aria-valuenow': inspection.index ?? points.length - 1, 'aria-describedby': id + '-hint',
             'aria-valuetext': `${date(observation.timestamp)}: ${format(observation.value)} ${metric === 'yield' ? 'annualized return' : 'per fxSAVE'}`, ...inspection.handlers }}>
-          {average !== null && <line x1={8} x2={width - 8} y1={y(average)} y2={y(average)} className={styles.cursor} />}
+          <defs><linearGradient id={id + '-fill'} x1="0" y1="0" x2="0" y2="152" gradientUnits="userSpaceOnUse">
+            <stop stopColor="currentColor" stopOpacity=".32" /><stop offset="1" stopColor="currentColor" stopOpacity=".02" />
+          </linearGradient></defs>
+          {segments.map(segment => {
+            const from = segment[0];
+            const to = segment[segment.length - 1];
+            return segment.length === 1
+              ? <circle key={from.timestamp} cx={x(from.timestamp)} cy={y(from.value)} r="2" fill="currentColor" />
+              : <polygon key={from.timestamp} fill={`url(#${id}-fill)`} points={`${x(from.timestamp)},152 ${segment.map(coords).join(' ')} ${x(to.timestamp)},152`} />;
+          })}
+          <line x1={0} x2={width} y1={y(average)} y2={y(average)} className={earn.meanLine} />
           <path d={line} className={plot.trace} vectorEffect="non-scaling-stroke" />
-          <ChartIndicator key={`${metric}:${range}:${chartObservationSegment(points, inspection.index ?? points.length - 1, 1.5 * HISTORY_DAY_MS)}`}
-            x={x(observation.timestamp)} y={y(observation.value)} active={Boolean(active)} immediate={inspection.dragging} />
+          <g visibility={active ? 'visible' : 'hidden'}><ChartIndicator key={`${metric}:${range}:${chartObservationSegment(points, inspection.index ?? points.length - 1, gapLimit)}`}
+            x={x(observation.timestamp)} y={y(observation.value)} active={Boolean(active)} immediate={inspection.dragging} /></g>
         </HistoryPlot>
-        <span id={id + '-hint'} className="sr-only">Drag horizontally to inspect observations; swipe vertically to scroll. Arrow keys move between observations. Home and End select the first and last sample. Escape clears inspection.</span>
-        <div className={plot.stat}>
-          {average !== null && <span className={plot.mean}>Observed mean {format(average)}</span>}
-          {change !== null && <span>{metric === 'share' ? 'NAV change ' : ''}{change > 0 ? '+' : ''}{change.toFixed(2)}{metric === 'yield' ? ' pp' : '%'} over {range}D</span>}
-        </div>
+        <span className={earn.mean} style={{ top: y(average) }} title={`Mean of ${points.length} displayed observations`}>Avg {format(average)}</span>
+        <span id={id + '-hint'} className="sr-only">Drag horizontally to inspect observations. Swipe vertically to scroll. Arrow keys move between observations. Home and End select the first and last sample. Escape clears inspection.</span>
       </> : <div ref={ref}>{history.isError || history.data ? <div className={styles.empty} role="status"><span>{metric === 'yield' ? 'Yield history unavailable' : 'Share value history unavailable'}</span><button type="button" disabled={history.isFetching} onClick={() => void history.refetch()}>{history.isFetching ? 'Loading…' : 'Retry'}</button></div>
-        : <div className={vault.historyLoading} role="status">Loading {range}-day {metric === 'yield' ? 'yield' : 'share value'} history…</div>}</div>}
-      <div className={plot.meta}>
-        {metric === 'yield' && ready && period && period.days >= range && <span title={`Change between the first and last displayed NAV observations (${period.days.toFixed(2)} days).`}>NAV change {period.percent > 0 ? '+' : ''}{percent(period.percent)}</span>}
-        <a aria-label="Performance source: fxSAVE contract (opens in a new tab)" href={FX_SAVE_SHARE_HISTORY_SOURCE} target="_blank" rel="noopener noreferrer">fxSAVE contract<ExternalLink size={11} aria-hidden="true" /></a>
+        : <div className={earn.loading} role="status">Loading {range}-day {metric === 'yield' ? 'yield' : 'share value'} history…</div>}</div>}
       </div>
+      {ready && points.length < range + 1 && <small className={earn.coverage}>{points.length} of {range + 1} daily observations</small>}
     </section>
-  <section ref={setBreakdown} className={vault.breakdown} aria-label="Yield breakdown">
-    <h3>Yield breakdown</h3>
-    <p>Mean annualized return from daily observations of the 30-day change in USD share value.</p>
-    {breakdownPending || means.some(row => row.value !== null)
-      ? <dl>{means.map(({ days, value }) => <div key={days}><dt>{days} days</dt>
+  <section ref={setBreakdown} className={vault.breakdown} aria-label="APY Breakdown">
+    <header className={earn.breakdownHeader}><h3>APY Breakdown</h3><span>Auto-compounding</span></header>
+    <dl>{means.map(({ days, value }) => <div key={days}><dt><MetricLabel minimalHelp label={`${days}D Average APY`} help={`Mean of the daily annualized changes in share value over this ${days}-day period. Each observation uses the preceding 30 days of vault NAV.`} /></dt>
         <dd>{value !== null ? percent(value) : breakdownPending
           ? <MissingValue width="xs" announce={false} label={`Loading ${days}-day mean`} />
           : 'Unavailable'}</dd></div>)}</dl>
-      : <p>Daily returns unavailable</p>}
     {range === 30 && extended.isError && history.isSuccess && <button type="button" onClick={() => void extended.refetch()}>Retry 90D history</button>}
+    {breakdownFooter}
   </section></>;
 }
