@@ -133,3 +133,31 @@
 .rowCopy strong { font-weight: 500; }
 
 .visibleTitle { font-size: 26px; font-weight: 550; line-height: 1.2; }
+
+.resourceActions {
+  display: grid;
+  font-size: 13px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12em), 1fr));
+  gap: 6px;
+  margin-block-start: 12px;
+}
+.resourceActions > :is(a, button) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: inherit;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: start;
+}
+.resourceActions svg { flex: none; color: var(--mut); }
+@media (hover: hover) {
+  .resourceActions > :is(a, button):hover { background: var(--surface-3); }
+}
+.resourceActions > :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }

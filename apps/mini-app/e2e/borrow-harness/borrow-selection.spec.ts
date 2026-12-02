@@ -1016,7 +1016,7 @@ test('fxMINT fees follow the selected pool, including verified zero and unavaila
   await page.evaluate(() => { Reflect.deleteProperty(window, '__btcFeeTuple'); });
   await costs.getByRole('button', { name: 'Retry borrowing fees' }).press('Enter');
   await expect(row('Opening / Repayment Fee')).toHaveText('0.125% / 0%');
-  await expect(page.getByRole('link', { name: /Borrowing fee schedule/ })).toHaveAttribute('href', /mechanisms\/fees$/);
+  await expect(page.getByRole('link', { name: 'Borrowing fees' })).toHaveAttribute('href', /mechanisms\/fees$/);
 });
 
 test('Borrow debt editor groups collateral, borrowing targets and risk with operable touch presets', async ({ page }, info) => {
@@ -1165,7 +1165,7 @@ test('target LTV fills only guarded, representable amounts and risk navigation p
   await page.getByRole('button', { name: 'Risk', exact: true }).click();
   const terms = page.getByRole('region', { name: 'Borrowing details', exact: true });
   await expect(terms).toContainText('89%');
-  await expect(terms.getByRole('link', { name: 'How rebalancing works' })).toHaveAttribute('href', /rebalancing-the-position/);
+  await expect(terms.getByRole('link', { name: 'Rebalancing guide' })).toHaveAttribute('href', /rebalancing-the-position/);
   await expect(terms.getByText('66.67%')).toBeVisible();
   await page.getByRole('button', { name: 'Rates', exact: true }).click();
   await expect(terms).toHaveCount(0);
@@ -1198,7 +1198,14 @@ test('393px Borrow market overview fits the reference card dimensions with verif
   await expect(breakdown.locator('dt')).toHaveText(['Native Funding Rate (8h)', 'Instantaneous Rate', '30D Average Cost APR', '1Y Average Cost APR', 'Opening / Repayment Fee']);
   const marketRisk = page.getByRole('region', { name: 'Borrowing details', exact: true });
   await expect(marketRisk.locator('h3')).toHaveText('Market & Risk');
-  await expect(marketRisk.locator('dt')).toHaveText(['Loan Asset', 'Collateral Assets', 'Max Origination LTV', 'Rebalance Brake Threshold (LLTV)', 'Oracle Price', 'Oracle Provider', 'Realized Bad Debt', 'Pool Utilization']);
+  await expect(marketRisk.locator('dt')).toHaveText(['Loan Asset', 'Collateral Assets', 'Max Origination LTV', 'Rebalance Brake Threshold (LLTV)', 'Oracle Price', 'Pool Utilization']);
+  const guides = marketRisk.getByRole('navigation', { name: 'Borrowing guides' }).getByRole('link');
+  await expect(guides).toHaveText(['Rebalancing guide', 'Borrowing fees']);
+  const [rebalanceGuide, feeGuide] = await guides.evaluateAll(links => links.map(link => link.getBoundingClientRect().toJSON()));
+  expect(rebalanceGuide.height).toBeGreaterThanOrEqual(44);
+  expect(feeGuide.height).toBeGreaterThanOrEqual(44);
+  expect(feeGuide.y).toBe(rebalanceGuide.y);
+  expect(Math.abs(rebalanceGuide.width - feeGuide.width)).toBeLessThanOrEqual(1);
   const plot = page.getByRole('slider', { name: 'Explore historical funding charge' });
   await expect(plot).toBeVisible();
   const chartHeader = page.getByRole('region', { name: 'ETH borrow funding history' }).locator('header');
@@ -1228,11 +1235,12 @@ test('393px Borrow market overview fits the reference card dimensions with verif
   const [risk, history, chart, fees, terms] = rectangles;
   const heights = rectangles.map(rect => Math.round(rect.height));
   // A long pool or token name may wrap. All sections must grow with the data.
-  for (const [index, target] of [83, 263, 152, 201, 335].entries()) {
+  for (const [index, target] of [83, 263, 152, 201].entries()) {
     expect(Math.abs(heights[index] - target), JSON.stringify(heights)).toBeLessThanOrEqual(10);
   }
   expect(Math.round(fees.y - history.y - history.height)).toBe(12);
   expect(Math.round(terms.y - fees.y - fees.height)).toBe(12);
+  expect(terms.y + terms.height - feeGuide.bottom).toBeCloseTo(17, 0);
   expect(chart.width).toBeLessThan(history.width);
   expect(risk.width).toBe(history.width);
   await page.getByTestId('borrow-workspace-card').screenshot({ path: info.outputPath('borrow-ticket-393.png') });

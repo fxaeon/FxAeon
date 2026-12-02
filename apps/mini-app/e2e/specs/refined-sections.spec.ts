@@ -43,7 +43,7 @@ for (const width of [320, 390, 1280]) {
     const terms = page.getByRole('region', { name: 'Borrowing details', exact: true });
     await expect(page.getByRole('region', { name: 'Collateral sensitivity' })).toHaveCount(0);
     await expect(terms.getByRole('heading', { name: 'Market & Risk' })).toBeVisible();
-    await expect(terms.getByRole('link', { name: 'How rebalancing works', exact: true })).toBeVisible();
+    await expect(terms.getByRole('link', { name: 'Rebalancing guide', exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
   test(`Earn performance follows the primary decision at ${width}px`, async ({ page }) => {

@@ -17,7 +17,6 @@ const mocks: Record<string, string> = {
   'next/navigation': `export const useRouter = () => ({push:(href) => {history.pushState({},'',href);globalThis.__earnHarness.navigate();}});`,
   '@/components/ui': `export const AppShell = ({children}) => <><main style={{padding:'12px 16px 90px'}}>{children}</main><nav aria-label="Primary navigation" className="mobile-tabbar" style={{position:'fixed',zIndex:5,bottom:8,left:12,right:12,height:64,display:'flex',justifyContent:'space-around',alignItems:'center',borderRadius:22,background:'#16181d',color:'#a6a9b0'}}><span>Portfolio</span><span>Trade</span><span>Earn</span><span>Borrow</span><span>Move</span></nav></>;`,
   '@/components/ProductUI': `export const PageHeading = ({title}) => <h1 className="sr-only">{title}</h1>; export const ProductNav = () => <nav>Products</nav>; export const ProductSurface = ({children,...props}) => <section {...props}>{children}</section>; export const Disclosure = ({title,children}) => <section aria-label={title}>{children}</section>; export const MetricRows = ({rows}) => <dl>{rows.map(row => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}</dl>; export const StatusNotice = ({title}) => <p>{title}</p>; export { ChoiceCards } from 'real:components/ProductUI';`,
-  '@/components/ProductSections': `export const EarnSections = ({cooldown,instantFee}) => <section aria-label="fxSAVE details"><details><summary>Withdrawal terms</summary><p>Withdrawal cooldown {cooldown}</p><p>Instant withdrawal fee {instantFee}</p><p>Queued withdrawals require a separate claim transaction and may pay out both fxUSD and USDC.</p></details><details><summary>How fxSAVE earns yield</summary><p>fxSAVE holds f(x) Protocol stability pool shares and compounds what they earn. APY is variable.</p></details></section>;`,
   '@/components/FxSaveHistory': `export { FxSaveHistory } from 'real:components/FxSaveHistory';`,
   '@/lib/fxSaveShareHistory': `export const HISTORY_DAY_MS = 86400000;
     export const FX_SAVE_SHARE_HISTORY_SOURCE = 'https://etherscan.io/address/${FX_SAVE_TOKEN_ADDRESS}#readContract';
@@ -1108,7 +1107,17 @@ test('Earn detail navigation preserves the editor across history, terms and filt
   for (const [trigger, title] of [['Risk disclosures', 'Protocol risks'], ['Security audits', 'Protocol audits & docs']]) {
     const button = page.getByRole('button', { name: trigger });
     await button.click();
-    await expect(page.getByRole('dialog', { name: title })).toBeVisible();
+    const sheet = page.getByRole('dialog', { name: title });
+    await expect(sheet.getByRole('button', { name: `Close ${title}` })).toBeFocused();
+    if (title === 'Protocol risks') {
+      await expect(sheet.locator('dt')).toHaveText(['Stability Pool exposure', 'Queued withdrawals']);
+      await expect(sheet.locator('dd')).toHaveText([/Yield varies.*pool losses/, /separate transaction after the cooldown.*fxUSD and USDC/]);
+      await expect(sheet.getByRole('link')).toHaveCount(1);
+      await page.keyboard.press('Tab');
+      await expect(sheet.getByRole('link', { name: 'Stability Pool guide' })).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(sheet.getByRole('button', { name: 'Close Protocol risks' })).toBeFocused();
+    }
     await page.keyboard.press('Escape');
     await expect(button).toBeFocused();
   }

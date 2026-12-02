@@ -6,7 +6,6 @@ import { formatUnits } from 'viem';
 import { Copy, ExternalLink } from 'lucide-react';
 import { useOracleObservation } from '@/lib/fx/useOracleObservation';
 import { usePoolCapacity } from '@/lib/fx/usePoolCapacity';
-import { FX_ORACLES } from '@/lib/fx/oracleComparison';
 import { getEthereumClient, assertPublicClientChain } from '@/lib/fx/clients';
 import { LIQUIDATION_QUOTE_TTL_MS, readLiquidationQuote } from '@/lib/fx/liquidationQuote';
 import { withReadDeadline } from '@/lib/fx/readFacade';
@@ -16,6 +15,7 @@ import { formatUsdPrice } from '@/lib/prices';
 import { formatBorrowBasisPoints } from '@/components/review/borrowLimitPresentation';
 import TokenIcon from '@/components/TokenIcon';
 import { MissingValue } from '@/components/MissingValue';
+import product from '@/components/ProductUI.module.css';
 import styles from '@/components/BorrowWorkspace.module.css';
 
 export function useBorrowRebalance(market: UiMarket, enabled: boolean) {
@@ -56,13 +56,11 @@ export function BorrowMarketTerms({ market, collateral, poolMax, formMax, rebala
       <div><dt>Max Origination LTV</dt><dd title={formMax ? `Guarded form borrowing limit: ${formMax}` : undefined}>{poolMax ?? 'Unavailable'}</dd></div>
       <div><dt>Rebalance Brake Threshold (LLTV)</dt><dd>{rebalance ?? 'Unavailable'}</dd></div>
       <div><dt>Oracle Price</dt><dd>{oracle.value ? `1 ${oracle.value.token} = ${formatUsdPrice(oracle.value.usd)}` : <MissingValue status={oracle.status === 'loading' ? 'loading' : 'unavailable'} label="Pool oracle price" />}</dd></div>
-      <div><dt>Oracle Provider</dt><dd><a href={'https://etherscan.io/address/' + FX_ORACLES[market].long} target="_blank" rel="noopener noreferrer">f(x) · {market === 'ETH' ? 'stETH' : 'WBTC'}/USD <ExternalLink size={12} /></a></dd></div>
-      <div><dt>Realized Bad Debt</dt><dd>Not reported</dd></div>
       <div><dt>Pool Utilization</dt><dd title={pool ? formatUnits(pool.debtBalance, 18) + ' of ' + formatUnits(pool.debtCapacity, 18) + ' fxUSD' : undefined}>{pool && pool.debtCapacity > 0n ? formatBorrowBasisPoints((pool.debtBalance * 10000n + pool.debtCapacity - 1n) / pool.debtCapacity) : <MissingValue status={capacity.status === 'loading' ? 'loading' : 'unavailable'} label="Pool debt utilization" />}</dd></div>
     </dl>
-    <div className={styles.riskLinks}>
-      <a href="https://fxprotocol.gitbook.io/fx-docs/f-x-protocol-mechanisms/rebalancing-the-position-liquidation-brake" target="_blank" rel="noopener noreferrer">How rebalancing works <ExternalLink size={12} /></a>
-      <a href="https://fxprotocol.gitbook.io/fx-docs/f-x-protocol-mechanisms/fees" target="_blank" rel="noopener noreferrer">Borrowing fee schedule <ExternalLink size={12} /></a>
-    </div>
+    <nav className={product.resourceActions} aria-label="Borrowing guides">
+      <a href="https://fxprotocol.gitbook.io/fx-docs/f-x-protocol-mechanisms/rebalancing-the-position-liquidation-brake" target="_blank" rel="noopener noreferrer">Rebalancing guide <ExternalLink size={14} aria-hidden="true" /></a>
+      <a href="https://fxprotocol.gitbook.io/fx-docs/f-x-protocol-mechanisms/fees" target="_blank" rel="noopener noreferrer">Borrowing fees <ExternalLink size={14} aria-hidden="true" /></a>
+    </nav>
   </section>;
 }

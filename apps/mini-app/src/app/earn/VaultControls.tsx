@@ -6,7 +6,7 @@ import { ChevronRight, Copy, ExternalLink, X } from 'lucide-react';
 import { copyText } from '@/lib/clipboard';
 import { FX_SAVE_TOKEN_ADDRESS } from '@/lib/fxSaveApy';
 import { useOverlayDialog } from '@/lib/useOverlayDialog';
-import { EarnSections } from '@/components/ProductSections';
+import product from '@/components/ProductUI.module.css';
 import styles from '@/components/SavingsWorkspace.module.css';
 
 export function VaultAddress() {
@@ -37,12 +37,19 @@ export function VaultSheet({ label, title, children }: { label: string; title: s
 }
 
 export function VaultRiskNotice() {
-  return <nav className={styles.resources} aria-label="Protocol risk and audit resources">
+  return <nav className={product.resourceActions} aria-label="Protocol risk and audit resources">
     <VaultSheet label="Risk disclosures" title="Protocol risks">
-      <h3>Stability Pool exposure</h3><p>Each fxSAVE share represents a claim on the vault’s fxSP holdings. Its value can fall as the underlying pool loses value.</p>
-      <h3>Redemption cooldown</h3><p>Queued withdrawals require a separate claim and may return both fxUSD and USDC. Check current withdrawal terms and fees before review.</p>
-      <a href="https://fxprotocol.gitbook.io/fx-docs/f-x-protocol-mechanisms/stability-pool" target="_blank" rel="noopener noreferrer">Stability Pool documentation <ExternalLink size={13} /></a>
-      <EarnSections cooldown={null} instantFee={null} vaultStatus="unavailable" showWithdrawalTerms={false} />
+      <dl className={styles.riskNotes}>
+        <div>
+          <dt>Stability Pool exposure</dt>
+          <dd>fxSAVE holds Stability Pool shares. Yield varies, and pool losses can reduce the value of your deposit.</dd>
+        </div>
+        <div>
+          <dt>Queued withdrawals</dt>
+          <dd>Claim in a separate transaction after the cooldown. You may receive both fxUSD and USDC.</dd>
+        </div>
+      </dl>
+      <a href="https://fxprotocol.gitbook.io/fx-docs/f-x-protocol-mechanisms/stability-pool" target="_blank" rel="noopener noreferrer">Stability Pool guide <ExternalLink size={14} aria-hidden="true" /></a>
     </VaultSheet>
     <VaultSheet label="Security audits" title="Protocol audits & docs">
       <h3>Protocol documentation</h3><p>Read the published reports for the contracts and versions they cover.</p>

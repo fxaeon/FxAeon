@@ -218,10 +218,7 @@
 .termsCard dl > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 27px; font-size: 13px; }
 .termsCard dl dt { color: var(--mut); }
 .termsCard dl dd { margin: 0; font-weight: 550; text-align: right; font-variant-numeric: tabular-nums; }
-.resources, .pager { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
-.resources { gap: 8px; margin-top: 8px; }
-.resources button { flex: 1 1 auto; justify-content: space-between; }
-.resources button { min-height: 44px; background: var(--surface-2); padding: 5px 10px; border-radius: 10px; }
+.pager { display: flex; align-items: center; flex-wrap: wrap; }
 .activityCard .sheetTrigger, .cardTitle a { min-height: 44px; color: var(--mut); }
 .activityCard .sheetTrigger { flex: 0 0 auto; max-width: 55%; text-align: end; justify-content: end; }
 .activityCard .sheetTrigger svg { flex-shrink: 0; }
@@ -240,6 +237,11 @@
 .sheet header button { border-radius: 50%; }
 .sheet h3 { margin-top: 15px; }
 .sheet a { min-height: 44px; color: var(--mint-text); }
+.riskNotes { display: grid; gap: 16px; margin: 0; }
+.riskNotes dt { color: var(--text); font-size: 14px; font-weight: 550; line-height: 1.4; }
+.riskNotes dd { max-width: 52ch; margin: 4px 0 0; color: var(--mut); font-size: 14px; line-height: 1.5; }
+.riskNotes + a { margin-block-start: 8px; gap: 7px; font-size: 13px; }
+.sheet :is(a, button):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .events { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: start; font-size: 13px; font-variant-numeric: tabular-nums; }
 .events th { padding-bottom: 6px; color: var(--mut); font-size: 11px; font-weight: 500; text-align: start; }
 .events td { border-top: 1px solid var(--line); padding-block: 7px; line-height: 1.4; overflow-wrap: anywhere; }
