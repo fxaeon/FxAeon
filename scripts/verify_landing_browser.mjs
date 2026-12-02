@@ -174,9 +174,14 @@ try {
   assert.ok(await page.locator('a[href="https://fxaeon.com/move"]').count());
   await assertTextContrast(page, 'main h1, summary, footer .footer-invite h2', 'light theme');
   await assertTextContrast(page, '.hero .lede, .hero-credit, .card-copy h3, .card-copy p, .product-caption', 'hero and product text');
-  for (const heroMarkColor of await page.locator('.hero-emblem path').evaluateAll(elements => elements.map(element => getComputedStyle(element).fill))) {
-    const heroMarkRgb = parseRgb(heroMarkColor);
-    assert.ok(heroMarkRgb && 1.05 / (luminance(heroMarkRgb) + 0.05) >= 4.5, 'White body text contrasts with each moving hero mark, not only the base canvas');
+  const heroMarks = await page.locator('.hero-emblem path').evaluateAll(elements =>
+    elements.map(element => ({ name: element.getAttribute('class'), fill: getComputedStyle(element).fill })));
+  assert.ok(heroMarks.length > 0, 'Expected moving hero marks');
+  for (const { name, fill } of heroMarks) {
+    const rgb = parseRgb(fill);
+    assert.ok(rgb, `Could not resolve the fill of ${name}: ${fill}`);
+    const contrast = 1.05 / (luminance(rgb) + 0.05);
+    assert.ok(contrast >= 4.5, `White text on ${name} (${fill}) has contrast ${contrast.toFixed(2)}:1, below 4.5:1`);
   }
 
   await checkNoOverflow(page, 390);

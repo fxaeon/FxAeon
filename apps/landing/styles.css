@@ -45,7 +45,7 @@ a svg,button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; 
 .button.subtle { background: transparent; }
 .text-link { display: inline-flex; align-items: center; min-height: 44px; gap: 10px; }
 .hero { position: relative; isolation: isolate; overflow: hidden; display: grid; align-items: center; min-height: clamp(540px, 45vw, 680px); margin-top: 72px; padding: 64px max(40px, calc((100vw - 1200px) / 2)); background: #2459e8; color: white; }
-.hero-emblem { position: absolute; z-index: -1; width: min(54vw, 940px); height: auto; right: max(-6vw, calc((100vw - 1640px) / 2)); top: 50%; transform: translateY(-50%) rotate(-12deg); fill: #c9d7fa; pointer-events: none; }
+.hero-emblem { position: absolute; z-index: -1; width: min(54vw, 940px); height: auto; right: max(-6vw, calc((100vw - 1640px) / 2)); top: 50%; transform: translateY(-50%) rotate(-12deg); fill: #3065e8; pointer-events: none; }
 .hero-emblem path { transform-box: fill-box; transform-origin: center; }
 .emblem-second { fill: #1d4fd9; }
 .hero-copy { position: relative; width: fit-content; max-width: 100%; }

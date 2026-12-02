@@ -598,12 +598,15 @@ test.describe("market price context", () => {
       await expect(charts).toHaveCount(2);
       for (const chart of await charts.all()) {
         await expect(chart.getByRole('img')).toBeVisible();
-        const geometry = await chart.evaluate((element) => ({
-          chart: element.getBoundingClientRect().height,
-          frame: element.parentElement!.getBoundingClientRect().height,
+        const { plot, card } = await chart.evaluate(element => ({
+          plot: element.getBoundingClientRect().toJSON(),
+          card: element.closest('.portfolio-market-card')!.getBoundingClientRect().toJSON(),
         }));
-        expect(geometry.chart).toBeLessThanOrEqual(54);
-        expect(geometry.chart).toBeLessThanOrEqual(geometry.frame);
+        expect(plot.height).toBeLessThanOrEqual(54);
+        expect(plot.top).toBeGreaterThanOrEqual(card.top);
+        expect(plot.left).toBeGreaterThanOrEqual(card.left);
+        expect(plot.bottom).toBeLessThanOrEqual(card.bottom);
+        expect(plot.right).toBeLessThanOrEqual(card.right);
       }
       assertNoBackendRequests(requests);
     });

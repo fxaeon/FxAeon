@@ -600,7 +600,15 @@ test.describe('the leverage slider uses its live minimum and maximum', () => {
 test('disconnected Trade shows isolated execution, liquidation and fee facts, then requotes the preserved ticket for the real wallet', async ({page}) => {
   await mount(page,{disconnected:true,pricedProtocolFees:true,delayMs:50});
   const amount = page.getByRole('textbox',{name:'Amount in ETH'});
-  await expect(page.locator('.amount-control').getByRole('button', { name: /^(25%|50%|75%|Max)$/ })).toHaveCount(0);
+  const shortcuts = page.getByRole('group', { name: 'Amount shortcuts', exact: true });
+  const buttons = shortcuts.getByRole('button');
+  const shortcutFaces = ['25%', '50%', '75%', 'Max'];
+  await expect(buttons).toHaveText(shortcutFaces);
+  for (const face of shortcutFaces) {
+    const button = buttons.filter({ hasText: face });
+    await expect(button).toBeVisible();
+    await expect(button).toBeDisabled();
+  }
   await amount.fill('0.1');
   await expect(outcome(page)).toHaveAttribute('data-trade-outcome','ready');
   for (const label of ['Execution price','Rebalance price','f(x) fee']) await expect(fact(page,label)).not.toContainText('Unavailable');
@@ -624,6 +632,9 @@ test('disconnected Trade shows isolated execution, liquidation and fee facts, th
   await expect(outcome(page)).toHaveAttribute('data-trade-outcome','pending');
   await expect(outcome(page)).toHaveAttribute('data-trade-outcome','ready');
   await expect.poll(() => page.evaluate(() => (globalThis as Harness).__longReview.events.some(event=>event.name==='planIncreasePosition'&&event.walletAddress==='0x1111111111111111111111111111111111111111'&&event.amount==='300000000000000000'&&event.end!==undefined))).toBe(true);
+  await expect(shortcuts.getByRole('button', { disabled: false })).toHaveText(shortcutFaces);
+  await expect(amount).toHaveValue('0.3');
+  await expect(shortcuts.getByRole('button', { name: 'Calculate 100% after gas reserve', exact: true })).toBeEnabled();
 });
 
 test('disconnected preview refresh retains valid exact-ticket facts but never displays them after expiry', async ({page}) => {
