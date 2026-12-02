@@ -19,7 +19,7 @@
 .identityRow { justify-content: space-between; gap: 2px 8px; flex-wrap: wrap; }
 .marketContext { justify-content: space-between; flex-wrap: wrap; column-gap: 8px; }
 .addressRow { flex-wrap: wrap; color: var(--mut); font-size: 12px; }
-.addressRow a, .addressRow button, .riskLinks a { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 32px; }
+.addressRow a, .addressRow button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 32px; }
 .addressRow button { min-width: 44px; min-height: 44px; }
 .network { gap: 4px; margin-inline-start: 6px; }
 .positionsAction {
@@ -199,8 +199,6 @@
 .factRows dd { display: flex; align-items: center; flex-wrap: wrap; justify-content: end; gap: 4px; margin: 0 0 0 auto; min-width: 0; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .factRows button { display: inline-grid; place-items: center; min-height: 44px; min-width: 44px; margin-block: -8px; color: var(--mut); }
 .factRows dd span:empty { display: none; }
-.riskLinks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.riskLinks a { flex: 1 1 9rem; max-width: max-content; border-radius: 8px; background: var(--bg); color: var(--mut); padding-inline: 6px; font-size: 11px; }
 .termsCard :is(button, a):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 @media (max-width: 360px) {
   .identityRow { column-gap: 4px; }
@@ -216,4 +214,3 @@
 }
 
 .termsCard[aria-label='Borrowing cost breakdown'] { min-height: 201px; padding-block: 15px; }
-.termsCard[aria-label='Borrowing details'] { min-height: 335px; }

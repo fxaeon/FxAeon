@@ -316,7 +316,7 @@ test('direct withdrawal omits token-only receive fallback without an estimate', 
 test('risk and audit access stays outside collapsed help and makes no UI audit claim', () => {
   const controls = source('../src/app/earn/VaultControls.tsx');
   const html = renderToStaticMarkup(evaluate<React.ReactNode>(`${declaration(controls, 'VaultRiskNotice')}\nVaultRiskNotice();`, {
-    EarnSections: () => null,
+    product: { resourceActions: 'resourceActions' },
     VaultSheet: ({ label, children }: { label: string; children: React.ReactNode }) => React.createElement('section', { 'aria-label': label }, children),
   }));
   assert.match(html, /aria-label="Risk disclosures"/);
