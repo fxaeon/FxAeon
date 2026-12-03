@@ -116,7 +116,8 @@ for (const route of routes) {
     await expect(main.getByRole('status')).toContainText('Loading wallet state');
     await expect(main.getByRole('button', { name: 'Connect wallet' })).toHaveCount(0);
     await page.clock.fastForward(WALLET_READY_TIMEOUT_MS + 1);
-    await expect(main.getByRole('alert').getByRole('button', { name: 'Reload wallet' })).toBeVisible();
+    await expect(main.getByRole('button', { name: 'Reload page' })).toBeVisible();
+    await expect(main.getByRole('alert')).toHaveCount(0);
     await page.goto(LAB_ORIGIN + route.path + '?choice');
     await expect(main.getByRole('link', { name: 'Choose wallet' })).toHaveAttribute('href', '/settings');
     await expect(main.getByText(route.context, { exact: true })).toHaveCount(0);

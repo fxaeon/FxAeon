@@ -1004,7 +1004,7 @@ test.describe('ActionReview isolated orchestration', () => {
     await expectInertPreparationEditor(page);
     await expect(page.getByText('Editor terms v1', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Preparing review…', exact: true })).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.locator('[data-review-viewport]')).toHaveCount(0);
     await expect.poll(() => metric(page, 'prepare')).toBe(1);
@@ -1058,7 +1058,7 @@ test.describe('ActionReview isolated orchestration', () => {
     await expect(page.getByText('Editor terms v1', { exact: true })).toBeVisible();
     await expectInertPreparationEditor(page);
     await expect(page.getByRole('button', { name: 'Preparing review…', exact: true })).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Preparing review', exact: true })).toHaveCount(0);
     await expect(page.locator('[data-review-viewport]')).toHaveCount(0);
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -1290,12 +1290,12 @@ test.describe('ActionReview isolated orchestration', () => {
     expect(await metric(page, 'plan')).toBe(1);
   });
 
-  test('Cancel returns to the editor during preparation and ignores its late result', async ({ page }) => {
+  test('Back returns to the editor during preparation and ignores its late result', async ({ page }) => {
     await openHarness(page, { initialPreviewMode: 'deferred' });
     await page.getByRole('button', { name: 'Review position', exact: true }).click();
     await expect.poll(() => metric(page, 'prepare')).toBe(1);
     const pending = (await previewRequests(page))[0]!;
-    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
     await expect(page.getByText('Editor terms v1', { exact: true })).toBeVisible();
     await resolvePreviewRequest(page, pending.id);
     await expect(page.getByRole('button', { name: 'Confirm', exact: true })).toHaveCount(0);

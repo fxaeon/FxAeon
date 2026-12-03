@@ -57,8 +57,7 @@ export function BorrowRiskSummary({ hasCollateral, collateralUsd, debt, poolMaxR
   const scale = priced && debt !== null && poolMaxRatio !== null && limitBps > 0n
     ? meterScale(debt, collateralUsd, poolMaxRatio, poolMaxRatio) : null;
   function caption() {
-    if (!hasCollateral && debt === null) return 'Enter both amounts to estimate LTV.';
-    if (!hasCollateral) return 'Enter collateral to estimate LTV.';
+    if (!hasCollateral) return debt === null ? null : 'Enter collateral to estimate LTV.';
     if (debt === null) return 'Enter a borrow amount to estimate LTV.';
     if (debt === 0n) return 'No debt at this amount.';
     if (!priced) return 'Collateral valuation unavailable.';

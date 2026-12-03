@@ -19,7 +19,7 @@
 .preparationEditor { display: block; width: 100%; border: 0; min-width: 0; padding: 0; margin: 0; }
 .inputPreparation { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--mut); font-size: var(--fs-caption); line-height: 1.4; }
 .inputPreparation p { margin: 0; }
-.inputPreparation button { flex: 0 0 auto; min-height: 44px; padding: 0 10px; color: var(--mint-text); border-radius: 10px; }
+.inputPreparation button { flex: 0 0 auto; min-width: 44px; min-height: 44px; padding: 0 10px; color: var(--mint-text); border-radius: 10px; }
 .inputPreparation button:hover { background: var(--surface-2); }
 /* Desktop uses page scrolling. Mobile sheets scroll the facts and keep the
    decision footer available below them without obscuring disclosures. */

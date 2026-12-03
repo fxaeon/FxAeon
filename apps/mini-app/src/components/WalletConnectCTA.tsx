@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { WalletCards } from 'lucide-react';
 import ConnectWalletButton from '@/components/ConnectWalletButton';
+import { WalletStartupState } from './WalletStartupState';
 import { Card } from '@/components/ui';
 import { useWalletReadyTimeout } from '@/lib/wallet';
 
@@ -25,21 +26,13 @@ export default function WalletConnectCTA({
   body: string;
   compact?: boolean;
   /** The screen's own loading layout while the wallet provider starts; the
-   * provider timeout still replaces it with the reload alert. */
+   * longer waits include an optional reload action. */
   placeholder?: ReactNode;
 }) {
   const timedOut = useWalletReadyTimeout(ready);
 
   if (!ready) {
-    if (timedOut) {
-      return (
-        <div role="alert"><Card className={`border-[rgba(255,194,102,.24)] ${compact ? 'p-3' : 'p-4'}`}>
-          <p className="text-[14px] font-semibold">Wallet provider did not load</p>
-          <p className="mt-1 text-[12px] leading-relaxed text-mut">Try again shortly.</p>
-          <button type="button" onClick={() => window.location.reload()} className={`button button-primary min-h-11 w-full rounded-xl px-4 text-[13px] font-semibold ${compact ? 'mt-2' : 'mt-3'}`}>Reload wallet</button>
-        </Card></div>
-      );
-    }
+    if (timedOut) return <WalletStartupState timedOut />;
     if (placeholder) return <>{placeholder}</>;
     return (
       <div role="status" aria-live="polite">

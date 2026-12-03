@@ -11,6 +11,42 @@ const review = (page: Page) => page.getByRole('button', { name: 'Review position
 const editor = (page: Page) => page.getByText(/^Editor terms v/);
 const surface = (page: Page) => page.locator('[data-review-viewport]');
 
+for (const width of [390, 1280]) test(`close returns to the unchanged editor at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
+  await mount(page);
+  await review(page);
+  await expect(surface(page)).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Cancel(?: review)?$/i })).toHaveCount(0);
+  const close = page.getByRole('button', { name: 'Close transaction review', exact: true });
+  await expect(close).toBeInViewport({ ratio: 1 });
+  if (width === 390) await close.click();
+  else {
+    await close.focus();
+    await page.keyboard.press('Enter');
+  }
+  await expect(surface(page)).toHaveCount(0);
+  await expect(editor(page)).toHaveText('Editor terms v1');
+  await expect(page.getByRole('button', { name: 'Review position', exact: true })).toBeFocused();
+  expect(await metric(page, 'send')).toBe(0);
+});
+
+test('Move can render an unsigned check error once and retry from the editor', async ({ page }) => {
+  await mount(page);
+  await page.evaluate(() => {
+    const h = (globalThis as typeof globalThis & { __actionReviewHarness: { moveEditor: boolean; failNextGasPreflight: boolean; rerender: () => void } }).__actionReviewHarness;
+    h.moveEditor = true;
+    h.failNextGasPreflight = true;
+    h.rerender();
+  });
+  await page.getByRole('button', { name: 'Review bridge', exact: true }).click();
+  await expect(page.locator('[data-editor-feedback]')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Retry check' }).click();
+  await expect(surface(page)).toBeVisible();
+  await expect(page.locator('[data-editor-feedback]')).toHaveCount(0);
+  expect(await metric(page, 'send')).toBe(0);
+});
+
 test('execution keeps phone focus and its Back stop until the result can close', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await mount(page);

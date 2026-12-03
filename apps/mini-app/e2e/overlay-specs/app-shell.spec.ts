@@ -220,7 +220,7 @@ test('search reaches wallet actions and positions by name', async ({ page }) => 
   await page.getByRole('button', { name: 'Open menu', exact: true }).click();
   await page.getByRole('dialog', { name: 'More menu' }).getByRole('button', { name: 'Search' }).click();
   const search = page.getByRole('combobox', { name: 'Search' });
-  for (const [query, href] of [['positions', '/positions'], ['send', '/send'], ['qr code', '/qr']]) {
+  for (const [query, href] of [['history', '/history'], ['ETH deposit', '/borrow?collateral=ETH'], ['account settings', '/settings'], ['positions', '/positions'], ['send', '/send'], ['qr code', '/qr']]) {
     await search.fill(query);
     const result = page.getByRole('option', { selected: true });
     await expect(result).toHaveAttribute('href', href);
@@ -425,7 +425,7 @@ test('loading shows placeholders, not a globe or an empty pill, and they settle 
   await expect(placeholder).toHaveText('Loading wallet');
   expect(await placeholder.locator('[aria-hidden="true"]').first().evaluate((element) => getComputedStyle(element).animationName)).not.toBe('none');
 
-  await expect(placeholder).toHaveText('Wallet unavailable');
+  await expect(placeholder).toHaveText('Loading wallet');
   await expect(placeholder).toHaveAttribute('data-settled', 'true');
   expect(await placeholder.locator('[aria-hidden="true"]').first().evaluate((element) => getComputedStyle(element).animationName)).toBe('none');
 
@@ -865,7 +865,7 @@ test('keyboard focus shows one accent ring on the header, dock, rows and choices
   expect(caret.caret).toBe(caret.expected);
 });
 
-test('History first loads in its own feed layout, and names a wallet provider that never starts', async ({ page }) => {
+test('History first loads in its own feed layout, and offers a reload during a slow wallet startup', async ({ page }) => {
   await open(page);
   await setLab(page, { readyTimeoutMs: 800, path: '/history', wallet: STATES[0][1] });
   const feed = page.getByRole('region', { name: 'Transaction history' });
@@ -874,7 +874,8 @@ test('History first loads in its own feed layout, and names a wallet provider th
   // The waiting filters keep their place but take no focus or taps.
   expect(await feed.locator('select, input, button').evaluateAll((controls) => controls.length > 0 && controls.every((control) => control.closest('[inert]')))).toBe(true);
   await expect(page.locator('main .animate-pulse')).toHaveCount(0);
-  await expect(page.getByRole('alert')).toContainText('Wallet provider did not load');
+  await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(feed).toHaveCount(0);
   await setLab(page, { wallet: STATES[1][1] });
   await expect(page.locator('main').getByRole('button', { name: 'Connect wallet' })).toBeVisible();
@@ -883,7 +884,7 @@ test('History first loads in its own feed layout, and names a wallet provider th
 test('the wallet notice offers Retry as a full 44px target without growing past its text', async ({ page }) => {
   await open(page);
   await setLab(page, { path: '/controls', wallet: STATES[1][1] });
-  const notice = page.getByRole('alert').filter({ hasText: 'Wallet provider is unavailable.' });
+  const notice = page.getByRole('status').filter({ hasText: 'Still waiting for the wallet provider.' });
   const retry = notice.getByRole('button', { name: 'Retry wallet provider' });
   await expect(retry).toBeVisible();
   const [button, toast] = [(await retry.boundingBox())!, (await notice.boundingBox())!];
@@ -1108,7 +1109,9 @@ test('menu keyboard focus stays in visible controls and nested settings dismiss 
   await page.keyboard.press('Shift+Tab');
   await expect(search).toBeFocused();
   await page.keyboard.press('Shift+Tab');
-  await expect(menu.getByRole('link', { name: /Feedback & reports/ })).toBeFocused();
+  const support = menu.getByRole('link', { name: 'Feedback & reports Email FxAeon support' });
+  await expect(support).toBeFocused();
+  await expect(support).toHaveAttribute('href', 'mailto:support@fxaeon.com');
   await page.keyboard.press('Tab');
   await expect(search).toBeFocused();
   await page.keyboard.press('Tab');

@@ -222,7 +222,7 @@ for (const theme of ['dark']) {
     await expect(page.locator('[data-review-fact="Liquidation price"]')).toBeInViewport();
     await expect(page.locator('[data-review-fact="Rebalance price"]')).toContainText(/≈ \$[\d,.]+ \/ stETH/);
     const collateral = page.locator('[data-review-fact="Estimated collateral"]').first();
-    await expect(collateral).toContainText('Position size');
+    await expect(collateral).toContainText('Estimated collateral');
     const collateralValue = collateral.locator('[data-usd-state="unavailable"]');
     await expect(collateralValue).toBeVisible();
     await expect(collateralValue).toHaveText(/^≈ [\d,.]+ stETH$/);
@@ -306,9 +306,9 @@ test('a new block reuses the warmed plan but still validates and simulates it', 
   expect(checks.filter(name => name === 'readLeverageBounds').length).toBeGreaterThanOrEqual(2);
 });
 
-test('Cancel abandons preparation and late results cannot reopen review', async ({ page }) => {
+test('Back abandons preparation and late results cannot reopen review', async ({ page }) => {
   await mount(page, { feeDelayMs: 650 }); await fill(page); await review(page);
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Amount in ETH' })).toHaveValue('0.0003');
   await page.waitForTimeout(1800);
   await expect(page.getByRole('button', { name: 'Review ETH Long', exact: true })).toBeVisible();

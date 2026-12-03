@@ -3,15 +3,12 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { after, test } from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { tokenAmountParts } from '../src/components/review/transactionAmountPresentation';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Check, ExternalLink, Info, RefreshCw } from 'lucide-react';
 import { formatUnits, parseUnits } from 'viem';
-import { freshDisplayPrices } from '../src/lib/displayPrices';
 import { fxSaveApyObservationIsCurrent } from '../src/lib/fxSaveApyCache';
 import { fxSaveShareUsdValue } from '../src/lib/fxSaveShareValue';
-import { fxSaveUsdValue, normalizedFxSaveAssetsWei } from '../src/lib/fxSaveUnits';
 import { claimAvailability } from '../src/lib/earnState';
 import { selectWalletTasks } from '../src/lib/taskState';
 import { FX_TOKENS } from '../src/lib/fx/tokens';
@@ -67,13 +64,13 @@ function evaluate<T>(code: string, bindings: object = {}): T {
   const js = transformSync(code, { target: 'es2020', loader: 'tsx', jsx: 'transform', jsxFactory: 'React.createElement', jsxFragment: 'React.Fragment', format: 'cjs' }).code;
   return runInNewContext(js, {
     React, Check, ExternalLink, Info, RefreshCw, InfoHelp: () => null, MetricLabel, TokenIcon, ChainIcon, MissingValue, ValueOrSkeleton,
-    freshDisplayPrices, fxSaveApyObservationIsCurrent, fxSaveShareUsdValue, fxSaveUsdValue, normalizedFxSaveAssetsWei,
+    fxSaveApyObservationIsCurrent, fxSaveShareUsdValue,
     claimAvailability, selectWalletTasks, formatUsd, formatUnits, presentation, styles: {},
     // Without a price provider an amount renders only its token text.
-    InlineAmount: ({ token }: { token: React.ReactNode }) => token, tokenAmountParts, ...bindings,
+    useAmountInUnit: () => ({ usd: null }), ...bindings,
   }) as T;
 }
-const helpers = ['formatDisplayAmount', 'formatVaultUsd', 'formatTimestamp', 'formatRatio', 'formatCooldown'].map(name => declaration(page, name)).join('\n')
+const helpers = ['VaultAmount', 'formatDisplayAmount', 'formatVaultUsd', 'formatTimestamp', 'formatRatio', 'formatCooldown'].map(name => declaration(page, name)).join('\n')
   + '\n' + declaration(source('../src/app/trade/fxUi.ts'), 'formatAmount');
 const now = 1_780_000_000_000;
 const quote = (overrides: Partial<UsdPriceSnapshot> = {}): UsdPriceSnapshot => ({ status: 'ready', prices: { fxSAVE: 1.12345 }, updatedAt: now, ...overrides });
@@ -107,7 +104,7 @@ test('per-asset validation time, not a fresher unrelated quote, controls fxSAVE 
 
 const pending = { hasPendingRedeem: true, pendingSharesWei: 50n * 10n ** 18n, isCooldownComplete: false, redeemableAt: 2_000 };
 const ready = { ...pending, isCooldownComplete: true };
-function summary({ claimable = ready as typeof ready | null, redeemStatus = pending, readWarnings = [] as string[], snapshot = quote({ updatedAt: Date.now() }), connected = true } = {}) {
+function summary({ claimable = ready as typeof ready | null, redeemStatus = pending, readWarnings = [] as string[], connected = true } = {}) {
   const data = connected ? { walletAddress: '0x1111111111111111111111111111111111111111',
     balance: { balanceWei: 1000n * 10n ** 18n, assetsWei: 1100n * 10n ** 18n }, claimable, redeemStatus } : null;
   const props = { data, connected, loading: false, onRefresh: async () => {}, readWarnings, config: null,
@@ -115,9 +112,9 @@ function summary({ claimable = ready as typeof ready | null, redeemStatus = pend
   const before = structuredClone(data);
   const html = renderToStaticMarkup(evaluate<React.ReactNode>([
     helpers, declaration(page, 'ReadyClaimBanner'), declaration(source('../src/components/ProductUI.tsx'), 'StatusNotice'),
-    declaration(page, 'SavingsSummary'), declaration(page, 'WalletEarnings'),
-    '<><SavingsSummary {...props} />{props.connected && <WalletEarnings {...props} />}</>;',
-  ].join('\n'), { props, useUsdPrices: () => snapshot }));
+    declaration(page, 'SavingsSummary'), declaration(page, 'WithdrawalStatus'),
+    '<><SavingsSummary {...props} />{props.connected && <WithdrawalStatus {...props} />}</>;',
+  ].join('\n'), { props }));
   assert.deepEqual(data, before, 'summary rendering must not mutate a wallet/claim read');
   return html;
 }
@@ -147,8 +144,8 @@ test('pending, unavailable and fallback redemption reads never gain a ready acti
   }
 });
 
-test('overview omits per-share row and retains connected vault holdings', () => {
-  assert.doesNotMatch(summary(), /Value per fxSAVE/);
+test('overview retains vault totals and omits the duplicate wallet value', () => {
+  assert.doesNotMatch(summary(), /Value per fxSAVE|Your fxSAVE value|Last verified fxSAVE value/);
   assert.match(summary(), /Total Deposits/);
   assert.doesNotMatch(summary({ connected: false }), /Value per fxSAVE/);
   assert.match(summary({ connected: false }), /Total Deposits/);
@@ -276,8 +273,8 @@ test('instant option retains the numeric fee during refresh and stays quiet with
 
 test('direct fxSP redemption keeps no-cooldown terms visible outside optional estimate help', () => {
   const html = editor('fxUSDBasePool', false, config);
-  assert.match(html, /Receive/);
-  assert.match(html, /≈ 2\.4 fxSP/);
+  assert.match(html, /Estimated fxSP received/);
+  assert.match(html, /2\.4 fxSP/);
   assert.match(html, /Settlement<\/span><strong>No cooldown or claim/);
   assert.match(html, /Instant 2% fee/);
   assert.match(html, /data-help="Based on current vault assets and share supply\."/);
@@ -329,10 +326,24 @@ test('risk and audit access stays outside collapsed help and makes no UI audit c
   assert.match(pageText, /<VaultRiskNotice \/>/);
 });
 
+test('Earn asset picker labels its USD estimates and keeps sub-cent balances visible', () => {
+  const helper = declaration(source('../src/components/ProtocolForm.tsx'), 'optionBalanceUsdContent');
+  function render(cents: bigint, labelEstimate: boolean) {
+    return renderToStaticMarkup(evaluate<React.ReactNode>(`${helper}\noptionBalanceUsdContent({status:'ready',amount:'1'}, 'fxUSD', {}, labelEstimate);`, {
+      labelEstimate, usdCentsForTokenBalance: () => cents, formatUsdCents: () => '$1.00',
+    }));
+  }
+  assert.match(declaration(page, 'EarnActionEditor'), /<TokenSelect compact labelUsdEstimates/);
+  assert.match(render(100n, true), /Estimated USD value .*\$1\.00/);
+  assert.doesNotMatch(render(100n, true), /≈/);
+  assert.match(render(0n, true), /&lt;\$0\.01/);
+  assert.match(render(100n, false), /≈ \$1\.00/);
+});
+
 test('optional help does not introduce signing authority, price-oracle derivation or local-clock readiness', () => {
   const helper = readFileSync(new URL('../src/lib/fxSaveShareValue.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(helper, /planWithdraw|planRedeem|balanceWei|totalSupplyWei|totalAssetsWei|tvlUsd|fetch\(/);
-  const summarySource = declaration(page, 'WalletEarnings');
+  const summarySource = declaration(page, 'WithdrawalStatus');
   assert.match(summarySource, /!claimUnavailable && claim.status === 'ready'/);
   assert.match(pageText, /aria-label="View yield history"/);
   assert.doesNotMatch(pageText, /label="Value per fxSAVE"/);
@@ -364,7 +375,7 @@ test('large vault totals keep compact USD summary and exact underlying amounts i
     MetricRows: ({ rows }: { rows: { label: string; value: React.ReactNode }[] }) => React.createElement('dl', null, rows.map(row => React.createElement('div', { key: row.label }, React.createElement('dt', null, row.label), React.createElement('dd', null, row.value)))),
     VaultRiskNotice: () => null, VaultAddress: () => null, FX_SAVE_TOKEN_ADDRESS: FX_TOKENS.fxSAVE.address,
   }));
-  assert.match(details, /Underlying Assets/);
+  assert.match(details, /Total vault assets/);
   assert.match(details, /title="70893681\.65091987654321 fxSP"/);
   assert.match(details, /≈ 70,893,681 fxSP<\/span>/);
   assert.match(details, /title="63000000\.123456 fxSAVE"/);

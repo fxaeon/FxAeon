@@ -41,10 +41,11 @@ const shortAddress = (address: string) => `${address.slice(0, 6)}…${address.sl
 
 export default function SendPage() {
   const wallet = usePrivyWallet();
+  const ready = wallet.ready && !wallet.restoring;
   return <AppShell>
     <WalletTransferWorkspace mode="send">
-      {wallet.address ? <SendForm key={`${wallet.address.toLowerCase()}:${wallet.connectionVersion}`} />
-        : <WalletTransferEntry mode="send" ready={wallet.ready} authenticated={wallet.authenticated} />}
+      {ready && wallet.authenticated && wallet.address ? <SendForm key={`${wallet.address.toLowerCase()}:${wallet.connectionVersion}`} />
+        : <WalletTransferEntry mode="send" ready={ready} authenticated={wallet.authenticated} />}
     </WalletTransferWorkspace>
   </AppShell>;
 }
@@ -225,7 +226,7 @@ function SendForm() {
     <span className={styles.doneMark} aria-hidden="true"><Clock3 /></span>
     <h2>Submitted</h2>
     <p className={styles.doneAmount}><strong>{groupDigits(quote.input.amount)} {quote.symbol}</strong> to {shortAddress(quote.input.recipient)}</p>
-    <p className={styles.doneNote}>Not confirmed by the network yet. History shows its status.</p>
+    <p className={styles.doneNote}>Track network confirmation in History.</p>
     <CompactSubmissionFooter chainId={quote.input.chainId} hash={hash} />
     <Link className={`button button-primary ${styles.action}`} href="/history">View history</Link>
   </section>;

@@ -43,7 +43,7 @@ export function reviewTermHelp(fact: ReviewFact): string | undefined {
   const source = fact.title && fact.title !== fact.value ? fact.title : undefined;
   if (['Unavailable', 'Not quoted', '—'].includes(fact.value) && source) return source;
   if (fact.label === 'Minimum fxSP') return 'This minimum protects the intermediate fxSP deposit. The final fxSAVE share amount is an estimate and can change with the vault conversion.';
-  if (fact.label === 'Rebalance price' || fact.label === 'Liquidation price') return `${definition ? INFO_HELP_CONTENT[definition] : ''} Uses the pool’s collateral price, not an ETH/USD or BTC/USD spot quote.`;
+  if (fact.label === 'Rebalance price' || fact.label === 'Liquidation price') return `${definition ? INFO_HELP_CONTENT[definition] : ''} Uses the position’s quoted collateral, debt and pool threshold. The displayed unit is USD per stETH or WBTC.`;
   if (fact.label === 'f(x) fee' || fact.label === 'Protocol fee') {
     const rates = source?.match(/\d+(?:\.\d+)?% of (?:supplied collateral|withdrawn collateral|borrowed debt|repaid debt)/g)
       ?? (/^\d+(?:\.\d+)?%$/.test(fact.value) ? [fact.value] : []);

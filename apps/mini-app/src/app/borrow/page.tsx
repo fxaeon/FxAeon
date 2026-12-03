@@ -835,8 +835,8 @@ export default function BorrowPage() {
         <dl className={presentation.metrics}>
           <div><dt><MetricLabel minimalHelp label="Borrow Rate (8h)" definition="borrowRate" help={fundingDisplay?.title ?? (funding.status === 'unavailable' ? <>The current rate is unavailable. <a href="https://fx.aladdin.club/v2/fxmint" target="_blank" rel="noopener noreferrer">View funding on f(x)</a>.</> : undefined)} /></dt>
             <dd>{funding.rate ? formatBorrowFundingEightHour(funding.rate.netRatio ?? funding.rate.ratio) : <MissingValue width="md" status={funding.status === 'loading' ? 'loading' : 'unavailable'} label={funding.status === 'loading' ? 'Loading funding rate' : 'Funding rate unavailable'} />}</dd>
-            <small>{fundingDisplay && <span className={fundingDisplay.status === 'Off' ? presentation.fundingStatusOff : presentation.fundingStatusOn}>{funding.rate?.netRatio === undefined ? 'Gross funding' : 'Funding'} {fundingDisplay.status.toUpperCase()}</span>}</small></div>
-          <div><dt><MetricLabel minimalHelp label="Avg Cost (1Y)" help="Time-weighted gross funding APR over a year of indexed pool observations." /></dt>
+            <small>{fundingDisplay && <span className={fundingDisplay.status === 'Off' ? presentation.fundingStatusOff : presentation.fundingStatusOn}>{funding.rate?.netRatio === undefined ? 'Gross funding' : 'Net funding'} {fundingDisplay.status.toUpperCase()}</span>}</small></div>
+          <div><dt><MetricLabel minimalHelp label="Avg gross APR (1Y)" help="Time-weighted gross funding APR over a year of indexed pool observations." /></dt>
             <dd><BorrowMean days={365} data={yearly.data} loading={yearly.loading} /></dd>
             <small>{poolMax ? `${poolMax} Max LTV` : limitPending ? <MissingValue status="loading" label="Loading pool maximum LTV" /> : retryLimit}</small></div>
         </dl>

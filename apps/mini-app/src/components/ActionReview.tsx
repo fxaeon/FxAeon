@@ -65,7 +65,7 @@ import { reviewHelpDefinition } from './review/reviewHelp';
 import { transactionCardIdentity } from './review/transactionCardIdentity';
 import { FeeUsd, FeeAmount, CollateralAmount } from './review/AmountUsd';
 import { retainedClaimPreviewFacts } from './review/claimPreviewPresentation';
-import { plainTransactionCopy, plainWalletStatus } from './review/transactionAmountPresentation';
+import { plainWalletStatus } from './review/transactionAmountPresentation';
 import { BridgeReviewSummary } from './review/BridgeReviewSummary';
 import { ReviewRiskPrices } from './review/ReviewRiskPrices';
 import { InstantWithdrawalDetails } from './review/InstantWithdrawalDetails';
@@ -125,7 +125,6 @@ export function ActionReview(props: ActionReviewProps) {
   const acceptedBefore = useRef<{ route: PlannedRoute | null; facts: ReviewFact[] }>({ route: null, facts: [] });
   if (route !== acceptedBefore.current.route) acceptedBefore.current = { route, facts: route ? positionReviewBefore(route, decisionBefore ?? []) : [] };
   const beforeFacts = acceptedBefore.current.facts;
-  const actionCopy = plainTransactionCopy(route?.policy?.reviewedAction, reviewTitle ?? operationLabel ?? label, route?.operation === 'buildBridgeTx' && route.quote && typeof route.quote === 'object' && 'bridgeToken' in route.quote && typeof route.quote.bridgeToken === 'string' ? route.quote.bridgeToken : route?.operation === 'buildBridgeTx' ? 'asset' : undefined);
   const bridgeQuote = route?.operation === 'buildBridgeTx' && route.quote && typeof route.quote === 'object'
     ? route.quote as { receiptReadAt?: unknown } : undefined;
   const bridgeReadAt = typeof bridgeQuote?.receiptReadAt === 'number' ? bridgeQuote.receiptReadAt : undefined;
@@ -171,7 +170,7 @@ export function ActionReview(props: ActionReviewProps) {
     const trigger = (
       <StickyAction>
       <div className={`${styles.reviewTrigger} reviewTrigger flex flex-col gap-2.5`}>
-        {error && <InlineError message={error} />}
+        {props.renderEditorFeedback ? props.renderEditorFeedback(error) : error && <InlineError message={error} />}
         {readyTriggerLabel && <span id={triggerDescriptionId} className="sr-only">Opens transaction review.</span>}
         {disconnected ? (
           <ConnectWalletButton
@@ -192,7 +191,7 @@ export function ActionReview(props: ActionReviewProps) {
         )}
         {preparing ? <div className={presentationStyles.inputPreparation}>
           <p className="sr-only" role="status" aria-live="polite">{preparationStep(status)}</p>
-          <button type="button" onClick={reset}>Cancel</button>
+          <button type="button" onClick={reset}>Back</button>
         </div> : loading && <StatusNotice {...progress} />}
       </div>
       </StickyAction>
@@ -253,14 +252,14 @@ export function ActionReview(props: ActionReviewProps) {
     // names the confirmed action; the target remains explicitly labelled below.
     const confirmedTitle = opened ? `${opened.market} ${positionSideLabel(opened.side)} opened`
       : closedPosition ? 'Position closed'
-      : completedIntent?.kind === 'position-increase' ? 'Collateral added'
+      : completedIntent?.kind === 'position-increase' ? 'Position increased'
       : completedIntent?.kind === 'position-reduce' ? 'Position reduced'
       : completedIntent?.kind === 'position-adjust' ? 'Leverage updated'
       : completedIntent?.kind === 'deposit-and-mint' ? completedIntent.mintAmount > 0n
-        ? completedIntent.positionId > 0 && completedIntent.depositAmount > 0n ? 'Loan updated' : 'fxUSD borrowed'
+        ? completedIntent.depositAmount > 0n ? 'Collateral deposited and fxUSD minted' : 'fxUSD borrowed'
         : 'Collateral added'
       : completedIntent?.kind === 'repay-and-withdraw' ? completedIntent.minimumRepayAmount > 0n
-        ? completedIntent.withdrawAmount > 0n ? 'Loan updated' : 'fxUSD debt repaid'
+        ? completedIntent.withdrawAmount > 0n ? 'Debt repaid and collateral withdrawn' : 'fxUSD debt repaid'
         : 'Collateral withdrawn'
       : completedIntent?.kind === 'fxsave-withdraw' ? completedIntent.directBasePool ? 'fxSAVE redeemed'
         : completedIntent.instant ? 'Withdrawal complete' : 'Withdrawal queued'
@@ -447,8 +446,8 @@ export function ActionReview(props: ActionReviewProps) {
   const unsupportedNetwork = wallet.chainId === undefined;
   const activeStep = route?.transactions.findIndex((_, index) => stepResults[index]?.status !== 'confirmed') ?? 0;
   const nextTransaction = route?.transactions[activeStep];
-  const progress = plainWalletStatus(statusPresentation({ stage, status, detail: statusDetail, stepResults, stepCount, operation: route?.operation, refreshing, networkSwitching }), status === 'awaiting-user', networkSwitching, nextTransaction?.kind, actionCopy.title);
-  const confirmLabel = nextTransaction?.kind === 'approval' ? stepTitle(nextTransaction) : identity.confirm ?? actionCopy.confirm;
+  const progress = plainWalletStatus(statusPresentation({ stage, status, detail: statusDetail, stepResults, stepCount, operation: route?.operation, refreshing, networkSwitching }), status === 'awaiting-user', networkSwitching, nextTransaction?.kind, identity.name);
+  const confirmLabel = nextTransaction?.kind === 'approval' ? stepTitle(nextTransaction) : identity.confirm ?? 'Confirm';
   const actionNotice = error ?? (fundsNotice ? <>{fundsNotice} <ReceiveLink /></>
     : quoteExpired ? 'Quote expired. Review fresh terms to continue.' : undefined);
   const feeSpeedControl = wallet.isEmbedded && (visibleFeeSelection || stablePreparation) && <section className={presentationStyles.advancedGroup} aria-label="Network speed">
@@ -467,9 +466,14 @@ export function ActionReview(props: ActionReviewProps) {
   // A route without a specific intent is titled "Review transaction"; its own name stays beside its network.
   const genericReview = identity.review === 'Review transaction' && identity.name !== identity.review;
   // A bridge moves one token between networks, so its marks are that token on each network.
+  const bridgeMarks = bridgeReview && identity.symbol
+    ? [reviewChainId, acceptedBridgeQuote?.destinationChainId]
+        .filter((id): id is 1 | 8453 => id === 1 || id === 8453)
+        .map(chainId => ({ symbol: identity.symbol!, chainId }))
+    : undefined;
   const hero = <TransactionHero title={stage === 'executing' ? identity.name : actionHeading} headingRef={headingRef}
-    legs={heroLegs} lead={Math.max(0, borrowedLeg)} labels={bridgeReview ? { Amount: 'You send', 'Input amount': 'You send' } : undefined}
-    tokens={bridgeReview && identity.symbol ? [{ symbol: identity.symbol, chainId: reviewChainId === 8453 ? 8453 : 1 }, { symbol: identity.symbol, chainId: (acceptedBridgeQuote?.destinationChainId ?? (reviewChainId === 1 ? 8453 : 1)) === 8453 ? 8453 : 1 }] : undefined}
+    legs={heroLegs} lead={Math.max(0, borrowedLeg)} labels={intent?.kind === 'fxsave-withdraw' ? { fxSAVE: identity.amountLabel ?? 'You redeem' } : bridgeReview ? { Amount: 'You send', 'Input amount': 'You send' } : undefined}
+    tokens={bridgeMarks}
     value={heroLegs.length ? undefined : identity.value}
     caption={genericReview ? <><span>{identity.name}</span> · <span>{identity.subtitle}</span></> : identity.subtitle}
     ariaLabel={stage === 'executing' ? 'Reviewed transaction amounts' : 'Transaction amounts'} provenance="review" />;
@@ -478,7 +482,7 @@ export function ActionReview(props: ActionReviewProps) {
         {leverageReview && <LeverageChangeSummary facts={[]} changes={positionChangeRows} />}
         <div className={`${styles.reviewFacts} ${presentationStyles.facts} ${stablePreparation ? presentationStyles.stableFacts : ''}`}>
           <div className={presentationStyles.consequenceGroup}>
-            {collateral && <ReviewTermRow fact={collateral} displayLabel="Position size" displayValue={collateralValuation ? <CollateralAmount collateral={collateralValuation} /> : undefined} />}
+            {collateral && <ReviewTermRow fact={collateral} displayValue={collateralValuation ? <CollateralAmount collateral={collateralValuation} /> : undefined} />}
             {compactFacts.map(fact => <ReviewRow compact key={`${fact.label}:${fact.value}`} label={fact.label} displayLabel={fact.label === 'Loan-to-value' ? 'Resulting LTV' : reviewFactLabel(fact.label)} value={fact.value} title={fact.title} equivalent={fact.equivalent} feeAmounts={fact.feeAmounts} quiet={stablePreparation} />)}
             {intent?.kind === 'fxsave-deposit' && <ReviewRow compact label="Current APY" displayLabel="APY" value={props.savingsApy ? `${props.savingsApy.apy.toFixed(2)}%` : currentApy?.value ?? (props.savingsApyStatus === 'loading' ? '—' : 'Unavailable')} title={props.savingsApy ? `${INFO_HELP_CONTENT.fxSaveApy}${props.savingsApyStatus === 'unavailable' ? ' Last verified rate; refresh is unavailable.' : ''}` : currentApy?.title ?? 'The current APY could not be loaded from f(x). It does not change the deposit amount.'} />}
             {tradingAction && <ReviewRow compact label="Execution price" value={executionPrice?.value ?? 'Unavailable'} title={executionPrice ? executionPrice.title : 'The accepted route does not provide a verified execution price.'} />}
@@ -507,7 +511,7 @@ export function ActionReview(props: ActionReviewProps) {
     <ReviewSurface stable={stablePreparation} surface={surface} mobileSheet={{ title: stage === 'executing' ? identity.name : actionHeading, onClose: reset, triggerRef, dismissible: !loading && stage !== 'executing', hideTitle: true }} className={`${styles.reviewCard} ${styles.reviewInlineCard} p-4 sm:p-5`}>
       <ReviewViewport stable={stablePreparation} compact={compactReview} phase={stage === 'executing' ? 'executing' : 'review'}>
       <header data-review-header className={presentationStyles.reviewHeader}>
-        <button data-review-edit type="button" disabled={loading} onClick={reset} className={presentationStyles.editButton}>
+        <button data-review-edit type="button" disabled={loading || stage === 'executing'} onClick={reset} className={presentationStyles.editButton}>
           <X aria-hidden="true" className="h-5 w-5" /><span className="sr-only">Close transaction review</span>
         </button>
       </header>
@@ -582,7 +586,7 @@ export function ActionReview(props: ActionReviewProps) {
             {quoteExpired ? 'Review updated quote' : fundsShort ? 'Not enough ETH' : checkingGas ? 'Checking network fees…' : confirmLabel}
           </Button>
         </> : <PendingTransactionSummary heading={identity.name} status={status} steps={stepResults} chainId={reviewChainId} networkSwitching={networkSwitching} nextKind={nextTransaction?.kind}
-          requestLabel={nextTransaction ? nextTransaction.kind === 'approval' ? stepTitle(nextTransaction) : identity.confirm ?? actionCopy.confirm : undefined} requestNumber={activeStep + 1} requestCount={stepCount} />}
+          requestLabel={nextTransaction ? confirmLabel : undefined} requestNumber={activeStep + 1} requestCount={stepCount} />}
       </div>
       </ReviewViewport>
     </ReviewSurface>

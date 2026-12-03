@@ -60,9 +60,9 @@ function Page({ path }: { path: string }) {
         <ChoiceCards label="Withdraw" value="instant" onChange={() => undefined}
           options={[{ value: 'instant', label: 'Instant' }, { value: 'queued', label: 'Queued', description: 'Not available yet', disabled: true }]} />
       </ProductSurface>
-      {/* ConnectWalletButton's notice when the wallet provider never became ready. */}
-      <span role="alert" className={`wallet-connect-toast ${connectNotice.notice}`}>
-        <span>Wallet provider is unavailable.</span>
+      {/* ConnectWalletButton's notice while a queued connection waits on the provider. */}
+      <span role="status" data-tone="calm" className={`wallet-connect-toast ${connectNotice.notice}`}>
+        <span>Still waiting for the wallet provider.</span>
         <button type="button" className={connectNotice.noticeAction} aria-label="Retry wallet provider">Retry</button>
       </span>
     </AppShell>;

@@ -10,6 +10,7 @@
 .valueTop { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 8px; }
 .balance { display: grid; min-width: 0; gap: 6px; }
 .valueLabel { margin: 0; color: var(--mut); font-size: 14px; line-height: 20px; font-weight: 500; }
+.valueScope { margin: 0; color: var(--mut); font-size: var(--fs-caption); line-height: 1.4; }
 .valueTop button { display: grid; flex: none; width: 44px; height: 44px; place-items: center; border-radius: 50%; color: var(--mut-2); }
 .valueTop button:hover:not(:disabled) { color: var(--text); background: var(--surface-2); }
 .valueCard .valueNumber { min-width: 0; min-height: 1.125em; margin: 0; color: var(--text); font-family: Manrope, var(--font-sans), sans-serif; font-size: 42px; line-height: 1.12; font-weight: 650; }
@@ -118,7 +119,8 @@
   .sectionToolbar { margin-bottom: 8px; }
 }
 @media (max-width: 374px) {
-  .sectionNav button { padding-inline: 8px; }
+  .sectionToolbar { column-gap: 4px; }
+  .sectionNav button { padding-inline: 7px; }
 }
 @media (max-width: 380px) {
   .protocolGroup > summary { padding: 14px; }

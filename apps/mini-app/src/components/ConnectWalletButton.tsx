@@ -37,7 +37,7 @@ type PendingAddress = {
 
 function noticeText(notice: ConnectNotice): string {
   if (notice.kind === 'error') return notice.message;
-  if (notice.kind === 'unavailable') return 'Wallet provider is unavailable.';
+  if (notice.kind === 'unavailable') return 'Still waiting for the wallet provider.';
   return 'No response from your wallet yet. Try again when you’re ready.';
 }
 
@@ -200,7 +200,6 @@ export default function ConnectWalletButton({ children, loadingLabel = 'Opening 
         setQueued(false);
         onConnectErrorRef.current?.();
         setNotice({ kind: 'unavailable' });
-        haptic('warning');
         return;
       }
       if (requestId !== connectionRequestRef.current || !connectingRef.current) return;
@@ -266,9 +265,9 @@ export default function ConnectWalletButton({ children, loadingLabel = 'Opening 
       </button>
       {notice && (
         <span
-          role={notice.kind === 'stalled' ? 'status' : 'alert'}
+          role={notice.kind === 'error' ? 'alert' : 'status'}
           className={`wallet-connect-toast ${styles.notice}`}
-          data-tone={notice.kind === 'stalled' ? 'calm' : undefined}
+          data-tone={notice.kind === 'error' ? undefined : 'calm'}
         >
           <span>{noticeText(notice)}</span>
           {notice.kind === 'unavailable' && (

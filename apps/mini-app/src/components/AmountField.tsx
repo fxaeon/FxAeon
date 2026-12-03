@@ -104,8 +104,7 @@ export function AmountFieldView({ value, onChange, symbol, label, labelContent, 
   // "all" spends the whole balance, so it is worth what the balance is worth.
   const worthOf = allowAll && entered.toLowerCase() === 'all' ? available ?? '' : entered;
   const worth = worthOf && !decimalInputError(worthOf, maxDecimals, { allowZero: true }) ? usdValueForDecimal(worthOf, price) : null;
-  // Nothing entered is exactly $0.00; "≈" marks only a priced estimate, and "<$0.01" already says it is approximate.
-  const usd = /^[0.]*$/.test(entered) ? '$0.00' : worth === null ? null : worth > 0 && worth < 0.01 ? formatUsd(worth) : `≈ ${formatUsd(worth)}`;
+  const usd = /^[0.]*$/.test(entered) ? '$0.00' : worth === null ? null : formatUsd(worth);
   // Dollar entry needs a fresh price; without one the field stays in tokens.
   const [unit, toggleUnit] = useAmountUnit();
   const usdEntry = unit === 'usd' && showUsdValue && Boolean(price);
@@ -196,7 +195,7 @@ export function AmountFieldView({ value, onChange, symbol, label, labelContent, 
       {(showUsdValue || showBalance || balanceContent != null) && <div className={styles.usd} data-amount-usd>
         {showUsdValue && <span>{usd !== null && price
           ? <button type="button" className={styles.unitToggle} onClick={switchUnit} disabled={!hydrated} data-unit-swap={usdEntry ? 'token' : 'usd'}
-            title={usdEntry ? `Enter the amount in ${tokenSymbol(symbol)}` : 'Enter the amount in US dollars'}>
+            title={usdEntry ? `Estimated token value. Enter the amount in ${tokenSymbol(symbol)}` : 'Estimated USD value. Enter the amount in US dollars'}>
             <span>{usdEntry ? tokenWorth : usd}</span><ArrowUpDown aria-hidden="true" />
           </button>
           : usd ?? <ValueOrSkeleton value="—" width="sm" status={priceStatus === 'loading' ? 'loading' : 'unavailable'} label={priceStatus === 'loading' ? 'Loading USD value' : 'USD value unavailable'} />}</span>}

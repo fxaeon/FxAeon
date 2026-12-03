@@ -10,7 +10,7 @@ test('Receive keeps a four-module quiet zone around the selected wallet QR', asy
   await expect(main.getByRole('button', { name: 'Copy address' })).toBeVisible();
   await expect(main.getByText(address, { exact: true })).toBeVisible();
 
-  const code = main.locator('svg').filter({ has: page.locator('title', { hasText: 'Your EVM wallet address' }) });
+  const code = main.locator('svg').filter({ has: page.locator('title', { hasText: 'Your wallet address for Ethereum or Base' }) });
   const quietZone = await code.evaluate((element: SVGSVGElement) => {
     // qrcode.react uses one viewBox unit per module; the last path draws the dark modules.
     const ink = element.querySelector<SVGPathElement>('path:last-of-type')!.getBBox();

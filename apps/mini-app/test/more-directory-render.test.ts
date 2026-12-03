@@ -42,7 +42,10 @@ test('the phone directory groups account controls and resource links', () => {
   const html = render();
   assert.deepEqual([...html.matchAll(/<strong>(.*?)<\/strong>/g)].map(match => match[1]),
     ['Wallet &amp; account', 'History', 'Transaction settings', 'FxAeon docs', 'Protocol docs', 'Feedback &amp; reports']);
-  assert.doesNotMatch(html, /<small|Account &amp; preferences|Help &amp; resources/);
+  assert.deepEqual([...html.matchAll(/<small>(.*?)<\/small>/g)].map(match => match[1]), ['Email FxAeon support']);
+  const supportLink = html.match(/<a\b[^>]*href="mailto:support@fxaeon\.com"[^>]*>(.*?)<\/a>/)?.[1] ?? '';
+  assert.match(supportLink, /<strong>Feedback &amp; reports<\/strong><small>Email FxAeon support<\/small>/);
+  assert.doesNotMatch(html, /Account &amp; preferences|Help &amp; resources/);
   assert.match(html, /0\.5%/);
   assert.match(html, /aria-labelledby="[^"]+-account"/);
   assert.match(html, /<h2 id="[^"]+-account">Account<\/h2>/);

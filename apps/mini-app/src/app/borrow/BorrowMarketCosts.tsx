@@ -28,15 +28,15 @@ export function BorrowMarketCosts({ market, data, loading, funding }: HistoryPro
   const fees = query.data?.market === market && !query.isError && !query.isStale ? query.data : null;
   return <section className={styles.termsCard} aria-label="Borrowing cost breakdown">
     <header className={styles.detailHeading}><h3>Rate Breakdown</h3>
-      {funding?.netRatio != null && <small className={funding.netRatio === 0n ? styles.normalRate : undefined}>{funding.netRatio === 0n ? '0% normal state' : 'Funding ON'}</small>}
+      {funding?.netRatio != null && <small className={funding.netRatio === 0n ? styles.normalRate : undefined}>{funding.netRatio === 0n ? 'Net funding off' : 'Net funding ON'}</small>}
     </header>
     <dl className={styles.factRows}>
-      <div><dt>Native Funding Rate (8h)</dt><dd title="Gross collateral charge per eight hours">{funding ? formatBorrowFundingEightHour(funding.ratio) : 'Unavailable'}</dd></div>
-      <div><dt>Instantaneous Rate</dt><dd title="Current net collateral charge per eight hours">{funding?.netRatio != null ? formatBorrowFundingEightHour(funding.netRatio) : 'Unavailable'}</dd></div>
+      <div><dt>Gross funding (8h)</dt><dd title="Gross collateral charge per eight hours">{funding ? formatBorrowFundingEightHour(funding.ratio) : 'Unavailable'}</dd></div>
+      <div><dt>Net funding (8h)</dt><dd title="Current net collateral charge per eight hours">{funding?.netRatio != null ? formatBorrowFundingEightHour(funding.netRatio) : 'Unavailable'}</dd></div>
     </dl>
     <dl className={styles.factRows} aria-label="Average costs">
-      <div><dt>30D Average Cost APR</dt><dd><BorrowMean days={30} data={data} loading={loading} /></dd></div>
-      <div><dt>1Y Average Cost APR</dt><dd><BorrowMean days={365} data={data} loading={loading} /></dd></div>
+      <div><dt>30D average gross APR</dt><dd><BorrowMean days={30} data={data} loading={loading} /></dd></div>
+      <div><dt>1Y average gross APR</dt><dd><BorrowMean days={365} data={data} loading={loading} /></dd></div>
     </dl>
     <dl className={styles.factRows} aria-label="Fees">
       <div><dt>Opening / Repayment Fee</dt><dd title="Opening fee on minted debt / repayment fee on repaid debt">{fees

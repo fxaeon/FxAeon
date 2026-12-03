@@ -1579,18 +1579,18 @@ async function runProof(captureStage: string) {
     // and return to the verified savings summary, without another signature.
     const earningsSignatureBaseline = submitted.length;
     await page.getByRole('button', { name: 'View earnings', exact: true }).click();
-    const earningsSummary = page.getByRole('region', { name: 'Your fxSAVE earnings', exact: true });
+    const vaultOverview = page.getByRole('region', { name: 'fxSAVE vault overview', exact: true });
     await expect(page).toHaveURL(new RegExp('/earn/?$'));
     await expect(page.locator('[data-mobile-review-sheet]')).toHaveCount(0);
-    await expect(earningsSummary).toBeVisible();
-    await expect(earningsSummary).toBeFocused();
-    await expect(earningsSummary).toBeInViewport();
+    await expect(vaultOverview).toBeVisible();
+    await expect(vaultOverview).toBeFocused();
+    await expect(vaultOverview).toBeInViewport();
     await expect(page.getByRole('radio', { name: 'Deposit', exact: true })).toBeChecked();
     assert.equal(submitted.length, earningsSignatureBaseline, 'View earnings must not request another signature');
-    await expect.poll(() => earningsSummary.evaluate(element => {
+    await expect.poll(() => vaultOverview.evaluate(element => {
       const main = document.querySelector('[data-shell-content]')!;
       return element.getBoundingClientRect().top - main.getBoundingClientRect().top;
-    }), { message: 'earnings summary must clear the app header after its next action' }).toBeGreaterThanOrEqual(-2);
+    }), { message: 'vault overview must clear the app header after its next action' }).toBeGreaterThanOrEqual(-2);
 
     const withdrawalReviewSignatureBaseline = submitted.length;
     const withdrawalShares = fxSaveShares / 10n;

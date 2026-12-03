@@ -266,7 +266,7 @@ function ConnectedPortfolioWallet({ wallet }: { wallet: FxSelectedWallet }) {
     prices={displayPrices} pricesLoading={priceSnapshot.status === 'loading'} onRetry={() => void loadProtocol()} />;
   return <div id="overview" className={presentation.dashboard} data-portfolio-state={state} aria-busy={initialPending}>
     <div className={presentation.primary}>
-      <SupportedValueCard displayTotalUsd={headline.displayTotalUsd}
+      <SupportedValueCard displayTotalUsd={headline.displayTotalUsd} retained={portfolioValuation.totalUsd === null && headline.displayTotalUsd !== null}
         // The total waits for verified positions and first prices; until then it is loading, not unavailable.
         loading={loading || liveLoading || priceSnapshot.status === 'loading' || priceSnapshot.refreshing || positionState.status === 'loading' || positionState.refreshing} refreshing={manualRefresh.refreshing} onRefresh={refreshAll}
         onSelectActivity={() => selectTab('activity')} />
@@ -289,7 +289,7 @@ function ConnectedPortfolioWallet({ wallet }: { wallet: FxSelectedWallet }) {
             <ConfirmedPositionCards />
             {(positionState.status === 'loading' || positionState.status === 'idle') && !positionState.positions.length && !positionState.pendingPositions.length ? <PortfolioPositionSkeleton />
               : positionState.positions.length > 0 ? <PortfolioPositionRows positions={positionState.positions} failedGroups={positionState.failedGroups} />
-                : positionState.status === 'ready' && !positionState.pendingPositions.length && !positionState.failedGroups.length ? <div className={presentation.emptyState}><span className={presentation.emptyIcon}><Layers2 size={22} aria-hidden="true" /></span><p><span>No open trading positions</span></p><Link href="/trade">Open trade <ChevronRight size={14} aria-hidden="true" /></Link></div> : null}
+                : positionState.status === 'ready' && !positionState.pendingPositions.length && !positionState.failedGroups.length ? <div className={presentation.emptyState}><span className={presentation.emptyIcon}><Layers2 size={22} aria-hidden="true" /></span><p><span>No open positions</span></p><Link href="/trade">Open trade <ChevronRight size={14} aria-hidden="true" /></Link></div> : null}
           </PositionsSection>
           {!hasSavings && savings}
         </ProtocolHoldings>}
@@ -372,23 +372,23 @@ function EarnPositionCard({ protocol, loading, prices, pricesLoading = false, on
   // fxSAVE held on Base is listed with the assets above, so its zero says where.
   if (!/[1-9]/.test(protocol.fxSaveShares) && claimAvailability(protocol.claimable).status !== 'ready') {
     return earnSection(<div className={presentation.emptyEarn}><p><TokenIcon symbol="fxSAVE" size={32} />
-      <span><strong>fxSAVE</strong></span>
+      <span><strong>fxSAVE vault</strong>Ethereum</span>
       <Link href="/earn?mode=deposit">Deposit</Link></p></div>);
   }
   const value = fxSaveUsdValue('assetsWei', protocol.fxSaveAssets, prices);
   const valueStatus = pricesLoading ? 'loading' : 'unavailable';
   return earnSection(
     <details className={presentation.earnCard}>
-      <summary className={presentation.earnTop} aria-label="fxSAVE savings details"><TokenIcon symbol="fxSAVE" size={42} /><div><h3>fxSAVE</h3><p>{formatExactDecimal(protocol.fxSaveShares, 6)} fxSAVE</p></div><strong className={presentation.earnValue}><ValueOrSkeleton value={formatUsd(value)} width="md" status={valueStatus} label="fxSAVE position value" /></strong><ChevronDown size={16} aria-hidden="true" /></summary>
+      <summary className={presentation.earnTop} aria-label="fxSAVE savings details"><TokenIcon symbol="fxSAVE" size={42} /><div><h3>fxSAVE vault</h3><p>{formatExactDecimal(protocol.fxSaveShares, 6)} fxSAVE</p></div><strong className={presentation.earnValue}><ValueOrSkeleton value={formatUsd(value)} width="md" status={valueStatus} label="fxSAVE position value" /></strong><ChevronDown size={16} aria-hidden="true" /></summary>
       <div className={presentation.earnActions}><Link href="/earn?mode=deposit">Deposit</Link><Link href="/earn?mode=withdraw">Withdraw</Link>
         {claimAvailability(protocol.claimable).status === 'ready' && <Link href="/earn?mode=claim">Review claim</Link>}</div>
     </details>,
   );
 }
 
-function SupportedValueCard({ displayTotalUsd, loading, refreshing, onRefresh, onSelectActivity,
+function SupportedValueCard({ displayTotalUsd, retained, loading, refreshing, onRefresh, onSelectActivity,
 }: {
-  displayTotalUsd: number | null; loading: boolean; refreshing: boolean; onRefresh?: () => void;
+  displayTotalUsd: number | null; retained: boolean; loading: boolean; refreshing: boolean; onRefresh?: () => void;
   onSelectActivity?: () => void;
 }) {
   const formattedTotal = displayTotalUsd === null ? null : formatUsd(displayTotalUsd);
@@ -400,6 +400,7 @@ function SupportedValueCard({ displayTotalUsd, loading, refreshing, onRefresh, o
           ? <SplitFigure value={formattedTotal} fractionClassName={balancePresentation.fraction} />
           : loading ? <MissingValue width="xl" status="loading" label="Loading portfolio value" />
             : <MissingValue width="xl" status="unavailable" label="Portfolio value unavailable" />}</p>
+        <p className={presentation.valueScope}>{retained && 'Last verified · '}Supported tokens + position equity</p>
       </div>
       <button type="button" aria-label="Refresh portfolio balances and positions" aria-busy={refreshing} title="Refresh balances and positions" disabled={refreshing || !onRefresh} onClick={onRefresh}>
         <RefreshCw size={18} className={refreshing ? 'animate-spin' : ''} aria-hidden="true" />

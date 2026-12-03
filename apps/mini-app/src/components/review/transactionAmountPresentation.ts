@@ -41,7 +41,7 @@ export function transactionAmountFacts(facts: readonly ReviewFact[]): ReviewFact
 export function plainAmountLabel(label: string): string {
   const labels: Record<string, string> = {
     Amount: 'You pay', 'Input amount': 'You pay', Deposit: 'You deposit', Repay: 'You repay', fxSAVE: 'You withdraw',
-    'Debt added': 'Debt added', Withdraw: 'Collateral returned', 'Estimated collateral': 'Position size · estimated',
+    'Debt added': 'Debt added', Withdraw: 'Requested withdrawal', 'Estimated collateral': 'Collateral · estimated',
     'Estimated received': 'You receive · estimated', 'Estimated fxSAVE received': 'You receive · estimated',
     'Estimated fxUSD received': 'You receive · estimated', 'Estimated fxUSD payout': 'fxUSD payout · estimated', 'Estimated USDC payout': 'USDC payout · estimated', 'Minimum received': 'You receive · minimum',
   };
@@ -53,27 +53,6 @@ export function nativeCostAmount(fact: Pick<ReviewFact, 'value' | 'title'>): str
   // The exact cap in the title is authoritative; never parse a lower-than bound.
   const match = /^(?:≈\s*)?((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s+ETH(?:$|\s)/.exec(fact.title ?? fact.value);
   return match?.[1] ?? null;
-}
-
-export function plainTransactionCopy(intent: { kind: string; mintAmount?: bigint; depositAmount?: bigint; minimumRepayAmount?: bigint; withdrawAmount?: bigint; instant?: boolean; directBasePool?: boolean } | undefined, fallback: string, bridgeToken?: string) {
-  if (bridgeToken) return { title: `Bridge ${bridgeToken}`, review: 'Review bridge', confirm: `Send ${bridgeToken}` };
-  if (intent?.kind === 'deposit-and-mint') return intent.mintAmount && intent.mintAmount > 0n
-    ? { title: 'Borrow fxUSD', review: 'Review borrowing', confirm: 'Confirm borrowing' }
-    : { title: 'Add collateral', review: 'Review collateral', confirm: 'Add collateral' };
-  if (intent?.kind === 'repay-and-withdraw') {
-    const repay = Boolean(intent.minimumRepayAmount && intent.minimumRepayAmount > 0n);
-    const withdraw = Boolean(intent.withdrawAmount && intent.withdrawAmount > 0n);
-    return repay && withdraw ? { title: 'Repay and withdraw', review: 'Review repayment', confirm: 'Confirm changes' }
-      : repay ? { title: 'Repay fxUSD', review: 'Review repayment', confirm: 'Repay fxUSD' }
-      : { title: 'Withdraw collateral', review: 'Review withdrawal', confirm: 'Withdraw collateral' };
-  }
-  if (intent?.kind === 'position-adjust') return { title: 'Change leverage', review: 'Review leverage change', confirm: 'Change leverage' };
-  if (intent?.kind === 'fxsave-deposit') return { title: 'Deposit to savings', review: 'Review deposit', confirm: 'Deposit' };
-  if (intent?.kind === 'fxsave-withdraw') return !intent.instant && !intent.directBasePool
-    ? { title: 'Request withdrawal', review: 'Review withdrawal', confirm: 'Request withdrawal' }
-    : { title: 'Withdraw savings', review: 'Review withdrawal', confirm: 'Withdraw' };
-  if (intent?.kind === 'fxsave-claim') return { title: 'Claim withdrawal', review: 'Review claim', confirm: 'Claim' };
-  return { title: fallback, review: fallback, confirm: 'Confirm' };
 }
 
 /** Keep approval requests distinct; normalize only action-wallet presentation. */

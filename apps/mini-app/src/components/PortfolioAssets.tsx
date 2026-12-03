@@ -180,7 +180,7 @@ export function PortfolioAssets({ snapshot, loading, pricesLoading = false, netw
       : assets.length === 0 && incomplete && !search ? unavailableState
         : assets.length === 0 ? <div className={styles.empty}><Coins size={24} aria-hidden="true" />
           {search ? <><p><strong>No matching assets{where}</strong></p><button type="button" onClick={() => setSearch('')}>Clear search</button></>
-            : <><p><strong>No assets{where} yet</strong></p><Link href="/qr">Receive assets</Link></>}</div>
+            : <><p><strong>No supported assets{where} yet</strong></p><Link href="/qr">Receive assets</Link></>}</div>
       : assetRows(visibleAssets)}
     {!showAssetLoading && !query && mainAssets.length > 6 && <button type="button" className={styles.showAll} onClick={() => setExpanded((value) => !value)}>{expanded ? 'Show fewer assets' : `View all ${mainAssets.length} assets`}</button>}
     {!showAssetLoading && lowValueAssets.length > 0 && <details className={styles.lowValueGroup} open={mainAssets.length === 0 || undefined}>

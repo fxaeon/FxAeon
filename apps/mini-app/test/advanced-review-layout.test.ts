@@ -36,5 +36,5 @@ test('signing keeps the reviewed terms once and preparation keeps one visible lo
  // Signing keeps only accepted amounts, and a bridge's recipient, which is part of what is signed.
  assert.match(source, /data-pending-recipient/);
  assert.match(source, /<p className="sr-only" role="status" aria-live="polite">\{preparationStep\(status\)\}/);
- assert.match(source, /<button type="button" onClick=\{reset\}>Cancel/);
+ assert.match(source, /<button type="button" onClick=\{reset\}>Back/);
 });

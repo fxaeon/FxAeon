@@ -34,7 +34,7 @@ export function PortfolioExploreView({ markets, apy, maxLtv }: Props) {
   }
   const products = [
     { href: '/earn', label: 'Earn', detail: 'fxSAVE vault', metric: apy, icon: <TokenIcon symbol="fxSAVE" size={32} /> },
-    { href: '/borrow', label: 'Borrow', detail: 'fxUSD against collateral', metric: maxLtv, icon: <TokenIcon symbol="fxUSD" size={32} /> },
+    { href: '/borrow', label: 'Borrow', detail: 'fxMINT · Mint fxUSD', metric: maxLtv, icon: <TokenIcon symbol="fxUSD" size={32} /> },
     { href: '/move', label: 'Move', detail: 'Ethereum ↔ Base', icon: <span className={styles.networkPair}><ChainIcon chainId={1} size={22} /><ChainIcon chainId={8453} size={22} /></span> },
   ];
   return <div id="overview" data-portfolio-explore className={styles.explore}

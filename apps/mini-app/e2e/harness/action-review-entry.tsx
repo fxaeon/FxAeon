@@ -212,6 +212,7 @@ function Harness() {
       planBuilder={builderAvailable ? planBuilder : null}
       label={H.moveEditor ? 'Review bridge' : 'Review position'}
       triggerLabel={H.triggerLabel}
+      renderEditorFeedback={H.moveEditor ? message => message && <p data-editor-feedback role="alert">{message}</p> : undefined}
       retryCheckInEditor={H.earnCheck ? earnCheckFailure : H.moveEditor}
       blocker={H.blocker}
       operationLabel={H.reviewOperationLabel ?? (presentationMode ? 'Increase ETH Long' : `Open position v${version}`)}

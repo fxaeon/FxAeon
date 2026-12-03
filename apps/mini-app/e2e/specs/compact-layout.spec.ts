@@ -119,7 +119,7 @@ test('disconnected Borrow opens with public risk and empty collateral', async ({
   await expect(page.getByRole('group', { name: 'Target loan-to-value' }).locator('button:disabled')).toHaveCount(4);
   const risk = page.getByRole('region', { name: 'Position risk' });
   await expect(risk.locator('dt')).toHaveText(['Current LTV', 'Pool max LTV']);
-  await expect(risk).toContainText('Enter both amounts to estimate LTV.');
+  await expect(risk).not.toContainText('Enter both amounts to estimate LTV.');
   await page.screenshot({ path: info.outputPath('borrow-disconnected-390.png'), animations: 'disabled' });
 });
 

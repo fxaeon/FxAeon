@@ -92,7 +92,7 @@ export const productSections: { id: string; title: string; aliases?: string[]; c
       <li><strong>Position approval</strong> lets the reviewed contract act on an existing position. Check its position number and contract separately from any token allowance.</li>
       <li><strong>Transaction confirmation</strong> submits the reviewed action to its network.</li>
     </ul>
-    <p>FxAeon shows the sequence in the review and names the current request while it waits for your wallet. Confirm only the request you expect. An approval receipt does not prove that the later trade, deposit, loan, or bridge completed.</p>
+    <p>The review names the first request. During a multi-step action, wallet progress identifies the current request and step number. Confirm only the request you expect. An approval receipt does not prove that the later trade, deposit, loan, or bridge completed.</p>
     <div className={styles.callout}><p>Check the network, contract, asset, amount, recipient where applicable, and allowance in the wallet prompt. Disconnecting a wallet does not revoke an onchain token approval.</p></div>
     <h3 id="wallet-disconnect">Disconnect and reconnect</h3>
     <p>Choose <strong>Disconnect wallet</strong> in the wallet controls to stop using the selected account. In Telegram, the app remembers that choice for that Telegram identity on this browser when site storage is available, and keeps public routes browsable. Choose <strong>Sign in</strong> in the header or a product’s <strong>Connect wallet</strong> action to reconnect; reopening alone does not override the saved disconnect choice. Disconnecting does not delete the wallet, release its reserved place, or resolve a transaction whose result is unknown.</p>
@@ -111,15 +111,15 @@ export const productSections: { id: string; title: string; aliases?: string[]; c
     <ol>
       <li><strong>Choose the market and side.</strong> Select ETH or BTC, then Long or Short. A long benefits from a price rise; a short benefits from a fall, before costs and protocol effects.</li>
       <li><strong>Choose the input and amount.</strong> The asset picker lists the supported inputs. Max accounts for the route’s requirements where a spendable maximum can be checked.</li>
-      <li><strong>Set leverage.</strong> Stay within the displayed live pool range. The slider illustrates how the chosen position divides between debt and equity.</li>
-      <li><strong>Review and confirm.</strong> Check the quoted position size, debt, minimums, execution terms, fees, and available risk estimates. Confirm each requested step in your wallet.</li>
+      <li><strong>Set leverage.</strong> Stay within the displayed live pool range. Use the slider to set your target exposure.</li>
+      <li><strong>Review and confirm.</strong> Check the estimated collateral and debt, minimums, execution terms, fees, and available risk estimates. Confirm each requested step in your wallet.</li>
     </ol>
     <p>The ticket’s preview belongs to its current inputs. Changing an input clears the earlier figures. Preparing a review checks and simulates the route again; a preview alone is not a transaction.</p>
     <h3 id="trade-example">How leverage changes your equity</h3>
     <p>A simplified long with $100 of equity, $300 of collateral, and $200 of debt has 3× leverage. A 10% collateral-price rise would leave $130 of equity; a 10% fall would leave $70. This arithmetic excludes fees, funding, and rebalancing. It is not a forecast for a live position.</p>
     <h3 id="trade-rebalancing">Read the position’s risk</h3>
     <p>The public funding display is a gross collateral charge. A review can show a current net funding rate per eight hours when the required pool and price inputs are verified. These are variable rate snapshots, not a fixed future cost or a total already paid.</p>
-    <p>The review can show estimated rebalance and liquidation prices when the required pool inputs are available. Those thresholds use the pool’s collateral units and can change. Rebalancing reduces exposure; it does not return lost equity or guarantee protection from liquidation. See the <ExternalLink href="https://fxprotocol.gitbook.io/fx-docs/f-x-protocol-mechanisms/rebalancing-the-position-liquidation-brake">protocol’s rebalancing mechanism</ExternalLink>.</p>
+    <p>The review can show the Liquidation Brake and the separate liquidation price. Both are estimates based on the quoted position and the pool’s risk thresholds, expressed in USD per stETH or WBTC. Rebalancing reduces exposure; it does not return lost equity or guarantee protection from liquidation. See the <ExternalLink href="https://fxprotocol.gitbook.io/fx-docs/f-x-protocol-mechanisms/rebalancing-the-position-liquidation-brake">protocol’s rebalancing mechanism</ExternalLink>.</p>
     <h3 id="trade-questions">After submission</h3>
     <p>A confirmed result identifies the action and links its transaction. Choose <strong>View position</strong> to inspect the position; it may need a fresh chain read before its current values appear. Later changes belong in <a href="/positions">Positions</a>, with a separate review for each action.</p>
     <p>If the wallet rejects, the quote changes, or a step fails, read the status before retrying. Use <a href="/docs/guide/history">History &amp; recovery</a> when a hash already exists.</p>
@@ -171,7 +171,7 @@ export const productSections: { id: string; title: string; aliases?: string[]; c
     <p>A confirmed request queues a redemption; it does not pay out immediately. Earn and Portfolio expose its claim status. When a fresh read says it is ready, open the claim, review it, and confirm the separate transaction. The pending quantity is recorded in fxSP; payout previews are estimates of fxUSD and USDC, not fixed final amounts.</p>
     <h3 id="earn-questions">Understand the return and result</h3>
     <p>The vault compounds Stability Pool rewards. A quoted APY is an annualized display rate, not a guaranteed return or your earnings to date. Read the <ExternalLink href="https://fxprotocol.gitbook.io/fx-docs/f-x-protocol-mechanisms/stability-pool">Stability Pool and fxSAVE explanation</ExternalLink> and <a href="/docs/guide/risks">risk guide</a> before depositing.</p>
-    <p>The headline APY comes from the official f(x) data feed. The chart’s APY series is calculated separately from historical onchain vault share values over trailing 30-day intervals; it includes valuation changes. Neither series measures your personal earnings, and a historical rate is not a current quote. The Share value view tracks value per share, not the number of shares in your wallet.</p>
+    <p>The headline APY is f(x) Protocol’s current yield estimate. Under <strong>Return</strong>, each chart point shows the change in USD value per fxSAVE over the preceding 30 days, expressed as an annual rate. <strong>Share value</strong> shows the USD value of one fxSAVE at each observation.</p>
     <p>Wait for the confirmed receipt and a refreshed balance or claim status. If a read fails, retry the read; if an action submitted, check <a href="/history">History</a> before sending another request. fxSAVE held on Base must return to Ethereum to use Earn here.</p>
   </> },
   { id: 'borrow', title: 'Borrow fxUSD', content: <>
@@ -186,9 +186,9 @@ export const productSections: { id: string; title: string; aliases?: string[]; c
       <li><strong>Confirm the requests.</strong> A token approval may precede the borrowing transaction. Inspect the confirmed result and refreshed position afterward.</li>
     </ol>
     <h3 id="borrow-questions">Understand the borrowing cost</h3>
-    <p>Debt added can exceed the fxUSD delivered to your wallet. The protocol charges opening and closing fees and can apply temporary funding charges. A base rate of zero does not establish the current total borrowing cost. If the current rate is not quoted or unavailable, do not read that as 0%.</p>
-    <p><strong>Funding status</strong> shows whether the verified rate is active, with the current charge <strong>per eight hours</strong>. When labelled <strong>Gross charge</strong>, it excludes an unverified short-pool earnings offset; it is not a verified net rate. Funding is a borrowing cost, not yield. It applies to the whole collateral, not only the borrowed fxUSD; at a lower LTV, the cost is larger relative to your debt. Funding can activate or change while a position is open. The info icon explains the basis and offers an f(x) verification link when the read is unavailable or stale.</p>
-    <p><strong>Funding &amp; costs</strong> charts historical gross charges per eight hours. Its <strong>Average cost APR</strong> is a time-weighted annualized average over the displayed dates, not your debt APR, earned yield, or the current rate. These snapshots do not establish the total funding already paid by your position.</p>
+    <p>Debt added can exceed the fxUSD delivered to your wallet. The protocol charges opening and closing fees and can apply temporary funding charges. A base rate of zero does not establish the current total borrowing cost. An unavailable rate means the current charge is unknown.</p>
+    <p><strong>Borrow Rate (8h)</strong> shows the collateral charge per eight hours. <strong>Net funding</strong> includes the verified short-pool offset. <strong>Gross funding</strong> shows the charge before that offset. Funding is a borrowing cost, not yield. It applies to the whole collateral, not only the borrowed fxUSD; at a lower LTV, the cost is larger relative to your debt. Funding can activate or change while a position is open. The info icon explains the basis and offers an f(x) verification link when the read is unavailable or stale.</p>
+    <p>The borrowing cost chart shows historical gross funding charges. On the Rates tab, choose APR or the eight-hour rate. Its <strong>Average gross APR</strong> is a time-weighted annualized average over the displayed dates, not your debt APR, earned yield, or the current rate. These snapshots do not establish the total funding already paid by your position.</p>
     <p>The <ExternalLink href="https://fxprotocol.gitbook.io/fx-docs/f-x-protocol-mechanisms/fxmint-borrowing-fxusd-against-your-btc-and-eth">protocol’s fxMINT documentation</ExternalLink> explains debt, fees, and temporary borrowing costs. Use the current review for the action’s amounts.</p>
     <h3 id="borrow-manage">Manage collateral and debt</h3>
     <p>Under <strong>Your positions</strong>, select the loan and choose <strong>Add collateral</strong>, <strong>Borrow more</strong>, <strong>Repay debt</strong>, or <strong>Withdraw collateral</strong>. Where offered, combine repayment with withdrawal or collateral with borrowing. A long in Positions can open Borrow through <strong>Borrow against this position</strong>.</p>
@@ -215,7 +215,7 @@ export const productSections: { id: string; title: string; aliases?: string[]; c
     <p>The supported default routes need no custom addresses. For exact SDK constraints, see <a href="/docs/sdk/bridge">Bridge methods</a>. Bridging fxSAVE to Base does not enable Earn withdrawals on Base in this app.</p>
   </> },
   { id: 'review', title: 'Review & confirmation', content: <>
-    <p>A review is the point where you check what the current action will ask your wallet to do. Preparing or opening it does not submit a transaction. Confirm only after the amounts and terms match your intent.</p>
+    <p>A review is the point where you check what the current action will ask your wallet to do. Preparing or opening it does not submit a transaction. While the review is being prepared, Back returns to the form. Close an open review to edit your inputs. Once the wallet requests confirmation, accept or decline there.</p>
     <h3 id="review-amounts">Read the amount first</h3>
     <p>The main rows show the assets and amounts at stake. Their secondary line identifies the role—such as Deposit, Estimated, or Received—and the relevant network or USD estimate. An expected output, a minimum, and debt added answer different questions.</p>
     <ul>
@@ -223,7 +223,7 @@ export const productSections: { id: string; title: string; aliases?: string[]; c
       <li><strong>Minimum received</strong> is a quoted limit where that route enforces one. It is not the expected payout.</li>
       <li><strong>Debt added</strong> is the increase in debt, which may exceed net tokens received.</li>
     </ul>
-    <p>Select a shortened amount or expandable value to inspect its full precision. Read its token unit. For example, an fxSP deposit floor is not a final fxSAVE minimum.</p>
+    <p>Read the token unit beside each amount. Estimated collateral is the amount backing the position, and its dollar equivalent uses a display price. For example, an fxSP deposit floor is not a final fxSAVE minimum.</p>
     <h3 id="review-terms">Check terms and exact evidence</h3>
     <p>Fees, slippage, price impact, LTV, and available risk estimates appear beside their values. The small circled info controls explain terms: tap them, focus them with the keyboard, or hover with a pointer. Escape or an outside tap dismisses the explanation. Definitions do not replace the visible signing terms.</p>
     <p>Review the amounts, fees, recipient, and risk before confirming. An unavailable term means its value has not been established.</p>
@@ -297,7 +297,7 @@ export const productSections: { id: string; title: string; aliases?: string[]; c
       <dt>Equity or position value</dt><dd>The estimated value remaining after debt, in the position’s valuation context. It is not a close quote.</dd>
       <dt>Leverage</dt><dd>Exposure relative to equity. A requested target and quoted effective leverage can differ after costs.</dd>
       <dt>Loan-to-value (LTV)</dt><dd>Debt divided by collateral value, expressed as a percentage.</dd>
-      <dt>Rebalancing</dt><dd>A protocol operation that can reduce debt and collateral at a risk threshold. It is distinct from liquidation.</dd>
+      <dt>Liquidation Brake</dt><dd>The estimated pool price at which rebalancing can reduce collateral and debt. The review shows the separate liquidation price when available.</dd>
       <dt>Liquidation</dt><dd>A protocol process for handling a position under its liquidation conditions, which can cause losses.</dd>
     </dl>
     <h3 id="glossary-transactions">Quotes and transactions</h3>

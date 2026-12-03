@@ -19,6 +19,7 @@ import presentation from './History.module.css';
  * own skeleton holds the filters and rows the loaded history fills. */
 export default function HistoryPage() {
   const wallet = usePrivyWallet();
+  const ready = wallet.ready && !wallet.restoring;
   const router = useRouter();
   const [origin, setOrigin] = useState<ReturnType<typeof enterHistory>>(null);
   useLayoutEffect(() => { setOrigin(enterHistory()); }, []);
@@ -30,14 +31,14 @@ export default function HistoryPage() {
       <PageHeading title="History" backHref={origin?.path ?? '/more'} backLabel={origin ? 'Go back' : 'More'}
         onBack={origin ? () => router.back() : undefined} visible />
       <div className={`${styles.workspace} ${styles.activitySection} ${styles.activityCompactWorkspace}`} data-history-route-content data-continued={continued || undefined}>
-        {wallet.ready && !wallet.authenticated ? <section className={presentation.connectState}>
+        {ready && !wallet.authenticated ? <section className={presentation.connectState}>
           <div>
             <h2><History size={20} aria-hidden="true" />Wallet activity</h2>
             <p>Connect your wallet to see your trades, transfers and vault activity.</p>
           </div>
           <div><ConnectWalletButton className="button button-primary">Connect wallet</ConnectWalletButton></div>
-        </section> : !wallet.address ? (
-          <WalletConnectCTA compact ready={wallet.ready} authenticated={wallet.authenticated} body="Connect to see your activity." placeholder={<HistoryFeedSkeleton />} />
+        </section> : !ready || !wallet.address ? (
+          <WalletConnectCTA compact ready={ready} authenticated={wallet.authenticated} body="Choose a wallet to see its activity." placeholder={<HistoryFeedSkeleton />} />
         ) : (
           <WalletActivity walletAddress={wallet.address as Address} />
         )}

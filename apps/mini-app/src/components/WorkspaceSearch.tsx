@@ -17,19 +17,19 @@ const destinations: Destination[] = [
   { href: '/trade?market=ETH', label: 'Trade ETH', detail: 'Leveraged market', terms: 'ethereum long short leverage', token: 'ETH' },
   { href: '/trade?market=BTC', label: 'Trade BTC', detail: 'Leveraged market', terms: 'bitcoin long short leverage', token: 'WBTC' },
   ...['ETH', 'wstETH', 'WBTC'].map(token => ({
-    href: `/borrow?collateral=${token}`, label: 'Borrow fxUSD', detail: `${token} collateral`,
+    href: `/borrow?collateral=${token}`, label: 'Borrow fxUSD', detail: token === 'ETH' ? 'ETH deposit for wstETH collateral' : `${token} collateral`,
     terms: `loan debt repay mint ${token === 'WBTC' ? 'bitcoin' : 'ethereum'}`, token,
   })),
   ...['fxUSD', 'fxSAVE'].map(token => ({
     href: `/move?token=${token}`, label: `Bridge ${token}`, detail: 'Ethereum ↔ Base', terms: 'move transfer networks', token,
   })),
-  { href: '/settings', label: 'Wallet & account', detail: 'Wallet preferences', terms: 'profile settings', icon: Wallet },
+  { href: '/settings', label: 'Wallet & account', detail: 'Wallet connection and account settings', terms: 'profile settings', icon: Wallet },
   { href: '/', label: 'Portfolio', detail: 'Token balances', terms: 'wallet assets holdings', icon: Home },
   { href: '/positions', label: 'Positions', detail: 'Collateral and debt', terms: 'open manage loans', icon: Layers2 },
   { href: '/send', label: 'Send', detail: 'Wallet transfer', terms: 'withdraw tokens recipient payment', icon: ArrowUpRight },
   { href: '/qr', label: 'Receive', detail: 'Wallet address', terms: 'qr code copy deposit', icon: QrCode },
-  { href: '/history', label: 'Activity', detail: 'Wallet history', terms: 'transactions receipts', icon: Clock3 },
-  { href: '/more?panel=transaction', label: 'Transaction settings', detail: 'Maximum slippage', terms: 'trade preferences fees', icon: SlidersHorizontal },
+  { href: '/history', label: 'History', detail: 'Wallet activity', terms: 'transactions receipts', icon: Clock3 },
+  { href: '/more?panel=transaction', label: 'Transaction settings', detail: 'Maximum slippage', terms: 'trade preferences fees gas speed tolerance', icon: SlidersHorizontal },
   { href: '/docs', label: 'FxAeon docs', detail: 'Guides and protocol resources', terms: 'documentation audits help', icon: BookOpen },
 ];
 

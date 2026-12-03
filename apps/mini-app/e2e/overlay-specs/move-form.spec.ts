@@ -34,11 +34,11 @@ const mocks: Record<string, string> = {
   '@/lib/telegram': `export const haptic=()=>{};export const openExternalLink=()=>false;`,
   '@/lib/fx/gasFeePolicy': `export const fetchGasTierQuotes=async()=>({tiers:{standard:{gasPriceWei:1n},fast:{gasPriceWei:2n},rapid:{gasPriceWei:3n}}});`,
   '@/components/ActionReview': `
-    export function ActionReview({editor, blocker, label, triggerLabel, disabled, planBuilder}) {
+    export function ActionReview({editor, renderEditorFeedback, blocker, label, triggerLabel, disabled, planBuilder}) {
       const wallet = globalThis.__moveForm.wallet;
       const connected = wallet.authenticated && wallet.address;
       const actionLabel = connected && !blocker && !disabled && planBuilder && wallet.ready ? triggerLabel : undefined;
-      return <>{editor}<div className="reviewTrigger"><button className="button button-primary"
+      return <>{editor}{renderEditorFeedback?.(globalThis.__moveForm.reviewError ?? null)}<div className="reviewTrigger"><button className="button button-primary"
         disabled={disabled || (connected && (Boolean(blocker) || !planBuilder || !wallet.ready))}>
         {connected ? blocker || actionLabel || label : 'Connect wallet'}
       </button></div></>;
@@ -170,7 +170,9 @@ for (const width of [320, 393, 768, 1440]) test(`Move form keeps amount, quote p
   await expect(exactEstimate).toBeVisible();
   await expect(received.locator('details')).toHaveCount(0);
   const figure = exactEstimate;
-  await expect(figure).toHaveText('≈ 100');
+  await expect(figure).toHaveText('100');
+  await expect(figure).toHaveAccessibleName(/Estimated amount you receive: 99\.999876543210987655 fxUSD/);
+  await expect(page.locator('[data-flow-stage]')).not.toContainText('≈');
   expect(await figure.evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(28);
   expect(await figure.evaluate(element => element.getBoundingClientRect().width <= element.parentElement!.getBoundingClientRect().width + 1)).toBe(true);
   expect(await figure.locator('span').evaluate(element => element.getBoundingClientRect().height < parseFloat(getComputedStyle(element).fontSize) * 1.5)).toBe(true);
@@ -321,10 +323,31 @@ test('Move keeps failed quotes and invalid recipients clear with enlarged text',
   await page.getByRole('textbox', { name: 'Amount in fxUSD', exact: true }).fill('100');
   await expect(page.getByRole('status', { name: 'Receive amount unavailable', exact: true })).toHaveText('');
   const receive = page.getByRole('region', { name: 'Receive assets' });
-  await expect(receive.getByText('Quote unavailable. Checked again at review.', { exact: true })).toBeVisible();
+  const notice = page.locator('[data-move-feedback]');
+  await expect(notice.getByRole('status')).toContainText('Bridge quote unavailable');
+  await expect(notice).toHaveCSS('position', 'fixed');
+  await expect(receive).not.toContainText('quote unavailable', { ignoreCase: true });
+  const card = page.locator('[data-flow-stage]');
+  // Measure the form's layout independently of the entrance transform.
+  const formLayout = () => card.evaluate((el: HTMLElement) => [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight]);
+  const before = await formLayout();
+  const reviewError = 'Nothing was sent. The bridge fee check failed.';
+  const setReviewError = (message: string | null) => page.evaluate(message => {
+    const fixture = (globalThis as any).__moveForm;
+    fixture.reviewError = message;
+    fixture.setQuote((quote: object) => ({ ...quote }));
+  }, message);
+  await setReviewError(reviewError);
+  await expect(notice.getByRole('status')).toHaveText(reviewError);
+  await expect(page.getByText('Bridge quote unavailable.', { exact: false })).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'Amount in fxUSD' })).toBeFocused();
+  await notice.getByRole('button', { name: 'Dismiss bridge notice' }).click();
+  await expect(notice).toHaveCount(0);
+  expect(await formLayout()).toEqual(before);
+  await setReviewError(null);
   await expect(page.getByRole('button', { name: 'Review bridge', exact: true })).toBeEnabled();
   const quote = page.getByRole('region', { name: 'Bridge quote' });
-  await expect(quote.locator('dd')).toHaveText(['Unavailable', 'Unavailable']);
+  await expect(quote.getByRole('status', { name: /^(Minimum received|Bridge fee) unavailable$/ })).toHaveCount(2);
   await expect(page.getByRole('button', { name: /Refresh/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Set recipient', exact: true }).click();
   await page.getByRole('textbox', { name: 'Destination wallet', exact: true }).fill('invalid');
@@ -337,7 +360,7 @@ test('Move keeps failed quotes and invalid recipients clear with enlarged text',
   await page.getByRole('button', { name: 'Save address' }).click();
   const edit = page.getByRole('button', { name: 'Set recipient', exact: true });
   await expect(edit).toHaveAccessibleDescription(address);
-  await expect(quote.locator('dd')).toHaveText(['Unavailable', 'Unavailable']);
+  await expect(quote.getByRole('status', { name: /^(Minimum received|Bridge fee) unavailable$/ })).toHaveCount(2);
   await expect(page.getByRole('button', { name: 'Review bridge', exact: true })).toBeEnabled();
   await page.evaluate(() => { (globalThis as any).__moveForm.failQuote = false; });
   await edit.click();
@@ -768,7 +791,8 @@ test('Move keeps the exact bridge quantity through unit switches and price chang
   const estimate = send.getByRole('button', { name: 'Enter amount in US dollars' });
   await expect(estimate).toHaveText('<$0.01');
   await tokens.fill('12.5');
-  await expect(estimate).toHaveText('≈ $12.50');
+  await expect(estimate).toHaveText('$12.50');
+  await expect(estimate).toHaveAccessibleDescription('Estimated value $12.50');
 });
 
 test('Move price ticks preserve the exact entered token quantity in dollar view', async ({ page }) => {

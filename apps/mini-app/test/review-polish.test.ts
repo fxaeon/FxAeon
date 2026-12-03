@@ -3,12 +3,12 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 const source = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
 
-test('Move omits only the generic gas reminder and preserves native shortfall alerts', () => {
+test('Move retains the ETH blocker separately from its dismissible fee notice', () => {
   const move = source('app/move/page.tsx');
-  assert.doesNotMatch(move, /Keep ETH on .*for bridge fees and gas/);
-  assert.match(move, /Boolean\(amountWei\) && nativeShortfall && <p[^>]+role="alert"/);
-  assert.match(move, /Your balance does not cover the bridge fee and required network fees/);
-  assert.match(move, /Your balance does not cover the bridge fee; transaction gas is also required/);
+  assert.match(move, /nativeShortfall \? `Add ETH on \$\{sourceName\} for fees`/);
+  assert.match(move, /Add ETH on \$\{sourceName\} to cover the bridge fee and estimated gas/);
+  assert.match(move, /You’ll also need ETH for gas/);
+  assert.doesNotMatch(move, /data-shortfall|Keep ETH on .*for bridge fees and gas/);
 });
 
 test('review retains approval and action signing labels without technical evidence', () => {

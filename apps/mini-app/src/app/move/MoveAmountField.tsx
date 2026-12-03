@@ -33,7 +33,7 @@ function dollarValue(amount: string, price: number | undefined) {
   const remainder = cents % 100n;
   return {
     entry: remainder ? `${cents / 100n}.${String(remainder).padStart(2, '0')}` : String(cents / 100n),
-    estimate: cents === 0n ? '<$0.01' : `≈ ${formatUsdCents((numerator + denominator / 2n) / denominator)}`,
+    estimate: cents === 0n ? '<$0.01' : formatUsdCents((numerator + denominator / 2n) / denominator),
   };
 }
 
@@ -118,6 +118,7 @@ export function MoveAmountField({ amount, onChange, symbol, balance, network, as
     <div className={styles.entryFooter}>
       {price !== undefined && worth ? <button type="button" data-unit-swap={dollars ? 'token' : 'usd'} aria-pressed={dollars}
         aria-label={dollars ? `Enter amount in ${symbol}` : 'Enter amount in US dollars'}
+        aria-description={dollars ? `${amount || '0'} ${symbol}` : `Estimated value ${worth.estimate}`}
         onClick={() => { haptic('selection'); selectOnUnitChange.current = true; toggle(); }}>
         <span data-amount-usd>{dollars ? `${formatBalanceDecimal(amount || '0')} ${symbol}` : worth.estimate}</span>
         <ArrowUpDown size={12} aria-hidden="true" />

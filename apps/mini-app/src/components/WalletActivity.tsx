@@ -15,6 +15,7 @@ import { FilterSelect } from './FilterSelect';
 import { BridgeTracker } from './BridgeTracker';
 import { AmountUsd } from '@/components/review/AmountUsd';
 import { useUsdPrices } from '@/components/PriceProvider';
+import { freshDisplayPrices } from '@/lib/displayPrices';
 import { useWalletActivity } from '@/lib/useWalletActivity';
 import { mergeWalletActivity, operationTitle, type WalletActivity as Activity } from '@/lib/walletActivity';
 import {
@@ -86,7 +87,7 @@ function byDay(rows: readonly Activity[]): { key: string; label: string; rows: A
 
 function ActivityFeed({ walletAddress, compact, inDialog }: { walletAddress: Address; compact: boolean; inDialog: boolean }) {
   const activity = useWalletActivity(walletAddress);
-  const { prices } = useUsdPrices();
+  const prices = freshDisplayPrices(useUsdPrices());
   const [search, setSearch] = useState('');
   const [chain, setChain] = useState('all');
   const [filter, setFilter] = useState('all');
@@ -152,15 +153,15 @@ function ActivityFeed({ walletAddress, compact, inDialog }: { walletAddress: Add
       : verified.length > 0 ? list(visible)
       : rows.length === 0 ? <div className={styles.empty} data-compact={compact || undefined}>
         {!compact && <History size={24} aria-hidden="true" />}
-        <strong>No activity yet</strong><span>Trades, deposits, moves and transfers from this wallet appear here.</span>
+        <strong>No activity yet</strong><span>Trades, vault deposits, bridges and wallet transfers appear here.</span>
         {!compact && <Link href="/qr">Receive assets</Link>}
       </div>
-      : narrowed ? <div className={styles.empty}>
-        <strong>No matching activity</strong><span>Nothing in this wallet’s history matches these filters.</span>
+      : narrowed && !unverified.length ? <div className={styles.empty}>
+        <strong>No matching activity</strong><span>None of the loaded activity matches these filters.</span>
         <button type="button" onClick={() => { setSearch(''); setFilter('all'); setChain('all'); }}>Clear filters</button>
       </div>
       : <div className={styles.empty} data-compact={compact || undefined}>
-        <strong>Only unverified tokens so far</strong>
+        <strong>{narrowed ? 'Only unverified activity matches' : 'Only unverified tokens so far'}</strong>
         <span>{compact ? 'Tokens FxAeon doesn’t recognize stay in the full history.' : 'Tokens FxAeon doesn’t recognize are kept below and may be spam.'}</span>
       </div>}
     {!compact && loadMoreFailed && !loadingMore && <p role="status" className={styles.loadMoreError}>Older activity couldn’t load. Nothing above changed.</p>}
@@ -224,7 +225,7 @@ function rowOutcome(item: Activity, prices: UsdPriceMap): { primary?: ActivityLe
     } };
   }
   const usd = primary ? priceFor(primary.flow, prices) : null;
-  if (usd !== null) return { primary, secondary: { text: formatUsd(usd) } };
+  if (usd !== null) return { primary, secondary: { text: `${formatUsd(usd)} now` } };
   if (classification.approval?.unlimited) return { primary, secondary: { text: 'Unlimited' } };
   if (primary) return { primary };
   return { secondary: { text: item.statusLabel || (item.status === 'indexed' ? 'No tokens moved' : 'Confirmed') } };
@@ -285,7 +286,7 @@ function FlowList({ label, legs, prices }: { label: string; legs: ActivityLeg[];
         <span className={styles.flowAmount}>
           <strong data-direction={leg.direction} title={leg.flow.exact ?? undefined}>{displayLegAmount(leg)} <span className={styles.flowUnit} title={leg.flow.token ?? undefined}>{flowSymbolText(leg.flow)}</span></strong>
           <span className={styles.flowMeta}>
-            {usd !== null && <small>{formatUsd(usd)}</small>}
+            {usd !== null && <small>{formatUsd(usd)} at current prices</small>}
             {!leg.flow.verified && <span className={styles.unverified}>Unverified</span>}
           </span>
         </span>
