@@ -196,7 +196,6 @@ export default function MovePage() {
   const [reviewStage, setReviewStage] = useState<ActionReviewStage>('input');
   const [advancedBalance, setAdvancedBalance] = useState<TokenBalanceView | undefined>(undefined);
   const [previewState, setPreviewState] = useState<{ key: string; status: 'loading' | 'ready' | 'unavailable' | 'expired'; data?: BridgePreview }>();
-  const [previewRevision, setPreviewRevision] = useState(0);
   const previousWalletContextRef = useRef<string | null>(null);
   // A review-rail connection is part of the current move action. Do not
   // clear its amount/recipient while the first wallet is hydrating; changes
@@ -226,7 +225,7 @@ export default function MovePage() {
   const externalRecipient = customRecipient && Boolean(recipientValue) && !recipientError
     && recipientValue.toLowerCase() !== wallet.address?.toLowerCase();
   const previewRecipientKey = customRecipient ? recipientInput.trim().toLowerCase() : wallet.address?.toLowerCase() ?? 'disconnected-default';
-  const previewKey = `${wallet.address?.toLowerCase() ?? 'disconnected'}:${sourceChainId}:${destinationChainId}:${token}:${amountWei}:${previewRecipientKey}:${advanced}:${previewRevision}`;
+  const previewKey = `${wallet.address?.toLowerCase() ?? 'disconnected'}:${sourceChainId}:${destinationChainId}:${token}:${amountWei}:${previewRecipientKey}:${advanced}`;
   const recipientCanEstimate = customRecipient
     ? Boolean(recipientInput.trim() && !recipientError)
     : !wallet.address || validRecipient(wallet.address);
@@ -246,26 +245,73 @@ export default function MovePage() {
   const nativeShortfall = preview?.nativeBalance !== undefined && preview.nativeBalance < preview.nativeFee + (preview.sourceGas ?? 0n);
   useEffect(() => {
     if (!canEstimate || reviewStage !== 'input') return;
+    const quoteAmount = amountWei;
     const estimateRecipient = customRecipient ? recipientInput.trim() : wallet.address;
-    let active = true;
-    let expires: ReturnType<typeof setTimeout> | undefined;
-    setPreviewState({ key: previewKey, status: 'loading' });
-    const publish = (data: BridgePreview) => {
-      if (!active) return;
-      if (!isFreshBridgePreview(data)) { setPreviewState({ key: previewKey, status: 'expired' }); return; }
-      setPreviewState(current => ({ key: previewKey, status: 'ready', data:
-        current?.key === previewKey && current.data?.readAt === data.readAt ? { ...current.data, ...data } : data }));
-      if (expires) clearTimeout(expires);
-      expires = setTimeout(() => { if (active) setPreviewState({ key: previewKey, status: 'expired' }); }, Math.max(0, data.readAt + BRIDGE_PREVIEW_TTL - Date.now()));
-    };
-    const debounce = setTimeout(() => {
+    let generation = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    let latest: BridgePreview | undefined;
+    let hidden = document.hidden;
+    let retryAvailable = true;
+    let healthyQuote = false;
+
+    function invalidate(status: 'expired' | 'unavailable', normalExpiry = false) {
+      ++generation;
+      clearTimeout(timer);
+      latest = undefined;
+      setPreviewState({ key: previewKey, status });
+      if (!document.hidden && (normalExpiry || retryAvailable)) {
+        if (!normalExpiry) retryAvailable = false;
+        timer = setTimeout(read, normalExpiry ? 0 : 3_000);
+      }
+    }
+    function scheduleExpiry(data: BridgePreview) {
+      clearTimeout(timer);
+      timer = setTimeout(() => invalidate('expired', healthyQuote), Math.max(0, data.readAt + BRIDGE_PREVIEW_TTL - Date.now()));
+    }
+    function read() {
+      if (document.hidden) return;
+      const id = ++generation;
+      setPreviewState({ key: previewKey, status: 'loading' });
+      const publish = (data: BridgePreview) => {
+        if (id !== generation) return;
+        if (!isFreshBridgePreview(data)) { invalidate('expired'); return; }
+        if (latest?.readAt !== data.readAt) {
+          // A read with less than half its TTL left may still be displayed,
+          // but cannot replenish the retry budget on a slow or stale RPC.
+          healthyQuote = Date.now() - data.readAt <= BRIDGE_PREVIEW_TTL / 2;
+          if (healthyQuote) retryAvailable = true;
+        }
+        latest = latest?.readAt === data.readAt ? { ...latest, ...data } : data;
+        setPreviewState({ key: previewKey, status: 'ready', data: latest });
+        scheduleExpiry(latest);
+      };
       const request = wallet.address
-        ? fetchBridgePreview({ sourceChainId, destinationChainId, token, amount: amountWei, wallet: wallet.address as Address, recipient: recipientValue as Address }, publish)
-        : fetchCanonicalBridgeEstimate({ sourceChainId, destinationChainId, token, amount: amountWei, ...(estimateRecipient ? { recipient: estimateRecipient as Address } : {}) });
-      void request
-        .then(publish).catch(() => { if (active) setPreviewState({ key: previewKey, status: 'unavailable' }); });
-    }, 80);
-    return () => { active = false; clearTimeout(debounce); if (expires) clearTimeout(expires); };
+        ? fetchBridgePreview({ sourceChainId, destinationChainId, token, amount: quoteAmount, wallet: wallet.address as Address, recipient: recipientValue as Address }, publish)
+        : fetchCanonicalBridgeEstimate({ sourceChainId, destinationChainId, token, amount: quoteAmount, ...(estimateRecipient ? { recipient: estimateRecipient as Address } : {}) });
+      void request.then(publish).catch(() => { if (id === generation) invalidate('unavailable'); });
+    }
+    function restore() {
+      if (isFreshBridgePreview(latest)) scheduleExpiry(latest);
+      else {
+        latest = undefined;
+        setPreviewState({ key: previewKey, status: 'loading' });
+        timer = setTimeout(read, 80);
+      }
+    }
+    const visibilityChanged = () => {
+      if (hidden === document.hidden) return;
+      hidden = document.hidden;
+      ++generation;
+      clearTimeout(timer);
+      if (!hidden) { retryAvailable = true; restore(); }
+    };
+    if (!hidden) restore();
+    document.addEventListener('visibilitychange', visibilityChanged);
+    return () => {
+      ++generation;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', visibilityChanged);
+    };
   }, [amountWei, canEstimate, customRecipient, destinationChainId, previewKey, recipientInput, recipientValue, reviewStage, sourceChainId, token, wallet.address]);
   const draftState = useMemo(() => ({
     direction,
@@ -696,8 +742,6 @@ export default function MovePage() {
               </div>
               <section className={moveStyles.destinationPanel} aria-label="Receive assets">
                 <NetworkField label="Receive" name={destinationName} chainId={destinationChainId} />
-                {canEstimate && <button type="button" className={moveStyles.refreshQuote} aria-label="Refresh quote"
-                  disabled={quotePending || reviewStage !== 'input'} onClick={() => setPreviewRevision(value => value + 1)}>Refresh</button>}
                 <div className={moveStyles.receiveLine}>
                   <div className={moveStyles.receiveValue}>
                     {received !== undefined && !advanced ? <button type="button" className={moveStyles.receiveAmount}

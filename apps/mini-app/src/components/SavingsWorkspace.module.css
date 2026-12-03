@@ -221,6 +221,8 @@
   pointer-events: none;
 }
 .cardTitle, .sheet header, .activityCard header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cardTitle { flex-wrap: wrap; }
+.cardTitle h3 { min-width: 0; overflow-wrap: anywhere; }
 .cardTitle h3, .activityCard h3, .breakdown h3, .sheet h3 { margin: 0; font-size: 15px; font-weight: 600; }
 .cardTitle h3, .activityCard h3, .breakdown h3 { font-size: 17px; letter-spacing: -.02em; }
 .termsCard dl { margin: 6px 0 0; gap: 0; }

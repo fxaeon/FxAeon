@@ -1,6 +1,20 @@
 'use client';
 
 import { ArrowLeftRight, CandlestickChart, CircleDollarSign, Home, PiggyBank, type LucideIcon } from 'lucide-react';
+import type { PointerEvent } from 'react';
+
+// Touch browsers can defer :active until tap recognition. Mirror the primary
+// contact on the link without capturing it or interfering with scrolling.
+function touchPress(event: PointerEvent<HTMLAnchorElement>) {
+  if (event.pointerType === 'touch' && event.isPrimary) {
+    event.currentTarget.toggleAttribute('data-touch-pressed', event.type === 'pointerdown');
+  }
+}
+
+export const destinationTouchFeedback = {
+  onPointerDown: touchPress, onPointerUp: touchPress, onPointerCancel: touchPress,
+  onPointerLeave: touchPress, onLostPointerCapture: touchPress,
+};
 
 export const TABS: { href: string; labelKey: string; icon: LucideIcon; sprite: string; also?: string[] }[] = [
   { href: '/', labelKey: 'nav.home', sprite: 'Home', icon: Home, also: ['/portfolio'] },

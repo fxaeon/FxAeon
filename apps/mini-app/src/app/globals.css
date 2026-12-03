@@ -1075,8 +1075,7 @@ details[open] > summary .disclosure-closed-only { display: none; }
   background: var(--surface-2);
 }
 
-/* Navigation: a floating dock. The highlight travels between tabs on a
-   spring; its index is set by TabBar and survives route remounts. */
+/* The dock tint travels between tabs. TabBar preserves its index across routes. */
 .tabbar {
   --tab-inset: 4px;
   position: relative;
@@ -1111,18 +1110,12 @@ details[open] > summary .disclosure-closed-only { display: none; }
   background: var(--mint-dim);
   box-shadow: none;
   transform: translateX(calc(var(--tab-index, 0) * 100%));
-  transition: transform var(--dur-slow) var(--ease-spring), opacity var(--dur-fast) ease;
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) ease;
 }
 .tabbar[data-active-tab='none']::before { opacity: 0; }
 
-.nav-item {
+.nav-item, .desktop-navigation a {
   position: relative;
-  transition: color var(--dur-base) ease, transform var(--dur-slow) var(--ease-spring);
-}
-
-.nav-item:active {
-  transform: scale(0.94);
-  transition-duration: var(--dur-press);
 }
 
 .nav-item-active {
@@ -1159,8 +1152,37 @@ details[open] > summary .disclosure-closed-only { display: none; }
   text-align: center;
   line-height: 1.4;
 }
-.nav-item-mobile .nav-icon svg { transition: transform var(--dur-slow) var(--ease-spring); }
-.nav-item-mobile.nav-item-active .nav-icon svg { transform: translateY(-1px) scale(1.06); }
+/* The mark belongs to the current link from its first frame, including when
+   forced colors removes the tint. Its edge follows the navigation axis. */
+.nav-item-mobile.nav-item-active::after,
+.desktop-navigation a[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  border-radius: 2px;
+  pointer-events: none;
+}
+.nav-item-mobile.nav-item-active::after {
+  inset-block-start: 1px;
+  width: 14px;
+  border-block-start: 2px solid currentColor;
+}
+.desktop-navigation a[aria-current='page']::after {
+  inset-inline-start: 2px;
+  height: 14px;
+  border-inline-start: 2px solid currentColor;
+}
+.nav-item-mobile:focus-visible { outline-offset: -2px; }
+:is(.nav-item-mobile, .desktop-navigation a):is(:active, [data-touch-pressed]) svg {
+  color: var(--text);
+  stroke-width: 2.5;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.nav-item-mobile, .desktop-navigation a) svg { transition: transform var(--dur-fast) var(--ease-out); }
+  :is(.nav-item-mobile, .desktop-navigation a):is(:active, [data-touch-pressed]) svg {
+    transform: scale(.94);
+    transition-duration: var(--dur-press);
+  }
+}
 
 .section-heading::before {
   content: none;

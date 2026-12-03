@@ -81,7 +81,7 @@ for (const width of [320, 390, 1280]) {
     await send.getByRole('textbox').fill('1');
     await expect(quote).toContainText('Minimum received');
     await expect(quote).toContainText('Bridge fee');
-    await expect(receive.getByRole('button', { name: 'Refresh quote' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Refresh quote/ })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 }

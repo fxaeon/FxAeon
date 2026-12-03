@@ -180,13 +180,13 @@ async function savePositionPreview(page: Page, info: TestInfo, position: string,
   expect(bytes.equals(Buffer.from(pixels, 'base64'))).toBe(true);
 }
 
-test('share preview downloads the exact private-by-default position image on a phone', async ({ page }, info) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  await open(page, { positions: ['long', 'short', 'btcLong', 'ethShort'] });
-  for (const [name, expected, automatic] of [
-    ['ETH long', 'Estimated PnL −5.73%', 'wojak'], ['BTC short', 'Estimated PnL −6.50%', 'wojak'],
-    ['BTC long', 'Current leverage 3.04×', 'keyboard-cat'], ['ETH short', 'Estimated PnL +7.25%', 'doge'],
-  ] as const) {
+for (const [name, expected, automatic] of [
+  ['ETH long', 'Estimated PnL −5.73%', 'wojak'], ['BTC short', 'Estimated PnL −6.50%', 'wojak'],
+  ['BTC long', 'Current leverage 3.04×', 'keyboard-cat'], ['ETH short', 'Estimated PnL +7.25%', 'doge'],
+] as const) {
+  test(`share preview downloads the exact private-by-default ${name} position image on a phone`, async ({ page }, info) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await open(page, { positions: ['long', 'short', 'btcLong', 'ethShort'] });
     const share = page.getByRole('button', { name: 'Share ' + name + ' position', exact: true });
     await share.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Share position' });
@@ -229,9 +229,9 @@ test('share preview downloads the exact private-by-default position image on a p
     await expect(include).not.toBeChecked();
     await page.keyboard.press('Escape');
     await expect(share).toBeFocused();
-  }
-  expect(await page.evaluate(() => globalThis.__positionsScreens.walletRequests)).toBe(0);
-});
+    expect(await page.evaluate(() => globalThis.__positionsScreens.walletRequests)).toBe(0);
+  });
+}
 
 test('share preview updates an open card for strong gains, strong losses, flat and stale PnL', async ({ page }, info) => {
   await page.setViewportSize({ width: 320, height: 568 });

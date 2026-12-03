@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
 const root = resolve(__dirname, '../../../..');
 const require = createRequire(resolve(root, 'package.json'));
@@ -172,7 +172,7 @@ test('Move quote pending state uses labeled placeholders without unavailable or 
   await expect(page.getByRole('status', { name: 'Loading receive amount' })).toHaveCount(1);
   await expect(quote.getByText('Unavailable', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Getting a live quote…', { exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Refresh quote', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /Refresh/ })).toHaveCount(0);
 
   await page.evaluate(() => {
     const h = (window as Window & { __moveSessionHarness: any }).__moveSessionHarness;
@@ -244,7 +244,7 @@ test('Move keeps a late quote bound to the current amount and recipient', async 
   await expect.poll(() => page.evaluate(() => (window as Window & { __moveSessionHarness: any }).__moveSessionHarness.executionCount)).toBe(0);
 });
 
-test('Move expires and refreshes its quote, and blocks zero or invalid recipients with field errors', async ({ page }) => {
+test('Move automatically recovers an expired read and blocks zero or invalid recipients', async ({ page }) => {
   await page.setContent('<div id="root"></div>');
   await page.addScriptTag({ content: bundle });
   await expect(page.locator('html[data-harness-ready="true"]')).toHaveCount(1);
@@ -259,7 +259,7 @@ test('Move expires and refreshes its quote, and blocks zero or invalid recipient
   const quote = page.getByRole('region', { name: 'Bridge quote' });
   await expect(quote.locator('dd')).toHaveText(['Unavailable', 'Unavailable']);
   await page.evaluate((response) => { (window as Window & { __moveSessionHarness: any }).__moveSessionHarness.preview.responses.push(response); }, fresh());
-  await page.getByRole('button', { name: 'Refresh quote' }).press('Enter');
+  await expect(page.getByRole('button', { name: /Refresh/ })).toHaveCount(0);
   await expect(page.locator('section[aria-label="Receive assets"] [data-receive-amount]').first()).toHaveText('0.95');
   await expect(quote.locator('dd').first()).toContainText('0.9 fxUSD');
   const callCount = await page.evaluate(() => (window as Window & { __moveSessionHarness: any }).__moveSessionHarness.preview.calls.length);
@@ -277,3 +277,92 @@ test('Move expires and refreshes its quote, and blocks zero or invalid recipient
   }
   await expect.poll(() => page.evaluate(() => (window as Window & { __moveSessionHarness: any }).__moveSessionHarness.preview.calls.length)).toBe(callCount);
 });
+
+async function timedDraft(page: Page, mode: 'fresh' | 'near expiry' | 'failure') {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+  await page.setContent('<div id="root"></div>');
+  await page.addScriptTag({ content: bundle });
+  await expect(page.locator('html[data-harness-ready="true"]')).toHaveCount(1);
+  await page.evaluate(mode => {
+    const h = (window as Window & { __moveSessionHarness: any }).__moveSessionHarness;
+    h.preview = { mode, calls: [], fetch: async ({ amount }: { amount: bigint }) => {
+      if (h.preview.mode === 'failure') throw new Error('Quote unavailable');
+      const age = h.preview.mode === 'near expiry' ? 29_900 : 0;
+      return { readAt: Date.now() - age, nativeFee: BigInt(h.preview.calls.length) * 10n ** 15n, minimumReceived: amount, estimatedReceived: amount };
+    } };
+  }, mode);
+  const amount = page.getByRole('textbox', { name: 'Amount in fxUSD' });
+  await amount.fill('1');
+  await page.clock.runFor(100);
+  return {
+    amount, quote: page.getByRole('region', { name: 'Bridge quote' }),
+    calls: () => page.evaluate(() => (window as Window & { __moveSessionHarness: any }).__moveSessionHarness.preview.calls.length),
+  };
+}
+
+async function setHidden(page: Page, hidden: boolean) {
+  await page.evaluate(hidden => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: hidden });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: hidden ? 'hidden' : 'visible' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+}
+
+test('fresh Move quotes renew each TTL, suspend in the background and stop at review', async ({ page }) => {
+  const { quote, calls } = await timedDraft(page, 'fresh');
+  for (const count of [1, 2, 3]) {
+    if (count > 1) {
+      await page.clock.fastForward(30_000);
+      await page.clock.runFor(100);
+    }
+    await expect(quote.locator('dd').last()).toContainText(`0.00${count} ETH`);
+    expect(await calls()).toBe(count);
+  }
+  await setHidden(page, true);
+  await page.clock.fastForward(500);
+  await setHidden(page, false);
+  await page.clock.runFor(100);
+  expect(await calls()).toBe(3);
+
+  await setHidden(page, true);
+  await page.clock.fastForward(180_000);
+  expect(await calls()).toBe(3);
+  await setHidden(page, false);
+  await page.clock.runFor(100);
+  await expect(quote.locator('dd').last()).toContainText('0.004 ETH');
+  await page.getByRole('button', { name: /^Bridge 1\.00 fxUSD to Base$/ }).click();
+  await expect(quote).toHaveCount(0);
+  await page.clock.fastForward(180_000);
+  await setHidden(page, true);
+  await setHidden(page, false);
+  await page.clock.runFor(100);
+  expect(await calls()).toBe(4);
+});
+
+for (const mode of ['failure', 'near expiry'] as const) {
+  test(`Move bounds consecutive ${mode} reads and recovers on foreground or changed input`, async ({ page }) => {
+    const { amount, quote, calls } = await timedDraft(page, mode);
+    await page.clock.runFor(2_900);
+    expect(await calls()).toBe(1);
+    await page.clock.runFor(500);
+    await expect(quote.locator('dd')).toHaveText(['Unavailable', 'Unavailable']);
+    await page.clock.fastForward(180_000);
+    expect(await calls()).toBe(2);
+    await setHidden(page, true);
+    await page.evaluate(() => { (window as Window & { __moveSessionHarness: any }).__moveSessionHarness.preview.mode = 'fresh'; });
+    if (mode === 'failure') await amount.fill('2');
+    await page.clock.runFor(200);
+    expect(await calls()).toBe(2);
+    await setHidden(page, false);
+    await page.clock.runFor(100);
+    await expect(quote.locator('dd').first()).toContainText(mode === 'failure' ? '2 fxUSD' : '1 fxUSD');
+    await amount.fill('3');
+    await page.clock.runFor(100);
+    await expect(quote.locator('dd').first()).toContainText('3 fxUSD');
+    await amount.fill('');
+    await page.clock.fastForward(180_000);
+    expect(await calls()).toBe(4);
+    await expect(quote).toHaveCount(0);
+  });
+}

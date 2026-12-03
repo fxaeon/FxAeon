@@ -65,7 +65,7 @@
   .quotes { gap: 10px; }
 }
 @container discovery (max-width: 320px) {
-  .product { grid-template-columns: 32px minmax(0, 1fr) auto 12px; column-gap: 6px; padding-inline: 6px; }
-  .product + .product::before { inset-inline-start: 44px; }
+  .product { grid-template-columns: 32px minmax(0, 1fr) auto 12px; column-gap: 6px; padding-inline: 8px; }
+  .product + .product::before { inset-inline-start: 46px; }
   .metric { font-size: var(--fs-caption); }
 }

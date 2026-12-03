@@ -75,6 +75,9 @@
   .destinationPanel { --network-offset: -8px; }
   .routePair[data-reversed] .routeSwap svg { animation: route-turn var(--dur-base) var(--ease-out); }
 }
+@media (prefers-reduced-motion: reduce) {
+  .routeSwap, .routeSwapFace { transition-property: none; }
+}
 @keyframes network-arrive { from { transform: translateY(var(--network-offset)); opacity: .65; } }
 @keyframes route-turn { from { rotate: var(--route-turn-from); } }
 .destinationPanel { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; padding-block: 15px 3px; }
@@ -91,10 +94,7 @@
 .receiveAsset strong { font-weight: inherit; }
 .receiveCaption { display: flex; flex: 1; min-width: 0; flex-wrap: wrap; align-items: center; gap: 5px; min-height: 15px; margin: 0; color: var(--mut); font-size: 12px; line-height: 1.25; overflow-wrap: anywhere; }
 .receiveCaptionPlaceholder { width: 6em; height: 8px; border-radius: 99px; background: var(--surface-2); }
-.refreshQuote { grid-area: 1 / 2; justify-self: end; min-width: 44px; min-height: 44px; margin-block: -13px; color: var(--mint-text); font-size: 12px; }
-.refreshQuote:enabled:hover { text-decoration: underline; }
-.refreshQuote:disabled, .quoteStatus { color: var(--mut); }
-.refreshQuote:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.quoteStatus { color: var(--mut); }
 
 .recipientSection { min-width: 0; margin-top: 16px; border-radius: 16px; background: var(--surface); }
 .recipientHeading { min-height: 48px; padding: 2px 12px; }
@@ -165,11 +165,10 @@
 
 .quoteSummary { container-type: inline-size; margin: 6px 12px 0; }
 .quoteSummary dl { margin: 0; font-size: 12px; line-height: 1.35; }
-.quoteSummary dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 8px; min-height: 44px; }
+.quoteSummary dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 8px; min-height: 28px; }
 .quoteSummary dt { min-width: 0; color: var(--mut); }
 .quoteSummary dt > span { display: flex; flex-wrap: wrap; align-items: center; }
-.quoteSummary :is(button, summary) { min-width: 44px; min-height: 44px; }
-.quoteSummary :global([data-info-help-trigger]) { width: 44px; height: 44px; }
+.quoteSummary :global([data-info-help-trigger]) { width: 28px; height: 28px; min-width: 28px; min-height: 28px; }
 .quoteSummary dd { display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 2px 6px; margin: 0 0 0 auto; min-width: min-content; max-width: 100%; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .quoteSummary dd > span { display: inline-block; }
 .quoteSummary dd [data-usd-state] { display: inline; margin: 0; font-size: inherit; color: var(--mut); }

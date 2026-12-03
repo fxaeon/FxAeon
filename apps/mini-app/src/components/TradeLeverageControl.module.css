@@ -39,6 +39,7 @@
   font-variant-numeric: tabular-nums;
 }
 .presets button > span {
+  flex: none;
   display: grid;
   place-items: center;
   min-width: 32px;

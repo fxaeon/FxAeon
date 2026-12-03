@@ -23,7 +23,7 @@ import headerWalletControl from '@/components/HeaderWalletControl.module.css';
 import navigation from '@/components/ShellNavigation.module.css';
 import { routeScrollMemory } from '@/lib/routeScroll';
 import { DesktopSidebar } from '@/components/DesktopSidebar';
-import { isTabActive, MORE_TAB, TABS } from '@/components/WorkspaceNavigation';
+import { destinationTouchFeedback, isTabActive, MORE_TAB, TABS } from '@/components/WorkspaceNavigation';
 import { WorkspaceSearch } from '@/components/WorkspaceSearch';
 import WorkspaceDirectory from '@/components/WorkspaceDirectory';
 
@@ -342,6 +342,7 @@ export function TabBar() {
       <Link
         key={href}
         href={href}
+        {...destinationTouchFeedback}
         onClick={() => haptic('selection')}
         aria-current={active ? 'page' : undefined}
         className={`nav-item nav-item-mobile ${

@@ -3,7 +3,7 @@
 import { useId, useLayoutEffect, useState } from 'react';
 import Link from 'next/link';
 import { useT } from '@/lib/i18n';
-import { isTabActive, MORE_TAB, TABS } from './WorkspaceNavigation';
+import { destinationTouchFeedback, isTabActive, MORE_TAB, TABS } from './WorkspaceNavigation';
 import styles from './DesktopSidebar.module.css';
 
 const preferenceKey = 'fxaeon:sidebar-expanded';
@@ -46,7 +46,7 @@ export function DesktopSidebar({ pathname, loading = false, onOpenMore }: {
       {destinations.map(({ href, labelKey, sprite, also }) => {
         const active = isTabActive(pathname, href, also);
         const opensMenu = href === MORE_TAB.href && onOpenMore;
-        return <Link key={href} href={href} prefetch={loading ? false : undefined} aria-label={t(labelKey)} title={expanded ? undefined : t(labelKey)} aria-current={active ? 'page' : undefined} className={href === MORE_TAB.href ? styles.utility : undefined}
+        return <Link key={href} href={href} {...destinationTouchFeedback} prefetch={loading ? false : undefined} aria-label={t(labelKey)} title={expanded ? undefined : t(labelKey)} aria-current={active ? 'page' : undefined} className={href === MORE_TAB.href ? styles.utility : undefined}
           aria-haspopup={opensMenu ? 'dialog' : undefined} onClick={opensMenu ? event => {
             if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
             event.preventDefault();

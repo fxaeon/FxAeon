@@ -76,7 +76,7 @@ test.beforeAll(async () => {
   bundle = { script: result.outputFiles.find((file: { path: string }) => file.path.endsWith('.js')).text,
     css: `${globals.css}\n${readFileSync(resolve(app, 'src/app/product-shell.css'), 'utf8')}\n${result.outputFiles.find((file: { path: string }) => file.path.endsWith('.css')).text}\n@font-face{font-family:MoveInter;src:url('/fixture-font.woff2');font-weight:100 900}:root{--font-sans:MoveInter}body{font-family:MoveInter,system-ui,sans-serif}.reviewTrigger{margin-top:12px}.reviewTrigger button{width:100%}` };
 });
-async function mount(page: Page, width: number, { disconnected = false, height = 900, shellStyle = 'padding:24px 14px 80px' } = {}) {
+async function mount(page: Page, width: number, { disconnected = false, height = 900, shellStyle = 'padding-block:24px 80px' } = {}) {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.setViewportSize({ width, height });
@@ -84,17 +84,23 @@ async function mount(page: Page, width: number, { disconnected = false, height =
     const path = new URL(route.request().url()).pathname;
     if (path === '/move') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><html data-theme="dark"><head></head><body><div id="root"></div></body></html>' });
     if (path === '/fixture-font.woff2') {
-      const font = process.env.FXAEON_REVIEW_INTER_FONT;
-      return font && existsSync(font) ? route.fulfill({ path: font }) : route.abort();
+      const font = process.env.FXAEON_REVIEW_INTER_FONT || resolve(app, 'src/app/fonts/inter-latin.woff2');
+      return route.fulfill({ path: font, contentType: 'font/woff2' });
     }
     const asset = resolve(app, 'public', `.${path}`);
     return /^\/(token-icons|chain-icons|fonts)\/[\w.-]+$/.test(path) && existsSync(asset) ? route.fulfill({ path: asset }) : route.abort();
   });
   await page.goto(`http://move.test/move${disconnected ? '?disconnected' : ''}`);
-  await page.addStyleTag({ content: `${bundle.css}\n.move-fixture-shell { ${shellStyle} }` });
+  // The Move shell uses 14px phone gutters, with a 10px override in globals.css below 360px.
+  await page.addStyleTag({ content: `${bundle.css}
+    .move-fixture-shell { padding-inline: var(--shell-inline-padding); }
+    @media (max-width: 760px) { .move-fixture-shell { padding-inline: 14px; } }
+    @media (max-width: 359px) { .move-fixture-shell { padding-inline: 10px; } }
+    .move-fixture-shell { ${shellStyle} }` });
   await page.addScriptTag({ content: bundle.script });
   await expect(page.getByRole('textbox', { name: 'Amount in fxUSD', exact: true })).toBeEnabled();
   await page.evaluate(() => document.fonts.ready);
+  expect(await page.evaluate(() => document.fonts.check('650 11px MoveInter', 'Ethereum'))).toBe(true);
   expect(errors).toEqual([]);
 }
 async function noOverflow(page: Page) {
@@ -141,7 +147,7 @@ for (const width of [320, 393, 768, 1440]) test(`Move form keeps amount, quote p
   expect(cta.height).toBeCloseTo(52, 0);
   expect(cta.width).toBeCloseTo(sendBox!.width, 0);
   if (mobile) {
-    expect(sendBox!.x).toBeCloseTo(14, 0);
+    expect(sendBox!.x).toBeCloseTo(width < 360 ? 10 : 14, 0);
     expect(recipient.y - receiveBox!.y - receiveBox!.height).toBeCloseTo(20, 0);
     expect(cta.y - recipient.y - recipient.height).toBeCloseTo(12, 0);
   }
@@ -220,6 +226,11 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await expect(send.getByRole('textbox')).toHaveValue('');
     await expect(page.getByRole('button', { name: 'Enter an amount' })).toBeDisabled();
     const moving = reducedMotion === 'no-preference';
+    if (!moving) {
+      await expect(reverse).toHaveCSS('transition-property', 'none');
+      await expect(reverse.locator('span')).toHaveCSS('transition-property', 'none');
+      await expect(arrow).toHaveCSS('rotate', '180deg');
+    }
     expect(await animatedTargets()).toEqual(moving ? ['Base', 'Ethereum', 'svg'] : []);
     const angle = await arrow.evaluate(svg => {
       const [turn] = svg.getAnimations();
@@ -242,10 +253,10 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
   });
 }
 
-for (const [width, height, gutter] of [[320, 640, 14], [393, 844, 14], [1440, 960, 32]]) {
+for (const [width, height] of [[320, 640], [393, 844], [1440, 960]]) {
   test(`Move centers its input ticket in the scrollport at ${width}px`, async ({ page }, info) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await mount(page, width, { height, shellStyle: `height:100dvh; overflow-y:auto; padding:0 ${gutter}px` });
+    await mount(page, width, { height, shellStyle: 'height:100dvh; overflow-y:auto; padding-block:0' });
     const shell = page.locator('.move-fixture-shell');
     const heading = page.getByRole('heading', { name: 'Bridge', exact: true });
     const surface = page.getByRole('region', { name: 'Send assets' });
@@ -305,7 +316,7 @@ test('Move keeps failed quotes and invalid recipients clear with enlarged text',
   await expect(page.getByRole('button', { name: 'Review bridge', exact: true })).toBeEnabled();
   const quote = page.getByRole('region', { name: 'Bridge quote' });
   await expect(quote.locator('dd')).toHaveText(['Unavailable', 'Unavailable']);
-  await expect(receive.getByRole('button', { name: 'Refresh quote', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: /Refresh/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Set recipient', exact: true }).click();
   await page.getByRole('textbox', { name: 'Destination wallet', exact: true }).fill('invalid');
   await expect(page.getByRole('alert')).toContainText('Enter a valid, non-zero destination address.');
@@ -324,20 +335,34 @@ test('Move quote rows stay compact and wrap at 320px with 200% text', async ({ p
     await expect(quote.locator('dd').first()).toContainText('99.99 fxUSD');
     await page.evaluate(() => document.fonts.ready);
     const rows = quote.locator('dl > div');
-    if (width === 390) expect((await rows.first().boundingBox())!.height).toBeCloseTo(44, 0);
-    await enlargeFormText(page);
-    for (const row of await rows.all()) {
-      await row.scrollIntoViewIfNeeded();
-      const label = (await row.locator('dt').boundingBox())!;
-      const value = (await row.locator('dd').boundingBox())!;
-      expect(label.x + label.width <= value.x + 1 || label.y + label.height <= value.y + 1).toBe(true);
-      for (const button of await row.getByRole('button').all()) {
-        await expectTouchTarget(button);
-        await button.click({ trial: true });
-        // The info target opens a definition on hover. Leave it before
-        // hit-testing the next target, which can sit under that definition.
-        await page.mouse.move(0, 0);
-        await expect(page.locator('[data-info-help-panel]')).toHaveCount(0);
+    for (const enlarged of [false, true]) {
+      if (enlarged) await enlargeFormText(page);
+      for (const row of await rows.all()) {
+        await row.scrollIntoViewIfNeeded();
+        const geometry = await row.evaluate(element => {
+          const label = element.querySelector('dt')!.getBoundingClientRect();
+          const value = element.querySelector('dd')!.getBoundingClientRect();
+          const targets = [...element.closest('dl')!.querySelectorAll('button')];
+          const controls = [...element.querySelectorAll('button')].map(button => {
+            const box = button.getBoundingClientRect();
+            const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+            const overlap = targets.some(other => {
+              if (other === button) return false;
+              const b = other.getBoundingClientRect();
+              return box.left < b.right && b.left < box.right && box.top < b.bottom && b.top < box.bottom;
+            });
+            return { width: box.width, height: box.height, centerHit: button.contains(hit), overlap };
+          });
+          return { height: element.getBoundingClientRect().height, separated: label.right <= value.left + 1 || label.bottom <= value.top + 1, controls };
+        });
+        if (width === 390 && !enlarged) expect(geometry.height).toBeCloseTo(28, 0);
+        expect(geometry.separated).toBe(true);
+        for (const control of geometry.controls) {
+          expect(control.width).toBeGreaterThanOrEqual(24 - 0.001);
+          expect(control.height).toBeGreaterThanOrEqual(24 - 0.001);
+          expect(control.centerHit).toBe(true);
+          expect(control.overlap).toBe(false);
+        }
       }
     }
     await noOverflow(page);
@@ -345,7 +370,7 @@ test('Move quote rows stay compact and wrap at 320px with 200% text', async ({ p
 });
 
 test('a valid positive Move amount places both quote facts between Recipient and Bridge', async ({ page }, info) => {
-  await mount(page, 393, { height: 844, shellStyle: 'height:100dvh;overflow-y:auto;padding:0 14px' });
+  await mount(page, 393, { height: 844, shellStyle: 'height:100dvh;overflow-y:auto;padding-block:0' });
   const source = page.getByRole('region', { name: 'Send assets' });
   const receive = page.getByRole('region', { name: 'Receive assets' });
   const recipient = page.getByRole('region', { name: 'Transfer recipient' });
@@ -371,7 +396,7 @@ test('a valid positive Move amount places both quote facts between Recipient and
   const [recipientBox, quoteBox, ctaBox] = await Promise.all([recipient.boundingBox(), quote.boundingBox(), cta.boundingBox()]);
   expect(quoteBox!.y).toBeGreaterThanOrEqual(recipientBox!.y + recipientBox!.height);
   expect(ctaBox!.y - quoteBox!.y - quoteBox!.height).toBeCloseTo(12, 0);
-  await expectTouchTarget(receive.getByRole('button', { name: 'Refresh quote' }));
+  await expect(receive.getByRole('button', { name: /Refresh/ })).toHaveCount(0);
   await page.mouse.click(0, 0);
   await page.screenshot({ path: info.outputPath('populated-move.png') });
   await amount.fill('');
@@ -390,7 +415,7 @@ test('Move canonical quote pending-to-ready preserves receive, quote and CTA geo
   const receive = page.getByRole('region', { name: 'Receive assets', exact: true });
   const quote = page.getByRole('region', { name: 'Bridge quote', exact: true });
   const cta = page.getByRole('button', { name: 'Connect wallet', exact: true });
-  await expect(receive.getByRole('button', { name: 'Refresh quote', exact: true })).toBeDisabled();
+  await expect(receive.getByRole('button', { name: /Refresh/ })).toHaveCount(0);
   await expect(receive.getByRole('status', { name: 'Loading receive amount' })).toHaveCount(1);
   await expect(quote.getByRole('status', { name: 'Loading minimum received' })).toBeVisible();
   await expect(quote.getByRole('status', { name: 'Loading bridge fee' })).toBeVisible();
@@ -526,11 +551,10 @@ for (const width of [320, 390]) test(`Move shared shortcuts use selected token b
   const max = shortcuts.getByRole('button', { name: 'Use 100% of available balance', exact: true });
   await page.mouse.move(0, 0);
   await expect(max).toHaveAttribute('aria-pressed', 'true');
-  // Selection updates before the background-color transition has painted.
+  // The selected fill is painted by the shortcut's inset pseudo-element.
   await expect.poll(async () => {
-    const colors = await shortcuts.getByRole('button').evaluateAll(buttons => buttons.map(button => getComputedStyle(button.querySelector('span')!).backgroundColor));
-    return colors[3] !== colors[0];
-  }).toBe(true);
+    return shortcuts.getByRole('button').evaluateAll(buttons => buttons.map(button => getComputedStyle(button.querySelector('span')!, '::before').opacity));
+  }).toEqual(['0', '0', '0', '1']);
   await max.focus();
   await expect(max).toBeFocused();
   await noOverflow(page);
