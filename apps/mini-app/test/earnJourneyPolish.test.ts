@@ -9,8 +9,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { Check, ExternalLink, Info, RefreshCw } from 'lucide-react';
 import { formatUnits, parseUnits } from 'viem';
 import { freshDisplayPrices } from '../src/lib/displayPrices';
+import { fxSaveApyObservationIsCurrent } from '../src/lib/fxSaveApyCache';
 import { fxSaveShareUsdValue } from '../src/lib/fxSaveShareValue';
-import { fxSaveUsdValue, fxSaveVaultUsdValue, normalizedFxSaveAssetsWei } from '../src/lib/fxSaveUnits';
+import { fxSaveUsdValue, normalizedFxSaveAssetsWei } from '../src/lib/fxSaveUnits';
 import { claimAvailability } from '../src/lib/earnState';
 import { selectWalletTasks } from '../src/lib/taskState';
 import { FX_TOKENS } from '../src/lib/fx/tokens';
@@ -66,7 +67,7 @@ function evaluate<T>(code: string, bindings: object = {}): T {
   const js = transformSync(code, { target: 'es2020', loader: 'tsx', jsx: 'transform', jsxFactory: 'React.createElement', jsxFragment: 'React.Fragment', format: 'cjs' }).code;
   return runInNewContext(js, {
     React, Check, ExternalLink, Info, RefreshCw, InfoHelp: () => null, MetricLabel, TokenIcon, ChainIcon, MissingValue, ValueOrSkeleton,
-    freshDisplayPrices, fxSaveShareUsdValue, fxSaveUsdValue, fxSaveVaultUsdValue, normalizedFxSaveAssetsWei,
+    freshDisplayPrices, fxSaveApyObservationIsCurrent, fxSaveShareUsdValue, fxSaveUsdValue, normalizedFxSaveAssetsWei,
     claimAvailability, selectWalletTasks, formatUsd, formatUnits, presentation, styles: {},
     // Without a price provider an amount renders only its token text.
     InlineAmount: ({ token }: { token: React.ReactNode }) => token, tokenAmountParts, ...bindings,
@@ -341,14 +342,19 @@ test('optional help does not introduce signing authority, price-oracle derivatio
 
 test('large vault totals keep compact USD summary and exact underlying amounts in vault details', () => {
   const totalAssetsWei = parseUnits('70893681.65091987654321', 18);
-  const props = { data: null, connected: false, loading: false, onRefresh: async () => {}, readWarnings: [], config: { totalAssetsWei },
-    fxSaveApy: null, fxSaveApyStatus: 'unavailable', onClaim: () => {}, claimTriggerRef: { current: null } };
-  const html = renderToStaticMarkup(evaluate<React.ReactElement>([
-    helpers, declaration(page, 'SavingsSummary'), 'SavingsSummary(props);',
-  ].join('\n'), { props, useUsdPrices: () => quote({ prices: { fxSAVE: 1.12, fxUSDBasePool: 1.01 }, updatedAt: Date.now() }) }));
-  assert.match(html, /title="\$71,602,618\.47"/);
-  assert.match(html, />\$71\.60?M<\/h2>/);
-  assert.doesNotMatch(html, /Underlying Assets|70,893,681 fxSP/);
+  const market = { apy: 6.3, tvlUsd: 12_500_000, observedAt: Date.now() };
+  function renderTotal(config: object | null, fxSaveApy: object | null, fxSaveApyStatus = 'ready') {
+    return renderToStaticMarkup(evaluate<React.ReactElement>([
+      helpers, declaration(page, 'SavingsSummary'), 'SavingsSummary(props);',
+    ].join('\n'), { props: { config, readWarnings: [], fxSaveApy, fxSaveApyStatus } }));
+  }
+  for (const config of [null, { totalAssetsWei }]) {
+    assert.match(renderTotal(config, market), /title="\$12,500,000\.00">\$12\.5M<\/h2>/);
+    assert.match(renderTotal(config, null, 'loading'), /Loading total deposits in USD/);
+    assert.match(renderTotal(config, { ...market, tvlUsd: undefined }), /Unavailable<\/h2>/);
+    assert.match(renderTotal(config, { ...market, observedAt: 1 }), /Unavailable<\/h2>/);
+    assert.match(renderTotal(config, { ...market, tvlUsd: 0 }), /title="\$0\.00">\$0<\/h2>/);
+  }
   const config = { totalAssetsWei, totalSupplyWei: parseUnits('63000000.123456', 18), expenseRatio: 0n, harvesterRatio: 0n, threshold: 0n, instantRedeemFeeRatio: 0n, cooldownPeriodSeconds: 3600n };
   const details = renderToStaticMarkup(evaluate<React.ReactElement>([
     helpers, declaration(page, 'formatVaultRatio'), declaration(page, 'VaultDetails'), 'VaultDetails({ config });',

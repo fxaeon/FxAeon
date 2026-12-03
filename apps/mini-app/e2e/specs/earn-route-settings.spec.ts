@@ -67,7 +67,7 @@ test.describe('Earn route-specific settings', () => {
         await expect(page.getByRole('region', { name: 'Withdrawal outcome' })).toContainText('fxUSD / USDC');
         await checkSettings(false);
         await page.locator('.sticky-action-sentinel').scrollIntoViewIfNeeded();
-        await expect(page.locator('.sticky-action')).not.toHaveAttribute('data-riding', 'true');
+        await expect(page.locator('.sticky-action')).toHaveCSS('position', 'static');
         await page.screenshot({ path: testInfo.outputPath(`queued-${token}-${width}.png`), fullPage: true, animations: 'disabled' });
         await methods.getByRole('radio', { name: /^Instant/ }).locator('..').click();
         await checkSettings(true);
@@ -120,9 +120,12 @@ test.describe('Earn unavailable reads', () => {
       await page.goto(`/earn?mode=${mode}&token=fxUSDBasePool`, { waitUntil: 'domcontentloaded' });
       await expect(page.getByRole('button', { name: 'Open wallet profile', exact: true })).toBeVisible();
       await page.getByRole('textbox', { name: mode === 'deposit' ? 'Amount in fxSP' : 'Amount in fxSAVE', exact: true }).fill('1');
-      await expect(page.getByRole('button', { name: mode === 'deposit' ? 'Review deposit' : 'Review withdrawal', exact: true })).toBeDisabled();
+      const retry = page.getByRole('button', { name: 'Retry check', exact: true });
+      await expect(retry).toBeEnabled({ timeout: 30_000 });
+      await retry.click();
+      await expect(page.getByRole('textbox', { name: mode === 'deposit' ? 'Amount in fxSP' : 'Amount in fxSAVE', exact: true })).toHaveValue('1');
       await expect(page.getByRole('button', { name: /^Transaction settings,/ })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: mode === 'deposit' ? 'Review deposit' : 'Review withdrawal', exact: true })).toBeDisabled();
+      await expect(page.locator('[data-review-actions]')).toHaveCount(0);
     }
     assertNoBackendRequests(requests);
   });

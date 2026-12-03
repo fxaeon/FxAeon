@@ -8,7 +8,7 @@ import { usePrivyWallet } from '@/lib/wallet';
 import { useInvalidateWalletData } from '@/components/WalletDataProvider';
 import { createRouteWalletRefresh } from '@/lib/walletDataRefresh';
 import { haptic } from '@/lib/telegram';
-import { userSafeError } from '@/lib/errors';
+import { unsignedBridgeCheckError, userSafeError } from '@/lib/errors';
 import { hasTransactionHash, transactionStepProgress } from '@/lib/transactionProgress';
 import { chainName } from '@/components/review/ReviewProgress';
 import { primaryReviewFacts } from '@/components/review/actionReviewPresentation';
@@ -57,6 +57,7 @@ export function useActionReviewLifecycle(props: ActionReviewProps) {
     draftActionKey,
     draftResumePath,
     resumeReview = 0,
+    retryCheckInEditor = false,
   } = props;
 
   const wallet = usePrivyWallet();
@@ -86,6 +87,7 @@ export function useActionReviewLifecycle(props: ActionReviewProps) {
   // React state updates are asynchronous; latch before any wallet request so
   // repeated clicks in the same frame cannot start a second execution.
   const busyRef = useRef(false);
+  const walletRequestStarted = useRef(false);
   const changingFeeRef = useRef(false);
   const preparationScopeRef = useRef<ReturnType<typeof createReviewPreparationScope> | null>(null);
   const executionStepsRef = useRef<TransactionStepResult[]>([]);
@@ -181,10 +183,10 @@ export function useActionReviewLifecycle(props: ActionReviewProps) {
       // A phone sheet owns its initial focus (its Close control); the review leaves it there.
       if (stage === 'review' && headingRef.current?.closest('[data-mobile-review-sheet]')) return;
       headingRef.current?.focus({ preventScroll: true });
-    } else if (stage === 'input' && previous === 'planning') {
+    } else if (stage === 'input' && (previous === 'planning' || (retryCheckInEditor && previous !== 'input'))) {
       triggerRef.current?.focus({ preventScroll: true });
     }
-  }, [stage]);
+  }, [retryCheckInEditor, stage]);
 
   const reset = useCallback(() => {
     // A confirmed result is already safe to leave while its captured cache and
@@ -278,6 +280,21 @@ export function useActionReviewLifecycle(props: ActionReviewProps) {
     setError(message);
   }, [clearSession, expireQuote, transition]);
 
+  // Only read-only failures can use this path. Once a wallet request starts,
+  // the lack of a returned hash alone cannot establish that nothing was sent.
+  const recoverUnsignedCheck = useCallback((cause: unknown) => {
+    clearAcceptedRoute();
+    preparedAtRef.current = null;
+    setPreparedAt(null);
+    setRoutes([]);
+    setExecutionRoute(null);
+    setFeeSelection(null);
+    setQuoteChanges([]);
+    transition('return-to-input');
+    setStatus('failed');
+    setError(typeof retryCheckInEditor === 'function' ? retryCheckInEditor(cause) : unsignedBridgeCheckError(cause));
+  }, [clearAcceptedRoute, retryCheckInEditor, transition]);
+
   useEffect(() => {
     if (previousWalletMode.current === wallet.isEmbedded) return;
     previousWalletMode.current = wallet.isEmbedded;
@@ -302,6 +319,10 @@ export function useActionReviewLifecycle(props: ActionReviewProps) {
   useEffect(() => {
     if (previousIntentKey.current !== intentKey) {
       previousIntentKey.current = intentKey;
+      if (retryCheckInEditor && stage === 'input' && status === 'failed') {
+        setError(null);
+        setStatus('planning');
+      }
       if ((stage === 'review' || (stage === 'planning' && status !== 'failed'))
         && failedPreparationGenerationRef.current !== generationRef.current) {
         const generation = generationRef.current;
@@ -320,7 +341,7 @@ export function useActionReviewLifecycle(props: ActionReviewProps) {
         invalidate();
       }
     }
-  }, [invalidatePreparedRoute, intentKey, loading, stage, status]);
+  }, [invalidatePreparedRoute, intentKey, loading, retryCheckInEditor, stage, status]);
 
   useEffect(() => {
     // Results are non-signable historical evidence. Retain their original
@@ -392,6 +413,7 @@ export function useActionReviewLifecycle(props: ActionReviewProps) {
       return true;
     };
     busyRef.current = true;
+    walletRequestStarted.current = false;
     setLoading(true);
     transition('prepare');
     // A new attempt must not display or accept any previous review metadata.
@@ -477,12 +499,15 @@ export function useActionReviewLifecycle(props: ActionReviewProps) {
       if (!isCurrentGeneration(generation)) return;
       // Preparation never opens a review surface. All failures return to the
       // editor, including Trade's former stable preparation presentation.
-      transition('prepare-failed');
       // The planner may update its own clamped input before rejecting. An
       // already-scheduled input effect must not replace that failure message.
       failedPreparationGenerationRef.current = generation;
-      setStatus('failed');
-      setError(userSafeError(cause, 'The transaction could not be prepared. Check the inputs and network, then try again.'));
+      if (retryCheckInEditor) recoverUnsignedCheck(cause);
+      else {
+        transition('prepare-failed');
+        setStatus('failed');
+        setError(userSafeError(cause, 'The transaction could not be prepared. Check the inputs and network, then try again.'));
+      }
       haptic('error');
     } finally {
       if (preparationScopeRef.current === preparation) preparationScopeRef.current = null;
@@ -492,7 +517,7 @@ export function useActionReviewLifecycle(props: ActionReviewProps) {
         setLoading(false);
       }
     }
-  }, [acceptRoute, bindSession, checkSession, clearAcceptedRoute, disabled, invalidatePreparedRoute, isCurrentGeneration, loading, operationLabel, planBuilder, prefetchedPlan, intentKey, setQuoteChanges, stage, transition, wallet.address, wallet.authenticated, wallet.chainId, wallet.connectionVersion, wallet.isEmbedded]);
+  }, [acceptRoute, bindSession, checkSession, clearAcceptedRoute, disabled, invalidatePreparedRoute, isCurrentGeneration, loading, operationLabel, planBuilder, prefetchedPlan, intentKey, recoverUnsignedCheck, retryCheckInEditor, setQuoteChanges, stage, transition, wallet.address, wallet.authenticated, wallet.chainId, wallet.connectionVersion, wallet.isEmbedded]);
 
   const refreshReviewedQuote = useCallback(async () => {
     if (stage !== 'review' || !quoteExpired || !planBuilder || disabled || busyRef.current) return;
@@ -599,6 +624,10 @@ export function useActionReviewLifecycle(props: ActionReviewProps) {
       haptic('selection');
     } catch (cause) {
       if (sessionMatches(true)) {
+        if (retryCheckInEditor && !walletRequestStarted.current) {
+          recoverUnsignedCheck(cause);
+          return;
+        }
         // A refresh starts from an expired, non-signable route. Preserve a
         // planner's self-clamp failure; the next refresh uses the new inputs.
         failedPreparationGenerationRef.current = generation;
@@ -613,7 +642,7 @@ export function useActionReviewLifecycle(props: ActionReviewProps) {
         setLoading(false);
       }
     }
-  }, [acceptRoute, acceptedTerms, bindSession, disabled, feeSelection, invalidatePreparedRoute, isCurrentGeneration, operationLabel, planBuilder, intentKey, quoteExpired, routes, selectedRoute, stage, wallet.chainId, wallet.connectionVersion, wallet.isEmbedded]);
+  }, [acceptRoute, acceptedTerms, bindSession, disabled, feeSelection, invalidatePreparedRoute, isCurrentGeneration, operationLabel, planBuilder, intentKey, quoteExpired, recoverUnsignedCheck, retryCheckInEditor, routes, selectedRoute, stage, wallet.chainId, wallet.connectionVersion, wallet.isEmbedded]);
 
   // History restores editable primitives only. Once the route owner has
   // applied those values and exposes its planner, immediately reopen the
@@ -649,15 +678,19 @@ export function useActionReviewLifecycle(props: ActionReviewProps) {
       || feeSelection.snapshot.chainId !== startingRoute.chainId
       || feeSelection.tier !== readGasTier()
       || feeSelection.snapshot.validUntil <= Date.now())) {
+      const reason = 'The selected network fee changed or expired. Review the updated fee before signing.';
+      if (typeof retryCheckInEditor === 'function' && !walletRequestStarted.current) { recoverUnsignedCheck(reason); return; }
       expireQuote();
-      setError('The selected network fee changed or expired. Review the updated fee before signing.');
+      setError(reason);
       setStatus('reviewing');
       return;
     }
     if (!matchesAcceptedRoute(startingRoute, intentKey) || quoteExpired
       || !preparedAtRef.current || Date.now() - preparedAtRef.current >= REVIEW_FRESHNESS_MS) {
+      const reason = 'Review an updated quote before signing.';
+      if (typeof retryCheckInEditor === 'function' && !walletRequestStarted.current) { recoverUnsignedCheck(reason); return; }
       expireQuote();
-      setError('Review an updated quote before signing.');
+      setError(reason);
       setStatus('reviewing');
       return;
     }
@@ -766,6 +799,7 @@ export function useActionReviewLifecycle(props: ActionReviewProps) {
                 signatureDraftIdRef.current = null;
               }
             }
+            walletRequestStarted.current = true;
             const signed = await wallet.sendTransaction({
               chainId: request.chainId,
               from: request.from,
@@ -843,6 +877,11 @@ export function useActionReviewLifecycle(props: ActionReviewProps) {
       // A confirmed result may close while its cache refresh is still pending.
       // Its completion must not clear a newer action's signature recovery draft.
       if (!isMountedExecution()) return;
+      if (retryCheckInEditor && execution.status === 'failed' && isCurrentExecution()
+        && !walletRequestStarted.current && !execution.steps.some(hasTransactionHash)) {
+        recoverUnsignedCheck(execution.error);
+        return;
+      }
       if (signatureDraftIdRef.current) {
         const actionSubmitted = execution.steps.some((step) => step.transaction.kind === 'action' && hasTransactionHash(step));
         if (shouldRemoveSignatureDraft({ actionSubmitted, routeCompleted: execution.status === 'confirmed' })) {
@@ -883,6 +922,8 @@ export function useActionReviewLifecycle(props: ActionReviewProps) {
         if (!isMountedExecution()) return;
         setResult(interrupted);
         transition('interrupted');
+      } else if (retryCheckInEditor && isCurrentExecution() && !walletRequestStarted.current) {
+        recoverUnsignedCheck(cause);
       } else if (executionSessionInvalidatedRef.current) {
         // Keep the wallet-scoped editable draft available if the active
         // account changed before an action hash was submitted.
@@ -917,7 +958,7 @@ export function useActionReviewLifecycle(props: ActionReviewProps) {
         setLoading(false);
       }
     }
-  }, [bindSession, disabled, gasCost.checking, draftActionKey, draftResumePath, draftState, expireQuote, feeSelection, invalidatePreparedRoute, invalidateWalletData, isCurrentGeneration, loading, matchesAcceptedRoute, onComplete, planBuilder, intentKey, quoteExpired, reviewSession, reviewTitle, route, sessionMismatch, stage, status, stepResults, transition, wallet]);
+  }, [bindSession, disabled, gasCost.checking, draftActionKey, draftResumePath, draftState, expireQuote, feeSelection, invalidatePreparedRoute, invalidateWalletData, isCurrentGeneration, loading, matchesAcceptedRoute, onComplete, planBuilder, intentKey, quoteExpired, recoverUnsignedCheck, retryCheckInEditor, reviewSession, reviewTitle, route, sessionMismatch, stage, status, stepResults, transition, wallet]);
 
   // Connecting leaves the editor in place without preparing a transaction. The user
   // must click the action again after the wallet is connected.

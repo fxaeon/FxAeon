@@ -34,11 +34,11 @@ export function useBorrowRebalance(market: UiMarket, enabled: boolean) {
   });
   return enabled && !result.isError && !result.isStale && result.data?.market === market
     && Date.now() >= result.data.readAt && Date.now() - result.data.readAt < LIQUIDATION_QUOTE_TTL_MS
-    ? formatUnits(result.data.ratio, 16) + '%' : null;
+    ? result.data.ratio : null;
 }
 
 export function BorrowMarketTerms({ market, collateral, poolMax, formMax, rebalance }: {
-  market: UiMarket; collateral: readonly string[]; poolMax: string | null; formMax: string | null; rebalance: string | null;
+  market: UiMarket; collateral: readonly string[]; poolMax: string | null; formMax: string | null; rebalance: bigint | null;
 }) {
   const oracle = useOracleObservation(market, 'long');
   const capacity = usePoolCapacity(market, 'long');
@@ -56,7 +56,7 @@ export function BorrowMarketTerms({ market, collateral, poolMax, formMax, rebala
     </dl>
     <dl className={styles.factRows} aria-label="Borrowing limits">
       <div><dt>Max Origination LTV</dt><dd title={formMax ? `Guarded form borrowing limit: ${formMax}` : undefined}>{poolMax ?? 'Unavailable'}</dd></div>
-      <div><dt>Rebalance Brake Threshold (LLTV)</dt><dd>{rebalance ?? 'Unavailable'}</dd></div>
+      <div><dt>Rebalance Brake Threshold (LLTV)</dt><dd>{rebalance !== null ? formatUnits(rebalance, 16) + '%' : 'Unavailable'}</dd></div>
     </dl>
     <dl className={styles.factRows} aria-label="Pool observations">
       <div><dt>Oracle Price</dt><dd>{oracle.value ? `1 ${oracle.value.token} = ${formatUsdPrice(oracle.value.usd)}` : <MissingValue status={oracle.status === 'loading' ? 'loading' : 'unavailable'} label="Pool oracle price" />}</dd></div>

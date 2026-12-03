@@ -541,10 +541,17 @@ test('a settled empty Positions section is compact while loading and read failur
   };
 
   const empty = await positions('empty');
-  await expect(empty).toContainText('No open positions');
+  await expect(empty).toContainText('No open trading positions');
   await expect(empty.locator('details')).toHaveCount(0);
   await expect(empty.getByRole('link', { name: 'Open trade', exact: true })).toHaveAttribute('href', '/trade');
   expect((await empty.boundingBox())!.height, 'empty Positions includes its start action without a large card').toBeLessThanOrEqual(128);
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+
+  const funded = await positions('loaded');
+  const savings = page.getByRole('region', { name: 'Savings', exact: true });
+  await expect(savings.locator('summary')).toBeVisible();
+  await expect(funded).toContainText('No open trading positions');
+  expect((await savings.boundingBox())!.y).toBeLessThan((await funded.boundingBox())!.y);
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 
   const loading = await positions('reads');

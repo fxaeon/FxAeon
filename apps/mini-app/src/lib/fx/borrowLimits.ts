@@ -21,7 +21,7 @@ function ceilDiv(numerator: bigint, denominator: bigint): bigint {
 export function usdPriceWad(price: number | undefined): bigint | null {
   if (price === undefined || !Number.isFinite(price) || price <= 0) return null;
   const scaled = Math.round(price * Number(PRICE_SCALE));
-  return scaled > 0 ? BigInt(scaled) * (WAD / PRICE_SCALE) : null;
+  return Number.isFinite(scaled) && scaled > 0 ? BigInt(scaled) * (WAD / PRICE_SCALE) : null;
 }
 
 /**
@@ -41,6 +41,11 @@ export function tokenAmountForUsdWad(usdWad: bigint, decimals: number, price: nu
   return usdWad * 10n ** BigInt(decimals) / priceWad;
 }
 
+/** Exact guarded debt ceiling shared by the form and its meter. */
+export function maxBorrowDebt(collateralUsd: bigint, poolMaxRatio: bigint): bigint {
+  return collateralUsd * poolMaxRatio * (BPS - BORROW_LIMIT_GUARD_BPS) / (WAD * BPS);
+}
+
 /**
  * fxUSD debt bounds (18 decimals) for a long position whose collateral is worth
  * `collateralUsd` (18-decimal USD). fxUSD is the pool's debt unit, valued at one dollar.
@@ -49,7 +54,7 @@ export function borrowDebtBounds(collateralUsd: bigint, range: DebtRatioRange): 
   if (collateralUsd <= 0n || range.max <= range.min) return { minDebt: 0n, maxDebt: 0n };
   return {
     minDebt: ceilDiv(collateralUsd * range.min * (BPS + BORROW_LIMIT_GUARD_BPS), WAD * BPS),
-    maxDebt: collateralUsd * range.max * (BPS - BORROW_LIMIT_GUARD_BPS) / (WAD * BPS),
+    maxDebt: maxBorrowDebt(collateralUsd, range.max),
   };
 }
 

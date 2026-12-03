@@ -28,6 +28,7 @@ test('Move source confirmation remains pending for a mismatched event until matc
   await openHarness(page, { bridgeDelivery: true });
   await page.evaluate(({ source, destination, wallet, hash, sent, mismatch, match }) => {
     const h = (globalThis as any).__actionReviewHarness;
+    h.moveEditor = true;
     h.bridgeRpc = { hash, sent, mismatch, match, delivered: false, sourceReads: 0, queries: [] };
     h.reviewRoute = { operation:'buildBridgeTx', chainId:1, walletAddress:wallet,
       transactions:[{ chainId:1, from:wallet, to:source, data:'0x12345678', value:0n, kind:'action', type:'buildBridgeTx', operation:'buildBridgeTx' }],
@@ -38,7 +39,7 @@ test('Move source confirmation remains pending for a mismatched event until matc
     h.deferReceipt = true; h.rerender();
   }, { source: SOURCE, destination: DESTINATION, wallet: WALLET, hash: SOURCE_HASH, sent,
     mismatch: destinationLog(`0x${'cd'.repeat(32)}`), match: destinationLog(GUID) });
-  await page.getByRole('button', { name:'Review position', exact:true }).click();
+  await page.getByRole('button', { name:'Review bridge', exact:true }).click();
   const terms = page.getByRole('region', { name: 'Bridge terms', exact: true });
   await expect(terms.locator('[data-review-fact="Minimum received"]')).toContainText('0.99 fxUSD');
   await expect(terms.locator('[data-review-fact="Bridge fee"]')).toContainText('0 ETH');
@@ -63,4 +64,56 @@ test('Move source confirmation remains pending for a mismatched event until matc
   expect(evidence.queries.filter((q: {from:number;to:number}) => q.from === 101 && q.to === 101).length).toBeGreaterThanOrEqual(2);
   expect(evidence.queries.every((q: {guid:string;recipient:string;address:string}) => q.guid === GUID && q.recipient.toLowerCase() === WALLET && q.address.toLowerCase() === DESTINATION)).toBe(true);
   expect(await page.evaluate(() => (globalThis as any).__actionReviewHarness.sendCount)).toBe(1);
+});
+
+test('Move retries failed unsigned checks from the editor, including an expired review and final simulation', async ({ page }) => {
+  await page.route('**/*', route => route.abort());
+  await page.clock.install();
+  await openHarness(page, { bridgeDelivery: true });
+  await page.evaluate(({ source, wallet }) => {
+    const h = (globalThis as any).__actionReviewHarness;
+    h.moveEditor = true;
+    h.reviewRoute = { operation: 'buildBridgeTx', chainId: 1, walletAddress: wallet,
+      transactions: [{ chainId: 1, from: wallet, to: source, data: '0x12345678', value: 0n,
+        kind: 'action', type: 'buildBridgeTx', operation: 'buildBridgeTx' }],
+      quote: { nativeFee: 0n, bridgeAmount: 10n ** 18n, bridgeToken: 'fxUSD', destinationChainId: 8453, recipient: wallet } };
+    h.failBridgeSimulation = 'Transaction simulation is unavailable. Try again.';
+    h.rerender();
+  }, { source: SOURCE, wallet: WALLET });
+  const retry = page.getByRole('button', { name: 'Retry check', exact: true });
+  const confirm = page.locator('[data-review-actions] button').last();
+  async function retryFailedCheck(message: string) {
+    await expect(page.getByRole('alert')).toHaveText(message);
+    await expect(retry).toBeEnabled();
+    await expect(retry).toBeFocused();
+    await expect(page.locator('.reviewTrigger').getByRole('button', { name: /Refresh/ })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Bridge terms' })).toHaveCount(0);
+    await retry.click();
+    await expect(page.getByRole('region', { name: 'Bridge terms' })).toBeVisible();
+    await expect(confirm).toBeEnabled();
+    expect(await page.evaluate(() => (globalThis as any).__actionReviewHarness.sendCount)).toBe(0);
+  }
+  const failSimulation = (cause: string) => page.evaluate(reason => { (globalThis as any).__actionReviewHarness.failBridgeSimulation = reason; }, cause);
+  const unavailable = 'Nothing was sent. We couldn’t check this transfer.';
+  const shortfall = 'Not enough ETH on the source network to pay the bridge fee and transaction gas.';
+  await page.getByRole('button', { name: 'Review bridge', exact: true }).click();
+  await retryFailedCheck(unavailable);
+  await page.clock.fastForward(31_000);
+  await failSimulation(shortfall);
+  const updatedQuote = page.getByRole('button', { name: 'Review updated quote', exact: true });
+  await expect(updatedQuote).toBeEnabled();
+  await updatedQuote.click();
+  await retryFailedCheck('Nothing was sent. ' + shortfall);
+  await failSimulation('Transaction simulation is unavailable. Try again.');
+  await confirm.click();
+  await retryFailedCheck(unavailable);
+  expect(await page.evaluate(() => (globalThis as any).__actionReviewHarness.runnerCount)).toBe(1);
+  await page.evaluate(() => { (globalThis as any).__actionReviewHarness.deferWalletResponse = true; });
+  await confirm.click();
+  await expect.poll(() => page.evaluate(() => (globalThis as any).__actionReviewHarness.walletResolvers.length)).toBe(1);
+  await page.evaluate(() => (globalThis as any).__actionReviewHarness.walletResolvers.shift()(true));
+  await expect(page.getByRole('region', { name: 'Transaction result' })).toBeVisible();
+  expect(await page.evaluate(() => (globalThis as any).__actionReviewHarness.sendCount)).toBe(1);
+  await expect(page.getByText(/Nothing was sent/)).toHaveCount(0);
+  await expect(retry).toHaveCount(0);
 });

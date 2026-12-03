@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type RefObject } from 'react';
 import { useRouter } from 'next/navigation';
+import { rememberHistoryOrigin } from './historyReturn';
 
 type OverlayDialogOptions = {
   open: boolean;
@@ -16,7 +17,7 @@ type OverlayDialogOptions = {
   dismissible?: boolean;
 };
 
-type OverlayEntry = { id: number; element: HTMLElement; href: string; previousState: () => unknown; navigate: (href: string) => void; dismiss: () => void; managesHistory: boolean; canDismiss: () => boolean; restoreHistory: () => void };
+type OverlayEntry = { id: number; element: HTMLElement; trigger: HTMLElement | null; href: string; previousState: () => unknown; navigate: (href: string) => void; dismiss: () => void; managesHistory: boolean; canDismiss: () => boolean; restoreHistory: () => void };
 const overlayStack: OverlayEntry[] = [];
 let nextOverlayId = 0;
 let originalBodyOverflow = '';
@@ -84,6 +85,7 @@ function installHistoryCoordinator(): void {
       const currentEntries = overlayStack.filter((entry) => entry.href === sourceHref && entry.managesHistory);
       if (!currentEntries.length) return;
       const root = currentEntries[0];
+      rememberHistoryOrigin(destination.pathname, root.trigger);
       pendingOverlayNavigation = {
         href: `${destination.pathname}${destination.search}${destination.hash}`,
         sourceHref,
@@ -212,7 +214,7 @@ export function useOverlayDialog<T extends HTMLElement = HTMLElement>({ open, on
     const id = ++nextOverlayId;
     const historyKey = '__fxaeonOverlayId';
     const historyEntry = manageHistory ? beginLocalHistoryEntry(historyKey, id) : null;
-    const entry: OverlayEntry = { id, element: dialog, href: window.location.href,
+    const entry: OverlayEntry = { id, element: dialog, trigger: triggerRef.current ?? trigger, href: window.location.href,
       previousState: historyEntry?.previousState ?? (() => window.history.state), navigate: (href) => routerRef.current.push(href), dismiss: () => closeRef.current(), managesHistory: manageHistory,
       canDismiss: () => dismissibleRef.current, restoreHistory: () => historyEntry?.restore() };
     const wasTop = () => overlayStack.at(-1)?.id === entry.id;

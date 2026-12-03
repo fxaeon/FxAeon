@@ -22,6 +22,7 @@ import { useOverlayDialog } from '@/lib/useOverlayDialog';
 import headerWalletControl from '@/components/HeaderWalletControl.module.css';
 import navigation from '@/components/ShellNavigation.module.css';
 import { routeScrollMemory } from '@/lib/routeScroll';
+import { consumeHistoryFocus, rememberHistoryOrigin } from '@/lib/historyReturn';
 import { DesktopSidebar } from '@/components/DesktopSidebar';
 import { destinationTouchFeedback, isTabActive, MORE_TAB, TABS } from '@/components/WorkspaceNavigation';
 import { WorkspaceSearch } from '@/components/WorkspaceSearch';
@@ -163,7 +164,7 @@ export function AppShell({
   const documentTitle = title ?? PAGE_TITLES[pathname ?? '/'];
 
   useEffect(() => {
-    const target = headingRef.current ?? contentRef.current;
+    const target = consumeHistoryFocus(pathname) ?? headingRef.current ?? contentRef.current;
     target?.focus({ preventScroll: true });
   }, [pathname]);
 
@@ -196,6 +197,11 @@ export function AppShell({
     <>
     <div
       ref={shellRef}
+      onClickCapture={event => {
+        if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
+        const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a[href="/history"]');
+        if (link && (!link.target || link.target === '_self')) rememberHistoryOrigin('/history', link);
+      }}
       inert={mobileMoreOpen}
       aria-hidden={mobileMoreOpen || undefined}
       data-product-ui="v2"
@@ -283,7 +289,7 @@ function HeaderWallet() {
 
 const MobileMoreToggle = forwardRef<HTMLButtonElement, { open: boolean; onToggle: () => void }>(function MobileMoreToggle({ open, onToggle }, ref) {
   const pathname = usePathname();
-  return <button ref={ref} type="button" data-mobile-more
+  return <button ref={ref} type="button" data-mobile-more data-history-opener="menu"
     aria-label={open ? 'Close menu' : 'Open menu'} title={open ? 'Close menu' : 'Open menu'}
     aria-expanded={open} aria-controls={open ? 'mobile-more-menu' : undefined} aria-haspopup="dialog"
     data-active={isTabActive(pathname, MORE_TAB.href, MORE_TAB.also) || open || undefined}

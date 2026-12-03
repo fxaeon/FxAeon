@@ -45,6 +45,11 @@ const mocks: Record<string, string> = {
       if (h.previewDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, h.previewDelayMs));
       if (h.failNextPrepare) { h.failNextPrepare = false; throw new Error('mock preview failure'); }
       const route = Array.isArray(planned) ? planned[0] : planned;
+      if (route.operation === 'buildBridgeTx' && h.failBridgeSimulation) {
+        const failure = h.failBridgeSimulation;
+        h.failBridgeSimulation = undefined;
+        return { viable: [], failures: ['route: ' + failure] };
+      }
       if (h.mode === 'deferred') return new Promise((resolve) => {
         const request = {
           id: h.nextPreviewRequestId++,
@@ -68,6 +73,12 @@ const mocks: Record<string, string> = {
       const h = H(); h.runnerCount += 1;
       h.lastFeeSelection = feeSelection ?? null;
       h.lastExecutedRouteVersion = route.harnessRouteVersion;
+      if (route.operation === 'buildBridgeTx' && h.failBridgeSimulation) {
+        const failure = h.failBridgeSimulation;
+        h.failBridgeSimulation = undefined;
+        return { status: 'failed', operation: route.operation, chainId: route.chainId,
+          walletAddress: route.walletAddress, steps: [], error: failure };
+      }
       if (h.deferRunner) { h.deferRunner = false; await new Promise((resolve) => h.executionResolvers.push(resolve)); }
       if (h.failRunner) { h.failRunner = false; throw new Error('mock execution failure'); }
       const steps = [];
@@ -193,7 +204,6 @@ export const useInvalidateWalletData = () => async () => {
       return <button type="button" {...props} onClick={async () => { onConnectStart?.(); try { await wallet.connect(); await onConnected?.(); } catch { onConnectError?.(); } }}>{children}</button>;
     }
   `,
-  '@/lib/errors': `export const userSafeError = (cause, fallback) => cause instanceof Error ? cause.message : fallback;`,
   '@/lib/transactionProgress': `
     export { transactionStepProgress, transactionExplorerUrl } from './src/lib/transactionProgress';
     export const hasTransactionHash = (step) => Boolean(step?.hash);

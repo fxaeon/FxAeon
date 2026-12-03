@@ -168,7 +168,7 @@ export default function WalletProfile() {
   }
 
   return <>
-    <button ref={openerRef} type="button" aria-label="Open wallet profile" aria-haspopup="dialog" aria-expanded={open} onClick={() => { openedAtPathRef.current = pathname; setOpenWallet(walletIdentity); haptic('light'); }}
+    <button ref={openerRef} type="button" data-history-opener="wallet" aria-label="Open wallet profile" aria-haspopup="dialog" aria-expanded={open} onClick={() => { openedAtPathRef.current = pathname; setOpenWallet(walletIdentity); haptic('light'); }}
       aria-describedby={pendingActivity.pendingCount ? 'wallet-pending-activity' : undefined} data-pending={pendingActivity.pendingCount ? true : undefined}
       className={`${styles.walletTrigger} ${headerWalletControl.trigger} ${headerWalletControl.identityTrigger} glass-press`}>
       <span className={headerWalletControl.identityAvatar}>{pendingActivity.pendingCount > 0 && <span className={headerWalletControl.pendingRing} aria-hidden="true" />}<WalletAvatar address={activeAddress} size={22} /></span>

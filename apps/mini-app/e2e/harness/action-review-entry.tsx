@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ActionReview } from '@/components/ActionReview';
+import { earnCheckFailure } from '@/lib/earnState';
 import { AppShell } from '@/components/ui';
 import type { PlannedRoute, PlannedTransaction } from '@/lib/fx';
 import type { Address, Hex } from 'viem';
@@ -27,6 +28,8 @@ type HarnessState = {
   deferReceipt: boolean; receiptResolvers: Array<() => void>;
   reviewRoute?: PlannedRoute; reviewOperationLabel?: string;
   triggerLabel?: string; blocker?: string;
+  moveEditor?: boolean;
+  earnCheck?: boolean;
   savingsApy?: import('@/lib/fxSaveApy').FxSaveApyResponse | null;
   savingsApyStatus?: 'loading' | 'ready' | 'unavailable';
   wallet: WalletState; version: number; mode: 'auto' | 'deferred'; failNextPrepare: boolean; executeVersion?: number; partialResult: boolean;
@@ -207,8 +210,9 @@ function Harness() {
     </div>
     {reviewMounted && <ActionReview
       planBuilder={builderAvailable ? planBuilder : null}
-      label="Review position"
+      label={H.moveEditor ? 'Review bridge' : 'Review position'}
       triggerLabel={H.triggerLabel}
+      retryCheckInEditor={H.earnCheck ? earnCheckFailure : H.moveEditor}
       blocker={H.blocker}
       operationLabel={H.reviewOperationLabel ?? (presentationMode ? 'Increase ETH Long' : `Open position v${version}`)}
       surface={presentationMode ? 'card' : 'content'}

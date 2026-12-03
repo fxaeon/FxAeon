@@ -6,6 +6,7 @@ import { formatUnits } from 'viem';
 import { compactAddress } from '@/lib/addressPresentation';
 import { useRouter } from 'next/navigation';
 import { haptic } from '@/lib/telegram';
+import { rememberHistoryOrigin } from '@/lib/historyReturn';
 import { usePauseAutomaticPositionRefresh } from './PositionRefreshActivity';
 import { usePresentedTransactions } from '@/lib/pendingActivity';
 import {
@@ -162,9 +163,11 @@ export function ActionReview(props: ActionReviewProps) {
     const preparing = stage === 'planning';
     const progress = statusPresentation({ stage, status, detail: statusDetail, stepResults, stepCount: 0 });
     const disconnected = !wallet.authenticated || !wallet.address;
-    const triggerDisabled = preparing || Boolean(blocker) || !planBuilder || disabled || !wallet.ready;
+    const retryReads = !planBuilder ? props.retryUnavailableReads : undefined;
+    const triggerDisabled = preparing || Boolean(blocker) || (!planBuilder && !retryReads) || disabled || !wallet.ready;
     const readyTriggerLabel = !disconnected && !triggerDisabled && !loading && !quoteExpired ? triggerLabel : undefined;
-    const reviewLabel = quoteExpired ? 'Review updated quote' : readyTriggerLabel || reviewActionLabel(label, operationLabel);
+    const reviewLabel = retryReads || (props.retryCheckInEditor && status === 'failed') ? 'Retry check'
+      : quoteExpired ? 'Review updated quote' : readyTriggerLabel || reviewActionLabel(label, operationLabel);
     const trigger = (
       <StickyAction>
       <div className={`${styles.reviewTrigger} reviewTrigger flex flex-col gap-2.5`}>
@@ -183,7 +186,7 @@ export function ActionReview(props: ActionReviewProps) {
             Connect wallet
           </ConnectWalletButton>
         ) : (
-          <Button ref={triggerRef} data-review-trigger variant={destructive ? 'danger' : 'primary'} className={styles.primaryAction} data-blocked={blocker ? true : undefined} aria-describedby={readyTriggerLabel ? triggerDescriptionId : undefined} disabled={triggerDisabled} loading={loading} onClick={() => void review()}>
+          <Button ref={triggerRef} data-review-trigger variant={destructive ? 'danger' : 'primary'} className={styles.primaryAction} data-blocked={blocker ? true : undefined} aria-describedby={readyTriggerLabel ? triggerDescriptionId : undefined} disabled={triggerDisabled} loading={loading} onClick={retryReads ?? (() => void review())}>
             {preparing ? 'Preparing review…' : blocker || reviewLabel}
           </Button>
         )}
@@ -343,7 +346,7 @@ export function ActionReview(props: ActionReviewProps) {
           onNext={() => {
             if (approvalConfirmedWithoutAction) { reset(); return; }
             if (transactionTask) { router.push(transactionTask.href); return; }
-            if (requiresTracking) { router.push('/history'); return; }
+            if (requiresTracking) { rememberHistoryOrigin('/history'); router.push('/history'); return; }
             if (completedIntent?.kind === 'fxsave-claim' && result.status === 'confirmed') { reset(); router.push('/portfolio'); return; }
             if (completedIntent?.kind === 'fxsave-deposit' && result.status === 'confirmed') { reset(); if (props.onViewEarnings) props.onViewEarnings(); else router.push('/earn'); return; }
             if (positionAction) {

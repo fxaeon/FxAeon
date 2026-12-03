@@ -60,7 +60,7 @@ test('the Move page preserves execution through its destination-chain switch and
   await expect(page.locator('html[data-harness-ready="true"]')).toHaveCount(1);
   const amount = page.getByRole('textbox', { name: 'Amount in fxUSD', exact: true });
   await amount.fill('2500');
-  await page.getByRole('button', { name: 'Bridge 2,500.00 fxUSD to Base', exact: true }).click();
+  await page.getByRole('button', { name: 'Review bridge', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Reviewed bridge route' })).toBeVisible();
   expect(await page.evaluate(() => (globalThis as any).__moveSessionHarness.executionCount ?? 0)).toBe(0);
   await page.getByRole('button', { name: 'Confirm transfer' }).click();
@@ -331,7 +331,7 @@ test('fresh Move quotes renew each TTL, suspend in the background and stop at re
   await setHidden(page, false);
   await page.clock.runFor(100);
   await expect(quote.locator('dd').last()).toContainText('0.004 ETH');
-  await page.getByRole('button', { name: /^Bridge 1\.00 fxUSD to Base$/ }).click();
+  await page.getByRole('button', { name: 'Review bridge' }).click();
   await expect(quote).toHaveCount(0);
   await page.clock.fastForward(180_000);
   await setHidden(page, true);

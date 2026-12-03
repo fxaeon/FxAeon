@@ -2,6 +2,11 @@
 .moveWorkspace.moveWorkspace { width: min(100%, 440px); min-height: 100%; margin-inline: auto; padding-block: 16px; }
 .moveWorkspace.moveWorkspace[data-review='true'] { width: min(100%, 480px); }
 .centerStage { min-width: 0; margin-block: auto; }
+/* Keep the amount field in place as the quote or recipient editor grows below it. */
+.moveWorkspace.moveWorkspace[data-review='false'] {
+  padding-block-start: clamp(16px, calc(40svh - 216px), 164px);
+}
+.moveWorkspace[data-review='false'] .centerStage { margin-block: 0 auto; }
 .moveCard.moveCard { display: flow-root; width: 100%; min-width: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .cardHead { display: flex; align-items: center; justify-content: space-between; min-height: 44px; gap: 12px; margin: 0 2px 14px; }
 .cardHead h2 { margin: 0; font-size: 26px; line-height: 1.2; font-weight: 700; letter-spacing: -.03em; }

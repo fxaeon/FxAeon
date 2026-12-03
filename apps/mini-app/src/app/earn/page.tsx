@@ -18,7 +18,7 @@ import { AmountField, Segmented, TokenSelect, useWalletTokenBalances, type Token
 import { TransactionSettings } from '@/components/TransactionSettings';
 import { useUsdPrices } from '@/components/PriceProvider';
 import { formatUsd } from '@/lib/prices';
-import { fxSaveUsdValue, fxSaveVaultUsdValue, normalizedFxSaveAssetsWei } from '@/lib/fxSaveUnits';
+import { fxSaveUsdValue, normalizedFxSaveAssetsWei } from '@/lib/fxSaveUnits';
 import {
   assertConfiguredPublicClientChain,
   getFxReadFacade,
@@ -35,7 +35,7 @@ import { usePrivyWallet } from '@/lib/wallet';
 import { DEFAULT_SLIPPAGE_PERCENT, readSlippagePercent, SETTINGS_KEY, SETTINGS_UPDATED_EVENT } from '@/lib/settings';
 import { userSafeError } from '@/lib/errors';
 import { resetTransactionAmounts } from '@/lib/transactionState';
-import { claimAvailability, cooldownRefreshDelayMs, createEarnReadGuard } from '@/lib/earnState';
+import { claimAvailability, cooldownRefreshDelayMs, createEarnReadGuard, earnCheckFailure, earnSlippageBlocker } from '@/lib/earnState';
 import { selectWalletTasks } from '@/lib/taskState';
 import { fetchFxSaveApy, type FxSaveApyResponse } from '@/lib/fxSaveApy';
 import { FX_SAVE_APY_MAX_AGE_MS, fxSaveApyObservationIsCurrent, shouldRefreshFxSaveApy } from '@/lib/fxSaveApyCache';
@@ -43,8 +43,6 @@ import { formatAmount, parseAmount, type SaveToken } from '@/app/trade/fxUi';
 import { tokenSymbol } from '@/lib/fx/tokenPresentation';
 import { formatUnits } from 'viem';
 import { amountBlocker } from '@/lib/formBlockers';
-import { decimalToUnits } from '@/lib/amount';
-import { formatReviewTriggerAmount } from '@/components/review/actionReviewModel';
 import presentation from '@/components/SavingsWorkspace.module.css';
 import { ActionWorkspace } from '@/components/ProductLayout';
 import { MissingValue, ValueOrSkeleton } from '@/components/MissingValue';
@@ -537,9 +535,11 @@ export default function EarnPage() {
     };
   }, [cooldownComplete, cooldownPending, cooldownRedeemableAt, hasCooldownState, hasWalletData, load, refreshClaimable]);
 
+  const slippageIssue = token !== 'fxUSDBasePool' && (mode === 'deposit' || mode === 'withdraw' && instant)
+    ? earnSlippageBlocker(Number(slippage), mode === 'deposit', MAX_FX_SLIPPAGE_PERCENT) : null;
   const planBuilder = useMemo(() => {
     if (!wallet.address || !walletData) return null;
-    if (readPending.config || readWarnings.includes('vault configuration')) return null;
+    if (readPending.config || readWarnings.includes('vault configuration') || slippageIssue) return null;
     if (mode === 'claim') {
       if (claimableQuery.status !== 'ready' || !claimAvailability(walletData?.claimable).canReview) return null;
       return () => planClaimWithPreview(
@@ -553,7 +553,6 @@ export default function EarnPage() {
       const amountWei = parseAmount(amount, token === 'usdc' ? 'USDC' : token === 'fxUSDBasePool' ? 'fxUSDBasePool' : 'fxUSD');
       if (!amountWei) return null;
       const slippageValue = Number(slippage);
-      if (token !== 'fxUSDBasePool' && (!Number.isFinite(slippageValue) || slippageValue * 1_000_000 < 1 || slippageValue > MAX_FX_SLIPPAGE_PERCENT || Math.abs(slippageValue * 1_000_000 - Math.round(slippageValue * 1_000_000)) > 1e-5)) return null;
       return () => planDepositFxSave({
         userAddress: wallet.address!,
         tokenIn: token,
@@ -566,7 +565,6 @@ export default function EarnPage() {
       : parseAmount(shares, 'fxSAVE');
     if (readPending.balance || readWarnings.includes('balance') || !sharesWei || !walletData?.balance || sharesWei > walletData.balance.balanceWei) return null;
     const slippageValue = Number(slippage);
-    if (instant && token !== 'fxUSDBasePool' && (!Number.isFinite(slippageValue) || slippageValue <= 0 || slippageValue > MAX_FX_SLIPPAGE_PERCENT)) return null;
     return () => planWithdrawFxSave({
       userAddress: wallet.address!,
       tokenOut: token,
@@ -574,21 +572,20 @@ export default function EarnPage() {
       instant: token === 'fxUSDBasePool' ? false : instant,
       slippage: instant && token !== 'fxUSDBasePool' ? slippageValue : undefined,
     });
-  }, [amount, claimableQuery.status, instant, mode, readPending, readWarnings, shares, slippage, token, wallet.address, walletData]);
+  }, [amount, claimableQuery.status, instant, mode, readPending, readWarnings, shares, slippage, slippageIssue, token, wallet.address, walletData]);
 
   const claimState = claimAvailability(walletData?.claimable);
   const refreshEarn = useCallback(() => runRefreshAction([
     () => load(true), refreshBalances, refreshClaimable, refreshPrices, () => refreshApyRef.current(),
   ]), [load, refreshBalances, refreshClaimable, refreshPrices, runRefreshAction]);
-  const depositDecimals = token === 'usdc' ? 6 : 18;
-  const depositTriggerAmount = mode === 'deposit' && planBuilder ? decimalToUnits(amount, depositDecimals) : null;
   const reviewLabel = mode === 'claim' ? 'Review claim' : mode === 'withdraw' ? 'Review withdrawal' : 'Review deposit';
   // Deposit and withdrawal say what is missing; the exact share balance (not the
   // display-rounded one) decides whether a withdrawal fits.
   const reviewBlocker = !wallet.address || mode === 'claim' ? null
     : mode === 'deposit'
       ? amountBlocker(amount, token === 'usdc' ? 6 : 18, labelToken(token), saveBalances?.[token], { emptyLabel: 'Deposit' })
-      : amountBlocker(shares, 18, 'fxSAVE', walletData?.balance ? { status: 'ready', amount: formatUnits(walletData.balance.balanceWei, 18) } : undefined, { allowAll: true, emptyLabel: 'Withdraw' });
+      : amountBlocker(shares, 18, 'fxSAVE', !readWarnings.includes('balance') && walletData?.balance ? { status: 'ready', amount: formatUnits(walletData.balance.balanceWei, 18) } : undefined, { allowAll: true, emptyLabel: 'Withdraw' });
+  const missingActionReads = mode !== 'claim' && (readWarnings.includes('vault configuration') || readWarnings.includes('balance'));
   const operationLabel = mode === 'claim' ? 'Claim withdrawal' : mode === 'withdraw' ? 'Withdraw fxSAVE' : 'Deposit into fxSAVE';
   const warningTitle = activeReadWarnings.includes('balance') ? 'fxSAVE balance unavailable'
     : activeReadWarnings.includes('claim status') || activeReadWarnings.includes('redemption status') ? 'Withdrawal status unavailable'
@@ -605,6 +602,13 @@ export default function EarnPage() {
     });
     return () => window.cancelAnimationFrame(frame);
   }, [inputStage, viewEarningsRequested]);
+
+  // Editing an amount or switching the form should not rebuild the history plot.
+  const historyChart = useMemo(() => <FxSaveHistory currentApy={<div className={presentation.quotedApy}>
+    <MetricLabel minimalHelp label="Quoted vault APY" definition="fxSaveApy" />
+    {fxSaveApy && fxSaveApyStatus === 'ready' ? <strong>{fxSaveApy.apy.toFixed(2)}%</strong>
+      : fxSaveApyStatus === 'loading' ? <MissingValue width="sm" label="Loading current vault APY" /> : <span>Unavailable</span>}
+  </div>} />, [fxSaveApy, fxSaveApyStatus]);
 
   return (
     <AppShell>
@@ -636,7 +640,7 @@ export default function EarnPage() {
           </div>
         </header>}
         {(inputStage || mode === 'claim') && <div role="region" aria-label="fxSAVE vault overview" className={presentation.summarySlot} data-claim-background={mode === 'claim'}>
-          <SavingsSummary loading={loading || refreshAction.refreshing} readWarnings={activeReadWarnings}
+          <SavingsSummary readWarnings={activeReadWarnings}
             config={config} fxSaveApy={fxSaveApy} fxSaveApyStatus={fxSaveApyStatus} onHistory={openHistory} />
         </div>}
         <div className={presentation.actionColumn}>
@@ -646,10 +650,11 @@ export default function EarnPage() {
             key={reviewRevision}
             surface="content"
             planBuilder={planBuilder}
+            retryCheckInEditor={mode === 'claim' ? undefined : earnCheckFailure}
+            retryUnavailableReads={missingActionReads && !readPending.config && !readPending.balance ? () => void load(true) : undefined}
             disabled={mode === 'claim' && Boolean(wallet.address) && !claimState.canReview}
-            blocker={reviewBlocker}
+            blocker={reviewBlocker ?? slippageIssue}
             label={reviewLabel}
-            triggerLabel={depositTriggerAmount ? `Deposit ${formatReviewTriggerAmount(depositTriggerAmount, depositDecimals)} ${labelToken(token)}` : undefined}
             operationLabel={operationLabel}
             draftActionKey={mode === 'claim' ? 'earn:claim' : mode === 'withdraw' ? 'earn:withdraw' : 'earn:deposit'}
             draftResumePath="/earn"
@@ -669,9 +674,11 @@ export default function EarnPage() {
                 <button type="button" onClick={() => changeMode('withdraw')} className={presentation.back}><ArrowLeft size={17} aria-hidden="true" />Back to fxSAVE</button>
                 <h2>Withdrawal details</h2>
               </div>}
-              {wallet.address && (activeReadWarnings.some(warning => warning !== 'vault configuration') || mode === 'claim' && (activeReadWarnings.length > 0 || error)) && <StatusNotice tone="warning" title={warningTitle}
+              {wallet.address && (activeReadWarnings.length > 0 || error) && <StatusNotice tone="warning" title={warningTitle}
                 action={<button type="button" aria-label="Retry fxSAVE data" title="Retry fxSAVE data" className={presentation.retryButton}
-                  disabled={loading || refreshAction.refreshing} onClick={() => void refreshEarn()}><RefreshCw size={16} aria-hidden="true" /></button>} />}
+                  disabled={loading || refreshAction.refreshing} onClick={() => void refreshEarn()}><RefreshCw size={16} aria-hidden="true" /></button>}>
+                {error || (missingActionReads ? 'Vault data required for review is unavailable.' : null)}
+              </StatusNotice>}
               {loading && !walletData && wallet.address && <span role="status" className="sr-only">Reading fxSAVE data</span>}
               <EarnActionEditor mode={mode} token={token} onTokenChange={changeToken} amount={amount} onAmountChange={(value) => { setPublicDepositEstimate(null); setAmount(value); }}
                 shares={shares} onSharesChange={setShares} instant={instant} onWithdrawalMethodChange={(method) => { setInstant(method === 'instant'); setToken(method === 'direct' ? 'fxUSDBasePool' : token === 'fxUSDBasePool' ? 'fxUSD' : token); }}
@@ -699,11 +706,7 @@ export default function EarnPage() {
           </div>
           <div id="earn-details-content" className={presentation.detailStack}>
             <div id="earn-performance" hidden={detail !== 'Overview' && detail !== 'Performance'}>
-              <FxSaveHistory currentApy={<div className={presentation.quotedApy}>
-                <MetricLabel minimalHelp label="Current vault APY" definition="fxSaveApy" />
-                {fxSaveApy && fxSaveApyStatus === 'ready' ? <strong>{fxSaveApy.apy.toFixed(2)}%</strong>
-                  : fxSaveApyStatus === 'loading' ? <MissingValue width="sm" label="Loading current vault APY" /> : <span>Unavailable</span>}
-              </div>} />
+              {historyChart}
             </div>
             {(detail === 'Overview' || detail === 'Configuration') &&
             <div className={presentation.termsCard}>
@@ -741,19 +744,18 @@ type SaveData = {
   claimable: Awaited<ReturnType<ReturnType<typeof getFxReadFacade>['getFxSaveClaimable']>> | null;
 };
 
-function SavingsSummary({ loading, readWarnings, config, fxSaveApy, fxSaveApyStatus, onHistory }: {
-  loading: boolean; readWarnings: readonly string[];
+function SavingsSummary({ readWarnings, config, fxSaveApy, fxSaveApyStatus, onHistory }: {
+  readWarnings: readonly string[];
   config: SaveConfig | null;
   fxSaveApy: FxSaveApyResponse | null; fxSaveApyStatus: 'loading' | 'ready' | 'unavailable'; onHistory: () => void;
 }) {
-  const snapshot = useUsdPrices();
-  const prices = freshDisplayPrices(snapshot);
-  const tvlUsd = fxSaveVaultUsdValue(readWarnings.includes('vault configuration') ? undefined : config?.totalAssetsWei, prices, fxSaveApy);
-  const currentApy = fxSaveApyStatus === 'ready' ? fxSaveApy : null;
+  const currentApy = fxSaveApyStatus === 'ready' && fxSaveApyObservationIsCurrent(fxSaveApy) ? fxSaveApy : null;
+  // The protocol's reported USD TVL and an fxSP spot valuation are different metrics.
+  const tvlUsd = currentApy?.tvlUsd ?? null;
   return <div className={presentation.overview}>
     <div className={presentation.balanceTop}>
       <div className={presentation.rate}>
-        <small><button type="button" onClick={onHistory} aria-label="View yield history" aria-controls="earn-performance">Vault APY</button><InfoHelp label="APY" definition="fxSaveApy" minimal /></small>
+        <small><button type="button" onClick={onHistory} aria-label="View yield history" aria-controls="earn-performance">Quoted vault APY</button><InfoHelp label="APY" definition="fxSaveApy" minimal /></small>
         <strong>{currentApy
           ? <ValueOrSkeleton value={`${currentApy.apy.toFixed(2)}%`} width="sm" label="fxSAVE APY" />
           : <MissingValue width="sm" status={fxSaveApyStatus === 'loading' ? 'loading' : 'unavailable'} label={fxSaveApyStatus === 'loading' ? 'Loading fxSAVE APY' : 'fxSAVE APY unavailable'} />}</strong>
@@ -763,7 +765,7 @@ function SavingsSummary({ loading, readWarnings, config, fxSaveApy, fxSaveApySta
         <p><MetricLabel minimalHelp label="Total Deposits" definition="vaultHoldings" /></p>
         <h2 title={tvlUsd !== null ? formatUsd(tvlUsd) : undefined}>{tvlUsd !== null
           ? formatVaultUsd(tvlUsd)
-          : <MissingValue width="md" status={fxSaveApyStatus === 'loading' || loading || snapshot.status === 'loading' ? 'loading' : 'unavailable'} label="Vault holdings in USD" />}</h2>
+          : fxSaveApyStatus === 'loading' ? <MissingValue width="md" label="Loading total deposits in USD" /> : 'Unavailable'}</h2>
         <small>{!readWarnings.includes('vault configuration') && config?.totalSupplyWei !== undefined
           ? `${formatDisplayAmount(config.totalSupplyWei, 18, 0)} fxSAVE` : 'Supply unavailable'}</small>
       </div>
@@ -1001,7 +1003,7 @@ function VaultDetails({ config, retry }: { config: SaveConfig | null; retry?: ()
 }
 
 function formatVaultUsd(value: number): string {
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 2 }).format(value);
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(value);
 }
 
 function formatDisplayAmount(value: bigint | undefined, decimals = 18, digits = 5): string {

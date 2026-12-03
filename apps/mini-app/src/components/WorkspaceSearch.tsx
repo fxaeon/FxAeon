@@ -75,7 +75,7 @@ export function WorkspaceSearch({ fromMenu = false, onNavigate }: { fromMenu?: b
     words.every(word => `${label} ${detail} ${terms}`.toLowerCase().includes(word)));
 
   return <>
-    <button type="button" ref={trigger} className={fromMenu ? styles.menuTrigger : 'desktop-utility'} aria-label="Search" aria-haspopup="dialog"
+    <button type="button" ref={trigger} data-history-opener={fromMenu ? 'directory-search' : 'search'} className={fromMenu ? styles.menuTrigger : 'desktop-utility'} aria-label="Search" aria-haspopup="dialog"
       aria-keyshortcuts="Control+k Meta+k" title="Search" onClick={show}><Search size={20} aria-hidden="true" />{fromMenu && <><strong>Search</strong><ChevronRight size={16} aria-hidden="true" /></>}</button>
     {open && createPortal(<div className={styles.backdrop} onClick={event => { if (event.target === event.currentTarget) setOpen(false); }}>
       <div ref={panel} className={styles.panel} role="dialog" aria-modal="true" aria-label="Search">
