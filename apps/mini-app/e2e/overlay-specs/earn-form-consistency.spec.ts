@@ -274,8 +274,8 @@ test('Earn shows disabled deposit and withdrawal presets until a balance is avai
   await page.getByRole('button', { name: 'Deposit', exact: true }).click();
   await page.getByRole('textbox', { name: /^Amount in (fxUSD|USDC|fxSP|fxSAVE)$/ }).fill('12');
   const outcome = page.getByRole('region', { name: 'Deposit outcome' });
-  await expect(outcome).toContainText('Receive');
-  await expect(outcome).toContainText('24 fxSAVE');
+  await expect(outcome.getByText('Estimated fxSAVE received', { exact: true })).toBeVisible();
+  await expect(outcome.getByText('24 fxSAVE', { exact: true })).toBeVisible();
   await expect(page.getByText(/No fxUSD available|No fxSAVE yet/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Connect wallet', exact: true }).click();
   await expect(page.getByRole('textbox', { name: /^Amount in (fxUSD|USDC|fxSP|fxSAVE)$/ })).toHaveValue('12');
@@ -533,24 +533,56 @@ test('transaction setting radio groups support arrow, Home and End keys with one
   expect(await slippage.getByRole('radio').evaluateAll((radios) => radios.filter((radio) => radio.tabIndex === 0).length)).toBe(1);
 });
 
-test('fxSAVE units wrap as a row at narrow widths and enlarged text',async ({page}) => {
-  await mount(page,false);
-  for(const width of [320,390,768]) {
-    await page.setViewportSize({width,height:844});
-    const units=page.getByText('600 fxSAVE',{exact:true});
-    const check=async () => {
-      const geometry=await units.evaluate(element => {
-        const range=document.createRange();range.selectNodeContents(element);
-        const rects=[...range.getClientRects()];const parent=element.parentElement!.getBoundingClientRect();
-        return {lines:new Set(rects.map(rect => rect.top)).size,contained:rects.every(rect => rect.left>=parent.left && rect.right<=parent.right+1),overflow:document.documentElement.scrollWidth>innerWidth};
-      });
-      expect(geometry).toEqual({lines:1,contained:true,overflow:false});
-    };
-    await check();
-    await units.evaluate((element:HTMLElement) => {element.style.fontSize='24px';});
-    await check();
-    await units.evaluate((element:HTMLElement) => {element.style.fontSize='';});
+test('vault total supply fits the deposits column at regular and enlarged text sizes', async ({ page }) => {
+  await mount(page, false);
+  const overview = page.getByRole('region', { name: 'fxSAVE vault overview' });
+  const supply = overview.getByText('1,000 fxSAVE total supply', { exact: true });
+  await expect(supply).toBeVisible();
+  for (const width of [320, 390, 768]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const enlarged of [false, true]) {
+      const geometry = await supply.evaluate((element, enlarge) => {
+        element.style.fontSize = enlarge ? '24px' : '';
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const lines = [...range.getClientRects()];
+        const column = element.parentElement!.getBoundingClientRect();
+        const label = element.getBoundingClientRect();
+        return {
+          lines: lines.length,
+          contained: lines.every(line => line.left >= column.left - 1 && line.right <= column.right + 1
+            && line.top >= label.top - 1 && line.bottom <= label.bottom + 1),
+          overflow: document.documentElement.scrollWidth > innerWidth,
+        };
+      }, enlarged);
+      if (enlarged) expect(geometry.lines).toBeGreaterThan(1);
+      else expect(geometry.lines).toBe(1);
+      expect(geometry.contained).toBe(true);
+      expect(geometry.overflow).toBe(false);
+    }
   }
+});
+
+test('APY history has a 44px click target beside its independent help control', async ({ page }) => {
+  await mount(page, false);
+  const overview = page.getByRole('region', { name: 'fxSAVE vault overview' });
+  const history = overview.getByRole('button', { name: 'View yield history' });
+  const help = overview.getByRole('button', { name: 'About APY' });
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await history.scrollIntoViewIfNeeded();
+    const bounds = await history.evaluate(button => {
+      const rect = button.getBoundingClientRect();
+      const hit = (x: number) => button.contains(document.elementFromPoint(x, rect.top + rect.height / 2));
+      return { width: rect.width, height: rect.height, right: rect.right, hitEdges: hit(rect.left + 1) && hit(rect.right - 1) };
+    });
+    expect(bounds.width).toBeGreaterThanOrEqual(44);
+    expect(bounds.height).toBeGreaterThanOrEqual(44);
+    expect(bounds.hitEdges).toBe(true);
+    expect(bounds.right).toBeLessThanOrEqual((await help.boundingBox())!.x + 1);
+  }
+  await history.click();
+  await expect(page.getByRole('button', { name: 'Performance', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('Earn summary keeps two normal columns and separates enlarged APY and balance figures', async ({ page }, info) => {

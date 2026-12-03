@@ -121,8 +121,8 @@ test('the amount field’s value line switches entry to dollars, as on Jumper', 
   unit = 'token';
   const tokens = field({});
   assert.match(tokens, /aria-label="Amount in ETH"/);
-  assert.match(tokens, /data-unit-swap="usd"[^>]*><span>≈ \$1,728\.39<\/span>/);
-  assert.match(tokens, /title="Enter the amount in US dollars"/);
+  assert.match(tokens, /data-unit-swap="usd"[^>]*><span>\$1,728\.39<\/span>/);
+  assert.match(tokens, /title="Estimated USD value\. Enter the amount in US dollars"/);
   assert.doesNotMatch(tokens, /data-amount-unit="usd"/);
 
   unit = 'usd';
@@ -131,7 +131,7 @@ test('the amount field’s value line switches entry to dollars, as on Jumper', 
   assert.match(dollars, /data-amount-unit="usd"/);
   assert.match(dollars, /class="currency"[^>]*>\$<\/span>/);
   assert.match(dollars, /data-unit-swap="token"[^>]*><span>0\.5 ETH<\/span>/, 'the token amount the form keeps is shown beneath');
-  assert.match(dollars, /title="Enter the amount in ETH"/);
+  assert.match(dollars, /title="Estimated token value\. Enter the amount in ETH"/);
 
   // No fresh price: tokens only, and the value line is not a control.
   const unpriced = field({ unitPrice: undefined, priceStatus: 'unavailable' });

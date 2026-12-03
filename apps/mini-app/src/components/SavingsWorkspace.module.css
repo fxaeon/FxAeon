@@ -178,7 +178,7 @@
 .addressChip:hover, .sheetTrigger:hover, .cardTitle a:hover { color: var(--text); }
 .addressChip span:empty { display: none; }
 .rate > small:first-child, .balanceCopy > p { display: flex; align-items: center; min-height: 44px; }
-.rate button[aria-controls] { min-height: 44px; text-align: left; }
+.rate button[aria-controls] { min-width: 44px; min-height: 44px; text-align: left; }
 .rate button:hover { color: var(--text); text-decoration: underline; }
 .rate > small:last-child, .balanceCopy small { margin-top: 4px; color: var(--mut); font-size: 12px; }
 .workspace .outcome { min-height: 41px; align-content: center; gap: 7px; padding: 8px 15px; border-radius: 16px; }

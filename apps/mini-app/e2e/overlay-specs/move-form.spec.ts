@@ -328,7 +328,9 @@ test('Move keeps failed quotes and invalid recipients clear with enlarged text',
   await expect(notice).toHaveCSS('position', 'fixed');
   await expect(receive).not.toContainText('quote unavailable', { ignoreCase: true });
   const card = page.locator('[data-flow-stage]');
-  const before = await card.boundingBox();
+  // Measure the form's layout independently of the entrance transform.
+  const formLayout = () => card.evaluate((el: HTMLElement) => [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight]);
+  const before = await formLayout();
   const reviewError = 'Nothing was sent. The bridge fee check failed.';
   const setReviewError = (message: string | null) => page.evaluate(message => {
     const fixture = (globalThis as any).__moveForm;
@@ -341,7 +343,7 @@ test('Move keeps failed quotes and invalid recipients clear with enlarged text',
   await expect(page.getByRole('textbox', { name: 'Amount in fxUSD' })).toBeFocused();
   await notice.getByRole('button', { name: 'Dismiss bridge notice' }).click();
   await expect(notice).toHaveCount(0);
-  expect(await card.boundingBox()).toEqual(before);
+  expect(await formLayout()).toEqual(before);
   await setReviewError(null);
   await expect(page.getByRole('button', { name: 'Review bridge', exact: true })).toBeEnabled();
   const quote = page.getByRole('region', { name: 'Bridge quote' });

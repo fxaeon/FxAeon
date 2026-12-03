@@ -10,6 +10,7 @@
 .directory .links > :is(a, button) > svg:first-child { box-sizing: content-box; flex: 0 0 18px; width: 18px; height: 18px; padding: 0; border-radius: 0; background: transparent; color: var(--mut); }
 .directory .links > :is(a, button) strong { font-size: 0.9375rem; font-weight: 500; line-height: 1.35; }
 .directory .links > button[aria-haspopup='dialog'] { padding-block: 2px; }
+.directory .links > a:has(small) { min-height: 48px; padding-block: 2px; }
 .directory .links > :is(a, button) > svg:last-child { color: var(--mut-2); }
 .directory .links > :is(a, button):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .directory .links > :is(a, button):active { background: var(--surface-3); }

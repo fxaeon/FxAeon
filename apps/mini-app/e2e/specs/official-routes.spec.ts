@@ -425,7 +425,7 @@ test.describe("market price context", () => {
     await expect(showChart).toHaveAttribute("aria-expanded", "false");
     await expect(page.getByLabel("Input asset")).toBeVisible();
     await page.getByLabel("Amount in ETH").fill("2");
-    await expect(page.getByText("≈ $4,800.00", { exact: true })).toBeVisible();
+    await expect(page.getByText("$4,800.00", { exact: true })).toBeVisible();
     await page.getByLabel("Input asset").click();
     const ethOption = page.getByRole("listbox", { name: "Input asset options" }).getByRole("option", { name: /^ETH\b.*\bselected$/i });
     // This build has no RPC configured: a known token price is not evidence

@@ -97,7 +97,7 @@ test('shared definitions are explicit and never selected from arbitrary financia
   assert.doesNotMatch(source('components/ActionReview.tsx'), /TechnicalEvidenceRow|Execution details/);
 });
 
-test('review continuity freezes the starting snapshot and returns without pushing a new position route', () => {
+test('review continuity freezes the starting snapshot and returns without pushing a new position route', async () => {
   const review = source('components/ActionReview.tsx');
   assert.match(review, /route !== acceptedBefore.current.route/);
   assert.match(review, /pairVerifiedPositionFacts\(beforeFacts, facts\)/);
@@ -110,7 +110,12 @@ test('review continuity freezes the starting snapshot and returns without pushin
   assert.match(source('app/borrow/page.tsx'), /label="Borrow Rate \(8h\)"/);
   assert.match(source('app/borrow/page.tsx'), /fundingDisplay\.status\.toUpperCase\(\)/);
   assert.doesNotMatch(review, /className=\{presentationStyles.riskNotice\}/);
-  assert.match(source('components/infoHelpContent.ts'), /Rebalancing can reduce collateral and debt/);
+  const { reviewTermHelp } = await import('../src/components/review/ReviewTermRow');
+  const brakeHelp = reviewTermHelp({ label: 'Rebalance price', value: '≈ $1,500 / stETH' });
+  assert.ok(brakeHelp);
+  assert.match(brakeHelp, /collateral to repay position debt/i);
+  assert.match(brakeHelp, /liquidation brake/i);
+  assert.match(brakeHelp, /liquidation has a separate threshold/i);
   assert.equal((review.match(/<details\b/g) ?? []).length, 0);
 });
 
@@ -173,7 +178,7 @@ test('leverage review keeps explicit position identity next to its target', () =
 });
 
 
-test('amount-led review names its network once and groups its terms by space, not rules', () => {
+test('amount-led review names its network once and groups its terms by space, not rules', async () => {
   const review = source('components/ActionReview.tsx');
   assert.match(review, /caption=\{genericReview \?[^\n]*: identity\.subtitle\}/);
   assert.doesNotMatch(source('components/review/TransactionHero.tsx'), /data-network/);
@@ -181,7 +186,16 @@ test('amount-led review names its network once and groups its terms by space, no
   assert.match(source('components/infoHelpContent.ts'), /ETH long positions use wstETH backing/);
   assert.match(source('components/infoHelpContent.ts'), /Short positions use fxUSD collateral accounting/);
   assert.doesNotMatch(review, /className=\{presentationStyles.riskNotice\}/);
-  assert.match(source('components/infoHelpContent.ts'), /Rebalancing can reduce collateral and debt/);
+  const { ReviewRiskPrices } = await import('../src/components/review/ReviewRiskPrices');
+  const route = borrowing();
+  route.details = { ...route.details, liquidationQuote: {
+    poolAddress: positionPoolAddress('ETH', 'long'), rebalanceRatio: '800000000000000000',
+    liquidateRatio: '900000000000000000', stEthPerWstEth: '1250000000000000000', readAt: Date.now(),
+  } };
+  const riskRows = renderToStaticMarkup(React.createElement(ReviewRiskPrices, { route }));
+  assert.match(riskRows, /aria-label="About Liquidation Brake"/);
+  assert.match(riskRows, /aria-label="About Liquidation price"/);
+  assert.doesNotMatch(riskRows, /collateral to repay position debt/i);
   const css = source('components/review/ActionReviewPresentation.module.css');
   assert.match(css, /\.amountLedReview \.costGroup \+ \.costGroup \{ padding-top: 6px; margin-top: 0; border-top: 0/);
   assert.doesNotMatch(css, /\.(?:costGroup|riskGroup|amountLedReview)[^{]*\{[^}]*border-top: 1px/);
