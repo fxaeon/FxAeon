@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ExternalLink } from 'lucide-react';
 import { fetchFxSaveShareHistory, FX_SAVE_SHARE_HISTORY_SOURCE, HISTORY_DAY_MS } from '@/lib/fxSaveShareHistory';
@@ -19,7 +19,8 @@ import styles from './ProductAnalytics.module.css';
 import vault from './SavingsWorkspace.module.css';
 import earn from './FxSaveHistory.module.css';
 
-const date = (timestamp: number) => new Date(timestamp).toLocaleDateString('en-GB', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const chartDate = new Intl.DateTimeFormat('en-GB', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const date = (timestamp: number) => chartDate.format(timestamp);
 const percent = (value: number) => `${value.toFixed(2)}%`;
 
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 4 });
@@ -82,8 +83,8 @@ export function FxSaveHistory({ currentApy }: { currentApy?: ReactNode }) {
   const observations = history.data ?? [];
   const latest = observations.at(-1)?.timestamp ?? 0;
   const shares = navHistoryRange(observations, range, latest);
-  const shortReturns = trailingNavReturns(recent.data ?? []);
-  const longReturns = trailingNavReturns(extended.data ?? []);
+  const shortReturns = useMemo(() => trailingNavReturns(recent.data ?? []), [recent.data]);
+  const longReturns = useMemo(() => trailingNavReturns(extended.data ?? []), [extended.data]);
   const points = metric === 'yield'
     ? navHistoryRange(range === 30 ? shortReturns : longReturns, range, latest)
     : shares.map(point => ({ timestamp: point.timestamp, value: point.price }));

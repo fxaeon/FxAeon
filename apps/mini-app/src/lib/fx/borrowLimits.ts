@@ -24,22 +24,6 @@ export function usdPriceWad(price: number | undefined): bigint | null {
   return Number.isFinite(scaled) && scaled > 0 ? BigInt(scaled) * (WAD / PRICE_SCALE) : null;
 }
 
-/** Price per collateral token at the long pool's rebalance LTV, with fixed draft
- * debt and collateral before fees or conversion. Compare the unrounded price
- * to the display quote before rounding either the price or the distance. */
-export function borrowRebalanceEstimate(debt: bigint, collateral: bigint, decimals: number, ratio: bigint, price: number | undefined) {
-  if (debt <= 0n || collateral <= 0n || ratio <= 0n) return null;
-  const numerator = debt * 10n ** BigInt(decimals) * WAD;
-  const denominator = collateral * ratio;
-  const priceWad = ceilDiv(numerator, denominator);
-  const quote = usdPriceWad(price);
-  const quoted = quote === null ? null : quote * denominator;
-  const reached = quoted !== null && quoted <= numerator;
-  // Round a remaining decline down so the displayed distance never overstates the buffer.
-  const dropBps = quoted !== null && !reached ? (quoted - numerator) * BPS / quoted : null;
-  return { priceWad, reached, dropBps };
-}
-
 /**
  * The USD value (18 decimals) of a raw token amount at a display price. Values
  * stay exact far below a cent, so dust collateral still has a borrowing limit.
@@ -57,6 +41,11 @@ export function tokenAmountForUsdWad(usdWad: bigint, decimals: number, price: nu
   return usdWad * 10n ** BigInt(decimals) / priceWad;
 }
 
+/** Exact guarded debt ceiling shared by the form and its meter. */
+export function maxBorrowDebt(collateralUsd: bigint, poolMaxRatio: bigint): bigint {
+  return collateralUsd * poolMaxRatio * (BPS - BORROW_LIMIT_GUARD_BPS) / (WAD * BPS);
+}
+
 /**
  * fxUSD debt bounds (18 decimals) for a long position whose collateral is worth
  * `collateralUsd` (18-decimal USD). fxUSD is the pool's debt unit, valued at one dollar.
@@ -65,7 +54,7 @@ export function borrowDebtBounds(collateralUsd: bigint, range: DebtRatioRange): 
   if (collateralUsd <= 0n || range.max <= range.min) return { minDebt: 0n, maxDebt: 0n };
   return {
     minDebt: ceilDiv(collateralUsd * range.min * (BPS + BORROW_LIMIT_GUARD_BPS), WAD * BPS),
-    maxDebt: collateralUsd * range.max * (BPS - BORROW_LIMIT_GUARD_BPS) / (WAD * BPS),
+    maxDebt: maxBorrowDebt(collateralUsd, range.max),
   };
 }
 

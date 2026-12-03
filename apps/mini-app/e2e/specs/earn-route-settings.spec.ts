@@ -67,7 +67,7 @@ test.describe('Earn route-specific settings', () => {
         await expect(page.getByRole('region', { name: 'Withdrawal outcome' })).toContainText('fxUSD / USDC');
         await checkSettings(false);
         await page.locator('.sticky-action-sentinel').scrollIntoViewIfNeeded();
-        await expect(page.locator('.sticky-action')).not.toHaveAttribute('data-riding', 'true');
+        await expect(page.locator('.sticky-action')).toHaveCSS('position', 'static');
         await page.screenshot({ path: testInfo.outputPath(`queued-${token}-${width}.png`), fullPage: true, animations: 'disabled' });
         await methods.getByRole('radio', { name: /^Instant/ }).locator('..').click();
         await checkSettings(true);

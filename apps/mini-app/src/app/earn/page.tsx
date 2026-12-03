@@ -603,6 +603,13 @@ export default function EarnPage() {
     return () => window.cancelAnimationFrame(frame);
   }, [inputStage, viewEarningsRequested]);
 
+  // Editing an amount or switching the form should not rebuild the history plot.
+  const historyChart = useMemo(() => <FxSaveHistory currentApy={<div className={presentation.quotedApy}>
+    <MetricLabel minimalHelp label="Quoted vault APY" definition="fxSaveApy" />
+    {fxSaveApy && fxSaveApyStatus === 'ready' ? <strong>{fxSaveApy.apy.toFixed(2)}%</strong>
+      : fxSaveApyStatus === 'loading' ? <MissingValue width="sm" label="Loading current vault APY" /> : <span>Unavailable</span>}
+  </div>} />, [fxSaveApy, fxSaveApyStatus]);
+
   return (
     <AppShell>
       <ActionWorkspace className={presentation.workspace} density="compact">
@@ -699,11 +706,7 @@ export default function EarnPage() {
           </div>
           <div id="earn-details-content" className={presentation.detailStack}>
             <div id="earn-performance" hidden={detail !== 'Overview' && detail !== 'Performance'}>
-              <FxSaveHistory currentApy={<div className={presentation.quotedApy}>
-                <MetricLabel minimalHelp label="Quoted vault APY" definition="fxSaveApy" />
-                {fxSaveApy && fxSaveApyStatus === 'ready' ? <strong>{fxSaveApy.apy.toFixed(2)}%</strong>
-                  : fxSaveApyStatus === 'loading' ? <MissingValue width="sm" label="Loading current vault APY" /> : <span>Unavailable</span>}
-              </div>} />
+              {historyChart}
             </div>
             {(detail === 'Overview' || detail === 'Configuration') &&
             <div className={presentation.termsCard}>
