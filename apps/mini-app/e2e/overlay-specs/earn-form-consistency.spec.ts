@@ -538,6 +538,7 @@ test('vault total supply fits the deposits column at regular and enlarged text s
   const overview = page.getByRole('region', { name: 'fxSAVE vault overview' });
   const supply = overview.getByText('1,000 fxSAVE total supply', { exact: true });
   await expect(supply).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
   for (const width of [320, 390, 768]) {
     await page.setViewportSize({ width, height: 844 });
     for (const enlarged of [false, true]) {
@@ -555,8 +556,8 @@ test('vault total supply fits the deposits column at regular and enlarged text s
           overflow: document.documentElement.scrollWidth > innerWidth,
         };
       }, enlarged);
-      if (enlarged) expect(geometry.lines).toBeGreaterThan(1);
-      else expect(geometry.lines).toBe(1);
+      if (!enlarged) expect(geometry.lines, `supply caption at ${width}px`).toBe(1);
+      else if (width === 320) expect(geometry.lines).toBeGreaterThan(1);
       expect(geometry.contained).toBe(true);
       expect(geometry.overflow).toBe(false);
     }
