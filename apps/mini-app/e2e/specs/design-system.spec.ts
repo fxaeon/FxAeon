@@ -300,16 +300,15 @@ test.describe('cohesive responsive design', () => {
   test('leverage keeps a full touch target and keyboard control at mobile and desktop widths', async ({ page, requests }) => {
     await page.goto('/trade', { waitUntil: 'domcontentloaded' });
     const slider = page.getByRole('slider', { name: 'Target leverage slider', exact: true });
-    const amount = page.getByRole('textbox', { name: 'Target leverage', exact: true });
     for (const width of [320, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await expect(slider).toBeVisible();
       await expect.poll(async () => (await slider.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-      await amount.fill('2');
+      await slider.fill('2');
       await slider.focus();
       await slider.press('ArrowRight');
       await expect(slider).toHaveValue('2.1');
-      await expect(amount).toHaveValue('2.1');
+      await expect(page.locator('.trade-ticket').getByText('2.1×', { exact: true })).toBeVisible();
     }
     assertNoBackendRequests(requests);
   });

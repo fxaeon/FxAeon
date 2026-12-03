@@ -7,6 +7,7 @@ import { ArrowLeft, Check, ExternalLink, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { AppShell } from '@/components/ui';
 import { ChoiceCards, MetricRows, PageHeading, ProductSurface, StatusNotice } from '@/components/ProductUI';
+import product from '@/components/ProductUI.module.css';
 import { freshDisplayPrices } from '@/lib/displayPrices';
 import { ActionReview, type ActionReviewStage } from '@/components/ActionReview';
 import { isReviewInputStage } from '@/components/review/actionReviewTypes';
@@ -625,7 +626,8 @@ export default function EarnPage() {
           <div className={presentation.metadata}>
             <div className={presentation.contractLinks}>
               <VaultAddress />
-              <a href={`https://etherscan.io/address/${FX_SAVE_TOKEN_ADDRESS}`} target="_blank" rel="noopener noreferrer" aria-label="View vault contract on Etherscan"><ExternalLink size={13} /></a>
+              <a href={`https://etherscan.io/address/${FX_SAVE_TOKEN_ADDRESS}`} target="_blank" rel="noopener noreferrer"
+                title="View fxSAVE vault contract on Etherscan" aria-label="View fxSAVE vault contract on Etherscan (opens in a new tab)"><ExternalLink size={13} aria-hidden="true" /></a>
             </div>
             <div className={presentation.vaultOrigin}>
               <span><ChainIcon chainId={1} size={14} />Ethereum</span>
@@ -691,7 +693,7 @@ export default function EarnPage() {
         </div>}
         </div>
         {inputStage && mode !== 'claim' && <div className={presentation.vaultInfo}>
-          <div className={presentation.detailNav} role="group" aria-label="Earn details">
+          <div className={`${product.detailNav} ${presentation.detailNav}`} role="group" aria-label="Earn details">
             {detailViews.map(label => <button key={label} type="button" ref={label === 'Performance' ? historyTab : undefined}
               aria-pressed={detail === label} aria-controls="earn-details-content" onClick={() => setDetail(label)}>{label}</button>)}
           </div>
@@ -705,8 +707,8 @@ export default function EarnPage() {
             </div>
             {(detail === 'Overview' || detail === 'Configuration') &&
             <div className={presentation.termsCard}>
-              <VaultDetails config={readWarnings.includes('vault configuration') ? null : config} />
-              {(!config || readWarnings.includes('vault configuration')) && (mode !== 'withdraw' || detail === 'Configuration') && <VaultTermsStatus loading={readPending.config} onRetry={() => void load(true)} context="configuration" />}
+              <VaultDetails config={readWarnings.includes('vault configuration') ? null : config}
+                retry={!readPending.config && (mode !== 'withdraw' || detail === 'Configuration') ? () => void load(true) : undefined} />
             </div>}
             {(detail === 'Overview' || detail === 'Activity') && <FxSaveActivity />}
           </div>
@@ -816,12 +818,10 @@ function ReadyClaimBanner({ onClaim, claimTriggerRef }: {
   </div>;
 }
 
-function VaultTermsStatus({ loading, onRetry, context = 'terms' }: { loading: boolean; onRetry: () => void; context?: 'terms' | 'configuration' }) {
-  if (loading) return <div className={presentation.termsStatus}><span>Vault terms</span><MissingValue width="md" label="Loading vault terms" /></div>;
-  return <div className={presentation.termsStatus}>
-    <span>Vault configuration unavailable</span>
-    <button type="button" onClick={onRetry} aria-label={context === 'terms' ? 'Retry vault terms' : 'Retry vault configuration'}>Retry</button>
-  </div>;
+function VaultTermsRetry({ label, onRetry }: { label: string; onRetry: () => void }) {
+  return <button type="button" className={presentation.refresh} title={label} aria-label={label} onClick={onRetry}>
+    <RefreshCw size={15} aria-hidden="true" />
+  </button>;
 }
 
 function EarnActionEditor({ mode, token, onTokenChange, amount, onAmountChange, shares, onSharesChange, instant, onWithdrawalMethodChange,
@@ -875,8 +875,8 @@ function EarnActionEditor({ mode, token, onTokenChange, amount, onAmountChange, 
               { value: 'instant', label: 'Instant', description: config ? `${formatRatio(config.instantRedeemFeeRatio)} fee` : undefined },
               { value: 'direct', label: 'fxSP', description: 'Direct' },
             ]} />
+          {!config && !configLoading && <VaultTermsRetry label="Retry vault terms" onRetry={onRetryConfig} />}
         </div>
-        {!config && <VaultTermsStatus loading={configLoading} onRetry={onRetryConfig} />}
         <div className={presentation.withdrawResult}>
           {direct ? directEstimate && <EstimateRow label="Receive" value={directEstimate} note="Based on current vault assets and share supply." />
             : instant ? <>
@@ -970,21 +970,29 @@ function ClaimState({ data }: { data: SaveData }) {
   </section>;
 }
 
-function VaultDetails({ config }: { config: SaveConfig | null }) {
+function VaultDetails({ config, retry }: { config: SaveConfig | null; retry?: () => void }) {
   const rate = config && config.totalSupplyWei > 0n
     ? formatDisplayAmount(config.totalAssetsWei * 10n ** 18n / config.totalSupplyWei, 18, 5) : null;
   return <section aria-label="Vault details & transparency">
     <header className={presentation.cardTitle}><h3>Vault Configuration</h3>
-      <a href={`https://etherscan.io/address/${FX_SAVE_TOKEN_ADDRESS}`} target="_blank" rel="noopener noreferrer">Etherscan <ExternalLink size={12} /></a>
+      <div className={presentation.vaultTools}>
+        {!config && retry && <VaultTermsRetry label="Retry vault configuration" onRetry={retry} />}
+        <a href={`https://etherscan.io/address/${FX_SAVE_TOKEN_ADDRESS}`} target="_blank" rel="noopener noreferrer"
+          aria-label="View fxSAVE vault contract on Etherscan (opens in a new tab)">Etherscan <ExternalLink size={12} aria-hidden="true" /></a>
+      </div>
     </header>
     <MetricRows label="Vault Configuration" rows={[
       { label: 'Vault Contract', value: <VaultAddress /> },
       { label: 'Exchange Rate', value: rate ? `1 fxSAVE ≈ ${rate} fxSP` : '—' },
       { label: 'Underlying Assets', value: config ? <span title={`${formatUnits(config.totalAssetsWei, 18)} fxSP`}>≈ {formatDisplayAmount(config.totalAssetsWei, 18, 0)} fxSP</span> : '—' },
       { label: 'Total Supply', value: config ? <span title={`${formatUnits(config.totalSupplyWei, 18)} fxSAVE`}>≈ {formatDisplayAmount(config.totalSupplyWei, 18, 0)} fxSAVE</span> : '—' },
+    ]} />
+    <MetricRows label="Vault parameters" rows={[
       { label: 'Batch Deposit Threshold', value: config ? `${formatDisplayAmount(config.threshold)} fxSP` : '—' },
       { label: 'Expense Ratio', value: config ? formatVaultRatio(config.expenseRatio) : '—' },
       { label: 'Harvester Ratio', value: config ? formatVaultRatio(config.harvesterRatio) : '—' },
+    ]} />
+    <MetricRows label="Withdrawal terms" rows={[
       { label: 'Queued Withdrawal Cooldown', value: config ? formatCooldown(config.cooldownPeriodSeconds) : '—' },
       { label: 'Instant Withdrawal Fee', value: config ? formatRatio(config.instantRedeemFeeRatio) : '—' },
     ]} />

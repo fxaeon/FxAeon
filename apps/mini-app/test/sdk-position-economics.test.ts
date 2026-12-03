@@ -6,8 +6,10 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type { Address } from 'viem';
 import { normalizeRouteResult } from '../src/lib/fx/normalize';
+import { fallbackDebtRatioRange, leverageBoundsFromRatios } from '../src/lib/fx/leverage';
 import { assertPositionEconomics } from '../src/lib/fx/positionEconomics';
-import { positionInputTokenOptions, TOKEN_META } from '../src/app/trade/fxUi';
+import { calculateSdkReductionAmountWei, positionInputTokenOptions, TOKEN_META } from '../src/app/trade/fxUi';
+import { planIncreasePosition, planAdjustPositionLeverage } from '../src/lib/fx/service';
 import { positionOutcomeFacts } from '../src/lib/fx/reviewFormatting';
 import { capabilityPolicy, positionCollateralTokenAddress, positionDebtTokenAddress, positionPoolAddress } from '../src/lib/fx/policy';
 import { validateReviewedAction } from '../src/lib/fx/actionValidation';
@@ -132,7 +134,7 @@ function installedPlannerFixture(bundle: 'index.js' | 'index.cjs', options: Opti
     class extends Date { static now() { return time; } },
     (callback: () => void, delay: number) => { stats.sleepMs += delay; time += delay; queueMicrotask(callback); },
     () => { throw new Error('Unexpected network fetch'); }) as {
-      FxSdk: new () => { increasePosition(request: any): Promise<any>; adjustPositionLeverage(request: any): Promise<any> };
+      FxSdk: new () => { increasePosition(request: any): Promise<any>; adjustPositionLeverage(request: any): Promise<any>; reducePosition(request: any): Promise<any> };
       tokens: Record<string, Address>;
     };
   return { ...exports, stats, rate, price, currentColls, currentDebts, nativePrecision, elapsedMs: () => time };
@@ -182,7 +184,87 @@ function verifyPolicy(route: PlannedRoute, request: ReturnType<typeof requestFor
   assert.throws(() => validateRoute({ ...route, transactions: route.transactions.map(tx => tx === trade ? { ...tx, to: WALLET } : tx) }, policy), /destination/i);
 }
 
+test('app planners reject sub-1× short targets for opens, adds and adjustments before RPC', async () => {
+  for (const market of ['ETH', 'BTC'] as const) {
+    const request = { market, type: 'short' as const, userAddress: WALLET, leverage: 0.99, slippage: 0.5 };
+    for (const positionId of [0, 1]) {
+      await assert.rejects(planIncreasePosition({ ...request, positionId, inputTokenAddress: TOKEN_META.fxUSD.address, amount: WAD }), /Short leverage target must be at least 1×/);
+    }
+    await assert.rejects(planAdjustPositionLeverage({ ...request, positionId: 1 }), /Short leverage target must be at least 1×/);
+  }
+});
+
 for (const bundle of ['index.js', 'index.cjs'] as const) {
+  test(`${bundle}: an existing fractional short can target 1×, reduce its debt or close`, async () => {
+    for (const market of ['ETH', 'BTC'] as const) {
+      const { min, max } = fallbackDebtRatioRange(market, 'short');
+      // 4,000 fxUSD collateral and $1,000 debt implies 1/3× measured exposure.
+      const currentDebts = 1000n * WAD / (market === 'ETH' ? 2500n : 100000n);
+      const f = installedPlannerFixture(bundle, { market, side: 'short', currentDebts, minDebtRatio: min, maxDebtRatio: max });
+      const sdk = new f.FxSdk();
+      for (const operation of ['new', 'add', 'adjust-up'] as const) {
+        const request = { ...requestFor(f, market, 'short', operation), leverage: 1 };
+        const method = operation === 'adjust-up' ? 'adjustPositionLeverage' : 'increasePosition';
+        const routes = normalizeRouteResult(method, await sdk[method](request), WALLET);
+        assert.ok(routes.length);
+        assertPositionEconomics(routes[0]!, request);
+        verifyPolicy(routes[0]!, request, operation);
+      }
+      for (const fractionBps of [2500, 10000]) {
+        const amount = calculateSdkReductionAmountWei({ market, side: 'short', rawCollateralWei: f.currentColls,
+          rawDebtWei: currentDebts, wstEthRateWei: f.rate, fractionBps });
+        const isClosePosition = fractionBps === 10000;
+        const result = await sdk.reducePosition({ market, type: 'short', positionId: 1, userAddress: WALLET,
+          amount, outputTokenAddress: f.tokens.fxUSD, isClosePosition, slippage: 0.5, targets: ['FxRoute'] });
+        const routes = normalizeRouteResult('reducePosition', result, WALLET);
+        assert.ok(routes.length);
+        const debt = BigInt(routes[0]!.details!.debts!);
+        assert.ok(isClosePosition ? debt === 0n : debt > 0n && debt < currentDebts);
+      }
+    }
+  });
+  test(`${bundle}: the underlying pool still permits a 0.1x ETH short below the app floor with and without a supply fee`, async t => {
+    const { min, max } = fallbackDebtRatioRange('ETH', 'short');
+    for (const fee of [0n, 3_000_000n]) {
+      const f = installedPlannerFixture(bundle, { market: 'ETH', side: 'short', minDebtRatio: min, maxDebtRatio: max, fee });
+      const request = { ...requestFor(f, 'ETH', 'short', 'new'), leverage: 0.1 };
+      const result = await new f.FxSdk().increasePosition(request);
+      const routes = normalizeRouteResult('increasePosition', result, WALLET);
+      assert.equal(routes.length, 1);
+      const route = routes[0]!;
+      const { collateralUsd, debtUsd } = assertPositionEconomics(route, request);
+      const debt = BigInt(debtUsd);
+      const collateral = BigInt(collateralUsd);
+      const target = debt * WAD / collateral;
+      assert.ok(target >= min && target <= max);
+      // The fixture uses the same anchor and minPrice. The lower encoded ratio
+      // at 101% of anchor can cross the floor while the target itself passes.
+      assert.ok(debt * WAD * 100n / (collateral * 101n) < min);
+      verifyPolicy(route, request, 'new');
+      const planAtFloor = (minDebtRatio: bigint) => {
+        const pool = installedPlannerFixture(bundle, { market: 'ETH', side: 'short', fee, minDebtRatio, maxDebtRatio: max });
+        return new pool.FxSdk().increasePosition(request);
+      };
+      assert.equal((await planAtFloor(target)).routes.length, 1);
+      await assert.rejects(planAtFloor(target + 1n), /sPOSITION leverage is lower than the minimum/);
+      t.diagnostic(`100 fxUSD at 0.1x, fee=${fee}/1e9: collateral=${collateralUsd}, debtUSD=${debtUsd}, ratio=${target}`);
+    }
+  });
+
+  test(`${bundle}: a tighter short pool floor rejects the previous tenth and plans at the new minimum`, async () => {
+    const min = 55n * WAD / 100n;
+    const { max } = fallbackDebtRatioRange('ETH', 'short');
+    const f = installedPlannerFixture(bundle, { market: 'ETH', side: 'short', minDebtRatio: min, maxDebtRatio: max });
+    const sdk = new f.FxSdk();
+    const request = { ...requestFor(f, 'ETH', 'short', 'new'), leverage: 1.2 };
+    await assert.rejects(sdk.increasePosition(request), /sPOSITION leverage is lower than the minimum/);
+    request.leverage = leverageBoundsFromRatios(min, max, 'short').min;
+    const routes = normalizeRouteResult('increasePosition', await sdk.increasePosition(request), WALLET);
+    assert.equal(routes.length, 1);
+    assertPositionEconomics(routes[0]!, request);
+    verifyPolicy(routes[0]!, request, 'new');
+  });
+
   test(`${bundle}: every offered market, side and input token produces validated public outcome amounts`, async () => {
     for (const market of ['ETH', 'BTC'] as const) for (const side of ['long', 'short'] as const) {
       for (const token of positionInputTokenOptions(market, side)) {

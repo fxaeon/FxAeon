@@ -99,6 +99,7 @@ function interactionHarness(native = true) {
     style: Record<string, any> = {};
     isConnected = true;
     clientLeft = 0; clientTop = 0; scrollLeft = 0; scrollTop = 0;
+    scrollHeight = 108; clientHeight = 108; offsetHeight = 110;
     owner: FakeElement | null = null;
     shown = false;
     inactive = false;
@@ -114,7 +115,14 @@ function interactionHarness(native = true) {
   if (native) Object.assign(FakeElement.prototype, { showPopover(this: FakeElement) { this.shown = true; }, hidePopover(this: FakeElement) { this.shown = false; } });
   document.body = new FakeElement();
   const viewport = Object.assign(new Events(), { offsetLeft: 0, offsetTop: 0, width: 320, height: 640 });
-  const window = Object.assign(new Events(), { visualViewport: viewport, innerWidth: 320, innerHeight: 640, getComputedStyle: () => ({ transform: 'none', perspective: 'none', filter: 'none', contain: '', willChange: '' }) });
+  const frames = new Map<number, () => void>();
+  let frameId = 0;
+  const window = Object.assign(new Events(), {
+    visualViewport: viewport, innerWidth: 320, innerHeight: 640,
+    getComputedStyle: () => ({ transform: 'none', perspective: 'none', filter: 'none', contain: '', willChange: '' }),
+    requestAnimationFrame(callback: () => void) { frames.set(++frameId, callback); return frameId; },
+    cancelAnimationFrame(id: number) { frames.delete(id); },
+  });
   let current: Instance;
   type Effect = { deps: unknown[]; cleanup?: () => void };
   type Instance = { hooks: any[]; index: number; effects: Array<() => void>; dirty: boolean; id: string; tree: any; trigger: FakeElement; panel: FakeElement; mountedPanel: boolean; render: () => void; unmount: () => void };
@@ -160,7 +168,8 @@ function interactionHarness(native = true) {
   const flush = () => { for (let turns = 0; instances.some(instance => instance.dirty); turns++) { assert.ok(turns < 10, 'render converges'); for (const instance of instances) if (instance.dirty) instance.render(); } };
   const event = (target?: FakeElement, key?: string) => ({ target, key, prevented: false, stopped: false, immediate: false, preventDefault() { this.prevented = true; }, stopPropagation() { this.stopped = true; }, stopImmediatePropagation() { this.stopped = this.immediate = true; } });
   const click = (instance: Instance) => { const e = event(instance.trigger); instance.trigger.props.onClick(e); flush(); return e; };
-  return { mount, flush, click, event, window, document, viewport, FakeElement, mutations };
+  const paint = () => { const callbacks = [...frames.values()]; frames.clear(); callbacks.forEach(callback => callback()); };
+  return { mount, flush, click, event, window, document, viewport, FakeElement, mutations, frames, paint };
 }
 
 test('tap opens one panel, focus enters its description, and a second help replaces it', () => {
@@ -215,9 +224,14 @@ test('resize and scroll reposition the open help; cleanup removes all listeners'
   const h = interactionHarness(); const instance = h.mount('Minimum received'); h.click(instance);
   const before = instance.panel.style.top;
   instance.trigger.rect = { ...instance.trigger.rect, top: 400, bottom: 430 };
-  h.window.dispatch('scroll', h.event()); h.flush(); assert.notEqual(instance.panel.style.top, before);
-  h.viewport.width = 160; h.viewport.dispatch('resize', h.event()); h.flush(); assert.equal(instance.panel.style.width, 136);
+  h.window.dispatch('scroll', h.event(instance.panel)); assert.equal(h.frames.size, 0);
+  h.window.dispatch('scroll', h.event());
+  h.viewport.width = 160; h.viewport.dispatch('resize', h.event());
+  assert.equal(h.frames.size, 1);
+  h.paint(); assert.notEqual(instance.panel.style.top, before); assert.equal(instance.panel.style.width, '136px');
+  h.window.dispatch('resize', h.event());
   instance.unmount();
+  assert.equal(h.frames.size, 0);
   for (const target of [h.window, h.document, h.viewport]) for (const list of target.listeners.values()) assert.equal(list.length, 0);
 });
 

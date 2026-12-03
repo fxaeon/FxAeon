@@ -17,41 +17,50 @@
 .vaultMark { align-self: center; }
 .titleRow, .metadata, .metadata > * { display: flex; align-items: center; }
 .titleRow { flex-wrap: wrap; gap: 4px 10px; min-width: 0; }
-.vaultStandard { background: var(--surface-2); border-radius: 5px; padding: 2px 8px; color: var(--mut); font-size: 12px; font-weight: 500; }
-.titleRow h2 { margin: 0; font: 550 clamp(23px, 6.2vw, 28px)/1.15 var(--font-sans), sans-serif; letter-spacing: var(--tracking-figure); }
+.vaultStandard { border-inline-start: 1px solid var(--line); padding-inline-start: 10px; color: var(--mut); font-size: 12px; line-height: 1.3; }
+.titleRow h2 { margin: 0; font: 650 clamp(25px, 6.8vw, 32px)/1.1 var(--font-sans), sans-serif; letter-spacing: var(--tracking-figure); }
 .vaultTools { margin-left: auto; display: flex; align-items: center; }
 .vaultTools button[aria-haspopup='dialog'] { background: transparent; }
-.metadata { grid-column: 1 / -1; flex-wrap: wrap; gap: 0 11px; color: var(--mut); font-size: var(--fs-caption); }
-.metadata .contractLinks { gap: 0; }
-.metadata .vaultOrigin { display: flex; flex-wrap: wrap; column-gap: 10px; }
-.vaultOrigin span { display: inline-flex; align-items: center; gap: 4px; }
+.metadata { grid-column: 1 / -1; container: vault-meta / inline-size; column-gap: 6px; color: var(--mut); font-size: var(--fs-caption); }
+.metadata .contractLinks { flex: 0 1 auto; min-width: 88px; gap: 0; }
+.contractLinks .addressChip { min-width: 44px; }
+.contractLinks .addressText { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.contractLinks svg { flex: none; }
+.metadata .vaultOrigin { min-width: 0; column-gap: 8px; }
+.vaultOrigin > span { display: inline-flex; min-width: 0; align-items: center; gap: 4px; line-height: 1.25; overflow-wrap: anywhere; }
 .contractLinks a { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; }
 .metadata > * { min-height: 20px; gap: 5px; }
 .metadata a:hover { color: var(--text); }
+@container vault-meta (max-width: 335px) {
+  .metadata .addressPrefix, .vaultOrigin > span:last-child img { display: none; }
+  .metadata .vaultOrigin { flex: none; max-width: calc(100% - 94px); column-gap: 6px; }
+}
+@container vault-meta (max-width: 300px) {
+  .vaultOrigin img { display: none; }
+}
 /* Financial figures sit directly on the canvas; only the action owns a card. */
 .overview { grid-area: summary; display: flex; min-width: 0; flex-direction: column; padding: 0; border-bottom: 0; }
-.balanceTop { display: flex; flex-wrap: wrap; min-width: 0; align-items: start; gap: 12px; }
+.balanceTop { display: flex; flex-wrap: wrap; min-width: 0; align-items: start; gap: 12px; padding-block: 2px 4px; }
 /* Keep the two figures together at normal size, then let either intrinsic
    text width move its column onto a full row when text is enlarged. */
 .balanceTop > .rate, .balanceTop > .balanceCopy { flex: 1 1 auto; width: max-content; min-width: calc((100% - 12px) / 2); max-width: 100%; }
-.balanceCopy { min-width: 0; flex: 1; }
+.balanceCopy { min-width: 0; flex: 1; text-align: end; }
+.balanceCopy > p { justify-content: flex-end; }
+.balanceCopy > p > span { flex-direction: row-reverse; }
 .balanceCopy > p { min-height: 0; margin: 0 0 2px; color: var(--mut); font-size: 14px; font-weight: 400; }
-.balanceCopy h2 { max-width: 100%; margin: 0 0 3px; color: var(--text); font: 550 clamp(26px, 7vw, 32px)/1.1 var(--font-sans), sans-serif; letter-spacing: var(--tracking-figure); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.balanceCopy h2 { max-width: 100%; margin: 0; color: var(--text); font: 500 clamp(24px, 5vw, 30px)/1.3 var(--font-sans), sans-serif; letter-spacing: var(--tracking-figure); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .balanceCopy small { display: block; max-width: 100%; overflow-wrap: anywhere; color: var(--mut); font-size: var(--fs-caption); line-height: 1.5; }
 .rate { min-width: 0; padding: 0; border: 0; background: transparent; }
-.rate > strong { display: block; max-width: 100%; font-size: clamp(26px, 7vw, 32px); line-height: 1.1; letter-spacing: var(--tracking-figure); color: var(--text); font-weight: 550; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.rate > strong { display: block; max-width: 100%; font-size: clamp(34px, 8vw, 44px); line-height: 1; letter-spacing: var(--tracking-figure); color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .rate > small { display: block; min-height: 0; margin-bottom: 2px; color: var(--mut); font-size: 14px; font-weight: 400; }
 .vaultHoldings { display: grid; gap: 0; margin: 14px 0 0; font-size: var(--fs-small); }
 .vaultHoldings > div { display: flex; flex-wrap: wrap; min-height: 24px; justify-content: space-between; align-items: center; gap: 8px; }
 .vaultHoldings dt { min-width: 0; color: var(--mut); }
 .vaultHoldings dd { width: max-content; min-width: 0; max-width: 100%; margin: 0 0 0 auto; text-align: right; overflow-wrap: anywhere; font-weight: 500; font-variant-numeric: tabular-nums; }
-.vaultHoldings :global([data-info-help-trigger]), .balanceCopy :global([data-info-help-trigger]), .rate :global([data-info-help-trigger]), .estimateRow :global([data-info-help-trigger]) { width: 24px; min-width: 24px; height: 24px; min-height: 24px; }
+.estimateRow :global([data-info-help-trigger]) { width: 24px; min-width: 24px; height: 24px; min-height: 24px; }
 .vaultHoldings dt > :global(span), .estimateRow > div > span > :global(span) { display: flex; flex-wrap: wrap; align-items: center; }
 .vaultInfo { grid-area: information; min-width: 0; }
-.detailNav { display: flex; align-items: center; justify-content: space-between; gap: 6px; overflow-x: auto; margin: 0 0 8px; }
-.detailNav button { min-width: 44px; min-height: 44px; color: var(--mut); font-size: clamp(12px, 3.3vw, 14px); font-weight: 500; }
-.detailNav button[aria-pressed='true'] { color: var(--mint-text); }
-.detailNav button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.detailNav { margin: 0 0 12px; }
 .detailStack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .termsCard, .activityCard { min-width: 0; padding: 15px; background: var(--surface); border-radius: 16px; }
 .termsCard > :global([aria-label='fxSAVE details']) { width: 100%; margin: 0; padding: 0; }
@@ -102,10 +111,9 @@
 .retryButton { display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; border-radius: var(--radius-sm); color: var(--warn); background: color-mix(in srgb, var(--warn-dim) 68%, var(--surface)); }
 .retryButton:hover { background: var(--warn-dim); }
 .retryButton:disabled { cursor: not-allowed; opacity: .55; }
-.termsStatus { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; color: var(--mut); font-size: var(--fs-caption); line-height: 1.5; }
-.termsStatus button { flex: 0 0 auto; min-height: 44px; min-width: 44px; padding: 8px; color: var(--mint-text, var(--mint)); border-radius: 8px; text-decoration: underline; text-underline-offset: 3px; }
-.termsStatus button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.termsStatus button:disabled { color: var(--mut-2); cursor: wait; text-decoration: none; }
+.withdrawOptions { position: relative; }
+.withdrawOptions:has(> .refresh) legend { display: flex; align-items: center; min-height: 44px; padding-inline-end: 48px; }
+.withdrawOptions > .refresh { position: absolute; inset-block-start: 0; inset-inline-end: 0; }
 .withdrawOptions :global(fieldset) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
 .withdrawOptions :global(legend) { margin-bottom: 8px; font-size: 13px; font-weight: 600; }
 .withdrawOptions :global(label) { min-height: 52px; align-items: start; gap: 4px; padding: 8px; border-radius: 10px; }
@@ -214,8 +222,10 @@
 }
 .cardTitle, .sheet header, .activityCard header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .cardTitle h3, .activityCard h3, .breakdown h3, .sheet h3 { margin: 0; font-size: 15px; font-weight: 600; }
-.termsCard dl { margin: 8px 0; gap: 0; }
-.termsCard dl > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 27px; font-size: 13px; }
+.cardTitle h3, .activityCard h3, .breakdown h3 { font-size: 17px; letter-spacing: -.02em; }
+.termsCard dl { margin: 6px 0 0; gap: 0; }
+.termsCard dl + dl { margin-top: 12px; border-block-start: 1px solid var(--line); padding-block-start: 10px; }
+.termsCard dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: baseline; gap: 12px; min-height: 30px; padding-block: 4px; font-size: 13px; line-height: 1.45; }
 .termsCard dl dt { color: var(--mut); }
 .termsCard dl dd { margin: 0; font-weight: 550; text-align: right; font-variant-numeric: tabular-nums; }
 .pager { display: flex; align-items: center; flex-wrap: wrap; }
@@ -242,6 +252,19 @@
 .riskNotes dd { max-width: 52ch; margin: 4px 0 0; color: var(--mut); font-size: 14px; line-height: 1.5; }
 .riskNotes + a { margin-block-start: 8px; gap: 7px; font-size: 13px; }
 .sheet :is(a, button):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .backdrop { transition: background-color var(--dur-base) var(--ease-out); }
+  .sheet { transition: transform var(--dur-slow) var(--ease-sheet); }
+  @starting-style {
+    .backdrop { background-color: transparent; }
+    .sheet { transform: scale(.985); }
+  }
+}
+@media (max-width: 600px) and (prefers-reduced-motion: no-preference) {
+  @starting-style {
+    .sheet { transform: translateY(20px); }
+  }
+}
 .events { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: start; font-size: 13px; font-variant-numeric: tabular-nums; }
 .events th { padding-bottom: 6px; color: var(--mut); font-size: 11px; font-weight: 500; text-align: start; }
 .events td { border-top: 1px solid var(--line); padding-block: 7px; line-height: 1.4; overflow-wrap: anywhere; }
@@ -278,8 +301,11 @@
 .vaultHoldings dd small { display: block; }
 
 @media (max-width: 360px) {
-  .titleRow { gap: 4px; }
-  .vaultStandard { padding-inline: 5px; font-size: 11px; }
+  .vaultIdentity { column-gap: 6px; }
+  .vaultMark { max-width: 30px; max-height: 30px; }
+  .titleRow { gap: 3px 2px; }
+  .titleRow h2 { font-size: 23px; }
+  .vaultStandard { padding-inline-start: 3px; font-size: 11px; }
   .vaultTools button[aria-haspopup='dialog'] { min-width: 44px; padding-inline: 0; }
   .vaultTools button[data-chip] > span { display: none; }
 }

@@ -71,14 +71,14 @@ test('protection disclosure toggles and retains its risk warning', async ({ page
   const details = page.locator('details').filter({ has: page.locator('summary', { hasText: 'How protection works' }) });
   const summary = details.locator('summary');
   const body = details.locator('div').first();
-  await expect(body).toBeVisible();
-  await summary.click();
   await expect(details).not.toHaveAttribute('open', '');
   await expect(body).toBeHidden();
   await summary.click();
   await expect(details).toHaveAttribute('open', '');
   await expect(body).toContainText('losses and liquidation remain possible');
   await expect(body.getByRole('link', { name: 'How rebalancing works' })).toBeVisible();
+  await summary.press('Enter');
+  await expect(body).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 });
 

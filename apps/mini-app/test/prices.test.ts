@@ -4,6 +4,7 @@ import { FX_TOKENS, type FxTokenKey } from "../src/lib/fx/tokens";
 import { freshDisplayPrices } from "../src/lib/displayPrices";
 import {
   formatUsd,
+  formatUsdPrice,
   coinGeckoTokenPriceEndpoint,
   createUsdPriceFetcher,
   parseCoinGeckoTokenPriceResponse,
@@ -64,6 +65,20 @@ test("calculates display-only USD values without changing token units", () => {
   assert.equal(usdValueForDecimal("all", 1), null);
   assert.equal(formatUsd(6_000), "$6,000.00");
   assert.equal(formatUsd(0.001), "<$0.01");
+});
+
+test('market and portfolio readouts reuse USD formatters across changing quotes and precisions', (t) => {
+  assert.equal(formatUsd(2_400), '$2,400.00');
+  assert.equal(formatUsdPrice(0.98765), '$0.9877');
+  const constructors = t.mock.method(Intl, 'NumberFormat');
+  assert.equal(formatUsdPrice(2_400.125), '$2,400.13');
+  assert.equal(formatUsd(0.98765), '$0.99');
+  assert.equal(formatUsdPrice(0.98754), '$0.9875');
+  assert.equal(formatUsdPrice(0.009), '<$0.01');
+  assert.equal(formatUsdPrice(null), '—');
+  assert.equal(constructors.mock.callCount(), 0);
+  assert.equal(formatUsd(1.23456, 3), '$1.235');
+  assert.throws(() => formatUsd(1, -1), RangeError);
 });
 
 test("restores validated USD snapshots through the quote freshness window", () => {

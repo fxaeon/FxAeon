@@ -96,6 +96,7 @@ test('Disconnected Trade shows pool conditions and protection for both markets a
       assert.doesNotMatch(html, /Your existing exposure|trade-scenario-change/);
       assert.match(html, new RegExp((side === 'long' ? 'Long' : 'Short') + ' pool gross funding charge'));
       assert.match(html, /How protection works/);
+      assert.doesNotMatch(html, /<details[^>]*\bopen\b[^>]*><summary>[^]*?How protection works/);
     }
   }
 });
@@ -134,7 +135,7 @@ test('the leverage slider uses live bounds and an accessible value with the posi
   for (const attribute of ['type="range"', 'id="lever"', 'min="1.1"', 'max="6.1"', 'step="0.1"', 'value="2.8"', 'aria-label="Target leverage slider"', 'aria-valuetext="2.8×, 64% debt, 36% equity"']) {
     assert.ok(input.includes(attribute), `${attribute} in ${input}`);
   }
-  assert.match(render('short', 2.8, 0.1, 6), /aria-valuetext="2\.8×, 74% debt, 26% equity"/);
+  assert.match(render('short', 2.8, 1, 6), /aria-valuetext="2\.8×, 74% debt, 26% equity"/);
   // The thumb and ticks share the linear leverage scale across the verified live bounds.
   const style = /class="test-slider"[^>]*style="([^"]+)"/.exec(long)![1];
   assert.equal(style, `--share:${leverageTrackPosition(2.8, 1.1, 6.1)}`);

@@ -118,7 +118,7 @@ export const getSdkReductionAmountWei = async () => 1n; export const parseAmount
 export const positionCollateralDecimals = () => 18; export const positionDebtDecimals = () => 18;
 export const positionInputTokenOptions = (market) => market === 'BTC' ? ['WBTC', 'USDC', 'USDT', 'fxUSD'] : ['ETH', 'WETH', 'stETH', 'wstETH', 'USDC', 'USDT', 'fxUSD'];
 export const positionOutputTokenOptions = (market) => market === 'BTC' ? ['WBTC', 'USDC', 'USDT', 'fxUSD'] : ['ETH', 'WETH', 'wstETH', 'USDC', 'USDT', 'fxUSD'];
-export const positionTargetLeverage = (position) => Number(Math.max(0.1, position.side === 'short' ? position.info.lsdLeverage : position.info.currentLeverage).toFixed(2));
+export const positionTargetLeverage = (position) => Number(Math.max(position.side === 'short' ? 1 : 0.1, position.side === 'short' ? position.info.lsdLeverage : position.info.currentLeverage).toFixed(2));
 export const tokenAddress = () => '0x0000000000000000000000000000000000000001';
 export const tokenDecimals = (token) => token === 'USDC' || token === 'USDT' ? 6 : token === 'WBTC' ? 8 : 18;`,
 };

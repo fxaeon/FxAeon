@@ -25,8 +25,8 @@ function header(range: string, fresh: boolean, history = snapshot) {
     useUsdPrices: () => ({ prices: {}, status: 'ready' }), useLiveMarketQuote: () => ({ isFresh: fresh, status: 'ready', quote: { price: 1500, percentChange24h: 5, high24h: 1600, low24h: 1450 } }),
     useTradeDayQuote: () => ({ loading: false }), tradeMarketReference, barMinutes: { '7D': 180, '1D': 30 },
     styles: {}, TokenIcon: nothing, RollingFigure: ({ value }: { value: unknown }) => value,
-    ValueOrSkeleton: ({ value }: { value: unknown }) => value, TradeMarketPlot: nothing, ChartSkeleton: nothing,
-    BarChart3: nothing, ChevronDown: nothing, RANGE_OPTIONS: [], CHART_STYLES: [], liveQuotePending: () => false,
+    ValueOrSkeleton: ({ value }: { value: unknown }) => value, TradeMarketPlot: nothing, ChartExport: nothing, ChartSkeleton: nothing,
+    BarChart3: nothing, ChartCandlestick: nothing, ChevronDown: nothing, RANGE_OPTIONS: [], CHART_STYLES: [], liveQuotePending: () => false,
   });
   return renderToStaticMarkup(Chart({ market: 'ETH' }));
 }

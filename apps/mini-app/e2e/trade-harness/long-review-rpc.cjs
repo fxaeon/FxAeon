@@ -45,8 +45,19 @@ function createFixture(options = {}) {
   const longPools = new Set([ethPool, btcPool]);
   const shortPools = new Set([sdk.pools.wstETH_short.poolAddress.toLowerCase(), sdk.pools.WBTC_short.poolAddress.toLowerCase()]);
   const isPool = target => longPools.has(target?.toLowerCase()) || shortPools.has(target?.toLowerCase());
+  const shortManager = sdk.contracts.ShortPoolManager.toLowerCase();
+  const shortPoolInfo = sdk.ShortPoolManager_default.find(fn => fn.name === 'getPoolInfo');
+  const wad = 10n ** 18n;
+  const oraclePrices = new Map([
+    [sdk.pools.wstETH.oracle.toLowerCase(), prices.stETH * wad],
+    [sdk.pools.WBTC.oracle.toLowerCase(), prices.WBTC * wad],
+    [sdk.pools.wstETH_short.oracle.toLowerCase(), wad / prices.wstETH],
+    [sdk.pools.WBTC_short.oracle.toLowerCase(), wad / prices.WBTC],
+  ]);
   function reply(data,target,group) {
     for(const abi of bySelector.get(data.slice(0,10)) || []) {
+      // Both managers use the same selector but return different capacity tuples.
+      if (abi[0].name === 'getPoolInfo' && (abi[0] === shortPoolInfo) !== (target.toLowerCase() === shortManager)) continue;
       let decoded;
       try {decoded=viem.decodeFunctionData({abi,data});} catch {continue;}
       const name=decoded.functionName,args=decoded.args || [];
@@ -69,7 +80,10 @@ function createFixture(options = {}) {
         assert.equal(args.length, 0);
         result=name==='getTotalRawDebts'?0n:shortPools.has(target.toLowerCase())?10000n*10n**18n:target.toLowerCase()===btcPool?10n*10n**18n:100n*10n**18n;
       }
-      else if(name==='getPoolInfo') result=[10n**36n,0n,0n,10n**36n,0n];
+      else if(name==='getPoolInfo') {
+        const capacity = 10n ** 36n;
+        result = abi[0] === shortPoolInfo ? [capacity, 0n, capacity, 0n] : [capacity, 0n, 0n, capacity, 0n];
+      }
       else if(name==='paused') result=false;
       else if(name==='getDebtRatioRange') result=[100000000000000000n,950000000000000000n];
       else if(name==='getLiquidateRatios') {
@@ -82,7 +96,11 @@ function createFixture(options = {}) {
       }
       else if(name==='getPoolFeeRatio') result=options.feeRatios ?? [1000000n,2000000n,3000000n,4000000n];
       else if(name==='getRate'||name==='stEthPerToken') result=1200000000000000000n;
-      else if(name==='getPrice') {const p=(target.toLowerCase()===sdk.pools.WBTC.oracle.toLowerCase()?60000n:2000n)*10n**18n;result=[p,p*995n/1000n,p*1005n/1000n];}
+      else if(name==='getPrice') {
+        const price = oraclePrices.get(target.toLowerCase());
+        assert.ok(price, 'price read must target a canonical fixture oracle');
+        result = [price, price * 995n / 1000n, price * 1005n / 1000n];
+      }
       else if(name==='queryConvert') {
         const r=routes.get(routeKey(args[1],args[2]));
         assert.ok(r,`unknown converter route ${routeKey(args[1],args[2])}`);

@@ -13,6 +13,7 @@ import { useChartInspection } from './useChartInspection';
 import { ChartIndicator } from './ChartIndicator';
 import { chartObservationSegment } from '@/lib/chartObservation';
 import { HistoryPlot } from './HistoryPlot';
+import { ChartExport } from './ChartExport';
 import plot from './HistoryPlot.module.css';
 import styles from './ProductAnalytics.module.css';
 import vault from './SavingsWorkspace.module.css';
@@ -29,8 +30,8 @@ function useVisible(element: HTMLElement | null) {
   useEffect(() => {
     if (!element) return;
     if (typeof IntersectionObserver === 'undefined') { setVisible(true); return; }
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) { setVisible(true); observer.disconnect(); }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) { setVisible(true); observer.disconnect(); }
     }, { rootMargin: '100px' });
     observer.observe(element);
     return () => observer.disconnect();
@@ -145,6 +146,12 @@ export function FxSaveHistory({ currentApy }: { currentApy?: ReactNode }) {
             </small>}
           </div>
         </div>
+        <div className={plot.exportAction}><ChartExport getData={ready ? () => ({
+          title: metric === 'yield' ? 'fxSAVE realized APY' : 'fxSAVE unit price',
+          slug: `earn-fxsave-${metric === 'yield' ? 'realized-apy' : 'unit-price'}`, range: range + 'D',
+          unit: metric === 'yield' ? '% APY' : 'USD / fxSAVE',
+          source: 'Ethereum · fxSAVE NAV', start, end: latest, series: { kind: 'line', points, maxGapMs: gapLimit },
+        }) : null} /></div>
         <div className={earn.actions}>
           <div className={plot.choices} role="group" aria-label="Performance metric">
             {(['yield', 'share'] as const).map(value => <button key={value} type="button" aria-pressed={metric === value} onClick={() => setMetric(value)}>{value === 'yield' ? 'APY' : 'Unit price'}</button>)}

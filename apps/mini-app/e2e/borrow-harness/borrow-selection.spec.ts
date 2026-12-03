@@ -2,7 +2,9 @@ import { createRequire } from 'node:module';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test, expect, type Locator } from '@playwright/test';
-import { enlargeFormText, expectFormMetricRows } from '../harness/form-metric-geometry';
+import { downloadChart } from '../fixtures/chart-download';
+import { enlargeFormText, expectFormMetricRows, expectMetadataRow } from '../harness/form-metric-geometry';
+import { positionPoolAddress } from '../../src/lib/fx/policy';
 
 const root = resolve(__dirname, '../../../..');
 const require = createRequire(resolve(root, 'package.json'));
@@ -252,6 +254,63 @@ test('same-wallet disappearance removes the selected position and review action'
     return { planners: h.plannerCount, walletRequests: h.walletRequestCount };
   });
   expect(counters).toEqual({ planners: 0, walletRequests: 0 });
+});
+
+test('position and funding chart PNGs still download when the brand font fails', async ({ page }) => {
+  const open = await styledWorkspace(page);
+  await page.route('**/fonts/manrope-variable.woff2', route => route.abort());
+  await open(393, 852);
+  await page.getByRole('button', { name: 'Your positions', exact: true }).click();
+  await page.getByRole('button', { name: 'Share ETH borrow position' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Share position' });
+  const preview = sheet.getByRole('img');
+  await expect(preview).toHaveAttribute('data-ready', 'true');
+  const [file] = await Promise.all([page.waitForEvent('download'), sheet.getByRole('button', { name: 'Download PNG' }).click()]);
+  const pixels = await preview.evaluate(canvas => (canvas as HTMLCanvasElement).toDataURL('image/png').split(',')[1]);
+  expect(readFileSync((await file.path())!)).toEqual(Buffer.from(pixels, 'base64'));
+  await sheet.getByRole('button', { name: 'Close share preview' }).click();
+  await page.getByRole('button', { name: 'Back to Borrow', exact: true }).click();
+  const chart = await downloadChart(page.getByRole('region', { name: 'ETH borrow funding history' }));
+  expect(chart.name).toMatch(/borrow-eth-funding-apr-1y-.*\.png$/);
+});
+
+test('borrowing position share uses the card LTV and keeps its manager separate', async ({ page }, info) => {
+  const open = await styledWorkspace(page);
+  const stickerRequests: string[] = [];
+  await page.route('**/brand/*.webp', route => {
+    stickerRequests.push(route.request().url());
+    return route.abort();
+  });
+  await page.route('**/fonts/manrope-variable.woff2', route => route.fulfill({ path: resolve(root, 'apps/mini-app/public/fonts/manrope-variable.woff2') }));
+  await open(393, 852);
+  await changeSnapshot(page, h => { h.prices = { ETH: 2400, fxUSD: 0.99 }; });
+  await page.getByRole('button', { name: 'Your positions', exact: true }).click();
+  const share = page.getByRole('button', { name: 'Share ETH borrow position' });
+  await share.click();
+  const sheet = page.getByRole('dialog', { name: 'Share position' });
+  const preview = sheet.getByRole('img');
+  await expect(preview).toHaveAccessibleName(/ETH Borrow.*Loan-to-value ≈ 2.06%.*Collateral asset stETH/);
+  await expect(preview).not.toHaveAccessibleName(/Collateral amount|0x|#17|Estimated PnL|\bUTC\b|\bfees\b|\d{4}-\d{2}-\d{2}/i);
+  const download = sheet.getByRole('button', { name: 'Download PNG' });
+  const [file] = await Promise.all([page.waitForEvent('download'), download.click()]);
+  await expect(sheet.getByRole('combobox')).toHaveCount(0);
+  await expect(sheet).not.toContainText(/artwork|style|meme/i);
+  await expect(preview).not.toHaveAccessibleName(/artwork/i);
+  expect(file.suggestedFilename()).toMatch(/^fxaeon-eth-borrow-[\d-]+-classic\.png$/);
+  const classic = info.outputPath(file.suggestedFilename());
+  await file.saveAs(classic);
+  const previewPng = () => preview.evaluate(el => (el as HTMLCanvasElement).toDataURL('image/png').split(',')[1]);
+  expect(readFileSync(classic).equals(Buffer.from(await previewPng(), 'base64'))).toBe(true);
+  await sheet.screenshot({ path: info.outputPath('ETH-borrow-phone.png') });
+  await sheet.getByRole('checkbox', { name: 'Include collateral amount' }).check();
+  await expect(preview).toHaveAccessibleName(/Collateral amount 2 stETH/);
+  await expect(download).toBeEnabled();
+  expect(stickerRequests).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(share).toBeFocused();
+  await page.getByRole('button', { name: 'Manage ETH position #17' }).click();
+  await expect(page.getByRole('button', { name: 'Close position manager' })).toBeVisible();
+  expect(await page.evaluate(() => globalThis.__borrowHarness.plannerCount)).toBe(0);
 });
 
 test('positions return to the Borrow workspace without opening a manager or planning a transaction', async ({ page }) => {
@@ -856,6 +915,31 @@ test('repayment outcomes use the selected position debt and clear invalid input'
   await expect(outcome).toHaveCount(0);
 });
 
+test('Borrow contract metadata stays on one row and copies the selected pool address', async ({ page }) => {
+  const openWorkspace = await styledWorkspace(page);
+  await openWorkspace(1280, 844);
+  const header = page.locator('header').filter({ has: page.getByRole('heading', { name: 'Borrow fxUSD / ETH' }) });
+  const copy = header.getByRole('button', { name: 'Copy ETH borrowing pool contract address', exact: true });
+  const explorer = header.getByRole('link', { name: 'View ETH borrowing pool contract on Etherscan (opens in a new tab)', exact: true });
+  const items = [explorer, copy, header.getByText('Ethereum', { exact: true })];
+  const address = positionPoolAddress('ETH', 'long');
+  await expect(explorer).toHaveAttribute('href', `https://etherscan.io/address/${address}`);
+  await expect(explorer).toHaveAttribute('target', '_blank');
+  await expect(page.getByRole('region', { name: 'fxUSD borrowing overview' }).locator('dl')).toHaveCSS('border-top-width', '0px');
+  for (const width of [1280, 362, 319]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expectMetadataRow(items);
+  }
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, 'writeText', { value: async (text: string) => { document.body.dataset.copied = text; } });
+  });
+  await copy.press('Enter');
+  await expect(page.locator('body')).toHaveAttribute('data-copied', address);
+  await expect(header.getByRole('status')).toHaveText('Copied');
+  await enlargeFormText(page);
+  await expectMetadataRow(items);
+});
+
 test('styled Borrow outcome rows stay compact and wrap at 320px with 200% text', async ({ page }, info) => {
   test.setTimeout(180_000);
   const openWorkspace = await styledWorkspace(page);
@@ -883,7 +967,7 @@ test('styled Borrow outcome rows stay compact and wrap at 320px with 200% text',
     const overview = page.getByRole('region', { name: 'fxUSD borrowing overview' });
     const positions = page.getByRole('button', { name: 'Your positions', exact: true });
     const network = page.locator('header').filter({ has: positions }).getByText('Ethereum', { exact: true });
-    const address = page.getByRole('link', { name: 'View ETH pool on Etherscan' });
+    const address = page.getByRole('link', { name: /View ETH borrowing pool contract on Etherscan/ });
     const [positionsBox, networkBox, marketBox, addressBox] = await Promise.all([
       positions.boundingBox(), network.boundingBox(), overview.boundingBox(), address.boundingBox(),
     ]);
@@ -1206,38 +1290,54 @@ test('393px Borrow market overview fits the reference card dimensions with verif
   expect(feeGuide.height).toBeGreaterThanOrEqual(44);
   expect(feeGuide.y).toBe(rebalanceGuide.y);
   expect(Math.abs(rebalanceGuide.width - feeGuide.width)).toBeLessThanOrEqual(1);
-  const plot = page.getByRole('slider', { name: 'Explore historical funding charge' });
+  const historyCard = page.getByRole('region', { name: 'ETH borrow funding history', exact: true });
+  const plot = historyCard.getByRole('slider', { name: 'Explore historical funding charge' });
+  const header = historyCard.locator('header');
+  const title = header.getByRole('heading', { name: /Average cost APR/ });
+  const headline = header.locator('b');
+  const download = header.getByRole('button', { name: 'Download chart', exact: true });
+  const periods = header.getByRole('group', { name: 'Funding history period', exact: true });
+  const periodButtons = periods.getByRole('button');
   await expect(plot).toBeVisible();
-  const chartHeader = page.getByRole('region', { name: 'ETH borrow funding history' }).locator('header');
-  const headerGeometry = await chartHeader.evaluate(header => {
-    const headline = header.querySelector('b')!;
+  await expect(download).toBeEnabled();
+  await expect(periods).toBeVisible();
+  await expect(periodButtons).toHaveText(['1M', '3M', '6M', '1Y', 'All']);
+  await expect(headline).toHaveText('5.25%');
+  const headlineLines = await headline.evaluate(element => {
     const range = document.createRange();
-    range.selectNodeContents(headline);
-    const value = headline.getBoundingClientRect();
-    const title = header.querySelector('h3')!.getBoundingClientRect();
-    const periods = header.querySelector('[role="group"]')!.getBoundingClientRect();
-    const well = header.nextElementSibling!.getBoundingClientRect();
-    return { lines: range.getClientRects().length, sameRow: Math.min(title.bottom, periods.bottom) > Math.max(title.top, periods.top),
-      valueBelowControls: value.top >= periods.bottom - 4, gapAbovePlot: well.top - value.bottom };
+    range.selectNodeContents(element);
+    return { lines: range.getClientRects().length, clipped: element.scrollWidth > element.clientWidth };
   });
-  expect(headerGeometry.lines).toBe(1);
-  expect(headerGeometry.sameRow).toBe(true);
-  expect(headerGeometry.valueBelowControls).toBe(true);
-  expect(headerGeometry.gapAbovePlot).toBeGreaterThanOrEqual(0);
-  expect(headerGeometry.gapAbovePlot).toBeLessThanOrEqual(6);
-  const rectangles = await Promise.all([
-    page.getByRole('region', { name: 'Position risk' }),
-    page.getByRole('region', { name: 'ETH borrow funding history' }),
-    plot,
-    page.getByRole('region', { name: 'Borrowing cost breakdown' }),
-    page.getByRole('region', { name: 'Borrowing details', exact: true }),
-  ].map(async element => (await element.boundingBox())!));
-  const [risk, history, chart, fees, terms] = rectangles;
-  const heights = rectangles.map(rect => Math.round(rect.height));
-  // A long pool or token name may wrap. All sections must grow with the data.
-  for (const [index, target] of [83, 263, 152, 201].entries()) {
-    expect(Math.abs(heights[index] - target), JSON.stringify(heights)).toBeLessThanOrEqual(10);
+  expect(headlineLines).toEqual({ lines: 1, clipped: false });
+  const [label, value, trigger, row, risk, history, chart, fees, terms] = await Promise.all([
+    title, headline, download, periods, ticket.getByRole('region', { name: 'Position risk' }),
+    historyCard, plot, breakdown, marketRisk,
+  ].map(async locator => (await locator.boundingBox())!));
+
+  expect(value.y).toBeGreaterThanOrEqual(label.y + label.height);
+  expect(label.y).toBeLessThan(trigger.y + trigger.height);
+  expect(trigger.y).toBeLessThan(label.y + label.height);
+  expect(Math.max(label.x + label.width, value.x + value.width)).toBeLessThanOrEqual(trigger.x);
+  expect(row.y).toBeGreaterThanOrEqual(Math.max(value.y + value.height, trigger.y + trigger.height));
+  const buttons = await periodButtons.evaluateAll(elements => elements.map(el => el.getBoundingClientRect().toJSON()));
+  for (const target of [trigger, ...buttons]) {
+    expect(target.width).toBeGreaterThanOrEqual(44);
+    expect(target.height).toBeGreaterThanOrEqual(44);
   }
+  for (const [index, button] of buttons.entries()) {
+    expect(button.y).toBe(row.y);
+    if (index > 0) expect(button.x).toBeGreaterThanOrEqual(buttons[index - 1].right);
+  }
+  const gapAbovePlot = chart.y - (row.y + row.height);
+  expect(gapAbovePlot).toBeGreaterThanOrEqual(0);
+  expect(gapAbovePlot).toBeLessThanOrEqual(6);
+
+  expect(Math.abs(risk.height - 83)).toBeLessThanOrEqual(10);
+  expect(Math.abs(chart.height - 152)).toBeLessThanOrEqual(10);
+  expect(Math.abs(fees.height - 201)).toBeLessThanOrEqual(10);
+  // The dedicated period row can add at most one touch target to the reference card.
+  expect(history.height).toBeGreaterThanOrEqual(263);
+  expect(history.height).toBeLessThanOrEqual(263 + 44);
   expect(Math.round(fees.y - history.y - history.height)).toBe(12);
   expect(Math.round(terms.y - fees.y - fees.height)).toBe(12);
   expect(terms.y + terms.height - feeGuide.bottom).toBeCloseTo(17, 0);

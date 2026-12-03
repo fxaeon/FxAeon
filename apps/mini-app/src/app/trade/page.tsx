@@ -26,7 +26,7 @@ import { deriveConfirmedPositionHint } from '@/lib/confirmedPositions';
 import { confirmedPositionHintKey } from '@/lib/confirmedPositionStorage';
 import { carryNewPosition } from '@/lib/positionBorn';
 import { AmountField, Segmented, TokenSelect, tokenBalanceFor, useWalletTokenBalances, type TokenBalanceView } from '@/components/ProtocolForm';
-import { MAX_FX_SLIPPAGE_PERCENT, clampLeverage, getEthereumClient, leverageBoundsFor, planIncreasePosition, prepareLeverageReview, readLeverageBounds, readSignatureRequiredDraft, restoreSignatureRequiredDraft, signatureDraftIdFromSearch, type LeverageBounds, type PlannedRoute, type TransactionExecutionResult } from '@/lib/fx';
+import { MAX_FX_SLIPPAGE_PERCENT, clampLeverage, getEthereumClient, planIncreasePosition, prepareLeverageReview, readLeverageBounds, readSignatureRequiredDraft, restoreSignatureRequiredDraft, signatureDraftIdFromSearch, type PlannedRoute, type TransactionExecutionResult } from '@/lib/fx';
 import { calculateVerifiedNativeMax } from '@/lib/fx/nativeMax';
 import { useNativeMax } from '@/lib/fx/useNativeMax';
 import { routeGasCostCache } from '@/lib/fx/gasCost';
@@ -38,6 +38,8 @@ import { TradeOutcomePreview } from '@/components/TradeOutcomePreview';
 import { currentTradeOutcome, settledTradeOutcome, tradeOutcomeKey, type TradeOutcomeState } from '@/lib/tradeOutcome';
 import { usePrivyWallet } from '@/lib/wallet';
 import { TradeLeverageControl } from '@/components/TradeLeverageControl';
+import { useLeverageBounds } from '@/lib/useLeverageBounds';
+import { restoredLeverageTarget } from '@/lib/fx/leverageTarget';
 import styles from '@/components/trade-surfaces.module.css';
 import workspace from './TradeWorkspace.module.css';
 import { groupDigits, positiveDecimal } from '@/lib/amount';
@@ -50,6 +52,7 @@ import {
   parseAmount,
   positionInputTokenOptions,
   positionKey,
+  positionIsStale,
   tokenAddress,
   tokenDecimals,
   type UiMarket,
@@ -120,7 +123,7 @@ export default function TradePage() {
   const [leverage, setLeverage] = useState(2);
   const [slippage, setSlippage] = useState(String(DEFAULT_SLIPPAGE_PERCENT));
   const savedSlippageRef = useRef(DEFAULT_SLIPPAGE_PERCENT);
-  const [leverageBounds, setLeverageBounds] = useState<LeverageBounds>(() => leverageBoundsFor('ETH', 'long'));
+  const [leverageBounds, setLeverageBounds] = useLeverageBounds(market, side, Number(slippage));
   const [highlightedPositionKey, setHighlightedPositionKey] = useState('');
   const [reviewRevision, setReviewRevision] = useState(0);
   const [resumeReview, setResumeReview] = useState(0);
@@ -330,12 +333,12 @@ export default function TradePage() {
     const nextAmount = typeof state.amount === 'string' && state.amount.length <= 128 && /^(?:\d+\.?\d*|\.\d+)$/.test(state.amount)
       ? state.amount
       : null;
-    const nextLeverage = typeof state.leverage === 'number' && Number.isFinite(state.leverage) ? state.leverage : null;
+    const nextLeverage = nextSide && restoredLeverageTarget(nextSide, state.leverage);
     const nextSlippage = typeof state.slippage === 'string' && state.slippage.length <= 32 && Number.isFinite(Number(state.slippage))
       ? state.slippage
       : null;
     if (!nextMarket || !nextSide || !nextToken || nextAmount === null || nextLeverage === null || nextSlippage === null
-      || nextLeverage <= 0 || Number(nextSlippage) <= 0 || Number(nextSlippage) > MAX_FX_SLIPPAGE_PERCENT
+      || Number(nextSlippage) <= 0 || Number(nextSlippage) > MAX_FX_SLIPPAGE_PERCENT
       || draft.actionKey !== `trade:${nextMarket}:${nextSide}:${nextToken}`) return;
     const restored = restoreSignatureRequiredDraft(draftId, {
       walletAddress: wallet.address as `0x${string}`,
@@ -352,7 +355,7 @@ export default function TradePage() {
     setLeverage(nextLeverage);
     setSlippage(nextSlippage);
     setReviewStage('input');
-    setResumeReview((revision) => revision + 1);
+    setResumeReview(revision => nextLeverage === Number(state.leverage) ? revision + 1 : 0);
     const nextUrl = new URL(window.location.href);
     nextUrl.searchParams.delete('fxDraft');
     window.history.replaceState(window.history.state, '', `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`);
@@ -381,28 +384,16 @@ export default function TradePage() {
     : { status: 'disconnected' };
 
   useEffect(() => {
-    let active = true;
-    const chosenSlippage = Number(slippage);
-    if (!Number.isFinite(chosenSlippage) || chosenSlippage <= 0 || chosenSlippage > MAX_FX_SLIPPAGE_PERCENT) return;
-    const fallback = leverageBoundsFor(market, side, chosenSlippage);
-    setLeverageBounds(fallback);
-    void readLeverageBounds(market, side, undefined, chosenSlippage).then((next) => {
-      if (active) setLeverageBounds(next);
-    }).catch(() => {
-      // The input remains guarded by the conservative fallback while a public
-      // RPC is unavailable; the SDK is still the final route authority.
-    });
-    return () => { active = false; };
-  }, [market, side, slippage]);
-
-  useEffect(() => {
     // A refreshed pool limit must not turn an empty/invalid draft into a
     // signable minimum-leverage trade while the user is editing it.
-    setLeverage((current) => Number.isFinite(current) ? clampLeverage(current, leverageBounds) : current);
-  }, [leverageBounds]);
+    if (Number.isFinite(leverage)) {
+      const bounded = clampLeverage(leverage, leverageBounds);
+      if (bounded !== leverage) setLeverage(current => current === leverage ? bounded : current);
+    }
+  }, [leverage, leverageBounds]);
 
   const leverageError = leverage > 0 && leverage < leverageBounds.min
-    ? `Minimum pool leverage is ${leverageBounds.min.toFixed(1)}×.`
+    ? `Minimum target leverage is ${leverageBounds.min.toFixed(1)}×.`
     : null;
 
   useEffect(() => {
@@ -624,18 +615,14 @@ export default function TradePage() {
         slippage: slippageValue,
         }),
       });
-      setLeverageBounds((current) => current.min === prepared.bounds.min
-        && current.max === prepared.bounds.max
-        && current.source === prepared.bounds.source
-        ? current
-        : prepared.bounds);
+      setLeverageBounds(prepared.bounds);
       if (prepared.adjusted) {
         setLeverage(prepared.leverage);
         throw new RangeError(`Pool leverage limits changed to ${prepared.bounds.min.toFixed(1)}×–${prepared.bounds.max.toFixed(1)}×. The target was updated; review it again.`);
       }
       return prepared.plan;
     };
-  }, [leverage, leverageBounds, market, side, slippageValue, token, validAmount, wallet.address]);
+  }, [leverage, leverageBounds, market, setLeverageBounds, side, slippageValue, token, validAmount, wallet.address]);
 
   // The primary action says what the ticket still needs before it can be reviewed.
   const reviewBlocker = !wallet.address ? null
@@ -737,7 +724,7 @@ export default function TradePage() {
               editor={
                 <div className={styles.fieldStack}>
                   <AmountField compact label="Amount" symbol={token} value={amount} onChange={changeAmount} maxDecimals={tokenDecimals(token)} showMax showUnitPrice={false} constraintError={token === 'ETH' ? nativeMax.error : undefined} maxAmount={token === 'ETH' ? nativeMaxAmount : undefined} onMax={token === 'ETH' ? nativeMax.resolveMax : undefined} maxPending={token === 'ETH' && nativeMax.pending} balanceState={selectedTokenBalance} tokenSelector={<TokenSelect compact label="Input asset" value={token} options={tokenOptions} onChange={changeToken} balances={wallet.address ? walletBalances.balances : undefined} balanceStatus={wallet.address ? (walletBalances.status !== 'idle' ? walletBalances.status : undefined) : 'disconnected'} />} />
-                  <TradeLeverageControl value={leverage} onChange={changeLeverage} min={leverageBounds.min} max={leverageBounds.max} error={leverageError} side={side} amount={validAmount} token={token} />
+                  <TradeLeverageControl value={leverage} onChange={changeLeverage} min={leverageBounds.min} max={leverageBounds.max} error={leverageError} side={side} />
                   {/* Complete tickets show quote facts; wallet-scoped routes stay separate from public facts. */}
                   {wallet.address ? shownOutcome && shownOutcome.status !== 'failed' && <TradeOutcomePreview market={market} side={side} route={shownOutcome.status === 'ready' ? shownOutcome.route : null} />
                     : shownPublicOutcome && shownPublicOutcome.status !== 'failed' && <TradeOutcomePreview market={market} side={side} route={null} facts={shownPublicOutcome.status === 'ready' ? shownPublicOutcome.facts : undefined} />}
@@ -767,7 +754,7 @@ export default function TradePage() {
               <ProtocolPositionList label="Your positions">
                 {previewPositions.map((position) => {
                   const key = positionKey(position);
-                  return <ProtocolPositionCard key={key} position={position} href={positionHref(position.market, position.side, position.info.positionId)} highlighted={key === highlightedPositionKey} />;
+                  return <ProtocolPositionCard key={key} position={position} stale={positionIsStale(position, positionState.failedGroups)} href={positionHref(position.market, position.side, position.info.positionId)} highlighted={key === highlightedPositionKey} />;
                 })}
               </ProtocolPositionList>
             )}

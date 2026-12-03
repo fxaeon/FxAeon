@@ -17,7 +17,8 @@ import { ValueOrSkeleton } from '@/components/MissingValue';
 import { RollingFigure } from '@/components/RollingFigure';
 import styles from './TradeMarketChart.module.css';
 import { useTradeDayQuote } from './useTradeDayQuote';
-import { TradeMarketPlot, barMinutes } from './TradeMarketPlot';
+import { TradeMarketPlot, barMinutes, tradeChartExport } from './TradeMarketPlot';
+import { ChartExport } from './ChartExport';
 import { tradeMarketReference } from '@/lib/tradeMarketReference';
 import miniCard from '@/components/MarketMiniCard.module.css';
 
@@ -144,6 +145,7 @@ function useLiveCandles(market: MarketSymbol, range: LiveMarketRange, enabled: b
 export function TradeMarketChart({ market, onMarketChange }: { market: MarketSymbol; onMarketChange?: (market: MarketSymbol) => void }) {
   const [range, setRange] = useState<LiveMarketRange>('1D');
   const [chartStyle, setChartStyle] = useChartStyle();
+  const [plotReady, setPlotReady] = useState(false);
   // Unknown is intentionally distinct from desktop: on a mobile first paint,
   // matchMedia has not resolved yet and the collapsed chart must stay cold.
   const [isMobile, setIsMobile] = useState<boolean | null>(null);
@@ -234,11 +236,17 @@ export function TradeMarketChart({ market, onMarketChange }: { market: MarketSym
     <div id={chartId} className="market-chart-content" hidden={!expanded}><div className="market-chart-frame">
       {history.status === 'loading' && <ChartSkeleton />}
       {history.status === 'unavailable' && <div className="market-chart-empty" role="status" aria-live="polite"><BarChart3 className="h-5 w-5 shrink-0 text-mut" aria-hidden="true" /><span><strong>Chart couldn’t load</strong><small>Price history for this range is unavailable right now.</small></span><button type="button" onClick={history.retry} className="glass-press flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold text-mint"><RefreshCw className="h-4 w-4" aria-hidden="true" />Retry</button></div>}
-      {history.status === 'ready' && historyStats && <TradeMarketPlot key={market + range} snapshot={historyStats} chartStyle={chartStyle} onScrub={setScrub} />}
+      {history.status === 'ready' && historyStats && <TradeMarketPlot key={market + range} snapshot={historyStats} chartStyle={chartStyle} onScrub={setScrub} onReady={setPlotReady} />}
     </div>
     <footer className="market-chart-footer">
       <div role="radiogroup" aria-label="Chart range" className="chart-range-tabs" data-thumb="" style={{ '--seg-index': RANGE_OPTIONS.indexOf(range), '--seg-count': RANGE_OPTIONS.length } as CSSProperties}>{RANGE_OPTIONS.map((option) => <button key={option} type="button" role="radio" aria-checked={range === option} tabIndex={range === option ? 0 : -1} onClick={() => { setRange(option); haptic('selection'); }} onKeyDown={(event) => moveRadio(event, RANGE_OPTIONS, option, setRange)} className={range === option ? 'chart-range-active' : ''}>{option}</button>)}</div>
       <div role="radiogroup" aria-label="Chart style" className="chart-range-tabs chart-style-tabs" data-thumb="" style={{ '--seg-index': CHART_STYLES.indexOf(chartStyle), '--seg-count': CHART_STYLES.length } as CSSProperties}>{CHART_STYLES.map((option) => { const Icon = option === 'line' ? ChartLine : ChartCandlestick; return <button key={option} type="button" role="radio" aria-checked={chartStyle === option} aria-label={CHART_STYLE_LABELS[option]} title={CHART_STYLE_LABELS[option]} tabIndex={chartStyle === option ? 0 : -1} onClick={() => { setChartStyle(option); haptic('selection'); }} onKeyDown={(event) => moveRadio(event, CHART_STYLES, option, setChartStyle)} className={chartStyle === option ? 'chart-range-active' : ''}><Icon aria-hidden="true" /></button>; })}</div>
+      <button type="button" className={styles.compactStyle} aria-label="Candlestick chart" aria-pressed={chartStyle === 'candles'}
+        title={chartStyle === 'candles' ? 'Switch to line chart' : 'Switch to candlestick chart'}
+        onClick={() => { setChartStyle(chartStyle === 'line' ? 'candles' : 'line'); haptic('selection'); }}>
+        <ChartCandlestick size={17} aria-hidden="true" />
+      </button>
+      <ChartExport above getData={history.status === 'ready' && historyStats && plotReady ? () => tradeChartExport(historyStats, chartStyle) : null} />
     </footer></div>
   </section>;
 }

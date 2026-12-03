@@ -1,0 +1,16 @@
+.control { position: relative; width: 44px; flex: 0 0 44px; margin-inline-start: auto; }
+.trigger { display: grid; place-items: center; width: 100%; min-height: 44px; color: var(--mut); border-radius: var(--radius-xs); }
+.trigger:disabled { opacity: .4; cursor: default; }
+.trigger[aria-busy='true'] { cursor: progress; color: var(--mint-text); }
+@media (hover: hover) and (pointer: fine) {
+  .trigger:enabled:hover { background: var(--surface-2); color: var(--mint-text); }
+}
+.trigger:enabled:active { color: var(--mint-text); }
+@media (prefers-reduced-motion: no-preference) {
+  .trigger { transition: color var(--dur-fast) ease, background-color var(--dur-fast) ease; }
+  .trigger > svg { transition: transform var(--dur-fast) var(--ease-out); }
+  .trigger:enabled:active > svg, .trigger[aria-busy='true'] > svg { transform: translateY(2px); }
+}
+.trigger:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.error { position: absolute; z-index: 2; inset: 100% 0 auto auto; width: max-content; padding: 8px 12px; border-radius: 8px; background: var(--surface-2); color: var(--text); font-size: 12px; }
+.control[data-above] .error { inset-block: auto 100%; }

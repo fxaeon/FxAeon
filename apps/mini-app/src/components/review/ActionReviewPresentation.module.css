@@ -573,15 +573,14 @@
 }
 .unitSwap::before { content: ''; position: absolute; inset: -12px 0; }
 .unitSwap > span:first-child { min-width: 0; overflow-wrap: anywhere; }
-.unitSwap > svg { flex: none; width: 1em; height: 1em; opacity: .7; transition: opacity var(--dur-fast) ease, transform var(--dur-slow) var(--ease-spring); }
-.unitSwap:hover { color: var(--text); }
-.unitSwap:hover > svg { opacity: 1; }
-.unitSwap:active > svg { transform: rotate(180deg); }
+.unitSwap > svg { flex: none; width: 1em; height: 1em; }
+@media (hover: hover) and (pointer: fine) {
+  .unitSwap:hover { color: var(--text); }
+}
 .unitSwap:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; border-radius: 4px; }
 .inlineCounterpart { display: block; color: var(--mut); font-size: var(--fs-caption); font-weight: 400; line-height: 1.35; }
 /* In a term row the other unit runs on after the value, wrapping beneath it only when the row is too narrow. */
 .compactFact .inlineCounterpart { display: inline; margin-left: 6px; }
-@media (prefers-reduced-motion: reduce) { .unitSwap > svg { transition: none; } .unitSwap:active > svg { transform: none; } }
 /* Beside a value in a compact metric row: one line, and the 24px control
  * those rows give every inline button. */
 .besideCounterpart { display: inline-flex; align-items: center; margin-left: .4em; color: var(--mut); font-weight: 400; }

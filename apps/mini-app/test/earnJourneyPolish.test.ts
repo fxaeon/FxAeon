@@ -219,7 +219,7 @@ function editor(token: 'fxUSD' | 'fxUSDBasePool', instant: boolean, config: obje
     balanceStatus: zeroBalance ? 'ready' : 'disconnected',
     configLoading, onRetryConfig() {}, onTokenChange() {}, onAmountChange() {}, onSharesChange() {}, onWithdrawalMethodChange() {}, onDeposit() {}, balanceUnavailable: false };
   const ChoiceCards = ({ options }: { options: { value: string; label: string; description?: React.ReactNode }[] }) => React.createElement('fieldset', null, options.map(option => React.createElement('label', { key: option.value }, option.label, ' ', option.description)));
-  return renderToStaticMarkup(evaluate<React.ReactNode>([helpers, declaration(page, 'directFxSaveEstimate'), declaration(page, 'EstimateRow'), declaration(page, 'VaultTermsStatus'), declaration(page, 'EarnActionEditor'), 'EarnActionEditor(props);'].join('\n'), {
+  return renderToStaticMarkup(evaluate<React.ReactNode>([helpers, declaration(page, 'directFxSaveEstimate'), declaration(page, 'EstimateRow'), declaration(page, 'VaultTermsRetry'), declaration(page, 'EarnActionEditor'), 'EarnActionEditor(props);'].join('\n'), {
     props, ChoiceCards, AmountField: () => null, TokenSelect: () => null, labelToken: (key: string) => key === 'fxUSDBasePool' ? 'fxSP' : key,
     Link: ({ href, children }: { href: string; children: React.ReactNode }) => React.createElement('a', { href }, children),
     parseAmount: (value: string) => value ? parseUnits(value, 18) : null,
@@ -232,7 +232,7 @@ test('Earn keeps the shared percentage and Max defaults for deposits and whole-s
     const fields: Record<string, unknown>[] = [];
     const props = { mode, token: 'fxUSD', instant: false, shares: '', amount: '', config, estimateConfig: null, walletData: null,
       configLoading: false, onRetryConfig() {}, onTokenChange() {}, onAmountChange() {}, onSharesChange() {}, onWithdrawalMethodChange() {}, onDeposit() {}, balanceUnavailable: false };
-    renderToStaticMarkup(evaluate<React.ReactNode>([helpers, declaration(page, 'directFxSaveEstimate'), declaration(page, 'EstimateRow'), declaration(page, 'VaultTermsStatus'), declaration(page, 'EarnActionEditor'), 'EarnActionEditor(props);'].join('\n'), {
+    renderToStaticMarkup(evaluate<React.ReactNode>([helpers, declaration(page, 'directFxSaveEstimate'), declaration(page, 'EstimateRow'), declaration(page, 'VaultTermsRetry'), declaration(page, 'EarnActionEditor'), 'EarnActionEditor(props);'].join('\n'), {
       props, ChoiceCards: () => null, AmountField: (field: Record<string, unknown>) => { fields.push(field); return null; }, TokenSelect: () => null,
       labelToken: (key: string) => key, parseAmount: (value: string) => value ? parseUnits(value, 18) : null,
     }));
@@ -257,7 +257,7 @@ test('withdrawal fees, configured cooldown, queued payout units and unknown term
   assert.doesNotMatch(queued, /Network fees apply to the withdrawal request and claim/);
   const missing = editor('fxUSD', false, null);
   assert.doesNotMatch(missing, /Cooldown and fee unavailable/);
-  assert.match(missing, /Retry vault terms/);
+  assert.doesNotMatch(missing, /Vault configuration unavailable/);
   assert.doesNotMatch(missing, /Fee unavailable/);
   assert.match(missing, /aria-label="Retry vault terms"/);
   assert.doesNotMatch(missing, /24h|1% fee|0% fee/);

@@ -966,7 +966,7 @@ async function runProof(captureStage: string) {
       await previewAmount.press('a');
       await expect(previewAmount).toHaveValue('12.345678');
       await previewAmount.fill('');
-      const previewLeverage = page.getByRole('textbox', { name: 'Target leverage', exact: true });
+      const previewLeverage = page.getByRole('slider', { name: 'Target leverage slider', exact: true });
       await previewLeverage.fill('2.5');
       await previewLeverage.press('Tab');
       await expect(previewLeverage).toHaveValue('2.5');
@@ -1110,7 +1110,7 @@ async function runProof(captureStage: string) {
       await usdcOption.click();
       const usdcAmount = page.getByLabel('Amount in USDC', { exact: true });
       await usdcAmount.fill('1000');
-      await page.getByRole('textbox', { name: 'Target leverage', exact: true }).fill(scenario.side === 'short' ? '0.5' : '2');
+      await page.getByRole('slider', { name: 'Target leverage slider', exact: true }).fill(scenario.side === 'short' ? '1' : '2');
       await ensureFormAdvancedDetailsOpen();
       await page.getByLabel('Slippage tolerance percentage').fill('1');
       await page.getByRole('button', { name: 'Close transaction settings', exact: true }).click();

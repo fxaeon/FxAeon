@@ -15,7 +15,7 @@ test.describe('Explicit context and wallet isolation', () => {
   test('a market deep link takes priority over a saved Trade draft and scroll', async ({ page }) => {
     await page.goto('/trade');
     await page.getByRole('textbox', { name: 'Amount in ETH', exact: true }).fill('0.875');
-    await page.getByRole('link', { name: 'How rebalancing works' }).scrollIntoViewIfNeeded();
+    await page.locator('summary', { hasText: 'How protection works' }).scrollIntoViewIfNeeded();
     await navigate(page, 'Portfolio', '/');
     await page.getByRole('link', { name: 'Trade BTC', exact: true }).click();
     await expect(page).toHaveURL(/\/trade\?market=BTC/);

@@ -19,6 +19,7 @@ import { BorrowPositionAmount } from './review/BorrowPositionAmount';
 import { PositionTokenAmount } from '@/components/PositionPresentation';
 import { positionCollateralDecimals, positionDebtDecimals, type UiPosition } from '@/app/trade/fxUi';
 import styles from './BorrowPositionCards.module.css';
+import { PositionShare } from './PositionShare';
 
 function usePositionFigures(position: UiPosition, stale = false) {
   const snapshot = useUsdPrices();
@@ -67,7 +68,7 @@ export function BorrowPositionCard({ position, stale, onOpen }: { position: UiPo
     <span className={styles.loadingDebt} aria-hidden="true"><i className="skeleton" /><i className="skeleton" /><i className="skeleton" /></span>
     <span className={styles.loadingFacts} aria-hidden="true">{[0, 1, 2].map(index => <span key={index}><i className="skeleton" /><i className="skeleton" /><i className="skeleton" /></span>)}</span>
   </div>;
-  return <button type="button" className={styles.card} aria-label={`Manage ${position.market} position #${position.info.positionId}`} aria-describedby={`${figuresId}-debt ${figuresId}-facts`} onClick={event => onOpen(event.currentTarget)}>
+  return <div className={styles.shareCard}><button type="button" className={styles.card} aria-label={`Manage ${position.market} position #${position.info.positionId}`} aria-describedby={`${figuresId}-debt ${figuresId}-facts`} onClick={event => onOpen(event.currentTarget)}>
     <span className={styles.identity}>
       <TokenIcon symbol={position.market === 'BTC' ? 'WBTC' : 'ETH'} size={32} />
       <span><strong>{position.market} collateral</strong><small>Position #{position.info.positionId}</small></span>
@@ -82,7 +83,7 @@ export function BorrowPositionCard({ position, stale, onOpen }: { position: UiPo
       <span><span>Est. rebalance</span><strong data-position-price="rebalance"><RebalancePrice position={position} stale={stale} /></strong></span>
     </span>
     {stale && <span className={styles.stale}><CircleAlert size={14} aria-hidden="true" />Update needed before managing</span>}
-  </button>;
+  </button><PositionShare position={position} borrow ltv={figures.ltv} stale={stale} /></div>;
 }
 
 function DollarEquivalent({ value, status, label }: { value: string | null; status: 'loading' | 'unavailable'; label: string }) {

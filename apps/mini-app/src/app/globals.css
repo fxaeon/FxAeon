@@ -507,6 +507,18 @@ summary:focus-visible {
   outline-offset: 2px;
 }
 [data-focus-field] :is(input, textarea):focus-visible { outline: none; box-shadow: none; }
+
+/* Every unit switch follows the same stored preference, including review rows. */
+button[data-unit-swap] > svg { color: var(--mut-2); }
+button[data-unit-swap='token'] > svg { transform: rotate(90deg); color: var(--mint-text); }
+button[data-unit-swap]:focus-visible > svg { color: var(--mint-text); }
+@media (hover: hover) and (pointer: fine) {
+  button[data-unit-swap]:enabled:hover > svg { color: var(--mint-text); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  button[data-unit-swap] > svg { transition: transform var(--dur-base) var(--ease-out), color var(--dur-fast) ease; }
+  button[data-unit-swap]:focus-visible > svg { transition: none; }
+}
 /* These are announcement/return targets, not additional interactive controls. */
 :is([role='dialog'], h1, h2, h3, main)[tabindex='-1']:focus { outline: none; }
 @media (forced-colors: active) { :root { --focus-ring: Highlight; } }

@@ -7,12 +7,13 @@ import { AppShell } from '@/components/ui';
 import { formatUnits } from 'viem';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ChevronRight, Copy, ExternalLink, RefreshCw } from 'lucide-react';
+import { Check, ChevronRight, Copy, ExternalLink, RefreshCw, X } from 'lucide-react';
 import { PositionsPageHeader } from '@/components/PositionsPageHeader';
 import TokenIcon, { ChainIcon } from '@/components/TokenIcon';
 import { isReviewInputStage } from '@/components/review/actionReviewTypes';
 import ConnectWalletButton from '@/components/ConnectWalletButton';
 import { PageHeading, ProductSurface, StatusNotice } from '@/components/ProductUI';
+import product from '@/components/ProductUI.module.css';
 import { BorrowPositionCard, BorrowPositionManager, BorrowPositionsState } from '@/components/BorrowPositionCards';
 import { freshDisplayPrices } from '@/lib/displayPrices';
 import { withReadDeadline } from '@/lib/fx/readFacade';
@@ -268,7 +269,9 @@ export default function BorrowPage() {
   const funding = useBorrowFundingRate(limitMarket);
   const fundingDisplay = funding.rate ? borrowFundingDisplay(funding.rate) : null;
   const poolAddress = positionPoolAddress(limitMarket, 'long');
-  const [copiedPool, setCopiedPool] = useState('');
+  const [poolCopy, setPoolCopy] = useState<{ address: string; copied: boolean } | null>(null);
+  const poolCopyResult = poolCopy?.address === poolAddress ? poolCopy : null;
+  const PoolCopyIcon = poolCopyResult ? (poolCopyResult.copied ? Check : X) : Copy;
   const [limitRevision, setLimitRevision] = useState(0);
   const [poolLimit, setPoolLimit] = useState<{ market: UiMarket; range: DebtRatioRange | null; pending: boolean }>({ market: 'ETH', range: null, pending: true });
   // Never carry one pool's verified range into a newly selected market, even
@@ -809,7 +812,8 @@ export default function BorrowPage() {
       {inputStage && <header className={presentation.vaultIdentity}>
         <div className={presentation.identityRow}>
           <h2 className={presentation.marketTitle} ref={overviewHeadingRef} tabIndex={-1} aria-label={`Borrow fxUSD / ${symbol}`}>
-            <TokenIcon symbol="fxUSD" size={30} />fxUSD <span>/</span> <TokenIcon symbol={symbol} size={30} />{symbol}
+            <span className={presentation.marketMarks} aria-hidden="true"><TokenIcon symbol="fxUSD" size={32} /><TokenIcon symbol={symbol} size={32} /></span>
+            <span>fxUSD <span className={presentation.pairSeparator}>/</span> {symbol}</span>
           </h2>
           <button type="button" className={presentation.positionsAction} onClick={() => chooseView('positions')}>
             Your positions <ChevronRight size={15} aria-hidden="true" />
@@ -817,8 +821,11 @@ export default function BorrowPage() {
         </div>
         <div className={presentation.marketContext}>
           <div className={presentation.addressRow}>
-            <a href={`https://etherscan.io/address/${poolAddress}`} target="_blank" rel="noopener noreferrer" aria-label={`View ${limitMarket} pool on Etherscan`} title={poolAddress}>{poolAddress.slice(0, 6)}…{poolAddress.slice(-4)} <ExternalLink size={12} /></a>
-            <button type="button" aria-label="Copy pool address" onClick={async () => setCopiedPool(await copyText(poolAddress) ? poolAddress : '')}>{copiedPool === poolAddress ? 'Copied' : <Copy size={13} />}</button>
+            <a href={`https://etherscan.io/address/${poolAddress}`} target="_blank" rel="noopener noreferrer"
+              aria-label={`View ${limitMarket} borrowing pool contract on Etherscan (opens in a new tab)`} title={poolAddress}>{poolAddress.slice(0, 6)}…{poolAddress.slice(-4)} <ExternalLink size={12} aria-hidden="true" /></a>
+            <button type="button" aria-label={`Copy ${limitMarket} borrowing pool contract address`} title={`Copy ${limitMarket} borrowing pool contract address`}
+              onClick={async () => setPoolCopy({ address: poolAddress, copied: await copyText(poolAddress) })}><PoolCopyIcon size={13} aria-hidden="true" /></button>
+            <span className="sr-only" role="status">{poolCopyResult && (poolCopyResult.copied ? 'Copied' : 'Copy failed')}</span>
             <span className={presentation.network}><ChainIcon chainId={1} size={14} />Ethereum</span>
           </div>
           <TransactionSettings scope="Borrow" />
@@ -838,7 +845,7 @@ export default function BorrowPage() {
       {review}
       </ProductSurface>
       {inputStage && <div className={presentation.details}>
-        <div className={presentation.detailNav} role="group" aria-label="Borrow details">
+        <div className={`${product.detailNav} ${presentation.detailNav}`} role="group" aria-label="Borrow details">
           {(['market', 'rates', 'risk'] as const).map(tab => <button key={tab} type="button" aria-pressed={detail === tab}
             aria-controls="borrow-detail-panel" onClick={() => setDetail(tab)}>{tab === 'market' ? 'Market' : tab === 'rates' ? 'Rates' : 'Risk'}</button>)}
         </div>

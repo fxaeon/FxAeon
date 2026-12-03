@@ -1,5 +1,24 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
+/** The actions and metadata must share a row and remain separate touch targets. */
+export async function expectMetadataRow(items: Locator[]) {
+  const boxes = await Promise.all(items.map(item => item.evaluate(element => {
+    const box = element.getBoundingClientRect();
+    return { x: box.x, right: box.right, middle: box.y + box.height / 2, width: box.width, height: box.height,
+      control: element.matches('a,button'), viewport: innerWidth };
+  })));
+  for (const [index, box] of boxes.entries()) {
+    expect(box.width).toBeGreaterThan(0);
+    expect(Math.abs(box.middle - boxes[0].middle)).toBeLessThan(2);
+    expect(box.x).toBeGreaterThanOrEqual(index ? boxes[index - 1].right - 1 : 0);
+    expect(box.right).toBeLessThanOrEqual(box.viewport);
+    if (box.control) {
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+  }
+}
+
 /** Check real dt/dd rows after their source data has settled. */
 export async function expectFormMetricRows(rows: Locator, options: { allowStacked?: boolean } = {}) {
   const count = await rows.count();

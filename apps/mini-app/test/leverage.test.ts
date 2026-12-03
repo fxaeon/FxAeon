@@ -6,9 +6,9 @@ import type { FxPublicClient } from "../src/lib/fx/types";
 
 const POSITION_FLOWS = [
   { market: "ETH", side: "long", expected: { min: 1.1, max: 6.1 } },
-  { market: "ETH", side: "short", expected: { min: 0.1, max: 6.0 } },
+  { market: "ETH", side: "short", expected: { min: 1, max: 6.0 } },
   { market: "BTC", side: "long", expected: { min: 1.1, max: 6.1 } },
-  { market: "BTC", side: "short", expected: { min: 0.1, max: 6.0 } },
+  { market: "BTC", side: "short", expected: { min: 1, max: 6.0 } },
 ] as const;
 const WAD = 10n ** 18n;
 
@@ -19,7 +19,7 @@ test("derives a conservative editable bound from live debt-ratio limits", () => 
   assert.equal(long.max, 6.1);
 
   const short = leverageBoundsFromRatios(90_909_090_909_090_909n, 875_000_000_000_000_000n, "short");
-  assert.equal(short.min, 0.1);
+  assert.equal(short.min, 1);
   assert.equal(short.max, 6.0);
   // The displayed tenth stays below the guarded hard pool ratio after the
   // default 0.5% route slippage; the next tenth would cross the estimate.
@@ -43,9 +43,20 @@ test("clamps pasted leverage values to the current pool guard", () => {
   // A previously selected legacy ceiling is clamped immediately when the
   // conservative live/fallback ceiling arrives after a market/side change.
   assert.equal(clampLeverage(6.8, { min: 1.1, max: 6.1 }), 6.1);
-  assert.equal(clampLeverage(6.9, { min: 0.1, max: 6.0 }), 6.0);
+  assert.equal(clampLeverage(6.9, { min: 1, max: 6.0 }), 6.0);
   assert.equal(clampLeverage(6.1, leverageBoundsFor("ETH", "long", 2)), 5.3);
   assert.equal(clampLeverage(6, leverageBoundsFor("ETH", "short", 2)), 4.9);
+});
+
+test("short minimum rounds the inclusive pre-fee debt ratio up to an editable tenth", () => {
+  const max = 875_000_000_000_000_000n;
+  const shortBounds = (min: bigint) => leverageBoundsFromRatios(min, max, "short");
+  assert.equal(shortBounds(0n).min, 1);
+  assert.equal(shortBounds(WAD / 11n).min, 1);
+  assert.equal(shortBounds(WAD / 11n + 1n).min, 1);
+  assert.equal(shortBounds(WAD / 5n).min, 1);
+  assert.equal(shortBounds(WAD / 2n).min, 1);
+  assert.equal(shortBounds(WAD / 2n + 1n).min, 1.1);
 });
 
 test("defines a safe fallback range for all four position flows", () => {
@@ -90,7 +101,9 @@ test("rejects malformed or unusably narrow debt-ratio ranges", () => {
   assert.throws(() => leverageBoundsFromRatios(0n, 0n, "short"), /invalid debt-ratio range/);
   assert.throws(() => leverageBoundsFromRatios(2n, 1n, "long"), /invalid debt-ratio range/);
   assert.throws(() => leverageBoundsFromRatios(1n, 10n ** 18n, "long"), /invalid debt-ratio range/);
-  assert.throws(() => leverageBoundsFromRatios(500_000_000_000_000_000n, 510_000_000_000_000_000n, "long"), /safe 0.1x target/);
+  assert.throws(() => leverageBoundsFromRatios(500_000_000_000_000_000n, 510_000_000_000_000_000n, "long"), /editable leverage target/);
+  assert.throws(() => leverageBoundsFromRatios(0n, WAD / 12n, "short"), /editable leverage target/);
+  assert.throws(() => leverageBoundsFromRatios(WAD / 2n, 51n * WAD / 100n, "short"), /editable leverage target/);
 });
 
 test("a tightened leverage limit corrects immediately without waiting for unusable pricing", async () => {
@@ -106,6 +119,21 @@ test("a tightened leverage limit corrects immediately without waiting for unusab
   assert.equal(adjusted.plan, null);
   rejectPlan(new Error("irrelevant quote failed after the limit correction"));
   await Promise.resolve();
+});
+
+test("review respects a tightened short floor even when it eliminates every editable target", async () => {
+  const currentBounds = leverageBoundsFor("ETH", "short");
+  const review = (min: bigint, max: bigint) => prepareLeverageReview({
+    leverage: 1,
+    currentBounds,
+    readBounds: async () => leverageBoundsFromRatios(min, max, "short"),
+    buildPlan: async () => "priced",
+  });
+  const adjusted = await review(55n * WAD / 100n, 875_000_000_000_000_000n);
+  assert.equal(adjusted.adjusted, true);
+  assert.equal(adjusted.leverage, 1.3);
+  assert.equal(adjusted.plan, null);
+  await assert.rejects(review(WAD / 2n, 51n * WAD / 100n), /editable leverage target/);
 });
 
 test("prices in parallel with live-bound refresh and stops a newly out-of-range review", async () => {
@@ -132,10 +160,10 @@ test("prices in parallel with live-bound refresh and stops a newly out-of-range 
 
   const fallback = leverageBoundsFor("BTC", "short");
   const prepared = await prepareLeverageReview({
-    leverage: 0.5,
+    leverage: 1,
     currentBounds: fallback,
     readBounds: async () => { throw new Error("RPC offline"); },
     buildPlan: async () => "priced",
   });
-  assert.deepEqual(prepared, { adjusted: false, bounds: fallback, leverage: 0.5, plan: "priced" });
+  assert.deepEqual(prepared, { adjusted: false, bounds: fallback, leverage: 1, plan: "priced" });
 });

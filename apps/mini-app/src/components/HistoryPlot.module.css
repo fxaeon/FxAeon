@@ -6,23 +6,27 @@
   background: var(--surface);
   font-variant-numeric: tabular-nums;
 }
-.fundingCard { margin-block-end: 12px; }
-.fundingHeader { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; column-gap: 6px; margin-bottom: 12px; }
-.observation { min-width: 0; flex: 1 1 100px; }
+.fundingCard { --chart-export-accent: var(--mint-bright); margin-block-end: 12px; }
+.exportAction { grid-area: export; align-self: start; justify-self: end; z-index: 2; }
+.fundingHeader {
+  display: grid;
+  grid-template: 'reading periods export' auto / minmax(0, 1fr) auto 44px;
+  align-items: start;
+  gap: 0 6px;
+  margin-bottom: 10px;
+}
+.observation { grid-area: reading; min-width: 0; }
 .fundingHeadline { display: block; font-size: clamp(23px, 5vw, 30px); font-weight: 550; overflow-wrap: anywhere; }
 .fundingWell { border-radius: 10px; background: var(--surface-2); }
 .fundingFooter { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; }
 .fundingFooter .readout { margin: 4px 0; gap: 0 6px; }
 .fundingFooter .readout strong { font-size: 12px; }
 .fundingFooter .readout[data-active='true'] strong { color: var(--mint-bright); }
-.fundingPeriods { flex-shrink: 0; }
+.fundingPeriods { grid-area: periods; }
 .fundingCard .fundingWell .plot { color: var(--mint-bright); }
 .fundingWell .dates { background: var(--surface); margin: 0; padding: 5px 8px 0; }
 .averageGuide { stroke: var(--mut); stroke-opacity: .65; stroke-dasharray: 3 4; }
 .meanLabel { fill: var(--text); font: 500 10px var(--font-sans), sans-serif; paint-order: stroke; stroke: var(--surface-2); stroke-width: 4px; stroke-linejoin: round; }
-@container (max-width: 320px) {
-  .fundingHeader .fundingPeriods { margin-inline-start: 0; }
-}
 @media (forced-colors: active) { .averageGuide { stroke: CanvasText; } }
 .heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; }
 .card h3 { display: flex; align-items: center; margin: 0; color: var(--mut); font-size: 13px; font-weight: 500; }
@@ -49,6 +53,15 @@
 .track { min-width: 0; }
 .plot { display: block; width: 100%; height: 148px; color: var(--mint-text); touch-action: pan-y pinch-zoom; user-select: none; cursor: crosshair; }
 .plot:focus:not(:focus-visible) { outline: none; }
+/* The crosshair owns the date notch, including its position and visibility. */
+.plot [data-chart-indicator] line { stroke: currentColor; marker-end: var(--date-notch); }
+.notch { fill: currentColor; stroke: none; }
+/* Keep the point and notch on the same observation as the UTC readout. */
+.plot [data-chart-indicator], .plot [data-chart-indicator] circle { transition: none; }
+@media (forced-colors: active) {
+  .plot [data-chart-indicator] line { stroke: Highlight; }
+  .notch { fill: Highlight; }
+}
 .rule { stroke: var(--line); stroke-width: 1; }
 .trace { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .scale, .dates { color: var(--mut); font-size: 11px; white-space: nowrap; }
@@ -73,20 +86,10 @@
 
 /* Mobile market overview: reserve the same plot area while data is pending. */
 .fundingCard[data-overview] { min-height: 263px; padding: 13px 15px; }
-.fundingCard[data-overview] .fundingHeader {
-  display: grid;
-  grid-template: 'title periods' auto 'value value' auto / minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0 4px;
-  margin-bottom: 4px;
-}
-.fundingCard[data-overview] .observation { display: contents; }
-.fundingCard[data-overview] .fundingHeader h3 { grid-area: title; font-size: 12px; line-height: 1.15; }
+.fundingCard[data-overview] .fundingHeader h3 { font-size: 12px; line-height: 1.35; }
 .fundingCard[data-overview] .fundingHeader h3 > span { display: inline; }
 .fundingCard[data-overview] .fundingHeader h3 :global([data-info-help-trigger]) { margin-left: 2px; }
-.fundingCard[data-overview] .fundingPeriods { grid-area: periods; margin: -4px 0; }
 .fundingCard[data-overview] .fundingHeadline {
-  grid-area: value;
   min-width: 0;
   white-space: nowrap;
   line-height: 1.15;
@@ -102,9 +105,11 @@
   .fundingCard[data-overview] .dates span:nth-child(even) { display: inline; }
 }
 
-@container (max-width: 280px) {
-  .fundingCard[data-overview] .fundingHeader {
-    grid-template: 'title' auto 'periods' auto 'value' auto / minmax(0, 1fr);
+@container (max-width: 435px) {
+  .fundingHeader {
+    grid-template: 'reading export' auto 'periods periods' auto / minmax(0, 1fr) 44px;
+    margin-bottom: 4px;
   }
-  .fundingCard[data-overview] .fundingPeriods { justify-self: start; margin: 0; }
+  .fundingHeader .fundingPeriods { justify-self: stretch; margin: 3px 0 0; }
+  .fundingPeriods button { flex: 1; }
 }

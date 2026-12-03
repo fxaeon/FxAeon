@@ -11,6 +11,7 @@ const src = resolve(root, 'apps/mini-app/src');
 const entry = resolve(root, 'apps/mini-app/e2e/harness/move-session-entry.tsx');
 
 const mocks: Record<string, string> = {
+  '@/components/AccountControls': `export const useVerifiedWalletName = () => null;`,
   // The settings gear links to Settings and closes with the router; the harness has neither Next's
   // build-time env nor a mounted app router.
   'next/link': `import React from 'react'; export default ({ href, children, prefetch, scroll, replace, ...props }) => <a href={typeof href === 'string' ? href : '#'} {...props}>{children}</a>;`,
@@ -102,6 +103,11 @@ test('the recipient row is a status, and the developer disclosure reads as exper
   await expect(sourceOft).toHaveValue('0x1111111111111111111111111111111111111111');
   await expect(destinationOft).toHaveValue('0x2222222222222222222222222222222222222222');
   await settings.getByRole('button', { name: 'Close transaction settings' }).click();
+  await page.getByRole('textbox', { name: 'Amount in OFT' }).fill('1');
+  const quote = page.getByRole('region', { name: 'Bridge quote' });
+  await expect(quote.locator('dt')).toHaveText(['Minimum received', 'Bridge fee']);
+  await expect(quote.locator('dd')).toHaveText(['At review', 'At review']);
+  await expect(page.getByRole('button', { name: 'Refresh quote' })).toHaveCount(0);
   // Signed out, the row offers only the alternate-recipient control; wallet
   // connection has its own primary action above.
   await page.evaluate(() => {
@@ -135,7 +141,6 @@ test('disconnected Move shows canonical amount and fee estimates without wallet-
   });
 
   await page.getByRole('textbox', { name: 'Amount in fxUSD', exact: true }).fill('1');
-  await page.getByRole('button', { name: 'Quote details', exact: true }).click();
   const quote = page.getByRole('region', { name: 'Bridge quote' });
   await expect(quote).toBeVisible();
   await expect(quote.locator('dt').filter({ hasText: /^Minimum received$/ }).locator('xpath=following-sibling::dd')).toContainText('0.999 fxUSD');
@@ -161,7 +166,6 @@ test('Move quote pending state uses labeled placeholders without unavailable or 
   await page.getByRole('textbox', { name: 'Amount in fxUSD', exact: true }).fill('1');
   await expect.poll(() => page.evaluate(() => (window as Window & { __moveSessionHarness: any }).__moveSessionHarness.canonicalPreview.pending.length)).toBe(1);
 
-  await page.getByRole('button', { name: 'Quote details', exact: true }).click();
   const quote = page.getByRole('region', { name: 'Bridge quote' });
   await expect(quote.getByRole('status', { name: 'Loading minimum received' })).toHaveCount(1);
   await expect(quote.getByRole('status', { name: 'Loading bridge fee' })).toHaveCount(1);
@@ -177,6 +181,21 @@ test('Move quote pending state uses labeled placeholders without unavailable or 
   await expect(quote.locator('dt').filter({ hasText: /^Minimum received$/ }).locator('xpath=following-sibling::dd')).toContainText('0.999 fxUSD');
   await expect(quote.locator('dt').filter({ hasText: /^Bridge fee$/ }).locator('xpath=following-sibling::dd')).toContainText('0.001 ETH');
   await expect(page.getByRole('status', { name: 'Loading receive amount' })).toHaveCount(0);
+
+  // Changing the amount immediately invalidates both previous terms.
+  await page.getByRole('textbox', { name: 'Amount in fxUSD' }).fill('2');
+  await expect(quote.getByRole('status', { name: 'Loading minimum received' })).toHaveCount(1);
+  await expect(quote.getByRole('status', { name: 'Loading bridge fee' })).toHaveCount(1);
+  await expect(quote).not.toContainText('0.999 fxUSD');
+  await expect(quote).not.toContainText('0.001 ETH');
+  await expect.poll(() => page.evaluate(() => (window as Window & { __moveSessionHarness: any }).__moveSessionHarness.canonicalPreview.pending.length)).toBe(2);
+  await page.evaluate(() => {
+    const h = (window as Window & { __moveSessionHarness: any }).__moveSessionHarness;
+    h.canonicalPreview.pending[1].resolve({ readAt: Date.now(), nativeFee: 0n, minimumReceived: 2n * 10n ** 18n });
+  });
+  await expect(quote.locator('dd').first()).toContainText('2 fxUSD');
+  await expect(quote.locator('dd').last()).toContainText('0 ETH');
+  await expect(page.getByRole('status', { name: 'Receive amount unavailable' })).toHaveCount(1);
 });
 
 test('Move keeps a late quote bound to the current amount and recipient', async ({ page }) => {
@@ -206,7 +225,6 @@ test('Move keeps a late quote bound to the current amount and recipient', async 
     h.preview.pending[0].resolve({ readAt: Date.now(), nativeFee: 10n ** 16n, minimumReceived: 80n * 10n ** 16n, estimatedReceived: 81n * 10n ** 16n, nativeBalance: 1n, sourceGas: 2n * 10n ** 15n });
   });
   await expect(page.locator('section[aria-label="Receive assets"] [data-receive-amount]').first()).toHaveText('0.99');
-  await page.getByRole('button', { name: 'Quote details', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Bridge quote' }).locator('dt').filter({ hasText: /^Minimum received$/ }).locator('xpath=following-sibling::dd')).toContainText('0.95 fxUSD');
   await expect(page.locator('dt').filter({ hasText: /^Bridge fee$/ }).locator('xpath=following-sibling::dd')).toContainText('0.01 ETH');
   await expect(page.getByRole('alert')).toHaveCount(0);
@@ -238,10 +256,12 @@ test('Move expires and refreshes its quote, and blocks zero or invalid recipient
   }, { ...fresh(), readAt: Date.now() - 31_000 });
   await page.getByRole('textbox', { name: 'Amount in fxUSD', exact: true }).fill('1');
   await expect(page.getByRole('status').filter({ hasText: 'Quote expired' })).toContainText('Quote expired');
+  const quote = page.getByRole('region', { name: 'Bridge quote' });
+  await expect(quote.locator('dd')).toHaveText(['Unavailable', 'Unavailable']);
   await page.evaluate((response) => { (window as Window & { __moveSessionHarness: any }).__moveSessionHarness.preview.responses.push(response); }, fresh());
-  await page.getByRole('button', { name: 'Quote details', exact: true }).click();
-  await page.getByRole('button', { name: 'Refresh quote' }).click();
+  await page.getByRole('button', { name: 'Refresh quote' }).press('Enter');
   await expect(page.locator('section[aria-label="Receive assets"] [data-receive-amount]').first()).toHaveText('0.95');
+  await expect(quote.locator('dd').first()).toContainText('0.9 fxUSD');
   const callCount = await page.evaluate(() => (window as Window & { __moveSessionHarness: any }).__moveSessionHarness.preview.calls.length);
   await page.getByRole('button', { name: 'Set recipient', exact: true }).click();
   const destination = page.getByRole('textbox', { name: 'Destination wallet' });
@@ -249,7 +269,8 @@ test('Move expires and refreshes its quote, and blocks zero or invalid recipient
     await destination.fill(value);
     await expect(destination).toHaveAttribute('aria-invalid', 'true');
     await expect(page.getByRole('alert')).toContainText('Enter a valid, non-zero destination address.');
-    await expect(page.locator('section[aria-label="Bridge quote"]')).toHaveCount(0);
+    await expect(quote.locator('dd')).toHaveText(['Unavailable', 'Unavailable']);
+    await expect(page.getByRole('button', { name: 'Refresh quote' })).toHaveCount(0);
     await expect(page.locator('[data-receive-amount]')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Enter a valid address' })).toBeDisabled();
     await expect.poll(() => page.evaluate(() => (window as Window & { __moveSessionHarness: any }).__moveSessionHarness.executionCount)).toBe(0);

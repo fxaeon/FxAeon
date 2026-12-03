@@ -148,10 +148,10 @@
 }
 .unitToggle { min-height: 44px; margin-block: -6px -18px; padding-block: 6px 18px; align-items: flex-start; }
 .unitToggle > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.unitToggle > svg { flex: none; width: 13px; height: 13px; opacity: .75; transition: opacity var(--dur-fast) ease, transform var(--dur-slow) var(--ease-spring); }
-.unitToggle:hover:not(:disabled) { color: var(--text); }
-.unitToggle:hover:not(:disabled) > svg { opacity: 1; }
-.unitToggle:active:not(:disabled) > svg { transform: rotate(180deg); }
+.unitToggle > svg { flex: none; width: 12px; height: 12px; align-self: center; }
+@media (hover: hover) and (pointer: fine) {
+  .unitToggle:hover:not(:disabled) { color: var(--text); }
+}
 .unitToggle:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; border-radius: 4px; }
 .unitToggle:disabled { cursor: default; }
 /* The "$" sits in the figure itself, at the figure's size, so it scales with the amount. */
@@ -165,9 +165,9 @@
   letter-spacing: var(--tracking-figure);
 }
 .entryFit[data-amount-unit='usd'] > input { flex: 1 1 auto; width: auto; padding-left: 1px; }
-@media (prefers-reduced-motion: reduce) { .unitToggle > svg { transition: none; } .unitToggle:active:not(:disabled) > svg { transform: none; } }
+.entryFit:has(input:placeholder-shown) .currency { color: var(--mut-2); opacity: .7; }
 
-.field[data-product-amount] { --amount-max-size: 28px; }
+.field[data-product-amount] { --amount-max-size: 32px; }
 .field[data-product-amount] .surface:global(.amount-control) {
   padding: 12px clamp(12px, 3.8vw, 18px);
   background: var(--surface);
@@ -181,7 +181,7 @@
 .field[data-product-amount] .shortcutPlacement { margin-block: -11px; }
 .field[data-product-amount] .entryRow { min-height: 44px; }
 .field[data-product-amount] .entryFit > input { min-height: 44px; }
-.field[data-product-amount] :is(.entryFit > input, .entryPreview) { font-family: Manrope, var(--font-sans), sans-serif; font-weight: 650; letter-spacing: normal; }
+.field[data-product-amount] :is(.entryFit > input, .entryPreview, .currency) { font-family: Manrope, var(--font-sans), sans-serif; font-weight: 650; letter-spacing: var(--tracking-figure); }
 .field[data-product-amount] .tokenLabel,
 .field[data-product-amount] .token :global(button[aria-haspopup='dialog']) { background: var(--surface-2); }
 .field[data-product-amount] .usd { min-height: 20px; font-size: 12px; align-items: baseline; }

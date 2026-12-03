@@ -296,6 +296,9 @@
 /* Each card remains one selection target in a spaced list. */
 .list { display: flex; min-width: 0; flex-direction: column; gap: 10px; }
 .listItem { min-width: 0; }
+.shareRow { position: relative; min-width: 0; }
+.shareRow > .row.row { padding-inline-end: 54px; }
+.shareRow > button:last-child { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
 .listItem + .listItem { border-top: 0; }
 
 /* Discovery notices say what happened and offer the retry beside it. */

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Info, X } from 'lucide-react';
 import { INFO_HELP_CONTENT, type InfoHelpKey } from './infoHelpContent';
@@ -58,7 +58,6 @@ export function InfoHelp({ label, children, definition, className, minimal = fal
   const openMode = useRef<HelpMode | null>(null);
   const suppressFocusPreview = useRef(false);
   const hoverClose = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const [position, setPosition] = useState<CSSProperties>({ visibility: 'hidden' });
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLSpanElement>(null);
   const nativePopover = typeof HTMLElement !== 'undefined' && typeof HTMLElement.prototype.showPopover === 'function';
@@ -83,7 +82,6 @@ export function InfoHelp({ label, children, definition, className, minimal = fal
     if (activeHelp?.id !== id) activeHelp?.close();
     activeHelp = { id, mode, close };
     openMode.current = mode;
-    if (!open) setPosition({ visibility: 'hidden' });
     setOpen(true);
     if (mode === 'active') panelRef.current?.focus({ preventScroll: true });
   };
@@ -146,14 +144,23 @@ export function InfoHelp({ label, children, definition, className, minimal = fal
       // Measure after assigning width so 200% text wrapping sets the real height.
       const initial = getInfoHelpPosition(anchor, 0, viewport);
       panel.style.width = `${initial.width}px`;
-      panel.style.maxHeight = 'none';
-      const next = getInfoHelpPosition(anchor, panel.getBoundingClientRect().height, viewport);
+      // Read the full content height without expanding a panel the reader is scrolling.
+      const contentHeight = panel.scrollHeight + panel.offsetHeight - panel.clientHeight;
+      const next = getInfoHelpPosition(anchor, contentHeight, viewport);
       const left = next.left - offsetLeft;
       const top = next.top - offsetTop;
       Object.assign(panel.style, { left: `${left}px`, top: `${top}px`, maxHeight: `${next.maxHeight}px`, visibility: 'visible' });
-      setPosition({ ...next, left, top, visibility: 'visible' });
     };
     place();
+    let frame: number | undefined;
+    const schedulePlacement = () => {
+      if (frame !== undefined) return;
+      frame = window.requestAnimationFrame(() => { frame = undefined; place(); });
+    };
+    const onScroll = (event: Event) => {
+      if (event.target instanceof Node && panel.contains(event.target)) return;
+      schedulePlacement();
+    };
     // Focus the description, rather than opening a second modal. Its close
     // control is next in DOM order; Tab can still leave this non-modal help.
     if (openMode.current === 'active') panel.focus({ preventScroll: true });
@@ -180,11 +187,11 @@ export function InfoHelp({ label, children, definition, className, minimal = fal
     window.addEventListener('fxaeon:telegram-back', onTelegramBack, true);
     document.addEventListener('pointerdown', onOutside, true);
     document.addEventListener('focusin', onOutside);
-    window.addEventListener('resize', place);
-    window.addEventListener('scroll', place, true);
-    window.visualViewport?.addEventListener('resize', place);
-    window.visualViewport?.addEventListener('scroll', place);
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
+    window.addEventListener('resize', schedulePlacement);
+    window.addEventListener('scroll', onScroll, true);
+    window.visualViewport?.addEventListener('resize', schedulePlacement);
+    window.visualViewport?.addEventListener('scroll', schedulePlacement);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedulePlacement);
     observer?.observe(panel);
     observer?.observe(trigger);
     // Exit-presence keeps a closing sheet mounted briefly. Hide help as soon
@@ -199,10 +206,11 @@ export function InfoHelp({ label, children, definition, className, minimal = fal
       window.removeEventListener('fxaeon:telegram-back', onTelegramBack, true);
       document.removeEventListener('pointerdown', onOutside, true);
       document.removeEventListener('focusin', onOutside);
-      window.removeEventListener('resize', place);
-      window.removeEventListener('scroll', place, true);
-      window.visualViewport?.removeEventListener('resize', place);
-      window.visualViewport?.removeEventListener('scroll', place);
+      window.removeEventListener('resize', schedulePlacement);
+      window.removeEventListener('scroll', onScroll, true);
+      window.visualViewport?.removeEventListener('resize', schedulePlacement);
+      window.visualViewport?.removeEventListener('scroll', schedulePlacement);
+      if (frame !== undefined) window.cancelAnimationFrame(frame);
       observer?.disconnect();
       parentObserver?.disconnect();
       if (activeHelp?.id === id) activeHelp = null;
@@ -214,7 +222,7 @@ export function InfoHelp({ label, children, definition, className, minimal = fal
 
   if (content === undefined || content === null || content === '') return null;
   const panel = open ? <span ref={panelRef} id={panelId} role="dialog" aria-modal="false" aria-labelledby={`${id}-heading`} aria-describedby={`${id}-content`}
-    tabIndex={-1} popover={nativePopover ? 'manual' : undefined} className={`${styles.panel} ${minimal ? styles.minimalPanel : ''}`} style={position} data-info-help-panel=""
+    tabIndex={-1} popover={nativePopover ? 'manual' : undefined} className={`${styles.panel} ${minimal ? styles.minimalPanel : ''}`} data-info-help-panel=""
     onPointerEnter={() => clearTimeout(hoverClose.current)} onPointerLeave={minimal ? leaveHover : undefined}
     onClick={event => event.stopPropagation()}>
     <span className={minimal ? 'sr-only' : styles.heading}><strong id={`${id}-heading`}>{label}</strong>

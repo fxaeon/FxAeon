@@ -79,11 +79,9 @@ for (const width of [320, 390, 1280]) {
     await expect(send).toContainText('Base');
     await expect(receive).toContainText('Ethereum');
     await send.getByRole('textbox').fill('1');
-    await expect(quote).toHaveCount(0);
-    await receive.getByRole('button', { name: 'Quote details', exact: true }).click();
     await expect(quote).toContainText('Minimum received');
     await expect(quote).toContainText('Bridge fee');
-    await expect(quote.getByRole('button', { name: 'Refresh quote' })).toBeVisible();
+    await expect(receive.getByRole('button', { name: 'Refresh quote' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 }

@@ -23,7 +23,7 @@ type Control = {
   trace: (name: string, fn: () => Promise<unknown>, args?: unknown[]) => Promise<unknown>;
   enabledConfirmSeen: boolean;
 };
-async function mount(page: Page, options: { delayMs?: number; blockDelayMs?: number; funded?: boolean; simulationFailureIndex?: number; feeDelayMs?: number; feeRatios?: bigint[]; restoredSlippage?: string } = {}) {
+async function mount(page: Page, options: { delayMs?: number; blockDelayMs?: number; funded?: boolean; simulationFailureIndex?: number; feeDelayMs?: number; feeRatios?: bigint[]; restoredSlippage?: string; legacyShortDraft?: boolean } = {}) {
   const transportOptions = { delayMs: options.delayMs ?? 20, ethBalance: options.funded ? 10n ** 20n : 400000000000000n, simulationFailureIndex: options.simulationFailureIndex, feeRatios: options.feeRatios };
   const fixture = createFixture(transportOptions);
   fixture.setSimulationFailure = (index) => { transportOptions.simulationFailureIndex = index; };
@@ -46,13 +46,15 @@ async function mount(page: Page, options: { delayMs?: number; blockDelayMs?: num
   });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('http://long-review.test/trade');
-  if (options.restoredSlippage) await page.evaluate((slippage) => {
+  if (options.restoredSlippage || options.legacyShortDraft) await page.evaluate(({ slippage, legacyShort }) => {
+    const side = legacyShort ? 'short' : 'long';
+    const actionKey = 'trade:ETH:' + side + ':ETH';
     const now = Date.now();
-    const id = '1:0x1111111111111111111111111111111111111111:increasePosition:' + encodeURIComponent('trade:ETH:long:ETH') + ':' + encodeURIComponent('/trade');
+    const id = '1:0x1111111111111111111111111111111111111111:increasePosition:' + encodeURIComponent(actionKey) + ':' + encodeURIComponent('/trade');
     localStorage.setItem('fxaeon.settings.v1', JSON.stringify({ slippageBps: 50, gasTier: 'standard' }));
-    localStorage.setItem('fxaeon:signature-drafts:v1', JSON.stringify([{ id, walletAddress: '0x1111111111111111111111111111111111111111', chainId: 1, operation: 'increasePosition', actionKey: 'trade:ETH:long:ETH', resumePath: '/trade', formState: { market: 'ETH', side: 'long', token: 'ETH', amount: '0.0003', leverage: 2.8, slippage }, createdAt: now, updatedAt: now, status: 'signature-required' }]));
+    localStorage.setItem('fxaeon:signature-drafts:v1', JSON.stringify([{ id, walletAddress: '0x1111111111111111111111111111111111111111', chainId: 1, operation: 'increasePosition', actionKey, resumePath: '/trade', formState: { market: 'ETH', side, token: 'ETH', amount: '0.0003', leverage: legacyShort ? 0.5 : 2.8, slippage }, createdAt: now, updatedAt: now, status: 'signature-required' }]));
     history.replaceState(null, '', '/trade?fxDraft=' + encodeURIComponent(id));
-  }, options.restoredSlippage);
+  }, { slippage: options.restoredSlippage ?? '0.5', legacyShort: options.legacyShortDraft });
   await page.evaluate(() => {
     (globalThis as unknown as { process: { env: Record<string, string> } }).process = { env: {} };
     const h: Control = {
@@ -82,6 +84,14 @@ async function mount(page: Page, options: { delayMs?: number; blockDelayMs?: num
   await expect.poll(() => page.evaluate(() => (globalThis as typeof globalThis & { __longReview: Control }).__longReview.events.some((event) => event.name === 'readLeverageBounds' && event.end !== undefined))).toBe(true);
   return fixture;
 }
+test('a legacy Trade signature draft reopens at 1× for editing with its original deposit', async ({ page }) => {
+  await mount(page, { legacyShortDraft: true });
+  await expect(page.getByRole('radio', { name: 'Short', exact: true })).toBeChecked();
+  await expect(page.getByRole('slider', { name: 'Target leverage slider', exact: true })).toHaveValue('1');
+  await expect(page.getByRole('textbox', { name: 'Amount in ETH' })).toHaveValue('0.0003');
+  await expect(page).not.toHaveURL(/fxDraft/);
+});
+
 async function fill(page: Page, amount = '0.0003') {
   await page.getByRole('textbox', { name: 'Amount in ETH' }).fill(amount);
   await page.getByRole('slider').fill('2.8');

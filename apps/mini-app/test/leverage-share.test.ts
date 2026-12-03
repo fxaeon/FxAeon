@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { debtShare, leverageAtShare, leverageDebtLabel, leverageForShare, SPLIT_TICK_MIN_GAP_PX, SPLIT_TICK_THUMB_CLEARANCE_PX, splitPercents, splitTicks, splitTicksOnTrack, stepLeverage, wholeLeverageTicks } from '../src/lib/leverageShare';
 import { leverageTrackPosition, leverageAtTrackPosition, leverageTicksOnTrack } from '../src/lib/leverageShare';
 
-const BOUNDS = { long: { min: 1.1, max: 6.1 }, short: { min: 0.1, max: 6 } } as const;
+const BOUNDS = { long: { min: 1.1, max: 6.1 }, short: { min: 1, max: 6 } } as const;
 const tenthsBetween = (min: number, max: number) => Array.from({ length: Math.round((max - min) * 10) + 1 }, (_, index) => Number((min + index / 10).toFixed(1)));
 
 test('slider leverage scale spans the live bounds independently of its debt share', () => {
@@ -114,7 +114,7 @@ test('keys move the slider by 0.1× and pages by 1×, on the step grid and insid
   assert.equal(stepLeverage(9, -1, min, max), 5.1);
   assert.equal(stepLeverage(0, 1, min, max), 2.1);
   assert.equal(stepLeverage(Number.NaN, 0.1, min, max), 1.2);
-  assert.equal(stepLeverage(0.1, 1, 0.1, 6), 1.1);
+  assert.equal(stepLeverage(1, 1, 1, 6), 2);
 });
 
 test('ticks mark the whole leverages inside the live range, where each extra × moves the boundary less', () => {
@@ -130,11 +130,11 @@ test('ticks sit at each whole leverage’s debt share and stop before they crowd
   const leverages = (side: 'long' | 'short', min: number, max: number) => splitTicks(side, min, max).map((tick) => tick.leverage);
   // Today's pool ranges: every whole × is drawn, except 6× at a 6.1× end (under a pixel apart).
   assert.deepEqual(leverages('long', 1.1, 6.1), [2, 3, 4, 5]);
-  assert.deepEqual(leverages('short', 0.1, 6), [1, 2, 3, 4, 5]);
+  assert.deepEqual(leverages('short', 1, 6), [2, 3, 4, 5]);
   // A much wider range stops where the next tick would sit within 2.5% of the track.
   assert.deepEqual(leverages('long', 1.2, 14.5), [2, 3, 4, 5, 6]);
   for (const side of ['long', 'short'] as const) {
-    for (const tick of splitTicks(side, 0.1, 30)) assert.equal(tick.share, debtShare(side, tick.leverage));
+    for (const tick of splitTicks(side, BOUNDS[side].min, 30)) assert.equal(tick.share, debtShare(side, tick.leverage));
   }
   // The range's start is not a whole ×: a first tick that would crowd it is skipped, and the scale carries on.
   assert.deepEqual(leverages('long', 1.95, 6.1), [3, 4, 5]);
@@ -145,13 +145,13 @@ test('on a measured track, visible ticks keep 14px apart and stay clear of the r
   // The ticket's track at a 320px phone is about 260px, at 390px about 330px.
   assert.deepEqual(ticks('long', 1.1, 6.1, 260), [2, 3, 4]);
   assert.deepEqual(ticks('long', 1.1, 6.1, 330), [2, 3, 4, 5]);
-  assert.deepEqual(ticks('short', 0.1, 6, 260), [1, 2, 3]);
+  assert.deepEqual(ticks('short', 1, 6, 260), [2, 3]);
   assert.deepEqual(ticks('long', 1.9, 6.1, 260), [3, 4]);
   // An unmeasured track draws none.
   assert.deepEqual(splitTicksOnTrack('long', 1.1, 6.1, 2, 0, 13), []);
   assert.deepEqual(splitTicksOnTrack('long', 1.1, 6.1, 2, Number.NaN, 13), []);
   for (const side of ['long', 'short'] as const) {
-    const [min, max] = side === 'long' ? [1.1, 9.5] : [0.1, 9];
+    const [min, max] = side === 'long' ? [1.1, 9.5] : [1, 9];
     for (let width = 180; width <= 640; width += 7) {
       const drawn = splitTicksOnTrack(side, min, max, min, width, 13).map((tick) => tick.share * width);
       for (let index = 1; index < drawn.length; index += 1) {

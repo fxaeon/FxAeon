@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronRight, Copy, ExternalLink, X } from 'lucide-react';
+import { Check, ChevronRight, Copy, ExternalLink, X } from 'lucide-react';
 import { copyText } from '@/lib/clipboard';
 import { FX_SAVE_TOKEN_ADDRESS } from '@/lib/fxSaveApy';
 import { useOverlayDialog } from '@/lib/useOverlayDialog';
@@ -11,10 +11,15 @@ import styles from '@/components/SavingsWorkspace.module.css';
 
 export function VaultAddress() {
   const [result, setResult] = useState('');
-  return <button type="button" className={styles.addressChip} title={FX_SAVE_TOKEN_ADDRESS} aria-label="Copy vault contract address"
-    onClick={async () => setResult(await copyText(FX_SAVE_TOKEN_ADDRESS) ? 'Copied' : 'Copy failed')}>
-    <span>{FX_SAVE_TOKEN_ADDRESS.slice(0, 6)}…{FX_SAVE_TOKEN_ADDRESS.slice(-4).toLowerCase()}</span><Copy size={12} aria-hidden="true" /><span role="status">{result}</span>
-  </button>;
+  const Icon = result === 'Copied' ? Check : result === 'Copy failed' ? X : Copy;
+  return <>
+    <button type="button" className={styles.addressChip} title={FX_SAVE_TOKEN_ADDRESS} aria-label="Copy fxSAVE vault contract address"
+      onClick={async () => setResult(await copyText(FX_SAVE_TOKEN_ADDRESS) ? 'Copied' : 'Copy failed')}>
+      <span className={styles.addressText}>0x<span className={styles.addressPrefix}>{FX_SAVE_TOKEN_ADDRESS.slice(2, 6)}</span>…{FX_SAVE_TOKEN_ADDRESS.slice(-4).toLowerCase()}</span>
+      <Icon size={12} aria-hidden="true" />
+    </button>
+    <span className="sr-only" role="status">{result}</span>
+  </>;
 }
 
 export function VaultSheet({ label, title, children }: { label: string; title: string; children: ReactNode }) {
