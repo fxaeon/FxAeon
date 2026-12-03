@@ -203,7 +203,7 @@ export const productSections: { id: string; title: string; aliases?: string[]; c
     <h3 id="move-steps">Send assets to the other chain</h3>
     <ol>
       <li><strong>Choose the direction.</strong> The Send and Receive panels name the two networks. Use the direction control between them to reverse the route.</li>
-      <li><strong>Choose asset and amount.</strong> Select fxUSD or fxSAVE. A fresh preview can show an estimated receive amount, minimum received, and bridge fee. Use <strong>Refresh quote</strong> if it expires.</li>
+      <li><strong>Choose asset and amount.</strong> Select fxUSD or fxSAVE and enter an amount. Minimum received and Bridge fee appear below Recipient. Standard routes update the quote automatically while the form is open.</li>
       <li><strong>Check the recipient.</strong> The bridge defaults to your connected wallet. Choose <strong>Set recipient</strong>, enter the destination address, and select <strong>Save address</strong>. To restore your connected address, reopen the editor and choose <strong>Use your wallet</strong>.</li>
       <li><strong>Review and send.</strong> Check both networks, token identity, full recipient, amount, minimum, bridge fee, and network fee. Confirm any required token approval, then the send.</li>
     </ol>

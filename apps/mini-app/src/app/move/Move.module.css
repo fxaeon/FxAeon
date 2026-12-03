@@ -52,7 +52,7 @@
 .chainLogo { flex: none; }
 .routeSeam { display: flex; justify-content: center; align-items: center; height: 14px; }
 .routeSwap { position: relative; z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; color: var(--text); cursor: pointer; touch-action: manipulation; }
-.routeSwapFace { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--line-strong); border-radius: 11px; background: var(--surface-2); box-shadow: 0 0 0 4px var(--bg); }
+.routeSwapFace { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid var(--line-strong); border-radius: 11px; background: var(--surface-2); box-shadow: 0 0 0 4px var(--bg); }
 .routeSwap svg { rotate: 0deg; color: var(--mut); stroke-width: 1.6; }
 /* Emphasize the arrow from Send down to Receive in either resting orientation. */
 .routeSwap[data-direction='forward'] svg > :first-child,
@@ -102,6 +102,7 @@
 .recipientMark { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 8px; background: var(--surface-2); color: var(--mut); }
 .recipientIdentity { display: flex; align-items: baseline; flex: 1; min-width: 0; gap: 5px; color: var(--mut); font-size: 13px; line-height: 1.25; white-space: nowrap; }
 .recipientIdentity strong { min-width: 0; overflow: hidden; color: var(--text); font-weight: 600; text-overflow: ellipsis; }
+.recipientIdentity bdi { display: block; overflow: hidden; text-overflow: ellipsis; }
 .recipientChange, .saveRecipient, .recipientTextAction, .cancelRecipient { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; gap: 6px; font-size: 13px; font-weight: 550; }
 .recipientChange { flex: none; border-radius: var(--radius-full); }
 .recipientChange > span { display: flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: inherit; background: var(--surface-3); line-height: 16px; white-space: nowrap; }
@@ -154,6 +155,7 @@
   .recipientIdentity { gap: 3px; font-size: 12px; }
   .recipientChange > span { gap: 4px; padding-inline: 8px; font-size: 12px; }
 }
+@media (max-width: 359px) { .recipientMark { display: none; } }
 @media (max-width: 275px) { .recipientHeading { flex-wrap: wrap; } }
 
 .expertSettings { padding-top: 6px; }

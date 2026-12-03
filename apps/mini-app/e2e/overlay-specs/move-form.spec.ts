@@ -895,9 +895,12 @@ test('Move matches the approved HTML control geometry and state transitions', as
   for (const width of [320, 393, 768, 1440]) {
     await reference.setViewportSize({ width, height: 900 });
     await mount(page, width);
+    const reverse = page.getByRole('button', { name: /Reverse route/ });
+    await expectTouchTarget(reverse);
+    await expect(reverse.locator('span')).toHaveCSS('width', await ref.locator('.bridge-flip-btn').evaluate(button => getComputedStyle(button).width));
     const pairs = [
       { approved: ref.locator('.field-card').first(), actual: page.getByRole('region', { name: 'Send assets' }), mobileHeightDelta: 12, mobileTopDelta: 0 },
-      { approved: ref.locator('.bridge-flip-btn'), actual: page.getByRole('button', { name: /Reverse route/ }).locator('span'), mobileHeightDelta: 0, mobileTopDelta: 11 },
+      { approved: ref.locator('.bridge-flip-btn'), actual: reverse.locator('span'), mobileHeightDelta: 0, mobileTopDelta: 11 },
       { approved: ref.locator('.field-card').last(), actual: page.getByRole('region', { name: 'Receive assets' }), mobileHeightDelta: 4, mobileTopDelta: 10 },
     ];
     const [refStart, appStart] = await Promise.all([pairs[0].approved.boundingBox(), pairs[0].actual.boundingBox()]);
