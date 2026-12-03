@@ -43,7 +43,7 @@
 .balanceTop { display: flex; flex-wrap: wrap; min-width: 0; align-items: start; gap: 12px; padding-block: 2px 4px; }
 /* Keep the two figures together at normal size, then let either intrinsic
    text width move its column onto a full row when text is enlarged. */
-.balanceTop > .rate, .balanceTop > .balanceCopy { flex: 1 1 auto; width: max-content; min-width: calc((100% - 12px) / 2); max-width: 100%; }
+.balanceTop > .rate, .balanceTop > .balanceCopy { flex: 1 1 max-content; min-width: 0; max-width: 100%; }
 .balanceCopy { min-width: 0; flex: 1; text-align: end; }
 .balanceCopy > p { justify-content: flex-end; }
 .balanceCopy > p > span { flex-direction: row-reverse; }

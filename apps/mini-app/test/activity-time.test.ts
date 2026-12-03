@@ -24,3 +24,28 @@ test('row times are relative today and absolute before', () => {
   assert.equal(activityRelativeTime(at(9, 4, 15, 42), now, true), '3:42 PM');
   assert.equal(activityRelativeTime(at(0, 3, 9, 0, 2025), now), 'Jan 3, 2025');
 });
+
+test('grouped rows keep native clock labels across time-zone changes and repeated local minutes', () => {
+  const originalZone = process.env.TZ;
+  const reference = Date.UTC(2026, 11, 3);
+  const instants = [
+    Date.UTC(2025, 10, 2, 4),       // Midnight in New York.
+    Date.UTC(2025, 10, 2, 5, 30),   // First 01:30 before the fall-back.
+    Date.UTC(2025, 10, 2, 6, 30),   // Second 01:30 after the fall-back.
+    Date.UTC(2025, 10, 2, 17),      // Noon in New York.
+    Date.UTC(2025, 10, 3, 4, 59),
+  ];
+  try {
+    for (const zone of ['America/New_York', 'Asia/Kathmandu', 'UTC', 'America/New_York']) {
+      process.env.TZ = zone;
+      for (const timestamp of instants) {
+        const expected = new Date(timestamp).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+        assert.equal(activityRelativeTime(timestamp, reference, true), expected);
+      }
+    }
+    assert.equal(activityRelativeTime(NaN, reference, true), new Date(NaN).toLocaleTimeString('en-US'));
+  } finally {
+    if (originalZone === undefined) delete process.env.TZ;
+    else process.env.TZ = originalZone;
+  }
+});

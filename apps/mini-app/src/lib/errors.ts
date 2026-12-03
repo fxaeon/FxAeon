@@ -28,3 +28,14 @@ export function userSafeError(cause: unknown, fallback: string): string {
   }
   return message;
 }
+
+/** Only for a bridge check that stopped before the first wallet request. */
+export function unsignedBridgeCheckError(cause: unknown): string {
+  const unavailable = 'We couldn’t check this transfer.';
+  const detail = userSafeError(cause, unavailable)
+    .replace(/^The (?:updated )?transaction could not be simulated:\s*/i, '')
+    .replace(/^route:\s*/i, '');
+  const reason = !detail || detail === 'Transaction simulation is unavailable. Try again.'
+    || detail === 'simulation failed' ? unavailable : detail;
+  return `Nothing was sent. ${reason}`;
+}

@@ -349,11 +349,11 @@ test('large vault totals keep compact USD summary and exact underlying amounts i
     ].join('\n'), { props: { config, readWarnings: [], fxSaveApy, fxSaveApyStatus } }));
   }
   for (const config of [null, { totalAssetsWei }]) {
-    assert.match(renderTotal(config, market), /title="\$12,500,000.00">\$12.5M<\/h2>/);
+    assert.match(renderTotal(config, market), /title="\$12,500,000\.00">\$12\.5M<\/h2>/);
     assert.match(renderTotal(config, null, 'loading'), /Loading total deposits in USD/);
     assert.match(renderTotal(config, { ...market, tvlUsd: undefined }), /Unavailable<\/h2>/);
     assert.match(renderTotal(config, { ...market, observedAt: 1 }), /Unavailable<\/h2>/);
-    assert.match(renderTotal(config, { ...market, tvlUsd: 0 }), /title="\$0.00">\$0/);
+    assert.match(renderTotal(config, { ...market, tvlUsd: 0 }), /title="\$0\.00">\$0<\/h2>/);
   }
   const config = { totalAssetsWei, totalSupplyWei: parseUnits('63000000.123456', 18), expenseRatio: 0n, harvesterRatio: 0n, threshold: 0n, instantRedeemFeeRatio: 0n, cooldownPeriodSeconds: 3600n };
   const details = renderToStaticMarkup(evaluate<React.ReactElement>([

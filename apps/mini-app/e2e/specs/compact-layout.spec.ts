@@ -76,7 +76,7 @@ test.describe('fixed dock clearance', () => {
   });
 });
 
-test('baseline forms keep their action above navigation and Move stays centered', async ({ page }) => {
+test('baseline forms keep their action above navigation and Move stays anchored on entry', async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
   // Exercise the settled error shape, including Borrow's 44px retry row.
   // A loading-only capture can miss the later downward layout shift.
@@ -102,12 +102,11 @@ test('baseline forms keep their action above navigation and Move stays centered'
     expect(bounds.bottom, `${route} initial action fits wholly inside the main scrollport`).toBeLessThanOrEqual(bounds.mainBottom);
     if (route === '/borrow') await expect(page.getByRole('heading', { name: 'Borrow fxUSD / ETH', exact: true })).toBeVisible();
     if (route === '/move') {
-      const gaps = await page.locator('[data-flow-stage]').evaluate(card => {
-        const rect = card.getBoundingClientRect();
-        const stage = card.parentElement!.getBoundingClientRect();
-        return { top: rect.top - stage.top, bottom: stage.bottom - rect.bottom };
-      });
-      expect(Math.abs(gaps.top - gaps.bottom)).toBeLessThanOrEqual(2);
+      const amount = page.getByRole('textbox', { name: 'Amount in fxUSD' });
+      const before = await amount.boundingBox();
+      await amount.fill('1');
+      await expect(page.getByRole('region', { name: 'Bridge quote' })).toBeVisible();
+      expect((await amount.boundingBox())!.y).toBeCloseTo(before!.y, 0);
     }
   }
 });

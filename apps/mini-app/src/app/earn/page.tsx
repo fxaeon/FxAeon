@@ -1000,7 +1000,7 @@ function VaultDetails({ config, retry }: { config: SaveConfig | null; retry?: ()
 }
 
 function formatVaultUsd(value: number): string {
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 2 }).format(value);
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(value);
 }
 
 function formatDisplayAmount(value: bigint | undefined, decimals = 18, digits = 5): string {

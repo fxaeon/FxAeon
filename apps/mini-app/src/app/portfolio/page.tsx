@@ -240,11 +240,11 @@ function ConnectedPortfolioWallet({ wallet }: { wallet: FxSelectedWallet }) {
     wallet.address, valuationNow);
   verifiedPortfolioTotalRef.current = headline.verified;
   const walletTasks = selectWalletTasks({ walletAddress: wallet.address, transactions: [], claimable: protocol.claimable });
+  const hasSavings = Boolean(protocol.fxSaveShares && /[1-9]/.test(protocol.fxSaveShares))
+    || claimAvailability(protocol.claimable).status === 'ready';
   const hasHoldings = Boolean(liveAssets.data?.assets.some(asset => asset.balanceWei > 0n)
     || walletBalances.data?.balances.some(balance => balance.amountWei > 0n)
-    || positionState.positions.length || positionState.pendingPositions.length
-    || fxSaveSnapshot.fxSaveShares && /[1-9]/.test(fxSaveSnapshot.fxSaveShares)
-    || claimAvailability(protocol.claimable).status === 'ready');
+    || positionState.positions.length || positionState.pendingPositions.length || hasSavings);
   const pending = loading || liveLoading || fxSaveLoading || claimableQuery.status === 'idle' || claimableQuery.status === 'loading'
     || positionState.status === 'idle' || positionState.status === 'loading'
     || hasHoldings && priceSnapshot.status === 'loading';
@@ -262,8 +262,6 @@ function ConnectedPortfolioWallet({ wallet }: { wallet: FxSelectedWallet }) {
     void manualRefresh.run([priceSnapshot.refresh, liveAssets.refresh, walletBalances.refresh, claimableQuery.refresh, loadProtocol, positionState.refresh]);
   };
   if (initialPending && !showSkeleton) return <div data-portfolio-state={state}><WalletStartupState label="Loading portfolio" /></div>;
-  const hasSavings = Boolean(protocol.fxSaveShares && /[1-9]/.test(protocol.fxSaveShares))
-    || claimAvailability(protocol.claimable).status === 'ready';
   const savings = selectedTab === 'defi' && <EarnPositionCard key="savings" protocol={protocol} loading={fxSaveLoading}
     prices={displayPrices} pricesLoading={priceSnapshot.status === 'loading'} onRetry={() => void loadProtocol()} />;
   return <div id="overview" className={presentation.dashboard} data-portfolio-state={state} aria-busy={initialPending}>

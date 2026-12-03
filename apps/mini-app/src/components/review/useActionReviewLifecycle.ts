@@ -8,7 +8,7 @@ import { usePrivyWallet } from '@/lib/wallet';
 import { useInvalidateWalletData } from '@/components/WalletDataProvider';
 import { createRouteWalletRefresh } from '@/lib/walletDataRefresh';
 import { haptic } from '@/lib/telegram';
-import { userSafeError } from '@/lib/errors';
+import { unsignedBridgeCheckError, userSafeError } from '@/lib/errors';
 import { hasTransactionHash, transactionStepProgress } from '@/lib/transactionProgress';
 import { chainName } from '@/components/review/ReviewProgress';
 import { primaryReviewFacts } from '@/components/review/actionReviewPresentation';
@@ -292,8 +292,7 @@ export function useActionReviewLifecycle(props: ActionReviewProps) {
     setQuoteChanges([]);
     transition('return-to-input');
     setStatus('failed');
-    setError(typeof retryCheckInEditor === 'function' ? retryCheckInEditor(cause)
-      : `${userSafeError(cause, 'The bridge check could not finish.')} Nothing was sent.`);
+    setError(typeof retryCheckInEditor === 'function' ? retryCheckInEditor(cause) : unsignedBridgeCheckError(cause));
   }, [clearAcceptedRoute, retryCheckInEditor, transition]);
 
   useEffect(() => {

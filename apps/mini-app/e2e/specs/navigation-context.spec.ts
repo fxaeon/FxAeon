@@ -7,6 +7,10 @@ test.describe('History return navigation', () => {
     test(`returns from History to the original Borrow screen and focuses its ${surface} opener`, async ({ page }) => {
       await page.setViewportSize({ width: surface === 'search' ? 1280 : 390, height: 844 });
       await page.goto('/borrow?collateral=WBTC');
+      // Borrow consumes the deep link into its editable route state.
+      const collateral = page.getByRole('textbox', { name: 'Collateral in WBTC', exact: true });
+      await expect(collateral).toBeVisible();
+      const sourceUrl = page.url();
       const opener = page.getByRole('button', { name: surface === 'search' ? 'Search' : 'Open menu', exact: true });
       await opener.click();
       if (surface === 'search') {
@@ -19,7 +23,8 @@ test.describe('History return navigation', () => {
       const back = page.getByRole('link', { name: 'Go back', exact: true });
       await expect(back).toHaveAttribute('href', '/borrow');
       await back.press('Enter');
-      await expect(page).toHaveURL(/\/borrow\?collateral=WBTC$/);
+      await expect(page).toHaveURL(sourceUrl);
+      await expect(collateral).toBeVisible();
       await expect(opener).toBeFocused();
       await page.goForward();
       await expect(back).toBeVisible();

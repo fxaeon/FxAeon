@@ -537,8 +537,8 @@ export default function MovePage() {
     : amountBlocker(amount, 18, advanced ? 'tokens' : token, moveBalanceState, { emptyLabel: advanced ? undefined : `No ${token} on ${sourceName}` })
       ?? (customRecipient && !recipientInput.trim() ? `Enter a recipient on ${destinationName}` : null)
       ?? (recipientError ? 'Enter a valid address' : null)
-      ?? (recipientDraft !== null ? 'Save recipient to review' : null)
-      ?? (nativeShortfall ? `Add ETH on ${sourceName} for fees` : null);
+      ?? (nativeShortfall ? `Add ETH on ${sourceName} for fees` : null)
+      ?? (recipientDraft !== null ? 'Save recipient to review' : null);
 
   const planBuilder = useMemo(() => {
     if (!wallet.address || !amountWei || recipientDraft !== null) return null;
