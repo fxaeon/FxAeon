@@ -21,7 +21,23 @@ function ceilDiv(numerator: bigint, denominator: bigint): bigint {
 export function usdPriceWad(price: number | undefined): bigint | null {
   if (price === undefined || !Number.isFinite(price) || price <= 0) return null;
   const scaled = Math.round(price * Number(PRICE_SCALE));
-  return scaled > 0 ? BigInt(scaled) * (WAD / PRICE_SCALE) : null;
+  return Number.isFinite(scaled) && scaled > 0 ? BigInt(scaled) * (WAD / PRICE_SCALE) : null;
+}
+
+/** Price per collateral token at the long pool's rebalance LTV, with fixed draft
+ * debt and collateral before fees or conversion. Compare the unrounded price
+ * to the display quote before rounding either the price or the distance. */
+export function borrowRebalanceEstimate(debt: bigint, collateral: bigint, decimals: number, ratio: bigint, price: number | undefined) {
+  if (debt <= 0n || collateral <= 0n || ratio <= 0n) return null;
+  const numerator = debt * 10n ** BigInt(decimals) * WAD;
+  const denominator = collateral * ratio;
+  const priceWad = ceilDiv(numerator, denominator);
+  const quote = usdPriceWad(price);
+  const quoted = quote === null ? null : quote * denominator;
+  const reached = quoted !== null && quoted <= numerator;
+  // Round a remaining decline down so the displayed distance never overstates the buffer.
+  const dropBps = quoted !== null && !reached ? (quoted - numerator) * BPS / quoted : null;
+  return { priceWad, reached, dropBps };
 }
 
 /**

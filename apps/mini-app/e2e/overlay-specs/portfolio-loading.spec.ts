@@ -541,7 +541,7 @@ test('a settled empty Positions section is compact while loading and read failur
   };
 
   const empty = await positions('empty');
-  await expect(empty).toContainText('No open positions');
+  await expect(empty).toContainText('No open trading positions');
   await expect(empty.locator('details')).toHaveCount(0);
   await expect(empty.getByRole('link', { name: 'Open trade', exact: true })).toHaveAttribute('href', '/trade');
   expect((await empty.boundingBox())!.height, 'empty Positions includes its start action without a large card').toBeLessThanOrEqual(128);

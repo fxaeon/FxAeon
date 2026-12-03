@@ -19,7 +19,7 @@ import { freshDisplayPrices } from '@/lib/displayPrices';
 import { withReadDeadline } from '@/lib/fx/readFacade';
 import { copyText } from '@/lib/clipboard';
 import { positionPoolAddress } from '@/lib/fx/policy';
-import { BorrowLimitMeter, BorrowRiskSummary } from './BorrowRiskSummary';
+import { BorrowLimitMeter, BorrowRebalancePreview, BorrowRiskSummary } from './BorrowRiskSummary';
 import { borrowFundingDisplay, formatBorrowFundingEightHour } from '@/lib/fx/borrowFunding';
 import { BorrowMarketCosts, BorrowMean } from './BorrowMarketCosts';
 import { BorrowFundingHistory, useBorrowHistoryWindow } from '@/components/BorrowFundingHistory';
@@ -568,7 +568,6 @@ export default function BorrowPage() {
   const newPosition = mode === 'mint' && selectedKey === 'new';
   const [detail, setDetail] = useState<'market' | 'rates' | 'risk'>('market');
   const yearly = useBorrowHistoryWindow(limitMarket, '1Y', newPosition && isReviewInputStage(reviewStage));
-  const rebalance = useBorrowRebalance(limitMarket, newPosition && isReviewInputStage(reviewStage));
   const poolMax = debtRange ? formatUnits(debtRange.max, 16) + '%' : null;
   const view = newPosition ? 'new' : 'positions';
   const chooseView = (next: 'new' | 'positions') => {
@@ -591,6 +590,7 @@ export default function BorrowPage() {
   };
   const showDeposit = newPosition || mode === 'mint' && (managementAction === 'add' || managementAction === 'combined');
   const showMint = newPosition || mode === 'mint' && (managementAction === 'borrow' || managementAction === 'combined');
+  const rebalance = useBorrowRebalance(limitMarket, showMint && isReviewInputStage(reviewStage) && (newPosition || selectedActionable));
   const showRepay = mode === 'manage' && (managementAction === 'repay' || managementAction === 'combined');
   const showWithdraw = mode === 'manage' && (managementAction === 'withdraw' || managementAction === 'combined');
   const existingCollateralUsd = selected ? valueUsd(selected.info.rawColls, positionCollateralDecimals(selected), selected.info.rawCollsToken) : 0n;
@@ -687,21 +687,38 @@ export default function BorrowPage() {
   // Presets use the same collateral valuation and guarded bounds as the editor.
   // Work in raw fxUSD units, including for sub-cent collateral and the pool minimum.
   const usableCollateral = !amountBlocker(deposit, tokenDecimals(token), symbol, collateralBalance);
+  const maximumPreset = capacity ? borrowMaximumPreset(capacity.maxAdditional, capacity.minAdditional) : 0n;
   const targetAmounts = [50, 60, 75, 'Max'].map(percent => {
     if (!usableCollateral || !capacity || !collateralAfterUsd) return null;
     const amount = typeof percent === 'number' ? collateralAfterUsd * BigInt(percent) / 100n
-      : borrowMaximumPreset(capacity.maxAdditional, capacity.minAdditional);
+      : maximumPreset;
     return amount > 0n && amount >= capacity.minAdditional && amount <= capacity.maxAdditional ? amount : null;
   });
   // An omitted debt leg is zero for planning. A draft LTV needs an explicit amount.
   const hasDraftCollateral = Boolean(positiveDecimal(deposit, tokenDecimals(token)));
   const draftDebt = mint && !decimalInputError(mint, 18, { allowZero: true }) ? mintWei : null;
   const completeDraft = hasDraftCollateral && draftDebt !== null;
+  function rebalancePreview() {
+    if (!showMint || !draftDebt || depositWei === null || decimalInputError(deposit, tokenDecimals(token), { allowZero: true })) return null;
+    if (newPosition ? !hasDraftCollateral : !selected || !selectedActionable || initialRead) return null;
+    // Existing longs hold stETH or WBTC in pool accounting units. For a mixed
+    // deposit, express the added leg in the held token at fresh display prices.
+    const unit = selected ? positionCollateralSymbol(selected) : symbol;
+    const decimals = selected ? positionCollateralDecimals(selected) : tokenDecimals(token);
+    const tokenPrice = limitPrice(unit);
+    const added = depositWei === 0n || symbol === unit
+      ? depositWei * 10n ** BigInt(decimals) / 10n ** BigInt(tokenDecimals(token))
+      : depositUsd === null ? null : tokenAmountForUsdWad(depositUsd, decimals, tokenPrice);
+    return <BorrowRebalancePreview debt={debtAfter} collateral={added === null ? null : (selected?.info.rawColls ?? 0n) + added}
+      decimals={decimals} ratio={rebalance} tokenPrice={tokenPrice} symbol={unit}
+      maximum={draftDebt === maximumPreset || draftDebt === capacity?.maxAdditional} />;
+  }
   const borrowingOutcome = showPositionEstimate && (!newPosition || completeDraft) && <section className={presentation.outcome} aria-label="Borrowing outcome">
     <dl className={presentation.outcomeRows} aria-label="Current amounts and estimated amounts after this action">
       <div><dt>Total debt</dt><dd><span><ReviewFactValue fact={{ label: 'Current debt', value: `${positionTokenPresentation(existingDebt, 18).text} fxUSD` }} /></span><span aria-hidden="true"> → </span><strong><InlineAmount beside amount={formatUnits(debtAfter, 18)} symbol="fxUSD" token={<ReviewFactValue fact={{ label: 'After debt', value: `${positionTokenPresentation(debtAfter, 18).text} fxUSD` }} />} /></strong></dd></div>
     </dl>
     {ltvBps !== null && collateralAfterUsd !== null && limitBps > 0n && debtRange && <BorrowLimitMeter debt={debtAfter} collateralUsd={collateralAfterUsd} limitBps={limitBps} before={previousLtv} />}
+    {!newPosition && rebalancePreview()}
   </section>;
   const targetShortcuts = <div className={shortcutStyles.shortcuts} role="group" aria-label="Target loan-to-value">
     {['50%', '60%', '75%', 'Max'].map((label, index) => {
@@ -723,7 +740,7 @@ export default function BorrowPage() {
       shortcutContent={newPosition ? targetShortcuts : undefined}
       balanceContent={newPosition ? <span>Max: {capacity ? fxUsdLimit(capacity.maxAdditional) + ' fxUSD' : <MissingValue status={limitPending ? 'loading' : 'unavailable'} label="Borrow capacity" />}</span> : undefined}
       maxLabel="Use borrowing maximum"
-      maxAmount={capacity && capacity.maxAdditional > 0n ? formatUnits(borrowMaximumPreset(capacity.maxAdditional, capacity.minAdditional), 18) : null}
+      maxAmount={maximumPreset > 0n ? formatUnits(maximumPreset, 18) : null}
       hint={!newPosition && capacity ? (capacity.maxAdditional > 0n ? `Up to ${fxUsdLimit(capacity.maxAdditional)} fxUSD with this collateral` : 'This collateral cannot borrow more') : undefined} />}
     {showRepay && <AmountField compact label="Repay amount" symbol="fxUSD" value={repay} onChange={setRepay} allowAll allowZero maxDecimals={18}
       balanceState={balanceStateFor('fxUSD')} showPercentages={false} hint={selected ? `Debt: ${formatReviewFactValue({ label: 'Debt', value: formatPositionDebt(selected) }).display}` : undefined} />}
@@ -735,7 +752,7 @@ export default function BorrowPage() {
     {!newPosition && !debtRange && !limitPending && (showMint || showWithdraw) && <div className={presentation.helper}>{retryLimit}</div>}
     {newPosition ? <BorrowRiskSummary hasCollateral={hasDraftCollateral} collateralUsd={collateralAfterUsd} debt={draftDebt}
       poolMaxRatio={debtRange?.max ?? null} limitPending={limitPending} limitBps={limitBps}
-      rebalance={rebalance} tokenPrice={limitPrice(token)} symbol={symbol} /> : borrowingOutcome}
+      rebalance={rebalance}>{rebalancePreview()}</BorrowRiskSummary> : borrowingOutcome}
     {showManageEstimate && <section className={presentation.outcome} aria-label="Position changes">
       <dl className={presentation.outcomeRows} aria-label="Current amounts and estimated amounts after this action">
         <div><dt>Total debt</dt><dd><span><ReviewFactValue fact={{ label: 'Current debt', value: `${positionTokenPresentation(existingDebt, 18).text} fxUSD` }} /></span><span aria-hidden="true"> → </span><strong><InlineAmount beside amount={formatUnits(existingDebt - repayPreviewWei!, 18)} symbol="fxUSD" token={<ReviewFactValue fact={{ label: 'After debt', value: `${positionTokenPresentation(existingDebt - repayPreviewWei!, 18).text} fxUSD` }} />} /></strong></dd></div>

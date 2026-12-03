@@ -1,9 +1,8 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { formatUnits } from 'viem';
 import { MetricLabel } from '@/components/InfoHelp';
 import { borrowLtvCeiling, formatBorrowBasisPoints } from '@/components/review/borrowLimitPresentation';
-import { loanToValueBps } from '@/lib/fx/borrowLimits';
-import { formatUsdPrice } from '@/lib/prices';
+import { borrowRebalanceEstimate, loanToValueBps } from '@/lib/fx/borrowLimits';
 import styles from '@/components/BorrowWorkspace.module.css';
 
 // The scale can end at the pool maximum while the form enforces its lower, guarded limit.
@@ -42,6 +41,35 @@ export function BorrowLimitMeter({ debt, collateralUsd, limitBps, before }: {
   </div>;
 }
 
+export function BorrowRebalancePreview({ debt, collateral, decimals, ratio, tokenPrice, symbol, maximum }: {
+  debt: bigint; collateral: bigint | null; decimals: number; ratio: bigint | null;
+  tokenPrice: number | undefined; symbol: string; maximum: boolean;
+}) {
+  const estimate = collateral !== null && ratio !== null
+    ? borrowRebalanceEstimate(debt, collateral, decimals, ratio, tokenPrice) : null;
+  if (!estimate) return <div className={styles.rebalancePreview}>
+    <p>{maximum && <b>Maximum loan. </b>}Estimated rebalance price unavailable.</p>
+    <p>If the loan reaches the pool’s rebalance threshold, the protocol may use some of your collateral to repay part of your debt.</p>
+  </div>;
+
+  const { priceWad, reached, dropBps } = estimate;
+  const cent = 10n ** 16n;
+  const cents = (priceWad + cent - 1n) / cent;
+  const price = priceWad < cent ? '<$0.01' : `$${(cents / 100n).toLocaleString('en-US')}.${String(cents % 100n).padStart(2, '0')}`;
+  const move = reached ? `The current ${symbol} price is already at or below this threshold.`
+    : dropBps === null ? `Current ${symbol} price unavailable for comparison.`
+    : dropBps === 0n ? `Less than a 0.01% drop from the current ${symbol} price.`
+    : `About a ${formatBorrowBasisPoints(dropBps)} drop from the current ${symbol} price.`;
+  return <div className={styles.rebalancePreview} data-caution={maximum || reached || undefined}>
+    <div className={styles.rebalanceHeading}>
+      <MetricLabel minimalHelp label="Estimated rebalance price" help={`At the pool's rebalance LTV, the entered amounts imply ${formatUnits(priceWad, 18)} USD per ${symbol} before fees or conversion. Changes to debt or collateral can move this price.`} />
+      <strong>{price} per {symbol}</strong>
+    </div>
+    <p aria-live="polite" aria-atomic="true">{maximum && <b>Maximum loan. </b>}{move}</p>
+    <p>At or below this price, the protocol may use some of your collateral to repay part of your debt.</p>
+  </div>;
+}
+
 type RiskProps = {
   hasCollateral: boolean;
   collateralUsd: bigint | null;
@@ -49,26 +77,22 @@ type RiskProps = {
   poolMaxRatio: bigint | null;
   limitPending: boolean;
   limitBps: bigint;
-  rebalance: string | null;
-  tokenPrice: number | undefined;
-  symbol: string;
+  rebalance: bigint | null;
+  children: ReactNode;
 };
 
-export function BorrowRiskSummary({ hasCollateral, collateralUsd, debt, poolMaxRatio, limitPending, limitBps, rebalance, tokenPrice, symbol }: RiskProps) {
+export function BorrowRiskSummary({ hasCollateral, collateralUsd, debt, poolMaxRatio, limitPending, limitBps, rebalance, children }: RiskProps) {
   const priced = hasCollateral && collateralUsd !== null && collateralUsd > 0n;
   const current = priced && debt !== null ? borrowLtvCeiling(debt, collateralUsd) : null;
   const scale = priced && debt !== null && poolMaxRatio !== null && limitBps > 0n
     ? meterScale(debt, collateralUsd, limitBps, poolMaxRatio) : null;
-  const brakePrice = priced && debt !== null && rebalance && tokenPrice
-    ? tokenPrice * Number(debt) / Number(collateralUsd) * 100 / Number.parseFloat(rebalance) : null;
   function caption() {
-    if (!hasCollateral && debt === null) return 'Enter both amounts to see LTV.';
-    if (!hasCollateral) return 'Enter collateral to see LTV.';
-    if (debt === null) return 'Enter a borrow amount to see LTV.';
-    if (!priced) return 'Collateral valuation unavailable.';
+    if (!hasCollateral && debt === null) return 'Enter both amounts to estimate LTV and rebalance price.';
+    if (!hasCollateral) return 'Enter collateral to estimate LTV and rebalance price.';
+    if (debt === null) return 'Enter a borrow amount to estimate LTV and rebalance price.';
     if (debt === 0n) return 'No debt at this amount.';
-    if (brakePrice === null || !Number.isFinite(brakePrice) || brakePrice <= 0) return 'Rebalance price unavailable.';
-    return `Rebalance near ${formatUsdPrice(brakePrice)} per ${symbol}.`;
+    if (!priced) return 'Collateral valuation unavailable.';
+    return null;
   }
   const help = 'Current loan-to-value is the entered debt divided by estimated collateral value. The meter ends at the maximum LTV for opening a loan. At the rebalance LTV, the protocol may use collateral to repay debt.'
     + (limitBps > 0n ? ` The form reserves a buffer and limits borrowing to ${formatBorrowBasisPoints(limitBps)}.` : '')
@@ -79,17 +103,18 @@ export function BorrowRiskSummary({ hasCollateral, collateralUsd, debt, poolMaxR
         <div><dt><MetricLabel minimalHelp label="Current LTV" help={help} /></dt>
           <dd>{current ?? <><span aria-hidden="true">—</span><span className="sr-only">Awaiting estimate</span></>}</dd></div>
         <div><dt>Pool max<span className="sr-only"> LTV</span></dt><dd>{poolMaxRatio !== null ? formatUnits(poolMaxRatio, 16) + '%' : <small>{limitPending ? 'Loading…' : 'Unavailable'}</small>}</dd></div>
-        <div><dt>Rebalance LTV</dt><dd>{rebalance ?? <small>Unavailable</small>}</dd></div>
+        <div><dt>Rebalance LTV</dt><dd>{rebalance !== null ? formatUnits(rebalance, 16) + '%' : <small>Unavailable</small>}</dd></div>
       </dl>
       {scale && current
         ? <LimitTrack scale={scale} label="Loan-to-value against the pool maximum" current={current} />
         : <div className={styles.awaitingTrack} aria-hidden="true" />}
       <p className={styles.riskCaption}>
         {current && !scale && (limitPending ? 'Loading pool limit for comparison… ' : 'Pool limit unavailable for comparison. ')}
-        {scale?.tone === 'over' && <strong>Above form limit · </strong>}
-        {scale?.tone === 'near' && <strong>Near form limit · </strong>}
+        {scale?.tone === 'over' && <strong>Above form limit</strong>}
+        {scale?.tone === 'near' && <strong>Near form limit</strong>}
         {caption()}
       </p>
     </div>
+    {children}
   </section>;
 }

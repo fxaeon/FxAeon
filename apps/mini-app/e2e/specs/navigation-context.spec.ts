@@ -1,6 +1,42 @@
 import { test, expect } from '../fixtures/test';
 import type { Page } from '@playwright/test';
 
+test.describe('History return navigation', () => {
+  test.use({ telegram: false });
+  for (const surface of ['search', 'mobile menu'] as const) {
+    test(`returns from History to the original Borrow screen and focuses its ${surface} opener`, async ({ page }) => {
+      await page.setViewportSize({ width: surface === 'search' ? 1280 : 390, height: 844 });
+      await page.goto('/borrow?collateral=WBTC');
+      const opener = page.getByRole('button', { name: surface === 'search' ? 'Search' : 'Open menu', exact: true });
+      await opener.click();
+      if (surface === 'search') {
+        const input = page.getByRole('combobox', { name: 'Search' });
+        await input.fill('Activity');
+        await input.press('Enter');
+      } else {
+        await page.getByRole('dialog', { name: 'More menu' }).getByRole('link', { name: 'History' }).click();
+      }
+      const back = page.getByRole('link', { name: 'Go back', exact: true });
+      await expect(back).toHaveAttribute('href', '/borrow');
+      await back.press('Enter');
+      await expect(page).toHaveURL(/\/borrow\?collateral=WBTC$/);
+      await expect(opener).toBeFocused();
+      await page.goForward();
+      await expect(back).toBeVisible();
+      await page.goBack();
+      await expect(opener).toBeFocused();
+    });
+  }
+
+  test('a direct visit offers More as the destination', async ({ page }) => {
+    await page.goto('/history');
+    const more = page.locator('[data-page-heading]').getByRole('link', { name: 'More', exact: true });
+    await expect(more).toHaveAttribute('href', '/more');
+    await more.click();
+    await expect(page.locator('.app-workspace')).toHaveAttribute('data-route', '/more');
+  });
+});
+
 const dock = (page: Page) => page.locator('nav.mobile-tabbar[aria-label="Primary navigation"]');
 async function navigate(page: Page, label: string, pathname: string) {
   // Exercise the shipped Next Link, including unmount/save and mount/restore.

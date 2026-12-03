@@ -1,6 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { enterHistory } from '@/lib/historyReturn';
 import { History } from 'lucide-react';
 import { AppShell } from '@/components/ui';
 import WalletActivity, { HistoryFeedSkeleton } from '@/components/WalletActivity';
@@ -17,12 +19,16 @@ import presentation from './History.module.css';
  * own skeleton holds the filters and rows the loaded history fills. */
 export default function HistoryPage() {
   const wallet = usePrivyWallet();
+  const router = useRouter();
+  const [origin, setOrigin] = useState<ReturnType<typeof enterHistory>>(null);
+  useLayoutEffect(() => { setOrigin(enterHistory()); }, []);
   // When the first-paint outline already drew this feed, take its place without fading in again.
   const [continued] = useState(providerFallbackOnScreen);
   return (
     <AppShell>
       <div className={presentation.workspace}>
-      <PageHeading title="History" backHref="/more" visible />
+      <PageHeading title="History" backHref={origin?.path ?? '/more'} backLabel={origin ? 'Go back' : 'More'}
+        onBack={origin ? () => router.back() : undefined} visible />
       <div className={`${styles.workspace} ${styles.activitySection} ${styles.activityCompactWorkspace}`} data-history-route-content data-continued={continued || undefined}>
         {wallet.ready && !wallet.authenticated ? <section className={presentation.connectState}>
           <div>

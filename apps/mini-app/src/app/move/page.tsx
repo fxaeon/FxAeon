@@ -11,7 +11,6 @@ import { readableReviewAmount } from '@/components/review/reviewHierarchy';
 import { decimalToUnits, groupDigits } from '@/lib/amount';
 import { compactAddress } from '@/lib/addressPresentation';
 import { useVerifiedWalletName } from '@/components/AccountControls';
-import { formatReviewTriggerAmount } from '@/components/review/actionReviewModel';
 import { isReviewInputStage } from '@/components/review/actionReviewTypes';
 
 import { Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react';
@@ -44,7 +43,9 @@ import {
   requireRpcUrl,
   restoreSignatureRequiredDraftFromSearch,
   validateAdvancedBridgeContracts,
+  type BridgeRouteQuote,
   type FxChainId,
+  type PlannedRoute,
 } from '@/lib/fx';
 import { CANONICAL_MOVE_ASSETS, type CanonicalMoveAsset as BridgeAsset } from '@/lib/moveBalances';
 import { configuredRpcUrls } from '@/lib/fx/config';
@@ -202,15 +203,6 @@ export default function MovePage() {
   // after a wallet is selected still invalidate the wallet-scoped form.
   const lastConnectedWalletRef = useRef<string | null>(null);
   const lastConnectedChainRef = useRef<number | undefined>(undefined);
-  const reviewedBridgeRef = useRef<{
-    sourceChainId: FxChainId;
-    destinationChainId: FxChainId;
-    sourceTokenAddress: `0x${string}`;
-    destinationTokenAddress: `0x${string}`;
-    approvalTokenAddress?: `0x${string}`;
-    spender: `0x${string}`;
-    recipient: `0x${string}`;
-  } | null>(null);
 
   const sourceChainId: FxChainId = direction === 'ethereum_to_base' ? 1 : 8453;
   const destinationChainId: FxChainId = direction === 'ethereum_to_base' ? 8453 : 1;
@@ -244,7 +236,10 @@ export default function MovePage() {
   const receiveLabel = externalRecipient ? 'Recipient quote' : 'You receive';
   const nativeShortfall = preview?.nativeBalance !== undefined && preview.nativeBalance < preview.nativeFee + (preview.sourceGas ?? 0n);
   useEffect(() => {
-    if (!canEstimate || reviewStage !== 'input') return;
+    if (!canEstimate || reviewStage !== 'input') {
+      setPreviewState(undefined);
+      return;
+    }
     const quoteAmount = amountWei;
     const estimateRecipient = customRecipient ? recipientInput.trim() : wallet.address;
     let generation = 0;
@@ -305,12 +300,22 @@ export default function MovePage() {
       clearTimeout(timer);
       if (!hidden) { retryAvailable = true; restore(); }
     };
+    const reconnect = () => {
+      if (!document.hidden && !isFreshBridgePreview(latest)) {
+        ++generation;
+        clearTimeout(timer);
+        retryAvailable = true;
+        restore();
+      }
+    };
     if (!hidden) restore();
     document.addEventListener('visibilitychange', visibilityChanged);
+    window.addEventListener('online', reconnect);
     return () => {
       ++generation;
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', visibilityChanged);
+      window.removeEventListener('online', reconnect);
     };
   }, [amountWei, canEstimate, customRecipient, destinationChainId, previewKey, recipientInput, recipientValue, reviewStage, sourceChainId, token, wallet.address]);
   const draftState = useMemo(() => ({
@@ -400,7 +405,6 @@ export default function MovePage() {
       setSavedRecipient(null);
     }
     setReviewStage('input');
-    reviewedBridgeRef.current = null;
     setReviewRevision((revision) => revision + 1);
   }, [token]);
 
@@ -457,7 +461,6 @@ export default function MovePage() {
     const useCustom = Boolean(address && address.toLowerCase() !== wallet.address?.toLowerCase());
     setSavedRecipient(useCustom ? address : null);
     setRecipientDraft(null);
-    reviewedBridgeRef.current = null;
   }
 
   useEffect(() => {
@@ -534,6 +537,7 @@ export default function MovePage() {
     : amountBlocker(amount, 18, advanced ? 'tokens' : token, moveBalanceState, { emptyLabel: advanced ? undefined : `No ${token} on ${sourceName}` })
       ?? (customRecipient && !recipientInput.trim() ? `Enter a recipient on ${destinationName}` : null)
       ?? (recipientError ? 'Enter a valid address' : null)
+      ?? (recipientDraft !== null ? 'Save recipient to review' : null)
       ?? (nativeShortfall ? `Add ETH on ${sourceName} for fees` : null);
 
   const planBuilder = useMemo(() => {
@@ -607,11 +611,17 @@ export default function MovePage() {
       // independent, so observe them together without changing their safety
       // boundary. Advanced mode also observes the reverse quote concurrently.
       const destinationRpcUrls = configuredRpcUrls(destinationChainId);
+      const receiptReadAt = Date.now();
+      const quoteUnavailable = () => {
+        throw new Error(advanced
+          ? 'Quote unavailable for this custom route. Check both OFT addresses in Move settings.'
+          : 'Quote unavailable for this bridge. Check the amount and recipient.');
+      };
       const [destinationBaselineBlock, quote] = await Promise.all([
         getPublicClient(destinationChainId).getBlockNumber(),
-        sdk.getBridgeQuote({ sourceChainId, destChainId: destinationChainId, token: sourceToken, amount: amountWei, recipient, sourceRpcUrl: sourceRpcUrls[0], sourceRpcTransport: asFxSdkRpcTransport(getRpcTransport(sourceRpcUrls, sourceChainId)) }),
+        sdk.getBridgeQuote({ sourceChainId, destChainId: destinationChainId, token: sourceToken, amount: amountWei, recipient, sourceRpcUrl: sourceRpcUrls[0], sourceRpcTransport: asFxSdkRpcTransport(getRpcTransport(sourceRpcUrls, sourceChainId)) }).catch(quoteUnavailable),
         advanced
-          ? sdk.getBridgeQuote({ sourceChainId: destinationChainId, destChainId: sourceChainId, token: destinationOftAddress, amount: amountWei, recipient, sourceRpcUrl: destinationRpcUrls[0], sourceRpcTransport: asFxSdkRpcTransport(getRpcTransport(destinationRpcUrls, destinationChainId)) })
+          ? sdk.getBridgeQuote({ sourceChainId: destinationChainId, destChainId: sourceChainId, token: destinationOftAddress, amount: amountWei, recipient, sourceRpcUrl: destinationRpcUrls[0], sourceRpcTransport: asFxSdkRpcTransport(getRpcTransport(destinationRpcUrls, destinationChainId)) }).catch(quoteUnavailable)
           : Promise.resolve(undefined),
       ]);
       // Build once without an approval so the exact SDK bridge destination is
@@ -624,17 +634,7 @@ export default function MovePage() {
         : undefined;
       const route = await planBridgeRoute({ sourceChainId, destChainId: destinationChainId, token: sourceToken, amount: amountWei, recipient, refundAddress: signer, walletAddress: signer, sourceRpcUrl: requireRpcUrl(sourceChainId), includeApproval: advanced ? sourceApprovalRequired : true, approvalAllowance, approvalTokenAddress, destinationOftAddress, destinationBaselineBlock });
       assertBridgeActionTarget(route, reviewedSourceOft.to);
-      const receiptReadAt = Date.now();
       const estimatedReceived = advanced ? undefined : await readBridgeReceiptEstimate(route);
-      reviewedBridgeRef.current = {
-        sourceChainId,
-        destinationChainId,
-        sourceTokenAddress,
-        destinationTokenAddress,
-        approvalTokenAddress,
-        spender: reviewedSourceOft.to,
-        recipient,
-      };
       return {
         ...route,
         policy: customPolicy ? { ...customPolicy, maxValueWei: (route.quote as { nativeFee: bigint }).nativeFee } : route.policy,
@@ -659,22 +659,6 @@ export default function MovePage() {
       };
     };
   }, [advanced, amountWei, approvalToken, destinationChainId, destinationOft, recipientDraft, recipientValue, sourceChainId, sourceOft, token, wallet.address]);
-
-  const rereadBridgeState = useCallback(async () => {
-    const reviewed = reviewedBridgeRef.current;
-    if (!reviewed || !wallet.address) return;
-    const sourceClient = getPublicClient(reviewed.sourceChainId);
-    const destinationClient = getPublicClient(reviewed.destinationChainId);
-    const sourceBalanceAddress = reviewed.approvalTokenAddress ?? reviewed.sourceTokenAddress;
-    const reads: Promise<unknown>[] = [
-      sourceClient.readContract({ address: sourceBalanceAddress, abi: ERC20_BALANCE_ABI, functionName: 'balanceOf', args: [wallet.address as `0x${string}`] }),
-      destinationClient.readContract({ address: reviewed.destinationTokenAddress, abi: ERC20_BALANCE_ABI, functionName: 'balanceOf', args: [reviewed.recipient] }),
-    ];
-    if (reviewed.approvalTokenAddress) {
-      reads.push(getBridgeApprovalAllowance({ client: sourceClient, tokenAddress: reviewed.approvalTokenAddress, owner: wallet.address as `0x${string}`, spender: reviewed.spender }));
-    }
-    await Promise.all(reads);
-  }, [wallet.address]);
 
   return (
     <AppShell>
@@ -763,7 +747,8 @@ export default function MovePage() {
                     : advanced ? 'Custom route checked at review'
                     : recipientError ? 'Check the destination address' : customRecipient && !recipientInput.trim() ? 'Enter a recipient to preview'
                     : previewStatus === 'expired' ? 'Quote expired'
-                    : previewStatus === 'unavailable' ? 'Quote unavailable' : null}
+                    : previewStatus === 'unavailable' ? recipientDraft !== null ? 'Quote unavailable for this address'
+                      : 'Quote unavailable. Checked again at review.' : null}
                 </p>
               </section>
             </div>
@@ -788,15 +773,15 @@ export default function MovePage() {
             disabled={wallet.authenticated && Boolean(wallet.address) && recipientDraft !== null}
             blocker={reviewBlocker}
             label="Review bridge"
-            triggerLabel={amountWei && preview ? `Bridge ${formatReviewTriggerAmount(amountWei)} ${token} to ${destinationName}` : undefined}
+            retryCheckInEditor
             operationLabel={`Send ${advanced ? 'custom token' : token} to ${destinationName}`}
             draftActionKey={draftActionKey}
             draftState={draftState}
             resumeReview={resumeReview}
             onStageChange={setReviewStage}
-            onComplete={async () => {
+            onComplete={async (_, confirmedRoute) => {
               try {
-                await rereadBridgeState();
+                await rereadBridgeState(confirmedRoute);
               } finally {
                 if (!advanced) await Promise.all([ethereumBalances.refresh(), baseBalances.refresh()]);
               }
@@ -807,6 +792,20 @@ export default function MovePage() {
       </ActionWorkspace>
     </AppShell>
   );
+}
+
+// Reconcile the confirmed route, even if a cancelled planner settles later.
+async function rereadBridgeState(route: PlannedRoute) {
+  const quote = route.quote as BridgeRouteQuote;
+  const sourceToken = quote.approvalTokenAddress ?? quote.sourceTokenAddress;
+  if (!sourceToken || !quote.destinationTokenAddress) return;
+  const source = getPublicClient(route.chainId);
+  const destination = getPublicClient(quote.destinationChainId);
+  await Promise.all([
+    source.readContract({ address: sourceToken, abi: ERC20_BALANCE_ABI, functionName: 'balanceOf', args: [route.walletAddress] }),
+    destination.readContract({ address: quote.destinationTokenAddress, abi: ERC20_BALANCE_ABI, functionName: 'balanceOf', args: [quote.recipient] }),
+    quote.approvalTokenAddress && getBridgeApprovalAllowance({ client: source, tokenAddress: quote.approvalTokenAddress, owner: route.walletAddress, spender: quote.sourceOftAddress }),
+  ]);
 }
 
 function MoveRecipient({ walletAddress, savedAddress, draft, error, destinationChainId, destinationName, onEdit, onSelect }: {

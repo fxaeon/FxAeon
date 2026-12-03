@@ -18,9 +18,13 @@ export interface ActionReviewProps {
   planBuilder: ActionPlanBuilder | null;
   /** Read a short-lived prepared route for the current form intent. */
   prefetchedPlan?: () => Promise<PlannedRoute | readonly PlannedRoute[] | null>;
+  /** Re-read missing prerequisites without opening review or requesting a signature. */
+  retryUnavailableReads?: () => void;
   label?: string;
   /** Display copy for a ready input action that opens transaction review. */
   triggerLabel?: string;
+  /** Return an unsigned failed check to its editable inputs for a fresh review. */
+  retryCheckInEditor?: boolean | ((cause: unknown) => string);
   disabled?: boolean;
   /** What the form still needs; shown on the disabled primary action instead of the review label. */
   blocker?: string | null;

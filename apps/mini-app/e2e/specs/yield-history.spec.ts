@@ -107,14 +107,15 @@ for (const width of [320, 393, 575, 1280]) {
     if (width === 393) await page.addStyleTag({ content: '#root{padding-inline:14px!important}' });
     const reading = page.locator('section[aria-label="fxSAVE performance"] div[aria-live="off"] time');
     await expect(reading).toHaveText(/^\d{1,2} [A-Z][a-z]{2,3}$/);
-    await expect(page.getByText(/Latest observation|trailing 30 days/)).toHaveCount(0);
+    await expect(page.getByText('Annualized USD return per share', { exact: true })).toBeVisible();
+    await expect(page.getByText('Average of daily returns, each calculated from 30 days of USD NAV per share and annualized.')).toBeVisible();
     const chart = page.getByRole('slider');
     await expect(chart).toHaveAccessibleName('Explore fxSAVE annualized return');
     await expect(chart).toHaveAttribute('aria-valuemax', '30');
     const breakdown = page.getByRole('region', { name: 'APY Breakdown' });
     await expect(breakdown.locator('dt')).toHaveText(['7 days', '30 days', '90 days']);
     await expect(breakdown.getByRole('heading', { name: 'APY Breakdown' })).toBeVisible();
-    await expect(breakdown.getByRole('button', { name: 'About Average NAV APY' })).toBeVisible();
+    await expect(breakdown.getByRole('button', { name: 'About Average annualized NAV return' })).toBeVisible();
     const rightEdges = await breakdown.locator('dd').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().right));
     expect(new Set(rightEdges).size).toBe(1);
     const region = page.getByRole('region', { name: 'fxSAVE performance' });
@@ -137,7 +138,7 @@ for (const width of [320, 393, 575, 1280]) {
       await region.screenshot({ path: testInfo.outputPath('earn-history-393.png') });
     }
     await expect(chart).toHaveAttribute('aria-valuetext', /8.00% annualized return/);
-    await page.getByRole('button', { name: 'About Realized APY', exact: true }).click();
+    await page.getByRole('button', { name: 'About 30-day NAV return', exact: true }).click();
     await expect(page.getByRole('link', { name: /Performance source/ })).toHaveAttribute('href', /etherscan.io/);
     await expect(page.getByText('Annualized change in USD NAV per fxSAVE over the preceding 30 days. The quoted vault APY is a separate rate.', { exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
@@ -163,12 +164,12 @@ for (const width of [320, 393, 575, 1280]) {
     await expect(chart).toHaveAttribute('aria-valuetext', /per fxSAVE/);
     await chart.press('Escape');
     await expect(page.getByTitle('90D NAV change')).toBeVisible();
-    await page.getByRole('button', { name: 'APY', exact: true }).click();
+    await page.getByRole('button', { name: 'Return', exact: true }).click();
     expect(await page.evaluate(() => (window as Window & { __navReads?: number }).__navReads), 'switching metric never refetches NAV').toBe(2);
-    await expect(page.getByRole('button', { name: 'APY', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'Return', exact: true })).toHaveAttribute('aria-pressed', 'true');
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    for (const name of ['APY', 'Unit price', '30D', '90D', 'Download chart']) {
+    for (const name of ['Return', 'Unit price', '30D', '90D', 'Download chart']) {
       const box = (await page.getByRole('button', { name, exact: true }).boundingBox())!;
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.width).toBeGreaterThanOrEqual(44);
@@ -208,17 +209,17 @@ test('both metrics plot the observed arithmetic mean and stop the fill at each m
   const slider = chart.getByRole('slider');
   for (const days of [30, 90]) {
     await chart.getByRole('button', { name: days + 'D' }).click();
-    for (const metric of ['APY', 'Unit price']) {
+    for (const metric of ['Return', 'Unit price']) {
       await chart.getByRole('button', { name: metric, exact: true }).click();
       const price = (i: number) => 1 + i * i / 100000;
       const values: number[] = [];
       const missing = days + 8;
       for (let i = 30; i <= 30 + days; i++) {
-        if (i === missing || (metric === 'APY' && i - 30 === missing)) continue;
-        values.push(metric === 'APY' ? ((price(i) / price(i - 30)) ** (365 / 30) - 1) * 100 : price(i));
+        if (i === missing || (metric === 'Return' && i - 30 === missing)) continue;
+        values.push(metric === 'Return' ? ((price(i) / price(i - 30)) ** (365 / 30) - 1) * 100 : price(i));
       }
       const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
-      const formatted = metric === 'APY' ? mean.toFixed(2) + '%' : mean.toLocaleString('en-US', {
+      const formatted = metric === 'Return' ? mean.toFixed(2) + '%' : mean.toLocaleString('en-US', {
         style: 'currency', currency: 'USD', maximumFractionDigits: 4,
       });
       await expect(chart.getByText('Avg ' + formatted, { exact: true })).toBeVisible();

@@ -83,7 +83,7 @@ function ActivityRows({ count }: { count: number }) {
 function HistorySilhouette() {
   return <div className={history.workspace}>
     {/* The live title arrives lit; this one stays plain so the sweep plays once. */}
-    <PageHeading title="History" backHref="/more" visible />
+    <PageHeading title="History" backHref="/more" backLabel="More" visible />
     <div className={`${account.workspace} ${account.activitySection} ${account.activityCompactWorkspace}`}>
       <section className={activity.section} data-full-history>
         <div className={activity.filters}>

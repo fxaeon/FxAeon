@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   borrowCapacity,
   borrowMaximumPreset,
+  borrowRebalanceEstimate,
   borrowDebtBounds,
   collateralUsdWad,
   loanToValueBps,
@@ -75,6 +76,24 @@ test('loan-to-value is reported in basis points', () => {
   assert.equal(loanToValueBps(wad('5000'), wad('10000')), 5000n);
   assert.equal(loanToValueBps(wad('1'), wad('0.88')), 11363n);
   assert.equal(loanToValueBps(wad('1'), 0n), null);
+});
+
+test('rebalance distance uses the raw ratio and token precision before any display rounding', () => {
+  const ratio = wad('0.89');
+  const debt = wad('89');
+  const oneBtc = 100_000_000n;
+  const atThreshold = { priceWad: wad('100'), reached: true, dropBps: null };
+  assert.deepEqual(borrowRebalanceEstimate(debt, oneBtc, 8, ratio, 100), atThreshold);
+  assert.deepEqual(borrowRebalanceEstimate(debt + 1n, oneBtc, 8, ratio, 100), { ...atThreshold, priceWad: wad('100') + 2n });
+  assert.deepEqual(borrowRebalanceEstimate(debt - 1n, oneBtc, 8, ratio, 100), { priceWad: wad('100') - 1n, reached: false, dropBps: 0n });
+  assert.deepEqual(borrowRebalanceEstimate(debt, oneBtc, 8, ratio + 1n, 100)?.reached, false);
+  assert.deepEqual(borrowRebalanceEstimate(debt, oneBtc, 8, ratio, 125), { priceWad: wad('100'), reached: false, dropBps: 2000n });
+  for (const price of [undefined, 0, NaN]) {
+    assert.deepEqual(borrowRebalanceEstimate(debt, oneBtc, 8, ratio, price), { priceWad: wad('100'), reached: false, dropBps: null });
+  }
+  assert.equal(borrowRebalanceEstimate(0n, oneBtc, 8, ratio, 100), null);
+  assert.equal(borrowRebalanceEstimate(debt, 0n, 18, ratio, 100), null);
+  assert.equal(borrowRebalanceEstimate(debt, oneBtc, 8, 0n, 100), null);
 });
 
 test('prices convert between token amounts and USD without losing sub-cent value', () => {

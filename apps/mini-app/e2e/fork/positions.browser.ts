@@ -1544,7 +1544,7 @@ async function runProof(captureStage: string) {
     await page.getByLabel('Asset', { exact: true }).click();
     await page.getByRole('listbox', { name: 'Asset options', exact: true }).getByRole('option', { name: /^USDC\b/i }).click();
     await page.getByLabel('Amount in USDC', { exact: true }).fill('1000');
-    const earnDepositAction = 'Deposit 1,000.00 USDC';
+    const earnDepositAction = 'Review deposit';
     await expect(page.getByRole('button', { name: earnDepositAction, exact: true })).toBeEnabled({ timeout: 180_000 });
     const earnDepositSignatureBaseline = submitted.length;
     const { signedBefore: earnDepositSignedBefore, transactionCount: earnDepositTransactionCount } = await driveDirectAction(

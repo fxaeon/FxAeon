@@ -26,7 +26,7 @@ const mocks: Record<string, string> = {
       if (args[0] === '0xAB709e26Fa6B0A30c119D8c55B887DeD24952473') return globalThis.__btcFeeTuple ?? [0n, 0n, 1250000n, 0n];
       throw Error('Unexpected pool');
     }});`,
-  '@/lib/fx/liquidationQuote': `export const LIQUIDATION_QUOTE_TTL_MS = 30000; export const readLiquidationQuote = async () => ({rebalanceRatio:'890000000000000000', readAt: Date.now()});`,
+  '@/lib/fx/liquidationQuote': `export const LIQUIDATION_QUOTE_TTL_MS = 30000; export const readLiquidationQuote = async ({market}) => globalThis.__missingBorrowRatio ? undefined : ({rebalanceRatio: market === 'BTC' ? '900000000000000000' : '890000000000000000', readAt: Date.now()});`,
 
   // The settings gear links to Settings and closes with the router; the harness has neither Next's
   // build-time env nor a mounted app router.
@@ -710,7 +710,7 @@ test('a late pool read cannot publish the previous market limit', async ({ page 
   const loadingLimit = page.getByRole('status', { name: 'Loading pool maximum LTV' });
   await expect(loadingLimit).toHaveCount(1);
   await expect(loadingLimit).toHaveAttribute('aria-label', 'Loading pool maximum LTV');
-  await page.evaluate(() => Object.assign(window, { __borrowLimitPending: false, __borrowLimitUnavailable: true }));
+  await page.evaluate(() => Object.assign(window, { __borrowLimitPending: false, __borrowLimitUnavailable: true, __missingBorrowRatio: true }));
   await page.getByLabel('Collateral asset', { exact: true }).selectOption('WBTC');
   await expect(page.getByRole('button', { name: 'Retry borrowing limit' })).toBeVisible();
   await page.evaluate(() => {
@@ -720,6 +720,10 @@ test('a late pool read cannot publish the previous market limit', async ({ page 
   await page.getByLabel('Collateral', { exact: true }).fill('1');
   await expect(page.locator('[data-capacity]').getByRole('status', { name: 'Borrow capacity' })).toHaveCount(1);
   await expectDisabledPresets(page.getByRole('group', { name: 'Target loan-to-value' }));
+  await page.getByLabel('fxUSD to borrow', { exact: true }).fill('1000');
+  const risk = page.getByRole('region', { name: 'Position risk' });
+  await expect(risk).toContainText('Estimated rebalance price unavailable.');
+  await expect(risk).not.toContainText('drop from');
   await expect(page.getByRole('meter')).toHaveCount(0);
 });
 
@@ -829,10 +833,25 @@ test('an existing position hands the review its loan-to-value against the live l
   // 100 fxUSD against 2 ETH at $2,400 is 2.083…%, bounded above by 2.09%; the limit remains exactly 83.79%.
   await expect(before).toContainText('Loan-to-value: ≤ 2.09% of 83.79% limit');
   await expect(before).toContainText('Debt: 100 fxUSD');
+  await changeSnapshot(page, harness => { harness.prices = { ETH: 2400, stETH: 2400, fxUSD: 1 }; });
+  await page.getByRole('button', { name: 'Use borrowing maximum' }).click();
+  const outcome = page.getByRole('region', { name: 'Borrowing outcome' });
+  await expect(outcome).toContainText('$2,259.51 per stETH');
+  await expect(outcome).toContainText('Maximum loan. About a 5.85% drop from the current stETH price.');
   // Without a fresh price there is no verified figure to hand over.
   await changeSnapshot(page, (harness) => { harness.prices = {}; });
   await expect(before).not.toContainText('Loan-to-value');
   await expect(before).toContainText('Debt: 100 fxUSD');
+  await page.getByRole('button', { name: 'Add collateral and borrow together' }).click();
+  await page.getByLabel('Collateral asset', { exact: true }).selectOption('wstETH');
+  await changeSnapshot(page, harness => { harness.prices = { stETH: 2000, wstETH: 2500 }; });
+  await page.getByLabel('Collateral to add').fill('1');
+  await page.getByLabel('Additional fxUSD to borrow').fill('2792.5');
+  // 2 stETH held + 1.25 stETH equivalent supplied, with 2,892.5 fxUSD total debt.
+  await expect(outcome).toContainText('$1,000.00 per stETH');
+  await expect(outcome).toContainText('About a 50% drop from the current stETH price.');
+  await changeSnapshot(page, harness => { harness.prices = { stETH: 2000 }; });
+  await expect(outcome).toContainText('Estimated rebalance price unavailable.');
   // A new position has nothing before it.
   await page.getByRole('button', { name: 'New position' }).click();
   await expect(before).toBeEmpty();
@@ -883,9 +902,33 @@ test('borrowing previews debt separately from net proceeds and clears invalid or
   const risk = page.getByRole('region', { name: 'Position risk' });
   await expectRiskFacts(risk, '—Awaiting estimate');
   await expect(risk).toContainText('Collateral valuation unavailable.');
+  await expect(risk).toContainText('$1,797.76 per ETH');
+  await expect(risk).toContainText('Current ETH price unavailable for comparison.');
+  await expect(risk).not.toContainText('drop from');
   await expect(risk.getByRole('meter')).toHaveCount(0);
   await page.getByLabel('fxUSD to borrow', { exact: true }).fill('1.2.3');
   await expect(outcome).toHaveCount(0);
+  await expect(risk).not.toContainText('per ETH');
+});
+
+test('WBTC loan uses its pool ratio and eight-decimal collateral, including at and past the threshold', async ({ page }) => {
+  await mount(page);
+  await changeSnapshot(page, harness => { harness.prices = { WBTC: 100_000 }; });
+  await page.getByLabel('Collateral asset', { exact: true }).selectOption('WBTC');
+  await page.getByLabel('Collateral', { exact: true }).fill('0.04');
+  await page.getByRole('button', { name: 'Use borrowing maximum' }).click();
+  const risk = page.getByRole('region', { name: 'Position risk' });
+  await expect(risk).toContainText('$93,100.00 per WBTC');
+  await expect(risk).toContainText('Maximum loan. About a 6.9% drop from the current WBTC price.');
+  const debt = page.getByLabel('fxUSD to borrow', { exact: true });
+  for (const [amount, threshold] of [['3600', '$100,000.00'], ['3960', '$110,000.00']]) {
+    await debt.fill(amount);
+    await expect(risk).toContainText(threshold + ' per WBTC');
+    await expect(risk).toContainText('already at or below this threshold');
+    await expect(risk).not.toContainText('drop from');
+    await expect(page.getByRole('button', { name: /^(Review borrowing|Borrow [\d,.]+ fxUSD)$/ })).toBeDisabled();
+  }
+  expect(await page.evaluate(() => globalThis.__borrowHarness.walletRequestCount)).toBe(0);
 });
 
 test('empty collateral guidance leads to receiving funds only for a verified zero balance', async ({ page }) => {
@@ -1130,7 +1173,7 @@ test('Borrow debt editor groups collateral, borrowing targets and risk with oper
     await expectDisabledPresets(group);
     await expect(risk).toContainText('85.5%');
     await expectRiskFacts(risk, '—Awaiting estimate');
-    await expect(risk).toContainText('Enter both amounts to see LTV.');
+    await expect(risk).toContainText('Enter both amounts to estimate LTV and rebalance price.');
     await expect(risk.getByRole('meter')).toHaveCount(0);
     const surfaces = editor.locator('.amount-control');
     expect(await surfaces.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).boxShadow))).toEqual(['none', 'none']);
@@ -1145,9 +1188,10 @@ test('Borrow debt editor groups collateral, borrowing targets and risk with oper
     await collateral.fill('0.5');
     await expectRiskFacts(risk, '—Awaiting estimate');
     await expect(risk.getByRole('meter')).toHaveCount(0);
-    await expect(risk).toContainText('Enter a borrow amount to see LTV.');
+    await expect(risk).toContainText('Enter a borrow amount to estimate LTV and rebalance price.');
     await debt.fill('0');
     await expectRiskFacts(risk, '0%');
+    await expect(risk).not.toContainText('per ETH');
     await expect(risk.getByRole('meter')).toHaveAttribute('aria-valuenow', '0');
     await debt.fill('1.');
     await expectRiskFacts(risk, '—Awaiting estimate');
@@ -1162,7 +1206,7 @@ test('Borrow debt editor groups collateral, borrowing targets and risk with oper
     await expectDisabledPresets(group);
     await expectRiskFacts(risk, '—Awaiting estimate');
     await expect(risk.getByRole('meter')).toHaveCount(0);
-    await expect(risk).toContainText('Enter collateral to see LTV.');
+    await expect(risk).toContainText('Enter collateral to estimate LTV and rebalance price.');
     await debt.fill('');
     await changeSnapshot(page, harness => {
       harness.wallet = { ...harness.wallet, authenticated: true, address: harness.shared.walletAddress! };
@@ -1274,7 +1318,9 @@ test('393px Borrow market overview fits the reference card dimensions with verif
   const ticket = page.getByTestId('borrow-workspace-card');
   await expect(ticket.locator('.amount-control label')).toHaveText(['Supply Collateral', 'Borrow fxUSD']);
   await expectRiskFacts(ticket.getByRole('region', { name: 'Position risk' }), '60%');
-  await expect(ticket.getByText(/^Rebalance near \$[\d,.]+ per ETH\.$/)).toBeVisible();
+  await expect(ticket.getByText('$1,506.27 per ETH', { exact: true })).toBeVisible();
+  await expect(ticket.getByText('About a 32.58% drop from the current ETH price.')).toBeVisible();
+  await expect(ticket.getByText(/may use some of your collateral to repay part of your debt/)).toBeVisible();
   await expect(page.getByRole('group', { name: 'Borrow details' }).getByRole('button')).toHaveText(['Market', 'Rates', 'Risk']);
   await expect(page.getByText('Average cost APR (1Y)', { exact: true })).toBeVisible();
   const breakdown = page.getByRole('region', { name: 'Borrowing cost breakdown' });
@@ -1332,7 +1378,10 @@ test('393px Borrow market overview fits the reference card dimensions with verif
   expect(gapAbovePlot).toBeGreaterThanOrEqual(0);
   expect(gapAbovePlot).toBeLessThanOrEqual(6);
 
-  expect(Math.abs(risk.height - 83)).toBeLessThanOrEqual(10);
+  const borrowAction = (await ticket.getByRole('button', { name: 'Borrow 6,032.61 fxUSD' }).boundingBox())!;
+  const gapToAction = borrowAction.y - (risk.y + risk.height);
+  expect(gapToAction).toBeGreaterThanOrEqual(0);
+  expect(gapToAction).toBeLessThanOrEqual(24);
   expect(Math.abs(chart.height - 152)).toBeLessThanOrEqual(10);
   expect(Math.abs(fees.height - 201)).toBeLessThanOrEqual(10);
   // The dedicated period row can add at most one touch target to the reference card.
@@ -1343,6 +1392,12 @@ test('393px Borrow market overview fits the reference card dimensions with verif
   expect(terms.y + terms.height - feeGuide.bottom).toBeCloseTo(17, 0);
   expect(chart.width).toBeLessThan(history.width);
   expect(risk.width).toBe(history.width);
+  await ticket.getByRole('button', { name: 'Use borrowing maximum' }).press('Enter');
+  await expect(ticket.getByText('$2,103.51 per ETH', { exact: true })).toBeVisible();
+  await expect(ticket).toContainText('Maximum loan. About a 5.85% drop from the current ETH price.');
+  await ticket.getByRole('button', { name: 'About Estimated rebalance price' }).press('Enter');
+  await expect(page.getByRole('dialog', { name: 'Estimated rebalance price' })).toContainText('2103.505584269662921349 USD per ETH before fees or conversion');
+  await page.keyboard.press('Escape');
   await page.getByTestId('borrow-workspace-card').screenshot({ path: info.outputPath('borrow-ticket-393.png') });
   await page.locator('#borrow-detail-panel').screenshot({ path: info.outputPath('borrow-market-393.png') });
 });

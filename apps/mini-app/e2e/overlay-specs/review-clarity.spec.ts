@@ -12,6 +12,9 @@ test('deposit review shares the official page APY without requiring an APY in th
     const h = (globalThis as typeof globalThis & { __actionReviewHarness: any }).__actionReviewHarness;
     const wallet = h.wallet.address;
     h.financialFacts = true;
+    h.earnCheck = true;
+    h.triggerLabel = 'Review deposit';
+    h.failNextGasPreflight = true;
     h.savingsApy = { apy: 6.32, observedAt: Date.now() };
     h.savingsApyStatus = 'ready';
     h.reviewOperationLabel = 'Deposit into fxSAVE';
@@ -23,7 +26,16 @@ test('deposit review shares the official page APY without requiring an APY in th
     };
     h.rerender?.();
   });
-  await page.getByRole('button', { name: 'Review position', exact: true }).click();
+  await page.getByRole('button', { name: 'Review deposit', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('No transaction was sent. Network fee check failed.');
+  const retry = page.getByRole('button', { name: 'Retry check', exact: true });
+  await retry.click();
+  await page.evaluate(() => { (globalThis as any).__actionReviewHarness.failRunner = true; });
+  await page.locator('[data-review-actions] button').filter({ hasText: /^Deposit / }).click();
+  await expect(page.getByRole('alert')).toContainText('No transaction was sent. mock execution failure');
+  await expect(page.getByText('Editor terms v1', { exact: true })).toBeVisible();
+  await retry.click();
+  expect(await page.evaluate(() => (globalThis as any).__actionReviewHarness.sendCount)).toBe(0);
   const review = page.locator('[data-review-essential]');
   const apy = review.locator('[data-review-fact="Current APY"]');
   await expect(apy).toContainText('APY');

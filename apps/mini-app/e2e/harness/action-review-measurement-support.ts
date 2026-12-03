@@ -45,6 +45,10 @@ const mocks: Record<string, string> = {
       if (h.previewDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, h.previewDelayMs));
       if (h.failNextPrepare) { h.failNextPrepare = false; throw new Error('mock preview failure'); }
       const route = Array.isArray(planned) ? planned[0] : planned;
+      if (route.operation === 'buildBridgeTx' && h.failBridgeSimulation) {
+        h.failBridgeSimulation = false;
+        return { viable: [], failures: ['Bridge simulation reverted.'] };
+      }
       if (h.mode === 'deferred') return new Promise((resolve) => {
         const request = {
           id: h.nextPreviewRequestId++,
@@ -68,6 +72,11 @@ const mocks: Record<string, string> = {
       const h = H(); h.runnerCount += 1;
       h.lastFeeSelection = feeSelection ?? null;
       h.lastExecutedRouteVersion = route.harnessRouteVersion;
+      if (route.operation === 'buildBridgeTx' && h.failBridgeSimulation) {
+        h.failBridgeSimulation = false;
+        return { status: 'failed', operation: route.operation, chainId: route.chainId,
+          walletAddress: route.walletAddress, steps: [], error: 'Bridge simulation reverted.' };
+      }
       if (h.deferRunner) { h.deferRunner = false; await new Promise((resolve) => h.executionResolvers.push(resolve)); }
       if (h.failRunner) { h.failRunner = false; throw new Error('mock execution failure'); }
       const steps = [];

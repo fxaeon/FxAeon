@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
-import { createEarnReadGuard } from '../src/lib/earnState';
+import { createEarnReadGuard, earnSlippageBlocker } from '../src/lib/earnState';
 import { MAX_FX_SLIPPAGE_PERCENT } from '../src/lib/fx/validation';
 
 const source = ts.createSourceFile('earn.tsx', readFileSync(new URL('../src/app/earn/page.tsx', import.meta.url), 'utf8'), ts.ScriptTarget.ES2020, true, ts.ScriptKind.TSX);
@@ -36,7 +36,7 @@ function harness() {
   const sdk = { getFxSaveConfig: () => { calls.config++; return reads.config.promise; }, getFxSaveBalance: () => { calls.balance++; return reads.balance.promise; }, getFxSaveRedeemStatus: () => { calls.redeem++; return reads.redeem.promise; } };
   const bindings = { wallet, dataRef, readGuard: { current: guard }, setLoading: setter('loading'), setReadPending: setter('readPending'), setError: setter('error'), setData: setter('data'), setConfig: setter('config'), setReadWarnings: setter('readWarnings'), withReadDeadline: (value: unknown) => value, assertConfiguredPublicClientChain: () => chain, getFxReadFacade: () => sdk, userSafeError: () => 'Read unavailable' };
   const load = runInNewContext(callback('load'), bindings) as (force?: boolean) => Promise<void>;
-  const planner = (slippage = '0.291') => (runInNewContext(callback('planBuilder'), { ...state, walletData: state.data?.walletAddress === wallet.address ? state.data : null, wallet, mode: 'deposit', amount: '1', token: 'fxUSD', slippage, MAX_FX_SLIPPAGE_PERCENT, parseAmount: () => 1n, planDepositFxSave: (request: unknown) => request }) as () => unknown)();
+  const planner = (slippage = '0.291') => (runInNewContext(callback('planBuilder'), { ...state, walletData: state.data?.walletAddress === wallet.address ? state.data : null, wallet, mode: 'deposit', amount: '1', token: 'fxUSD', slippage, slippageIssue: earnSlippageBlocker(Number(slippage), true, MAX_FX_SLIPPAGE_PERCENT), parseAmount: () => 1n, planDepositFxSave: (request: unknown) => request }) as () => unknown)();
   return { reads, calls, state, guard, wallet, dataRef, load, planner, setChain: (value: Promise<unknown>) => { chain = value; } };
 }
 

@@ -219,10 +219,8 @@ function ConnectedPortfolioWallet({ wallet }: { wallet: FxSelectedWallet }) {
     ? mergeFreshCanonicalWalletBalances(liveAssets.data, walletBalances.data, walletBalances.updatedAt, priceSnapshot, valuationNow)
     : canonicalWalletBalancesSnapshot(wallet.address, walletBalances.data, walletBalances.updatedAt, priceSnapshot, liveAssets.status === 'unavailable' ? 'unavailable' : 'pending', valuationNow);
   const valuation = displayAssets ? walletAssetValuation(displayAssets) : fallbackValuation;
-  const pricedWalletRows = displayAssets?.assets.filter((asset) => asset.balanceWei > 0n && asset.usdValue !== null && asset.priceStatus === 'fresh') ?? [];
-  const allWalletRowsPriced = displayAssets
-    ? pricedWalletRows.length === displayAssets.assets.filter((asset) => asset.balanceWei > 0n).length
-    : true;
+  const allWalletRowsPriced = !displayAssets || displayAssets.assets.every(asset =>
+    asset.balanceWei <= 0n || (asset.usdValue !== null && asset.priceStatus === 'fresh'));
   const positionValues = positionState.positions.map((position) =>
     positionIsStale(position, positionState.failedGroups)
       ? null : positionNetEquityUsd(position, displayPrices));
@@ -264,6 +262,10 @@ function ConnectedPortfolioWallet({ wallet }: { wallet: FxSelectedWallet }) {
     void manualRefresh.run([priceSnapshot.refresh, liveAssets.refresh, walletBalances.refresh, claimableQuery.refresh, loadProtocol, positionState.refresh]);
   };
   if (initialPending && !showSkeleton) return <div data-portfolio-state={state}><WalletStartupState label="Loading portfolio" /></div>;
+  const hasSavings = Boolean(protocol.fxSaveShares && /[1-9]/.test(protocol.fxSaveShares))
+    || claimAvailability(protocol.claimable).status === 'ready';
+  const savings = selectedTab === 'defi' && <EarnPositionCard key="savings" protocol={protocol} loading={fxSaveLoading}
+    prices={displayPrices} pricesLoading={priceSnapshot.status === 'loading'} onRetry={() => void loadProtocol()} />;
   return <div id="overview" className={presentation.dashboard} data-portfolio-state={state} aria-busy={initialPending}>
     <div className={presentation.primary}>
       <SupportedValueCard displayTotalUsd={headline.displayTotalUsd}
@@ -281,6 +283,7 @@ function ConnectedPortfolioWallet({ wallet }: { wallet: FxSelectedWallet }) {
         {selectedTab === 'tokens' && <PortfolioAssets snapshot={displayAssets} loading={loading || liveLoading} pricesLoading={priceSnapshot.status === 'loading' || priceSnapshot.refreshing}
           network={network} onRefresh={refreshAll} refreshing={manualRefresh.refreshing} />}
         {selectedTab === 'defi' && <ProtocolHoldings key={identity}>
+          {hasSavings && savings}
           <PositionsSection>
             <ProtocolPositionNotice status={positionState.status} failedGroups={positionState.failedGroups}
               hasPositions={positionState.positions.length + positionState.pendingPositions.length > 0} refreshing={positionState.refreshing}
@@ -288,10 +291,9 @@ function ConnectedPortfolioWallet({ wallet }: { wallet: FxSelectedWallet }) {
             <ConfirmedPositionCards />
             {(positionState.status === 'loading' || positionState.status === 'idle') && !positionState.positions.length && !positionState.pendingPositions.length ? <PortfolioPositionSkeleton />
               : positionState.positions.length > 0 ? <PortfolioPositionRows positions={positionState.positions} failedGroups={positionState.failedGroups} />
-                : positionState.status === 'ready' && !positionState.pendingPositions.length ? <div className={presentation.emptyState}><span className={presentation.emptyIcon}><Layers2 size={22} aria-hidden="true" /></span><p><span>No open positions</span></p><Link href="/trade">Open trade <ChevronRight size={14} aria-hidden="true" /></Link></div> : null}
+                : positionState.status === 'ready' && !positionState.pendingPositions.length && !positionState.failedGroups.length ? <div className={presentation.emptyState}><span className={presentation.emptyIcon}><Layers2 size={22} aria-hidden="true" /></span><p><span>No open trading positions</span></p><Link href="/trade">Open trade <ChevronRight size={14} aria-hidden="true" /></Link></div> : null}
           </PositionsSection>
-          <EarnPositionCard protocol={protocol} loading={fxSaveLoading} prices={displayPrices}
-            pricesLoading={priceSnapshot.status === 'loading'} onRetry={() => void loadProtocol()} />
+          {!hasSavings && savings}
         </ProtocolHoldings>}
         {selectedTab === 'activity' && <div className={presentation.activitySection}><RecentActivityPreview walletAddress={wallet.address as Address} /></div>}
       </div>

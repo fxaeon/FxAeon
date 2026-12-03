@@ -87,7 +87,7 @@ export function FxSaveHistory({ currentApy }: { currentApy?: ReactNode }) {
   const points = metric === 'yield'
     ? navHistoryRange(range === 30 ? shortReturns : longReturns, range, latest)
     : shares.map(point => ({ timestamp: point.timestamp, value: point.price }));
-  const label = metric === 'yield' ? 'Realized APY' : 'Unit price';
+  const label = metric === 'yield' ? '30-day NAV return' : 'Unit price';
   const format = (value: number) => metric === 'yield' ? percent(value) : usd.format(value);
   const first = points[0];
   const last = points.at(-1);
@@ -130,13 +130,14 @@ export function FxSaveHistory({ currentApy }: { currentApy?: ReactNode }) {
       <header className={earn.header}>
         <div className={earn.observation} aria-live="off">
           <h3><MetricLabel minimalHelp label={label} visualLabel={<>
-            {metric === 'yield' ? 'NAV APY' : label}
+            {label}
             {ready && observation && <> · <time dateTime={new Date(observation.timestamp).toISOString()} title={new Date(observation.timestamp).toISOString()}>{date(observation.timestamp)}</time></>}
           </>} help={<><span>{metric === 'yield'
             ? 'Annualized change in USD NAV per fxSAVE over the preceding 30 days. The quoted vault APY is a separate rate.'
             : 'USD net asset value per fxSAVE, read at the observed Ethereum block time.'}</span>
             <a className={earn.source} aria-label="Performance source: fxSAVE contract (opens in a new tab)" href={FX_SAVE_SHARE_HISTORY_SOURCE} target="_blank" rel="noopener noreferrer">fxSAVE contract<ExternalLink size={12} aria-hidden="true" /></a>
           </>} /></h3>
+          {metric === 'yield' && <small>Annualized USD return per share</small>}
           <div className={earn.readout}>
             <strong>{ready && observation ? format(observation.value) : <span className={vault.pendingReading} aria-hidden="true"><MissingValue width="md" status={history.isPending ? 'loading' : 'unavailable'} announce={false} /></span>}</strong>
             {ready && change !== null && Math.abs(change) >= .005 && !active && <small data-direction={Math.sign(change)}
@@ -147,14 +148,14 @@ export function FxSaveHistory({ currentApy }: { currentApy?: ReactNode }) {
           </div>
         </div>
         <div className={plot.exportAction}><ChartExport getData={ready ? () => ({
-          title: metric === 'yield' ? 'fxSAVE realized APY' : 'fxSAVE unit price',
+          title: metric === 'yield' ? 'fxSAVE 30-day NAV return (annualized)' : 'fxSAVE unit price',
           slug: `earn-fxsave-${metric === 'yield' ? 'realized-apy' : 'unit-price'}`, range: range + 'D',
-          unit: metric === 'yield' ? '% APY' : 'USD / fxSAVE',
+          unit: metric === 'yield' ? '% annualized' : 'USD / fxSAVE',
           source: 'Ethereum · fxSAVE NAV', start, end: latest, series: { kind: 'line', points, maxGapMs: gapLimit },
         }) : null} /></div>
         <div className={earn.actions}>
           <div className={plot.choices} role="group" aria-label="Performance metric">
-            {(['yield', 'share'] as const).map(value => <button key={value} type="button" aria-pressed={metric === value} onClick={() => setMetric(value)}>{value === 'yield' ? 'APY' : 'Unit price'}</button>)}
+            {(['yield', 'share'] as const).map(value => <button key={value} type="button" aria-pressed={metric === value} onClick={() => setMetric(value)}>{value === 'yield' ? 'Return' : 'Unit price'}</button>)}
           </div>
           <div className={plot.choices} role="group" aria-label="Performance range">
             {([30, 90] as const).map(days => <button key={days} type="button" aria-pressed={range === days} onClick={() => setRange(days)}>{days}D</button>)}
@@ -194,8 +195,9 @@ export function FxSaveHistory({ currentApy }: { currentApy?: ReactNode }) {
       <header className={earn.breakdownHeader}><h3>APY Breakdown</h3><span>Auto-compounding</span></header>
       {currentApy}
       <div className={earn.averages}>
-        <MetricLabel minimalHelp label="Average NAV APY" help="Each daily observation measures the annualized change in vault NAV per share over the preceding 30 days. Each average uses a complete window of daily observations." />
-        <dl aria-label="Average NAV APY">{means.map(({ days, value }) => <div key={days}>
+        <MetricLabel minimalHelp label="Average annualized NAV return" help="Each daily observation measures the annualized change in vault NAV per share over the preceding 30 days. Each average uses a complete window of daily observations." />
+        <p className={earn.method}>Average of daily returns, each calculated from 30 days of USD NAV per share and annualized.</p>
+        <dl aria-label="Average annualized NAV return">{means.map(({ days, value }) => <div key={days}>
           <dt>{days} days</dt>
           <dd data-state={value !== null ? 'ready' : breakdownPending ? 'loading' : 'unavailable'}>
             {value !== null ? percent(value) : breakdownPending

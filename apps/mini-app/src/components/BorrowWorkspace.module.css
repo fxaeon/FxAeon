@@ -189,6 +189,12 @@
 .awaitingTrack { align-self: center; height: 4px; background: repeating-linear-gradient(to right, var(--surface-3) 0 5px, transparent 5px 9px) left center / 100% 2px no-repeat; }
 .riskCaption { grid-column: 1 / -1; margin: 0; }
 .riskCaption strong { color: var(--risk-color); font-weight: 550; }
+.riskCaption:empty { display: none; }
+.rebalancePreview { margin-block-start: 8px; padding-block-start: 8px; border-block-start: 1px solid var(--line); }
+.rebalanceHeading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; color: var(--text); font-size: 13px; }
+.rebalanceHeading strong { font-size: 16px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.rebalancePreview p { margin: 4px 0 0; color: var(--text); font-size: 13px; line-height: 1.4; }
+.rebalancePreview[data-caution] .rebalanceHeading strong { color: var(--warn); }
 .riskSummary :global([data-info-help-trigger]) { min-width: 24px; width: 24px; min-height: 24px; height: 24px; }
 .termsCard { padding: 17px 18px; }
 .detailHeading { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
