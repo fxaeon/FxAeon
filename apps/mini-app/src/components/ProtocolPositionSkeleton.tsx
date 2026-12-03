@@ -7,7 +7,7 @@ function Skeleton({ className = '' }: { className?: string }) {
 /** A position row in outline, using the same layout as the row it stands in for. */
 export function ProtocolPositionSkeleton() {
   return (
-    <div role="status" aria-label="Loading positions" className={styles.row}>
+    <div role="status" aria-label="Loading positions" className={`${styles.row} ${styles.skeletonRow}`}>
       <span className={styles.content} aria-hidden="true">
         <span className={styles.identity}>
           <Skeleton className={styles.skeletonToken} />

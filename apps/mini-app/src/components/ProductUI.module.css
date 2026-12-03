@@ -134,6 +134,36 @@
 
 .visibleTitle { font-size: 26px; font-weight: 550; line-height: 1.2; }
 
+.detailNav { display: flex; overflow-x: auto; border-bottom: 1px solid var(--line); }
+.detailNav button { position: relative; flex: 1 0 auto; min-width: 44px; min-height: 44px; padding-inline: 3px; border-bottom: 2px solid transparent; color: var(--mut); font-size: clamp(12px, 3.3vw, 14px); font-weight: 550; }
+@media (hover: hover) and (pointer: fine) {
+  .detailNav button:hover { color: var(--text); }
+}
+.detailNav button[aria-pressed='true'], .detailNav button:active { color: var(--mint-text); }
+.detailNav button::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -2px;
+  border-bottom: 2px solid currentColor;
+  opacity: 0;
+  transform: scaleX(.72);
+  pointer-events: none;
+}
+.detailNav button[aria-pressed='true']::after { opacity: 1; transform: scaleX(1); }
+.detailNav button:active::after { opacity: .8; transform: scaleX(.86); }
+@media (prefers-reduced-motion: no-preference) {
+  .detailNav button { transition: color var(--dur-fast) var(--ease-out); }
+  .detailNav button::after { transition: transform var(--dur-base) var(--ease-out), opacity var(--dur-fast) ease-out; }
+  .detailNav button:active::after { transition-duration: var(--dur-press); }
+  .detailNav:has(:focus-visible) button,
+  .detailNav:has(:focus-visible) button::after { transition: none; }
+}
+.detailNav button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+@media (forced-colors: active) {
+  .detailNav button { border-bottom-color: ButtonFace; }
+  .detailNav button::after { border-bottom-color: Highlight; }
+}
+
 .resourceActions {
   display: grid;
   font-size: 13px;

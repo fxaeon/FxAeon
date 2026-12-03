@@ -352,7 +352,6 @@ test('compact position rows expand into accounting and numeric risk thresholds w
     await expect(firstSummary.getByText('ETH Long', { exact: true })).toBeVisible();
     await expect(first).toHaveJSProperty('open', false);
     await expect(first.locator('[data-position-price]')).toHaveCount(0);
-    const positionsRegion = page.getByRole('region', { name: 'Positions', exact: true });
     const collapsed = await assertFits(first);
     expect(Math.abs(collapsed.width - placeholderBox.width), `position width at ${width}px, ${inset}px inset`).toBeLessThanOrEqual(1);
     expect(Math.abs(collapsed.summaryHeight - placeholderBox.height), `position height at ${width}px, ${inset}px inset`).toBeLessThanOrEqual(0.5);
@@ -381,6 +380,31 @@ test('compact position rows expand into accounting and numeric risk thresholds w
     await assertFits(short);
     await page.unrouteAll({ behavior: 'ignoreErrors' });
   }
+});
+
+test('Portfolio shares an expanded position and preserves its management link', async ({ page }, info) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await open(page, 'positions');
+  await page.getByRole('tab', { name: 'DeFi', exact: true }).click();
+  const row = page.locator('[data-position-key="BTC:short:109"]');
+  await row.locator('summary').click();
+  const share = row.getByRole('button', { name: 'Share BTC short position' });
+  await share.click();
+  const dialog = page.getByRole('dialog', { name: 'Share position' });
+  await expect(dialog.getByRole('button', { name: 'Download PNG' })).toBeEnabled();
+  await expect(dialog.getByRole('combobox')).toHaveCount(0);
+  const preview = dialog.getByRole('img');
+  await expect(preview).toHaveAccessibleName(/FxAeon · BTC Short\. Keyboard Cat artwork\..*Estimated PnL Unavailable/);
+  const [file] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'Download PNG' }).click()]);
+  expect(file.suggestedFilename()).toMatch(/^fxaeon-btc-short-[\d-]+-keyboard-cat\.png$/);
+  const path = info.outputPath(file.suggestedFilename());
+  await file.saveAs(path);
+  const pixels = await preview.evaluate(el => (el as HTMLCanvasElement).toDataURL('image/png').split(',')[1]);
+  expect(readFileSync(path).equals(Buffer.from(pixels, 'base64'))).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(share).toBeFocused();
+  await expect(row).toHaveJSProperty('open', true);
+  await expect(row.getByRole('link', { name: 'Manage position' })).toHaveAttribute('href', '/positions?position=BTC%3Ashort%3A109');
 });
 
 test('expanding a position never revives dollar values from expired provider quotes', async ({ page }) => {

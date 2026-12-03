@@ -139,6 +139,7 @@ test.describe("mobile browser accessibility contract", () => {
     await page.setViewportSize({ width: 320, height: 844 });
     await page.goto('/trade');
     await page.getByRole('button', { name: 'Show chart', exact: true }).click();
+    await page.locator('summary', { hasText: 'How protection works' }).click();
     await expect(page.getByRole('link', { name: 'How rebalancing works' })).toBeVisible();
     await expectReachableControls(page, 'expanded Trade at 320px');
   });

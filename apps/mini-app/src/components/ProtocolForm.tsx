@@ -532,7 +532,7 @@ export function LeverageField({
   value,
   onChange,
   label = 'Leverage',
-  min = 0.1,
+  min,
   max = 20,
   error,
   compact = false,
@@ -542,7 +542,7 @@ export function LeverageField({
   value: number;
   onChange: (value: number) => void;
   label?: string;
-  min?: number;
+  min: number;
   max?: number;
   error?: string | null;
   compact?: boolean;

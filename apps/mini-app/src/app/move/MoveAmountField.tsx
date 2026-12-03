@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeftRight } from 'lucide-react';
+import { ArrowUpDown } from 'lucide-react';
 import shortcutStyles from '@/components/AmountShortcuts.module.css';
 import { DecimalInput } from '@/components/DecimalInput';
 import { MissingValue } from '@/components/MissingValue';
@@ -120,7 +120,7 @@ export function MoveAmountField({ amount, onChange, symbol, balance, network, as
         aria-label={dollars ? `Enter amount in ${symbol}` : 'Enter amount in US dollars'}
         onClick={() => { haptic('selection'); selectOnUnitChange.current = true; toggle(); }}>
         <span data-amount-usd>{dollars ? `${formatBalanceDecimal(amount || '0')} ${symbol}` : worth.estimate}</span>
-        <ArrowLeftRight size={12} aria-hidden="true" />
+        <ArrowUpDown size={12} aria-hidden="true" />
       </button> : <span data-amount-usd>{worth?.estimate ?? <MissingValue width="sm" status={prices.status === 'loading' ? 'loading' : 'unavailable'} label={prices.status === 'loading' ? 'Loading USD value' : 'USD value unavailable'} />}</span>}
       {available != null ? <button className={styles.balanceButton} type="button" disabled={!spendable}
         onClick={() => applyPreset(presets[3])} title={`${available} ${symbol} · Use maximum`}>

@@ -15,6 +15,7 @@ import { ChartIndicator } from './ChartIndicator';
 import { chartStepObservations } from '@/lib/chartObservation';
 import styles from './ProductAnalytics.module.css';
 import { HistoryPlot } from './HistoryPlot';
+import { ChartExport } from './ChartExport';
 import plot from './HistoryPlot.module.css';
 
 const date = (timestamp: number, year = false) => new Date(timestamp * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC', ...(year ? { year: 'numeric' as const } : {}) });
@@ -108,6 +109,15 @@ export function BorrowFundingHistory({ market, overview = false }: { market: FxS
   const averageRatio = data?.averageRatio;
   return <section className={`${plot.card} ${plot.fundingCard}`} data-overview={overview || undefined} aria-label={`${market} borrow funding history`}>
     <header className={plot.fundingHeader}>
+      <div className={plot.exportAction}><ChartExport getData={data && last ? () => ({
+        title: `${market} borrowing cost`, slug: `borrow-${market.toLowerCase()}-funding-${annual ? 'apr' : '8h'}`,
+        range, unit: annual ? '% APR' : '% / 8h',
+        start: data.startAt * 1000, end: data.endAt * 1000, source: 'f(x) Protocol · Funding index',
+        series: { kind: 'step', points: points.map(p => ({
+          timestamp: p.timestamp * 1000,
+          value: annual ? formatUnits(p.ratio, 16) : formatUnits(p.ratio * 100000000n / BORROW_FUNDING_PERIODS_PER_YEAR, 24),
+        })) },
+      }) : null} /></div>
       <div className={plot.observation}>
         <h3><MetricLabel minimalHelp label={averageLabel} visualLabel={`${averageLabel} (${range})`}
           help="Time-weighted gross collateral charge over the covered dates. Each step holds the observed rate until the next snapshot or verified index block." /></h3>

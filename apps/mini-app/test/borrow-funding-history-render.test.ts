@@ -106,6 +106,7 @@ test('no-cache offline history is explicit, then foreground connectivity enables
       if (name === 'lucide-react') return { ExternalLink: () => null };
       if (name === './InfoHelp') return { MetricLabel: ({ label }: { label: string }) => React.createElement('span', null, label) };
       if (name === './MissingValue') return { MissingValue: () => null };
+      if (name === './ChartExport') return { ChartExport: () => null };
       if (name === './useChartWidth') return { useChartWidth: () => ({ ref: null, width: 480 }) };
       // This harness tests no-data connectivity; chart gestures run in the browser suite.
       if (name === './useChartInspection') return { useChartInspection: ({ points }: { points: unknown[] }) => {

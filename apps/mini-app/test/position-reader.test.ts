@@ -204,7 +204,7 @@ test('position leverage uses side-specific SDK semantics and rejects invalid val
 test('editable leverage target preserves the displayed precision when reopening a selected position', () => {
   const info = position(1, { currentLeverage: 2.03, lsdLeverage: 0.5 });
   assert.equal(positionTargetLeverage({ market: 'ETH', side: 'long', info }), 2.03);
-  assert.equal(positionTargetLeverage({ market: 'ETH', side: 'short', info }), 0.5);
+  assert.equal(positionTargetLeverage({ market: 'ETH', side: 'short', info }), 1);
   assert.equal(positionTargetLeverage({ market: 'ETH', side: 'long', info: { ...info, currentLeverage: 0 } }), 0.1);
   assert.equal(positionTargetLeverage({ market: 'ETH', side: 'long', info: { ...info, currentLeverage: NaN } }), null);
 });

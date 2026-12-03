@@ -1,3 +1,5 @@
+import { MIN_SHORT_TARGET } from './fx/leverageTarget';
+
 export type NavigationInputPage = 'trade' | 'earn' | 'borrow' | 'move';
 export type NavigationInputs = Record<string, string | number | boolean>;
 const enumValue = (...values: string[]) => (value: unknown) => typeof value === 'string' && values.includes(value);
@@ -27,7 +29,11 @@ export function createNavigationInputMemory() {
   return {
     read(page: NavigationInputPage, identity: string): NavigationInputs | null {
       const value = values.get(key(page, identity));
-      return value && validateNavigationInputs(page, value) ? { ...value } : null;
+      if (!value || !validateNavigationInputs(page, value)) return null;
+      if (page === 'trade' && value.side === 'short') {
+        return { ...value, leverage: Math.max(MIN_SHORT_TARGET, Number(value.leverage)) };
+      }
+      return { ...value };
     },
     save(page: NavigationInputPage, identity: string, value: unknown) {
       const id = key(page, identity);

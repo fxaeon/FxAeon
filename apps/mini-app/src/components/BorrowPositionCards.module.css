@@ -3,6 +3,9 @@
 .card:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 .identity { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .identity > span { display: grid; gap: 3px; flex: 1; }
+.shareCard { display: grid; position: relative; min-width: 0; }
+.shareCard .identity { padding-inline-end: 39px; }
+.shareCard > button:last-child { position: absolute; top: 14px; right: 10px; }
 .identity strong { font-size: 15px; font-weight: 600; }
 .identity small, .identity > svg { color: var(--mut); }
 .identity small { font-size: 12px; }

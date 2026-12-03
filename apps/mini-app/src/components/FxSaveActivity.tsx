@@ -81,7 +81,7 @@ function TransferList({ events }: { events: VaultEvent[] }) {
 export function FxSaveActivity() {
   const query = useQuery({ queryKey: ['fxsave-finalized-share-events', FX_SAVE_TOKEN_ADDRESS],
     queryFn: ({ signal }) => recentShareTransfers(signal), staleTime: 60_000, retry: false });
-  const list = query.isError ? <div className={styles.eventStatus} role="status">Share activity unavailable <button type="button" aria-label="Retry vault activity" onClick={() => void query.refetch()} disabled={query.isFetching}>{query.isFetching ? 'Retrying…' : 'Retry'}</button></div>
+  const list = query.isError ? <div className={styles.eventStatus} role="status">Activity unavailable <button type="button" aria-label="Retry vault activity" onClick={() => void query.refetch()} disabled={query.isFetching}>{query.isFetching ? 'Retrying…' : 'Retry'}</button></div>
     : !query.data ? <p className={styles.eventStatus} role="status">Reading share events…</p> : <TransferList events={query.data} />;
   return <section className={styles.activityCard} aria-label="Vault share activity" aria-description={scanContext}>
     <header><h3>Recent Vault Activity</h3>

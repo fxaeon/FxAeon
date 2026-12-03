@@ -19,6 +19,7 @@ type Control = {
   events: Array<{ name: string; start: number; end?: number; error?: string; purpose?: 'native-max' | 'ticket'; amount?: string; leverage?: number; walletAddress?: string }>;
   trace: (name: string, fn: () => Promise<unknown>, args?: unknown[]) => Promise<unknown>;
   prices?: import('../../src/lib/prices').UsdPriceSnapshot;
+  reviewedFacts?: Array<{ label: string; value: string }>;
   rerender?: () => void;
 };
 type Harness = typeof globalThis & { __longReview: Control };
@@ -78,7 +79,6 @@ const figure = async (page: Page, label: string) => (await displayedFact(page, l
 /** The review's plain fact value; token amounts use their own exact-value disclosure. */
 const reviewFact = (page: Page, label: string) => page.locator(`[data-review-fact="${label}"], [data-review-evidence="${label}"]`).first().locator('> span').last();
 const slider = (page: Page) => page.getByRole('slider', { name: 'Target leverage slider', exact: true });
-const leverageField = (page: Page) => page.getByRole('textbox', { name: 'Target leverage', exact: true });
 
 test('quoted protocol fee dollars lead in the funded form and review while the rate remains exact', async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 770 });
@@ -388,6 +388,40 @@ async function expectThumbAtLeverage(page: Page, leverage: number) {
 }
 
 test.describe('the leverage slider uses its live minimum and maximum', () => {
+  for (const mode of ['public', 'funded'] as const) {
+    test(`the ${mode} short ticket plans a 1× ETH Short for the entered amount`, async ({ page }) => {
+      const disconnected = mode === 'public';
+      await mount(page, { pricedProtocolFees: true, disconnected });
+      await page.getByRole('radio', { name: 'Short', exact: true }).click();
+      const ticket = page.locator('.trade-ticket');
+      await ticket.getByRole('button', { name: '1×', exact: true }).click();
+      await expect(slider(page)).toHaveValue('1');
+      await expect(ticket.getByText(/short exposure$/)).toHaveCount(0);
+      await page.getByRole('textbox', { name: 'Amount in ETH' }).fill('0.25');
+      await expect(ticket.getByText(/short exposure$/)).toHaveCount(0);
+      await expect(ticket.getByRole('textbox', { name: 'Target leverage' })).toHaveCount(0);
+      await expect(outcome(page)).toHaveAttribute('data-trade-outcome', 'ready');
+      await expect(displayedFact(page, 'Execution price')).toHaveText(/^≈ [\d,]+(?:\.\d+)? fxUSD \/ stETH$/);
+      const owner = disconnected ? '0x0000000000000000000000000000000000000001' : '0x1111111111111111111111111111111111111111';
+      expect(await page.evaluate(address => (globalThis as Harness).__longReview.events.some(event =>
+        event.name === 'planIncreasePosition' && event.purpose === 'ticket' && event.walletAddress === address &&
+        event.leverage === 1 && event.amount === '250000000000000000' && event.end !== undefined && !event.error
+      ), owner)).toBe(true);
+
+      const review = page.getByRole('button', { name: 'Review ETH Short', exact: true });
+      if (disconnected) {
+        await expect(page.getByRole('button', { name: 'Connect wallet', exact: true }).last()).toBeVisible();
+        await expect(review).toHaveCount(0);
+        return;
+      }
+      await review.click();
+      await expect(page.getByRole('button', { name: 'Open ETH Short', exact: true })).toBeEnabled();
+      const facts = await page.evaluate(() => (globalThis as Harness).__longReview.reviewedFacts);
+      expect(facts?.find(fact => fact.label === 'Estimated collateral')?.value).toMatch(/[\d] fxUSD$/);
+      expect(facts?.find(fact => fact.label === 'Estimated debt')?.value).toMatch(/[\d] wstETH$/);
+    });
+  }
+
   for (const bounds of ['fallback', 'live'] as const) {
     test(`keeps leverage presets on one non-overlapping row with ${bounds} bounds`, async ({ page }, info) => {
       await mount(page, { failCalls: () => bounds === 'fallback' });
@@ -430,21 +464,21 @@ test.describe('the leverage slider uses its live minimum and maximum', () => {
           expect(presets[0].left).toBeGreaterThanOrEqual(card.x);
           expect(presets.at(-1)!.right).toBeLessThanOrEqual(card.x + card.width);
           if (Math.min(x(3) - x(min), x(max) - x(3)) >= 45) expect(presets.map(p => p.value)).toContain(3);
-          if (width === 575) expect(presets.length).toBe((bounds === 'fallback' ? { Long: 6, Short: 7 } : { Long: 6, Short: 5 })[side]);
+          if (width === 575) expect(presets.length).toBe((bounds === 'fallback' ? { Long: 6, Short: 6 } : { Long: 6, Short: 5 })[side]);
           expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
           const buttons = group.getByRole('button');
           await buttons.first().click();
-          await expect(leverageField(page)).toHaveValue(String(min));
+          await expect(slider(page)).toHaveValue(String(min));
           await buttons.first().press('Tab');
           await expect(buttons.nth(1)).toBeFocused();
           await buttons.nth(1).press('Enter');
           await expect(slider(page)).toHaveValue(String(presets[1].value));
           await buttons.last().click();
-          await expect(leverageField(page)).toHaveValue(String(max));
+          await expect(slider(page)).toHaveValue(String(max));
           await buttons.nth(1).click({ position: { x: 1, y: 22 } });
           await expect(buttons.nth(1)).toHaveAttribute('aria-pressed', 'true');
-          await expect(leverageField(page)).toHaveValue(String(presets[1].value));
+          await expect(slider(page)).toHaveValue(String(presets[1].value));
           if (side === 'Short' && (width === 320 || cardWidth)) {
             await ticket.screenshot({ path: info.outputPath('short-' + bounds + '-' + width + '.png') });
           }
@@ -456,11 +490,11 @@ test.describe('the leverage slider uses its live minimum and maximum', () => {
   test('its thumb follows the live leverage scale while the caption explains the debt split', async ({ page }) => {
     await mount(page);
     for (const leverage of ['2', '3.5', '1.5']) {
-      await leverageField(page).fill(leverage);
+      await slider(page).fill(leverage);
       await expectThumbAtLeverage(page, Number(leverage));
     }
     await page.getByRole('radio', { name: 'Short' }).click();
-    await leverageField(page).fill('3');
+    await slider(page).fill('3');
     await expectThumbAtLeverage(page, 3);
     await expect(slider(page)).toHaveAttribute('aria-valuetext', '3.0×, 75% debt, 25% equity');
   });
@@ -473,17 +507,16 @@ test.describe('the leverage slider uses its live minimum and maximum', () => {
     // Grabbing the thumb off-centre does not jump it.
     await page.mouse.move(await thumbCentre(thumb) + 5, y);
     await page.mouse.down();
-    await expect(leverageField(page)).toHaveValue('2');
+    await expect(slider(page)).toHaveValue('2');
     await page.mouse.move(at(leverageTrackPosition(3.5, min, max)) + 5, y, { steps: 6 });
-    await expect(leverageField(page)).toHaveValue('3.5');
+    await expect(slider(page)).toHaveValue('3.5');
     await page.mouse.move(at(1) + 5, y, { steps: 4 });
-    await expect(leverageField(page)).toHaveValue(String(max));
+    await expect(slider(page)).toHaveValue(String(max));
     await page.mouse.move(at(0.005), y, { steps: 8 });
-    await expect(leverageField(page)).toHaveValue(String(min));
+    await expect(slider(page)).toHaveValue(String(min));
     await page.mouse.up();
     // A click on the track moves the thumb there, as on a native slider.
     await page.mouse.click(at(leverageTrackPosition(4, min, max)), y);
-    await expect(leverageField(page)).toHaveValue('4');
     await expect(slider(page)).toHaveValue('4');
     await expect(slider(page)).toBeFocused();
   });
@@ -492,18 +525,18 @@ test.describe('the leverage slider uses its live minimum and maximum', () => {
     await mount(page);
     const min = await slider(page).getAttribute('min');
     const max = await slider(page).getAttribute('max');
-    await leverageField(page).fill('2');
+    await slider(page).fill('2');
     await slider(page).focus();
     for (const [key, value] of [['ArrowRight', '2.1'], ['ArrowUp', '2.2'], ['ArrowLeft', '2.1'], ['PageUp', '3.1'], ['PageUp', '4.1'], ['PageDown', '3.1'], ['Home', min], ['End', max], ['PageUp', max]] as const) {
       await slider(page).press(key);
       await expect(slider(page)).toHaveValue(value!);
-      await expect(leverageField(page)).toHaveValue(value!);
+      await expect(page.locator('.trade-ticket').getByText(`${value}×`, { exact: true }).filter({ visible: true })).toHaveCount(1);
     }
   });
 
   test('assistive technology hears a slider in leverage units, with the split it draws', async ({ page }) => {
     await mount(page);
-    await leverageField(page).fill('2.8');
+    await slider(page).fill('2.8');
     const cdp = await page.context().newCDPSession(page);
     type AXNode = { role?: { value?: string }; name?: { value?: string }; value?: { value?: unknown }; properties?: Array<{ name: string; value: { value?: unknown } }> };
     const { nodes } = await cdp.send('Accessibility.getFullAXTree') as unknown as { nodes: AXNode[] };
@@ -517,7 +550,7 @@ test.describe('the leverage slider uses its live minimum and maximum', () => {
     // CDP's tree does not carry aria-valuetext (it reads empty even on a role="slider"); the attribute is what screen readers speak.
     await expect(slider(page)).toHaveAttribute('aria-valuetext', '2.8×, 64% debt, 36% equity');
     await page.getByRole('radio', { name: 'Short' }).click();
-    await leverageField(page).fill('3');
+    await slider(page).fill('3');
     await expect(slider(page)).toHaveAttribute('aria-valuetext', '3.0×, 75% debt, 25% equity');
   });
 
@@ -527,7 +560,7 @@ test.describe('the leverage slider uses its live minimum and maximum', () => {
     test('a sideways drag moves the thumb with the finger, a tap jumps it, and a vertical swipe leaves it alone', async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 700 });
       await mount(page);
-      await leverageField(page).fill('2');
+      await slider(page).fill('2');
       const touch = await page.context().newCDPSession(page);
       const min = Number(await slider(page).getAttribute('min'));
       const max = Number(await slider(page).getAttribute('max'));
@@ -538,17 +571,17 @@ test.describe('the leverage slider uses its live minimum and maximum', () => {
         await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: at(share), y }] });
       }
       await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-      await expect(leverageField(page)).toHaveValue('3');
+      await expect(slider(page)).toHaveValue('3');
 
       await page.touchscreen.tap(at(leverageTrackPosition(1.5, min, max)), y);
-      await expect(leverageField(page)).toHaveValue('1.5');
+      await expect(slider(page)).toHaveValue('1.5');
 
       // Scrolling past the ticket is not a leverage change.
       const target = at(leverageTrackPosition(4, min, max));
       await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: target, y }] });
       for (const dy of [12, 30, 60]) await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: target + 2, y: y - dy }] });
       await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-      await expect(leverageField(page)).toHaveValue('1.5');
+      await expect(slider(page)).toHaveValue('1.5');
     });
   });
 
@@ -557,7 +590,7 @@ test.describe('the leverage slider uses its live minimum and maximum', () => {
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 900 });
       for (const leverage of ['2.9', '4.6', '2']) {
-        await leverageField(page).fill(leverage);
+        await slider(page).fill(leverage);
         await expect.poll(async () => (await tickLayout(page)).ticks.length, `${width}px`).toBeGreaterThan(1);
         const layout = await tickLayout(page);
         let lastVisible = Number.NEGATIVE_INFINITY;
@@ -575,14 +608,14 @@ test.describe('the leverage slider uses its live minimum and maximum', () => {
       }
       // Several whole-× ticks may fall inside the thumb clearance at narrow
       // widths; every tick inside that collision envelope must step aside.
-      await leverageField(page).fill('2.9');
+      await slider(page).fill('2.9');
       const nearTicks = (await tickLayout(page)).ticks.filter((tick) => tick.near);
       expect(nearTicks.length).toBeGreaterThan(0);
       expect(nearTicks.every((tick) => tick.opacity === 0)).toBe(true);
     }
   });
 
-  test('the boundary glides to a typed leverage, and ticks fade aside, unless reduced motion is asked for', async ({ page }) => {
+  test('the boundary glides to a selected leverage, and ticks fade aside, unless reduced motion is asked for', async ({ page }) => {
     await mount(page, { reducedMotion: 'no-preference' });
     const thumb = slider(page).locator('..').locator('span[aria-hidden="true"]');
     const tick = slider(page).locator('..').locator(':scope > div[aria-hidden="true"]').nth(1).locator('i').first();
@@ -722,7 +755,6 @@ test('Trade field surfaces and leverage shortcuts fit at 320px and 575px', async
   await mount(page, { pricedProtocolFees: true });
   const ticket = page.locator('.trade-ticket');
   const amount = ticket.locator('.amount-control');
-  const leverage = ticket.locator('.range-control');
   const stops = ticket.getByRole('group', { name: 'Leverage presets' });
   await amount.getByRole('textbox').fill('0.1');
   const interior = stops.getByRole('button').nth(1);
@@ -730,7 +762,7 @@ test('Trade field surfaces and leverage shortcuts fit at 320px and 575px', async
   expect(Number(selected)).toBeLessThan(Number(await slider(page).getAttribute('max')));
   await interior.click();
   await expect(slider(page)).toHaveValue(selected);
-  await expect(leverageField(page)).toHaveValue(selected);
+  await expect(interior).toHaveAttribute('aria-pressed', 'true');
   await expect(outcome(page)).toHaveAttribute('data-trade-outcome', 'ready');
 
   for (const width of [320, 575]) {
@@ -738,7 +770,7 @@ test('Trade field surfaces and leverage shortcuts fit at 320px and 575px', async
     await expect(amount).toHaveCSS('box-shadow', 'none');
     const fill = await amount.evaluate(el => getComputedStyle(el).backgroundColor);
     await expect(ticket).not.toHaveCSS('background-color', fill);
-    await expect(leverage).toHaveCSS('background-color', fill);
+    await expect(ticket.getByRole('textbox', { name: 'Target leverage', exact: true })).toHaveCount(0);
     const controls = amount.getByRole('textbox').or(amount.getByRole('button', { name: /Input asset/ }));
     await expect(controls).toHaveCount(2);
     // Read both centers in the same frame while the responsive ticket settles.
@@ -747,8 +779,6 @@ test('Trade field surfaces and leverage shortcuts fit at 320px and 575px', async
       return rect.top + rect.height / 2;
     }));
     expect(Math.abs(centers[0] - centers[1])).toBeLessThan(2);
-    await expect(leverage).toHaveCSS('background-image', 'none');
-    expect(parseFloat(await leverage.evaluate(el => getComputedStyle(el).borderRadius))).toBeGreaterThanOrEqual(22);
     const marks = await tickLayout(page);
     expect(marks.ticks.filter(tick => tick.opacity > 0).length).toBeGreaterThan(0);
     const buttons = stops.getByRole('button').or(amount.getByRole('group', { name: 'Amount shortcuts' }).getByRole('button'));

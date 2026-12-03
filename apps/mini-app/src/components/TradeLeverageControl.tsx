@@ -1,11 +1,9 @@
 'use client';
 
+import { useId } from 'react';
 import { useChartWidth } from './useChartWidth';
-import { LeverageField } from '@/components/ProtocolForm';
-import { useUsdPrices } from '@/components/PriceProvider';
-import { amountUsdValue } from '@/components/review/transactionAmountPresentation';
+import { LeverageSplitRange } from './LeverageSplit';
 import { leverageTrackPosition, type LeverageSide } from '@/lib/leverageShare';
-import { formatUsd } from '@/lib/prices';
 import { haptic } from '@/lib/telegram';
 import styles from './TradeLeverageControl.module.css';
 
@@ -32,22 +30,25 @@ function leveragePresets(min: number, max: number, railWidth: number) {
   return visible.sort((a, b) => a - b);
 }
 
-export function TradeLeverageControl({ value, onChange, min, max, error, side, amount, token }: {
+export function TradeLeverageControl({ value, onChange, min, max, error, side }: {
   value: number; onChange: (value: number) => void; min: number; max: number;
-  error?: string | null; side: LeverageSide; amount: string | null; token: string;
+  error?: string | null; side: LeverageSide;
 }) {
   const { ref: railRef, element: rail, width } = useChartWidth();
-  const prices = useUsdPrices();
-  const inputUsd = amount ? amountUsdValue(amount, token, prices) : null;
-  const exposure = inputUsd !== null && value >= min && value <= max ? inputUsd * value : NaN;
-  const showExposure = Number.isFinite(exposure) && exposure > 0;
-  return <div className={styles.control} data-exposure={showExposure || undefined}>
-    <LeverageField label="Target leverage" value={value} onChange={onChange} min={min} max={max} error={error} compact split={{ side }} />
-    {showExposure && <span className={styles.estimate} title="Target exposure before fees, based on the current input asset price">≈ {formatUsd(exposure)} exposure</span>}
-    <div ref={railRef} className={styles.presets} role="group" aria-label="Leverage presets">
-      {leveragePresets(min, max, rail ? width : 0).map(stop => <button key={stop} type="button"
-        style={{ left: `${leverageTrackPosition(stop, min, max) * 100}%` }}
-        aria-pressed={value === stop} onClick={() => { haptic('selection'); onChange(stop); }}>{stop}×</button>)}
+  const id = useId();
+  const stops = leveragePresets(min, max, rail ? width : 0);
+  const valid = Number.isFinite(value) && value >= min && value <= max;
+  const position = leverageTrackPosition(value, min, max) * 100;
+  return <div className={styles.control} data-side={side}>
+    <div className={styles.selection} aria-hidden="true">
+      {valid && !stops.includes(value) && <span style={{ left: `${position}%`, transform: `translateX(-${position}%)` }}>{value}×</span>}
     </div>
+    <LeverageSplitRange id={id} label="Target leverage slider" side={side} value={valid ? value : min} min={min} max={max} onChange={onChange} />
+    <div ref={railRef} className={styles.presets} role="group" aria-label="Leverage presets">
+      {stops.map(stop => <button key={stop} type="button"
+        style={{ left: `${leverageTrackPosition(stop, min, max) * 100}%` }}
+        aria-pressed={value === stop} onClick={() => { haptic('selection'); onChange(stop); }}><span>{stop}×</span></button>)}
+    </div>
+    {error && <p role="alert" className="text-xs text-danger">{error}</p>}
   </div>;
 }

@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { enlargeFormText, expectMetadataRow } from '../harness/form-metric-geometry';
 import type { FxSdk, FxSdkConfig } from '@aladdindao/fx-sdk';
 import { custom, decodeFunctionData, encodeFunctionResult, formatUnits, parseAbi, type Hex } from 'viem';
 
@@ -22,7 +23,11 @@ const mocks: Record<string, string> = {
     export const FX_SAVE_SHARE_HISTORY_SOURCE = 'https://etherscan.io/address/${FX_SAVE_TOKEN_ADDRESS}#readContract';
     export async function fetchFxSaveShareHistory(signal, days) {
       const end = Math.floor(Date.now()/HISTORY_DAY_MS)*HISTORY_DAY_MS;
-      return Array.from({length:days+31}, (_,i)=>({timestamp:end-(days+30-i)*HISTORY_DAY_MS,price:1+i*0.0002}));
+      // The same UTC day has the same NAV in both the 30D and 90D reads.
+      return Array.from({length:days+31}, (_,i)=>{
+        const daysAgo=days+30-i;
+        return {timestamp:end-daysAgo*HISTORY_DAY_MS,price:(10240-2*daysAgo)/10000};
+      });
     }`,
   '@/lib/fx/clients': `import { zeroAddress } from 'viem';
     const address = '0x' + '11'.repeat(20);
@@ -163,6 +168,7 @@ test('missing withdrawal terms have one retry and recover without losing the amo
   await mount(page, false, '2', 'withdraw', { configFailure: true });
   await page.getByRole('button', { name: 'Withdraw', exact: true }).click();
   await page.getByRole('textbox', { name: /^Amount in (fxUSD|USDC|fxSP|fxSAVE)$/ }).fill('12.3456789');
+  await expect(page.getByText('Vault configuration unavailable', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Cooldown and fee unavailable.', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Cooldown unavailable', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('radio', { name: 'Instant', exact: true })).toBeVisible();
@@ -175,6 +181,19 @@ test('missing withdrawal terms have one retry and recover without losing the amo
   await expect(page.getByRole('textbox', { name: /^Amount in (fxUSD|USDC|fxSP|fxSAVE)$/ })).toHaveValue('12.3456789');
   await expect(retry).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Review withdrawal', exact: true })).toBeEnabled();
+});
+
+test('missing vault configuration keeps its values unknown until the header retry succeeds', async ({ page }) => {
+  await mount(page, false, '2', 'deposit', { configFailure: true });
+  await page.getByRole('button', { name: 'Configuration', exact: true }).click();
+  const details = page.getByRole('region', { name: 'Vault details & transparency', exact: true });
+  const rate = details.locator('dl > div').filter({ hasText: 'Exchange Rate' }).locator('dd');
+  await expect(rate).toHaveText('—');
+  await expect(page.getByText('Vault configuration unavailable', { exact: true })).toHaveCount(0);
+  const retry = details.locator('header').getByRole('button', { name: 'Retry vault configuration' });
+  await retry.press('Enter');
+  await expect(rate).toContainText('1 fxSAVE ≈');
+  await expect(retry).toHaveCount(0);
 });
 
 test('routed deposits offer and forward slippage; direct fxSP deposits do not', async ({ page }) => {
@@ -507,6 +526,37 @@ test('Earn summary keeps two normal columns and separates enlarged APY and balan
   }
 });
 
+test('Earn contract actions and metadata fit one row including after copying and enlarging text', async ({ page }) => {
+  await mount(page, false);
+  const header = page.locator('header').filter({ has: page.getByRole('heading', { name: 'fxSAVE', exact: true }) });
+  const copy = header.getByRole('button', { name: 'Copy fxSAVE vault contract address', exact: true });
+  const explorer = header.getByRole('link', { name: 'View fxSAVE vault contract on Etherscan (opens in a new tab)', exact: true });
+  const items = [copy, explorer, header.getByText('Ethereum', { exact: true }), header.getByText('f(x) Stability Pool', { exact: true })];
+  await expect(explorer).toHaveAttribute('href', `https://etherscan.io/address/${FX_SAVE_TOKEN_ADDRESS}`);
+  await expect(explorer).toHaveAttribute('target', '_blank');
+  await expect(copy).toHaveAttribute('title', FX_SAVE_TOKEN_ADDRESS);
+  await expect(page.locator('[class*="balanceTop"]')).toHaveCSS('border-top-width', '0px');
+  for (const width of [1280, 362, 319]) {
+    await page.setViewportSize({ width, height: 852 });
+    await expectMetadataRow(items);
+    for (const label of items.slice(2)) {
+      expect((await label.boundingBox())!.height, `${await label.innerText()} should fit one line at ${width}px`).toBeLessThan(24);
+    }
+  }
+  // This HTTP harness uses the textarea clipboard fallback.
+  await page.evaluate(() => { document.execCommand = command => {
+    if (command !== 'copy' || !(document.activeElement instanceof HTMLTextAreaElement)) return false;
+    document.body.dataset.copied = document.activeElement.value;
+    return true;
+  }; });
+  await copy.press('Enter');
+  await expect(page.locator('body')).toHaveAttribute('data-copied', FX_SAVE_TOKEN_ADDRESS);
+  await expect(header.getByRole('status')).toHaveText('Copied');
+  await expectMetadataRow(items);
+  await enlargeFormText(page);
+  await expectMetadataRow(items);
+});
+
 test('Earn keeps the decision before its detail tabs on phones and beside the summary on desktop', async ({ page }, info) => {
   test.setTimeout(90_000);
   for (const viewport of [{ width: 320, height: 568 }, { width: 393, height: 852 }, { width: 1024, height: 900 }, { width: 1280, height: 900 }]) {
@@ -518,14 +568,14 @@ test('Earn keeps the decision before its detail tabs on phones and beside the su
     const account = page.getByRole('region', { name: 'Your fxSAVE earnings' });
     const form = page.locator('[data-flow-stage]').first();
     const header = page.locator('header').filter({ has: page.getByRole('heading', { name: 'fxSAVE', exact: true }) });
-    const address = header.getByRole('button', { name: 'Copy vault contract address' });
+    const address = header.getByRole('button', { name: 'Copy fxSAVE vault contract address' });
     const [titleBox, addressBox, networkBox, poolBox, refreshBox] = await Promise.all([
       header.getByRole('heading').boundingBox(), address.boundingBox(),
       header.getByText('Ethereum', { exact: true }).boundingBox(), header.getByText('f(x) Stability Pool', { exact: true }).boundingBox(),
       header.getByRole('button', { name: 'Refresh fxSAVE state' }).boundingBox(),
     ]);
     await expect(header.getByText('ERC-4626 Vault')).toBeVisible();
-    await expect(header.getByRole('link', { name: 'View vault contract on Etherscan' })).toHaveAttribute('href', `https://etherscan.io/address/${FX_SAVE_TOKEN_ADDRESS}`);
+    await expect(header.getByRole('link', { name: 'View fxSAVE vault contract on Etherscan (opens in a new tab)' })).toHaveAttribute('href', `https://etherscan.io/address/${FX_SAVE_TOKEN_ADDRESS}`);
     expect(addressBox!.y).toBeGreaterThanOrEqual(titleBox!.y + titleBox!.height - 1);
     expect(addressBox!.height).toBeGreaterThanOrEqual(44);
     expect(Math.abs(networkBox!.y - poolBox!.y)).toBeLessThan(2);
@@ -1074,6 +1124,7 @@ test('vault activity moves from loading to a retryable failure and an empty conf
   const activity = page.getByRole('region', { name: 'Vault share activity' });
   await expect(activity.getByRole('status')).toHaveText('Reading share events…');
   await page.evaluate(() => (window as any).__releaseActivity());
+  await expect(activity.getByRole('status')).toHaveText('Activity unavailable Retry');
   await activity.getByRole('button', { name: 'Retry vault activity' }).press('Enter');
   await expect(activity.getByRole('status')).toHaveText('No share events in the scanned blocks.');
   await expect(activity.getByRole('table')).toHaveCount(0);
@@ -1096,7 +1147,8 @@ test('Earn detail navigation preserves the editor across history, terms and filt
   const breakdown = page.getByRole('region', { name: 'APY Breakdown' });
   await breakdown.scrollIntoViewIfNeeded();
   await expect(breakdown.getByText('6.25%', { exact: true })).toBeVisible();
-  await expect(breakdown.locator('dd')).toHaveText([/^[\d.]+%$/, /^[\d.]+%$/, /^[\d.]+%$/]);
+  await expect(breakdown.locator('dt')).toHaveText(['7 days', '30 days', '90 days']);
+  await expect(breakdown.locator('dd')).toHaveText(['7.42%', '7.43%', '7.48%']);
   expect((await breakdown.getByText('6.25%', { exact: true }).boundingBox())!.y).toBeLessThan((await breakdown.locator('dl').boundingBox())!.y);
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
@@ -1104,6 +1156,8 @@ test('Earn detail navigation preserves the editor across history, terms and filt
   }
   await page.getByRole('button', { name: 'Configuration', exact: true }).click();
   await expect(page.getByText('1 fxSAVE ≈ 1 fxSP')).toBeVisible();
+  const cooldown = page.getByRole('region', { name: 'Vault details & transparency' }).locator('dl > div').filter({ hasText: 'Queued Withdrawal Cooldown' });
+  await expect(cooldown.locator('dd')).toHaveText('1h');
   for (const [trigger, title] of [['Risk disclosures', 'Protocol risks'], ['Security audits', 'Protocol audits & docs']]) {
     const button = page.getByRole('button', { name: trigger });
     await button.click();

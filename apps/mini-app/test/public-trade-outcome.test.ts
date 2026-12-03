@@ -20,6 +20,9 @@ test('public quote binds the fixed read-only account and exports facts without a
   assert.ok(result.facts.executionPrice); assert.ok(result.facts.liquidationPrice);
   assert.equal('transactions' in result,false); assert.equal('route' in result,false); assert.equal('policy' in result,false);
 });
+test('the public quote planner rejects a sub-1× short before any network read', async () => {
+  await assert.rejects(readPublicTradeOutcome({ ...request, type: 'short', leverage: 0.99 }), /Short leverage target must be at least 1×/);
+});
 test('cancelling a public quote rejects promptly and ignores a late SDK result', async () => {
   const controller = new AbortController();
   let finish!: (routes: PlannedRoute[]) => void;

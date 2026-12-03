@@ -4,6 +4,7 @@ import {
   type MarketRange,
   type MarketSymbol,
 } from '@/lib/marketData';
+import { RANGE_GRANULARITY_SECONDS } from './chartTime';
 
 export type LiveMarketStatus = 'paused' | 'connecting' | 'live' | 'reconnecting' | 'unavailable';
 export type LiveMarketRange = '1H' | '1D' | '7D' | '30D';
@@ -73,13 +74,6 @@ const RANGE_DURATION_MS: Record<LiveMarketRange, number> = {
   '1D': 24 * 60 * 60 * 1_000,
   '7D': 7 * 24 * 60 * 60 * 1_000,
   '30D': 30 * 24 * 60 * 60 * 1_000,
-};
-
-const RANGE_GRANULARITY_SECONDS: Record<LiveMarketRange, 60 | 300 | 3600 | 21600> = {
-  '1H': 60,
-  '1D': 300,
-  '7D': 3600,
-  '30D': 21600,
 };
 
 const MAX_FUTURE_SKEW_MS = 10_000;

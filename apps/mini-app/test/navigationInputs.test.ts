@@ -45,12 +45,12 @@ test('Borrow management and custom Move drafts remain primitive and validated', 
   assert.equal(validateNavigationInputs('move', { ...move, recipientInput: 'javascript:alert(1)' }), false);
 });
 
-test('legitimate sub-1x short leverage survives a navigation round trip', () => {
+test('legacy short navigation inputs restore at the product floor and keep the deposit', () => {
   const memory = createNavigationInputMemory();
   for (const leverage of [0.1, 0.5, 0.9]) {
     const short = { ...trade, side: 'short', leverage };
     memory.save('trade', 'wallet:1', short);
-    assert.deepEqual(memory.read('trade', 'wallet:1'), short);
+    assert.deepEqual(memory.read('trade', 'wallet:1'), { ...short, leverage: 1 });
   }
   assert.equal(validateNavigationInputs('trade', { ...trade, leverage: 0 }), false);
 });

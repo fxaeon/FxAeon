@@ -14,12 +14,14 @@
 .overview { grid-area: overview; min-width: 0; container-type: inline-size; }
 .vaultIdentity { grid-area: identity; display: grid; gap: 2px; min-width: 0; }
 .identityRow, .marketTitle, .network, .marketContext, .addressRow { display: flex; align-items: center; }
-.marketTitle { flex-wrap: wrap; gap: 8px; margin: 0; color: var(--text); font: 600 clamp(22px, 5vw, 30px)/1.2 var(--font-sans), sans-serif; }
-.marketTitle > span { color: var(--mut); }
+.marketTitle { gap: 10px; min-width: 0; margin: 0; color: var(--text); font: 650 clamp(24px, 6vw, 32px)/1.1 var(--font-sans), sans-serif; letter-spacing: var(--tracking-figure); }
+.marketMarks { display: inline-flex; flex: none; align-items: center; }
+.marketMarks > :last-child { margin-inline-start: -9px; border-radius: 50%; box-shadow: 0 0 0 2px var(--bg); }
+.pairSeparator { color: var(--mut); font-weight: 400; }
 .identityRow { justify-content: space-between; gap: 2px 8px; flex-wrap: wrap; }
-.marketContext { justify-content: space-between; flex-wrap: wrap; column-gap: 8px; }
-.addressRow { flex-wrap: wrap; color: var(--mut); font-size: 12px; }
-.addressRow a, .addressRow button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 32px; }
+.marketContext { justify-content: space-between; column-gap: 8px; }
+.addressRow { min-width: 0; color: var(--mut); font-size: 12px; overflow-wrap: anywhere; }
+.addressRow a, .addressRow button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; }
 .addressRow button { min-width: 44px; min-height: 44px; }
 .network { gap: 4px; margin-inline-start: 6px; }
 .positionsAction {
@@ -31,14 +33,17 @@
 .positionsAction svg { flex: none; color: var(--mut); }
 .positionsAction:hover { background: var(--surface-3); }
 .positionsAction:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.metrics { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); margin: 0; column-gap: 10px; }
-/* Share label, figure and note tracks, with a fourth row for a gross-charge disclosure or retry. */
+.metrics { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); column-gap: 10px; margin: 0; padding-block: 2px 4px; }
+/* Both metrics share label, value and note baselines, including wrapped values. */
 .metrics > div { min-width: 0; display: grid; grid-row: span 3; grid-template-rows: subgrid; align-items: center; }
+.metrics > :last-child { text-align: end; }
+.metrics > :last-child dt > span { flex-direction: row-reverse; }
 .metrics dt, .metrics small { color: var(--mut); font-size: 12px; line-height: 1.4; }
-.metrics dd { margin: 2px 0 0; color: var(--text); font-size: clamp(24px, 3vw, 28px); font-weight: 500; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.metrics dd { align-self: baseline; margin: 0; color: var(--text); font-size: clamp(23px, 7.5cqi, 32px); font-weight: 500; line-height: 1.15; letter-spacing: var(--tracking-figure); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.metrics > :first-child dd { font-size: clamp(26px, 8.8cqi, 40px); font-weight: 600; }
 .metrics .fundingValue { font-size: clamp(1.125rem, 5.8cqi, 1.625rem); font-weight: 600; }
 .unavailableMetric { color: var(--mut); font-size: 14px; }
-.metrics small { display: block; }
+.metrics small { display: block; align-self: start; margin-block-start: 4px; }
 .fundingStatusOn { color: var(--danger); }
 .fundingStatusOff { color: var(--success); }
 .retryLimit { display: inline-flex; align-items: center; justify-content: flex-start; gap: 6px; min-width: 44px; min-height: 44px; color: var(--mut); font-size: 12px; }
@@ -124,7 +129,7 @@
 .outcomeRows dd > span { color: var(--mut); }
 .outcomeRows strong { font-weight: 500; }
 .outcomeRows :global([data-review-value] > summary) { min-height: 24px; min-block-size: 24px; min-inline-size: 24px; }
-.outcome :global([data-info-help-trigger]), .metrics :global([data-info-help-trigger]) { width: 24px; min-width: 24px; height: 24px; min-height: 24px; }
+.outcome :global([data-info-help-trigger]) { width: 24px; min-width: 24px; height: 24px; min-height: 24px; }
 .fundingHint { margin: 0; padding-block: 12px 0; color: var(--mut); font-size: 12px; line-height: 1.6; }
 .fundingHint a { display: inline-flex; align-items: center; min-height: 44px; color: var(--mint-text, var(--mint)); font-weight: 600; }
 .limitTrack { height: 4px; overflow: hidden; border-radius: 999px; background: var(--surface-3); }
@@ -151,9 +156,7 @@
 .layout .outcome { padding: 8px 15px; border-radius: 16px; background: var(--surface); }
 
 /* Borrow overview, ticket and market facts */
-.detailNav { display: flex; gap: 18px; padding-block: 2px 8px; }
-.detailNav button { min-width: 44px; min-height: 44px; padding-inline: 2px; color: var(--mut); font-size: 14px; }
-.detailNav button[aria-pressed='true'] { color: var(--mint-bright); }
+.detailNav { margin-block-end: 12px; }
 .detailPanel { display: grid; gap: 12px; }
 .editor[data-new-position] { gap: 10px; }
 .card .editor[data-new-position] :global(.amount-control) {
@@ -189,21 +192,22 @@
 .riskSummary :global([data-info-help-trigger]) { min-width: 24px; width: 24px; min-height: 24px; height: 24px; }
 .termsCard { padding: 17px 18px; }
 .detailHeading { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
-.detailHeading h3 { margin: 0; font-size: 15px; font-weight: 550; }
+.detailHeading h3 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
 .detailHeading small, .detailHeading a { font-size: 12px; color: var(--mut); }
 .detailHeading .normalRate { color: var(--success); }
-.detailHeading a, .factRows a { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; }
-.factRows { margin: 5px 0 0; }
-.factRows > div { display: flex; justify-content: space-between; align-items: center; gap: 2px 10px; flex-wrap: wrap; min-height: 29px; padding-block: 2px; font-size: 13px; }
+.detailHeading a, .factRows a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; }
+.factRows { margin: 6px 0 0; }
+.factRows + .factRows { margin-top: 12px; border-block-start: 1px solid var(--line); padding-block-start: 10px; }
+.factRows > div { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: baseline; gap: 12px; min-height: 30px; padding-block: 4px; font-size: 13px; line-height: 1.45; }
 .factRows dt { color: var(--mut); }
-.factRows dd { display: flex; align-items: center; flex-wrap: wrap; justify-content: end; gap: 4px; margin: 0 0 0 auto; min-width: 0; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.factRows button { display: inline-grid; place-items: center; min-height: 44px; min-width: 44px; margin-block: -8px; color: var(--mut); }
+.factRows dd { display: flex; align-items: center; flex-wrap: wrap; justify-content: end; gap: 4px; margin: 0; min-width: 0; font-weight: 550; text-align: end; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.factRows button { display: inline-grid; place-items: center; min-height: 44px; min-width: 44px; color: var(--mut); }
 .factRows dd span:empty { display: none; }
 .termsCard :is(button, a):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 @media (max-width: 360px) {
   .identityRow { column-gap: 4px; }
-  .marketTitle { font-size: 20px; gap: 4px; }
-  .marketTitle img { max-width: 24px; max-height: 24px; }
+  .marketTitle { font-size: 22px; gap: 6px; }
+  .marketMarks > * { max-width: 27px; max-height: 27px; }
   .positionsAction { gap: 2px; padding-inline: 7px 5px; font-size: 12px; }
   .card .editor[data-new-position] :global(.amount-control) { padding-inline: 8px; }
   .termsCard { padding-inline: 12px; }
@@ -214,3 +218,5 @@
 }
 
 .termsCard[aria-label='Borrowing cost breakdown'] { min-height: 201px; padding-block: 15px; }
+.termsCard[aria-label='Borrowing cost breakdown'] .factRows > div { min-height: 25px; padding-block: 2px; }
+.termsCard[aria-label='Borrowing cost breakdown'] .factRows + .factRows { margin-block-start: 4px; padding-block-start: 4px; }

@@ -213,7 +213,7 @@ function validateCommonPositionRequest(request: {
   assertAddress(request.userAddress, "wallet address");
   assertPositionId(request.positionId, request.allowNew ?? false);
   assertSlippage(request.slippage);
-  if (request.leverage !== undefined) assertLeverage(request.leverage);
+  if (request.leverage !== undefined) assertLeverage(request.leverage, request.type);
 }
 
 function validateRouteTargets(request: { targets?: readonly unknown[] }): void {

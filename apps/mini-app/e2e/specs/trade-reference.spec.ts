@@ -2,6 +2,25 @@ import { expect, test } from '../fixtures/test';
 
 test.use({ telegram: false, marketPrices: true });
 
+test('short targets start at 1× and show the exact slider selection', async ({ page }) => {
+  await page.setViewportSize({ width: 591, height: 686 });
+  await page.goto('/trade', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('radio', { name: 'Short', exact: true }).click();
+  const ticket = page.locator('.trade-ticket');
+  await ticket.getByRole('button', { name: '1×', exact: true }).click();
+  const slider = ticket.getByRole('slider', { name: 'Target leverage slider' });
+  await expect(slider).toHaveValue('1');
+  await expect(slider).toHaveAttribute('min', '1');
+  await expect(ticket.getByText(/short exposure$/)).toHaveCount(0);
+  await ticket.getByRole('textbox', { name: /^Amount in/ }).fill('1');
+  await expect(ticket.getByRole('textbox', { name: 'Target leverage' })).toHaveCount(0);
+  await slider.press('ArrowRight');
+  await expect(slider).toHaveValue('1.1');
+  await expect(ticket.getByText('1.1×', { exact: true })).toBeVisible();
+  await page.getByRole('radio', { name: 'Long', exact: true }).click();
+  await expect(ticket.getByText(/short exposure$/)).toHaveCount(0);
+});
+
 test('Workspace Search can select ETH and BTC on the mounted Trade route', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/trade?market=BTC');
@@ -20,16 +39,16 @@ test('Workspace Search can select ETH and BTC on the mounted Trade route', async
   await expect(page.getByRole('radio', { name: 'ETH', exact: true })).toBeChecked();
 });
 
-for (const width of [320, 390, 768, 899, 900, 1280]) {
+for (const width of [319, 320, 362, 390, 768, 899, 900, 1280]) {
   test(`Trade chart, ticket and support hierarchy at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/trade');
     const panel = page.getByRole('region', { name: 'ETH market chart' });
-    const toggle = panel.getByRole('button', { name: /chart$/ });
+    const toggle = panel.getByRole('button', { name: /^(Show|Hide) chart$/ });
     await expect(toggle).toHaveAttribute('aria-expanded', String(width >= 900));
     const measure = async () => page.evaluate(() => {
-      const selectors = { layout: '[data-trade-layout]', chart: '.market-chart-panel', header: '.market-chart-header', markets: '.market-chart-market-switch', plot: '.market-chart-frame', toolbar: '.market-chart-footer', ticket: '.trade-ticket', side: '[aria-label="Position side"]', amount: '.amount-control', input: '.range-control', presets: '[aria-label="Leverage presets"]', conditions: '[aria-labelledby="trade-conditions-title"]', protection: 'details:has(summary svg.lucide-shield-check)' };
+      const selectors = { layout: '[data-trade-layout]', chart: '.market-chart-panel', header: '.market-chart-header', markets: '.market-chart-market-switch', plot: '.market-chart-frame', toolbar: '.market-chart-footer', ticket: '.trade-ticket', side: '[aria-label="Position side"]', amount: '.amount-control', slider: 'input[aria-label="Target leverage slider"]', presets: '[aria-label="Leverage presets"]', conditions: '[aria-labelledby="trade-conditions-title"]', protection: 'details:has(summary svg.lucide-shield-check)' };
       return Object.fromEntries(Object.entries(selectors).map(([key, selector]) => {
         const box = document.querySelector(selector)!.getBoundingClientRect();
         return [key, [box.x, box.y, box.width, box.height].map(Math.round)];
@@ -78,9 +97,27 @@ for (const width of [320, 390, 768, 899, 900, 1280]) {
     await expect(panel.locator('[data-scrub-time]')).toHaveCount(0);
     const lines = panel.getByRole('radio', { name: 'Line chart' });
     const candles = panel.getByRole('radio', { name: 'Candlestick chart' });
-    await lines.press('ArrowRight');
-    await expect(candles).toBeFocused();
-    await expect(candles).toBeChecked();
+    const footer = panel.locator('.market-chart-footer');
+    const frames = await footer.locator('button:visible').evaluateAll(buttons => buttons.map(button => {
+      const { x, y, right, width, height } = button.getBoundingClientRect();
+      return { x, y, right, width, height };
+    }));
+    await expect(footer.getByRole('button', { name: 'Download chart', exact: true })).toBeVisible();
+    for (const [index, box] of frames.entries()) {
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      expect(Math.abs(box.y - frames[0].y)).toBeLessThan(1);
+      expect(box.x).toBeGreaterThanOrEqual(index ? frames[index - 1].right - 0.5 : 0);
+      expect(box.right).toBeLessThanOrEqual(width);
+    }
+    if (await lines.isVisible()) {
+      await lines.press('ArrowRight');
+      await expect(candles).toBeFocused();
+      await expect(candles).toBeChecked();
+    } else {
+      const view = footer.getByRole('button', { name: 'Candlestick chart', exact: true });
+      await view.press('Space');
+      await expect(view).toHaveAttribute('aria-pressed', 'true');
+    }
     await expect(chart).toHaveAttribute('data-chart-style', 'candles');
     await panel.screenshot({ path: info.outputPath('candles.png') });
     for (const range of ['1H', '7D', '30D', '1D']) {
@@ -93,6 +130,9 @@ for (const width of [320, 390, 768, 899, 900, 1280]) {
     await page.getByRole('button', { name: '3×', exact: true }).click();
     await expect(page.getByRole('slider', { name: 'Target leverage slider' })).toHaveValue('3');
     await page.locator('.trade-ticket').screenshot({ path: info.outputPath('short-ticket.png') });
+    const summary = page.locator('summary', { hasText: 'How protection works' });
+    await expect(summary.locator('..')).not.toHaveAttribute('open', '');
+    await summary.click();
     await expect(page.getByRole('link', { name: 'How rebalancing works' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });

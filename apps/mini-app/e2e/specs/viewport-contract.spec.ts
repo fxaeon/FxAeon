@@ -307,7 +307,7 @@ test.describe("single-viewport route contract", () => {
       page.getByRole("radio", { name: "Short", exact: true }),
       page.getByLabel("Amount in ETH"),
       page.getByRole("button", { name: /Input asset/ }),
-      page.getByLabel("Target leverage", { exact: true }),
+      page.getByRole("slider", { name: "Target leverage slider", exact: true }),
       page.getByRole("button", { name: /^Transaction settings,/ }),
       page.getByRole("button", { name: "Connect wallet", exact: true }).last(),
     ];
@@ -501,35 +501,13 @@ test.describe("single-viewport route contract", () => {
       await expect(page.getByRole("button", { name: "Open wallet profile", exact: true })).toBeVisible({ timeout: 15_000 });
       await expect(page.getByRole("button", { name: "Show chart", exact: true })).toHaveAttribute("aria-expanded", "false");
 
-      const label = page.getByText("Target leverage", { exact: true });
-      const numeric = page.getByLabel("Target leverage", { exact: true });
-      const slider = page.getByRole("slider", { name: "Target leverage slider" });
-      await expect(label).toBeVisible();
-      await expect(numeric).toBeVisible();
+      const ticket = page.locator(".trade-ticket");
+      const slider = ticket.getByRole("slider", { name: "Target leverage slider" });
       await expect(slider).toBeVisible();
-      const numericBox = await numeric.boundingBox();
-      expect(numericBox, "Trade leverage numeric input must have rendered geometry").not.toBeNull();
-      const leverageGeometry = await page.locator(".trade-ticket").evaluate((ticket) => {
-        const labelElement = Array.from(ticket.querySelectorAll("label"))
-          .find((element) => element.textContent?.trim() === "Target leverage");
-        const sliderElement = ticket.querySelector('[aria-label="Target leverage slider"]');
-        if (!labelElement || !sliderElement) throw new Error("Trade leverage caption and slider must be mounted");
-        const labelRect = labelElement.getBoundingClientRect();
-        const sliderRect = sliderElement.getBoundingClientRect();
-        return {
-          ticketWidth: ticket.getBoundingClientRect().width,
-          label: { top: labelRect.top, bottom: labelRect.bottom },
-          sliderWidth: sliderRect.width,
-          sliderHeight: sliderRect.height,
-        };
-      });
-      // The numeric control sits beside its caption, while the range control
-      // spans the ticket below it and remains a 44px touch target.
-      expect(Math.min(leverageGeometry.label.bottom, numericBox!.y + numericBox!.height)
-        - Math.max(leverageGeometry.label.top, numericBox!.y)).toBeGreaterThan(0);
-      expect(numericBox!.height, "Trade leverage numeric input must remain usable").toBeGreaterThanOrEqual(44);
-      expect(leverageGeometry.sliderWidth).toBeGreaterThan(leverageGeometry.ticketWidth * 0.72);
-      expect(leverageGeometry.sliderHeight).toBeGreaterThanOrEqual(44);
+      await expect(ticket.getByRole("textbox", { name: "Target leverage" })).toHaveCount(0);
+      const rect = (await slider.boundingBox())!;
+      expect(rect.width).toBeGreaterThan((await ticket.boundingBox())!.width * 0.72);
+      expect(rect.height).toBeGreaterThanOrEqual(44);
 
       const action = page.locator(".trade-ticket .reviewTrigger .button-primary").first();
       const nav = page.locator('nav.mobile-tabbar[aria-label="Primary navigation"]');

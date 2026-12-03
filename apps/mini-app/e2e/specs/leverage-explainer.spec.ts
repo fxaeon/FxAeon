@@ -21,7 +21,9 @@ for (const width of [320, 390, 1280]) {
     await expect(conditions.getByRole('status', { name: 'Long pool gross funding charge', exact: true })).toHaveCount(0);
     await expect(conditions).toContainText('fxUSD reference');
     await expect(conditions).toContainText('Pool capacity');
-    await expect(page.locator('details').filter({ hasText: 'How protection works' }).first()).toHaveAttribute('open', '');
+    const summary = page.locator('summary', { hasText: 'How protection works' });
+    await expect(summary.locator('..')).not.toHaveAttribute('open', '');
+    await summary.press('Enter');
     const docs = page.getByRole('link', { name: 'How rebalancing works', exact: true });
     await expect(docs).toHaveAttribute('href', '/docs/guide/trade');
     await expect(docs).toBeVisible();

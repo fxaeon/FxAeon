@@ -29,6 +29,7 @@ import styles from './ProtocolPositionCard.module.css';
 // module to reach InfoHelp, and reaching it earlier regroups the CSS chunks every
 // route shares, adding stylesheets to every page.
 import { costBasisFigures, estimatedPnlHelp, PositionCostBasisFacts } from '@/components/PositionCostBasisFacts';
+import { PositionShare } from './PositionShare';
 
 function Skeleton({ className = '' }: { className?: string }) {
   return <span aria-hidden="true" className={`skeleton ${className}`} />;
@@ -267,6 +268,7 @@ export function ProtocolPositionCard({
   onNavigate,
   className = '',
   overview = false,
+  stale = false,
 }: {
   position: UiPosition;
   highlighted?: boolean;
@@ -276,13 +278,17 @@ export function ProtocolPositionCard({
   onNavigate?: () => void;
   className?: string;
   overview?: boolean;
+  stale?: boolean;
 }) {
   const interactive = Boolean(href || onSelect);
   const classes = [styles.row, interactive && styles.interactive, selected && styles.selected, highlighted && styles.highlighted, overview && styles.overviewRow, className].filter(Boolean).join(' ');
-  const render = (body: React.ReactNode) => href
+  const selection = (body: React.ReactNode) => href
     ? <Link href={href} onClick={onNavigate} className={classes} data-position-key={positionKey(position)}>{body}</Link>
     : onSelect ? <button type="button" onClick={onSelect} className={classes} aria-current={selected ? 'true' : undefined} data-position-key={positionKey(position)}>{body}</button>
       : <article className={classes} data-position-key={positionKey(position)}>{body}</article>;
+  const render = (body: React.ReactNode) => <div className={styles.shareRow}>
+    {selection(body)}<PositionShare position={position} stale={stale} />
+  </div>;
   return overview ? <PositionOverviewRow position={position} render={render} className={className} /> : render(<PositionBody position={position} interactive={interactive} />);
 }
 

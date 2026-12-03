@@ -53,8 +53,12 @@ export function BorrowMarketTerms({ market, collateral, poolMax, formMax, rebala
       <div><dt>Loan Asset</dt><dd><TokenIcon symbol="fxUSD" size={16} />fxUSD
         <button type="button" aria-label="Copy fxUSD address" title={loanAddress} onClick={async () => setCopyStatus(await copyText(loanAddress) ? 'Copied' : loanAddress)}><Copy size={14} /></button><span role="status">{copyStatus}</span></dd></div>
       <div><dt>Collateral Assets</dt><dd>{collateral.join(' · ')}</dd></div>
+    </dl>
+    <dl className={styles.factRows} aria-label="Borrowing limits">
       <div><dt>Max Origination LTV</dt><dd title={formMax ? `Guarded form borrowing limit: ${formMax}` : undefined}>{poolMax ?? 'Unavailable'}</dd></div>
       <div><dt>Rebalance Brake Threshold (LLTV)</dt><dd>{rebalance ?? 'Unavailable'}</dd></div>
+    </dl>
+    <dl className={styles.factRows} aria-label="Pool observations">
       <div><dt>Oracle Price</dt><dd>{oracle.value ? `1 ${oracle.value.token} = ${formatUsdPrice(oracle.value.usd)}` : <MissingValue status={oracle.status === 'loading' ? 'loading' : 'unavailable'} label="Pool oracle price" />}</dd></div>
       <div><dt>Pool Utilization</dt><dd title={pool ? formatUnits(pool.debtBalance, 18) + ' of ' + formatUnits(pool.debtCapacity, 18) + ' fxUSD' : undefined}>{pool && pool.debtCapacity > 0n ? formatBorrowBasisPoints((pool.debtBalance * 10000n + pool.debtCapacity - 1n) / pool.debtCapacity) : <MissingValue status={capacity.status === 'loading' ? 'loading' : 'unavailable'} label="Pool debt utilization" />}</dd></div>
     </dl>

@@ -33,8 +33,12 @@ export function BorrowMarketCosts({ market, data, loading, funding }: HistoryPro
     <dl className={styles.factRows}>
       <div><dt>Native Funding Rate (8h)</dt><dd title="Gross collateral charge per eight hours">{funding ? formatBorrowFundingEightHour(funding.ratio) : 'Unavailable'}</dd></div>
       <div><dt>Instantaneous Rate</dt><dd title="Current net collateral charge per eight hours">{funding?.netRatio != null ? formatBorrowFundingEightHour(funding.netRatio) : 'Unavailable'}</dd></div>
+    </dl>
+    <dl className={styles.factRows} aria-label="Average costs">
       <div><dt>30D Average Cost APR</dt><dd><BorrowMean days={30} data={data} loading={loading} /></dd></div>
       <div><dt>1Y Average Cost APR</dt><dd><BorrowMean days={365} data={data} loading={loading} /></dd></div>
+    </dl>
+    <dl className={styles.factRows} aria-label="Fees">
       <div><dt>Opening / Repayment Fee</dt><dd title="Opening fee on minted debt / repayment fee on repaid debt">{fees
         ? `${formatUnits(fees.borrow, 7)}% / ${formatUnits(fees.repay, 7)}%`
         : query.isFetching ? <MissingValue width="sm" status="loading" label={`Loading ${market} borrowing fees`} />

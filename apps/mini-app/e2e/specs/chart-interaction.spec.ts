@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { test, expect } from '../fixtures/test';
 import { buildLabGlobalCss } from '../harness/portfolio-states-build';
+import { downloadChart } from '../fixtures/chart-download';
 
 test.use({ telegram: false });
 const appRoot = resolve(__dirname, '../..');
@@ -76,6 +77,9 @@ test.beforeAll(async () => {
 async function open(page: import('@playwright/test').Page, chart = 'earn') {
   await page.route('http://charts.test/**', route => {
     const path = new URL(route.request().url()).pathname;
+    if (path === '/fonts/manrope-variable.woff2') {
+      return route.fulfill({ path: resolve(appRoot, 'public/fonts/manrope-variable.woff2'), contentType: 'font/woff2' });
+    }
     return route.fulfill({ contentType: path === '/lab.js' ? 'text/javascript' : path === '/lab.css' ? 'text/css' : 'text/html',
       body: path === '/lab.js' ? script : path === '/lab.css' ? css : '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/lab.css"><div id="scroll" style="height:100dvh;overflow-y:auto"><main id="root" style="max-width:600px;margin:auto;padding:16px"></main><div style="height:1600px"></div></div><script src="/lab.js"></script>' });
   });
@@ -84,8 +88,57 @@ async function open(page: import('@playwright/test').Page, chart = 'earn') {
 }
 const marker = (page: import('@playwright/test').Page) => page.locator('[data-chart-indicator]');
 
+test('Earn downloads the selected metric and range as a PNG', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await open(page, 'earn-gap');
+  const region = page.getByRole('region', { name: 'fxSAVE performance' });
+  const apy = await downloadChart(region);
+  expect(apy.name).toMatch(/^fxaeon-earn-fxsave-realized-apy-30d-.*\.png$/);
+  await region.getByRole('button', { name: 'Unit price', exact: true }).click();
+  await region.getByRole('button', { name: '90D', exact: true }).click();
+  const share = await downloadChart(region);
+  expect(share.name).toMatch(/^fxaeon-earn-fxsave-unit-price-90d-.*\.png$/);
+  expect(share.bytes.equals(apy.bytes)).toBe(false);
+});
+
+test('Borrow downloads the selected period and rate unit as a PNG', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await open(page, 'borrow-duplicates');
+  const region = page.getByRole('region', { name: 'ETH borrow funding history' });
+  await region.getByRole('button', { name: '1M', exact: true }).click();
+  const annual = await downloadChart(region);
+  expect(annual.name).toMatch(/borrow-eth-funding-apr-1m-.*\.png$/);
+  await region.getByRole('button', { name: '8h', exact: true }).click();
+  const periodic = await downloadChart(region);
+  expect(periodic.name).toMatch(/borrow-eth-funding-8h-1m-.*\.png$/);
+  expect(periodic.bytes.equals(annual.bytes)).toBe(false);
+});
+
+test('a failed chart PNG can be retried directly from the keyboard', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    const encode = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (callback, ...args) {
+      HTMLCanvasElement.prototype.toBlob = encode;
+      if (this.width === 1440 && this.height === 810) { callback(null); return; }
+      return encode.call(this, callback, ...args);
+    };
+  });
+  const region = page.getByRole('region', { name: 'fxSAVE performance' });
+  const trigger = region.getByRole('button', { name: 'Download chart' });
+  await trigger.focus();
+  await trigger.press('Enter');
+  await expect(region.getByRole('alert')).toContainText('Download failed');
+  await expect(trigger).toBeFocused();
+  const [file] = await Promise.all([page.waitForEvent('download'), trigger.press('Enter')]);
+  expect(file.suggestedFilename()).toMatch(/\.png$/);
+  await expect(region.getByRole('alert')).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await expect(region.getByRole('button', { name: /CSV data|Meme PNG/ })).toHaveCount(0);
+});
+
 for (const chart of ['earn', 'borrow']) {
-  test(`${chart}: exact keyboard readouts, bounded motion, stable selection on refresh and context reset`, async ({ page, requests }) => {
+  test(`${chart}: date notch tracks exact keyboard readouts through refresh and context reset`, async ({ page, requests }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await open(page, chart);
     if (chart === 'earn') await page.getByRole('button', { name: 'Unit price', exact: true }).click();
@@ -96,7 +149,12 @@ for (const chart of ['earn', 'borrow']) {
     const reading = chart === 'earn' ? page.locator('strong').first() : page.locator('[data-active="true"] strong');
     await expect(reading).toHaveText(chart === 'earn' ? '$1.131' : '30% APR');
     const readoutNode = await reading.elementHandle();
-    await expect(marker(page)).toHaveCSS('transition-duration', chart === 'earn' ? '0.12s' : '0s');
+    const guide = marker(page).locator('line');
+    const notchId = await slider.locator('marker').getAttribute('id');
+    await expect(guide).toHaveCSS('marker-end', `url("#${notchId}")`);
+    await expect(guide).not.toHaveCSS('opacity', '0');
+    await expect(marker(page)).toHaveCSS('transition-duration', '0s');
+    await expect(marker(page).locator('circle')).toHaveCSS('transition-duration', '0s');
     expect(await reading.evaluate(node => node.getAnimations().length)).toBe(0);
     const bounds = (await slider.boundingBox())!;
     await page.mouse.move(bounds.x + 10, bounds.y + 75); await page.mouse.down();

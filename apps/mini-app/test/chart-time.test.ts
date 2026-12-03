@@ -44,3 +44,16 @@ test('scrub times read in the viewer zone: a time within the hour, a date beyond
   assert.equal(formatScrubTime(at, '1D', 'en-GB', 'UTC'), '6 Oct, 14:35');
   assert.equal(formatScrubTime(at, '30D', 'en-GB', 'Asia/Kolkata'), '6 Oct, 20:05');
 });
+
+test('Trade reuses the UTC formats as a scrub crosses midnight and changes range', (t) => {
+  const before = MIDNIGHT_UTC - 60;
+  assert.equal(formatScrubTime(before, '1H', 'en-GB', 'UTC'), '23:59');
+  assert.equal(formatScrubTime(before, '1D', 'en-GB', 'UTC'), '4 Oct, 23:59');
+  const constructors = t.mock.method(Intl, 'DateTimeFormat');
+  assert.equal(formatScrubTime(MIDNIGHT_UTC, '7D', 'en-GB', 'UTC'), '5 Oct, 00:00');
+  assert.equal(formatScrubTime(MIDNIGHT_UTC, '1H', 'en-GB', 'UTC'), '00:00');
+  assert.equal(formatScrubTime(before, '30D', 'en-GB', 'UTC'), '4 Oct, 23:59');
+  assert.equal(constructors.mock.callCount(), 0);
+  // A different zone can put the same observation on the previous day.
+  assert.equal(formatScrubTime(MIDNIGHT_UTC, '7D', 'en-GB', 'America/New_York'), '4 Oct, 20:00');
+});

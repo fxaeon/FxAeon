@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { BarChart3 } from 'lucide-react';
 import type { DeepPartial, IChartApi, ISeriesApi, TimeChartOptions, UTCTimestamp } from 'lightweight-charts';
 import type { MarketCandleSnapshot, MarketCandle, LiveMarketRange } from '@/lib/liveMarket';
-import { formatScrubTime, scrubChangePercent, type ChartScrubReading } from '@/lib/chartTime';
+import type { ChartExportData } from '@/lib/chartExport';
+import { formatScrubTime, RANGE_GRANULARITY_SECONDS, scrubChangePercent, type ChartScrubReading } from '@/lib/chartTime';
 import { formatUsdPrice } from '@/lib/prices';
 
 export const barMinutes: Record<LiveMarketRange, number> = { '1H': 1, '1D': 30, '7D': 180, '30D': 720 };
@@ -111,17 +112,35 @@ function addPriceSeries(chart: IChartApi, module: ChartModule, style: ChartStyle
 
 type Plot = { chart: IChartApi; entry?: SeriesEntry };
 
-export function TradeMarketPlot({ snapshot, chartStyle, onScrub }: {
+function tradeChartBars(snapshot: MarketCandleSnapshot, style: ChartStyle) {
+  return style === 'line' ? snapshot.candles.map(candle => ({ ...candle, timestamp: candle.time }))
+    : groupTradeBars(snapshot.candles, barMinutes[snapshot.range]);
+}
+
+export function tradeChartExport(snapshot: MarketCandleSnapshot, style: ChartStyle): ChartExportData {
+  const bars = tradeChartBars(snapshot, style);
+  const { market, range } = snapshot;
+  const intervalMs = barMinutes[range] * 60000;
+  return {
+    title: `${market} / USD`,
+    slug: `trade-${market.toLowerCase()}-usd-${style}`, range, unit: 'USD',
+    start: bars[0].timestamp * 1000, end: bars[bars.length - 1].time * 1000,
+    series: style === 'line'
+      ? { kind: 'line', maxGapMs: RANGE_GRANULARITY_SECONDS[range] * 1000, points: bars.map(bar => ({ timestamp: bar.timestamp * 1000, value: bar.close })) }
+      : { kind: 'candles', intervalMs, points: bars.map(bar => ({ ...bar, timestamp: bar.timestamp * 1000 })) },
+  };
+}
+
+export function TradeMarketPlot({ snapshot, chartStyle, onScrub, onReady }: {
   snapshot: MarketCandleSnapshot; chartStyle: ChartStyle; onScrub: (reading: ChartScrubReading | null) => void;
+  onReady: (ready: boolean) => void;
 }) {
   const [engine, setEngine] = useState<ChartModule | null>(null);
   const [failed, setFailed] = useState(false);
   const [selectedTime, setSelectedTime] = useState<number | null>(null);
   const host = useRef<HTMLDivElement>(null);
   const plot = useRef<Plot | null>(null);
-  const bars = useMemo(() => chartStyle === 'line'
-    ? snapshot.candles.map(candle => ({ ...candle, timestamp: candle.time }))
-    : groupTradeBars(snapshot.candles, barMinutes[snapshot.range]), [chartStyle, snapshot.candles, snapshot.range]);
+  const bars = useMemo(() => tradeChartBars(snapshot, chartStyle), [snapshot, chartStyle]);
 
   useEffect(() => {
     let active = true;
@@ -140,12 +159,13 @@ export function TradeMarketPlot({ snapshot, chartStyle, onScrub }: {
       return;
     }
     plot.current = { chart };
+    onReady(true);
     chart.subscribeCrosshairMove(({ point, time, seriesData }) => {
       const entry = plot.current?.entry;
       setSelectedTime(point && typeof time === 'number' && entry && seriesData.has(entry.series) ? time : null);
     });
-    return () => { plot.current = null; chart.remove(); };
-  }, [engine]);
+    return () => { onReady(false); plot.current = null; chart.remove(); };
+  }, [engine, onReady]);
 
   useEffect(() => {
     const state = plot.current;

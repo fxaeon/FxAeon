@@ -19,6 +19,7 @@ import { positionCollateralSymbol } from '@/lib/positionUnits';
 import { calculatePositionUsdPresentation } from '@/lib/positionValuation';
 import { priceKeyForSymbol } from '@/lib/prices';
 import styles from './PortfolioPositionRows.module.css';
+import { PositionShare } from './PositionShare';
 
 /** Every verified position stays reachable; expanding one reveals its accounting and risk estimates. */
 export function PortfolioPositionRows({ positions, failedGroups }: { positions: readonly UiPosition[]; failedGroups: readonly PositionGroupFailure[] }) {
@@ -86,7 +87,9 @@ function PortfolioPositionRow({ position, stale }: { position: UiPosition; stale
         {/* Read only while the row is open. */}
         <PositionCostBasisFacts position={position} stale={stale} />
       </dl>
-      <Link href={`/positions?position=${key}`} className={styles.manage}>Manage position <ChevronRight size={15} aria-hidden="true" /></Link>
+      <div className={styles.actions}><PositionShare position={position} stale={stale} />
+        <Link href={`/positions?position=${key}`} className={styles.manage}>Manage position <ChevronRight size={15} aria-hidden="true" /></Link>
+      </div>
     </div>}
   </details>;
 }

@@ -193,11 +193,11 @@ debt and LTV calculations; canonical Move shows its receive estimate and messagi
 fee. Empty or failed quotes never become fabricated amounts or zero balances.
 The action remains Connect wallet, without additional preview banners.
 
-Move keeps the receive and fee layout stable while a public quote is pending,
-including its initial debounce. Pending figures use quiet placeholders; genuine
-failed or expired quotes retain their recovery states. Refresh quote stays
-disabled until the pending request resolves. Earn's raw underlying fxSP quantity
-is available in Vault details rather than repeated beneath the USD holdings.
+Move groups Minimum received and Bridge fee below Recipient for a positive amount.
+The rows keep their space while a quote loads. Standard quotes renew while the
+form is visible. A failed read gets one automatic retry, and returning to the
+form or changing the input can recover the quote. Custom routes show “At review.”
+Earn shows the raw underlying fxSP quantity in Vault details.
 
 Public estimates are display facts only. Trade discards the SDK planner's unsigned
 route at an isolated boundary; Earn uses the pool and vault previewDeposit reads;

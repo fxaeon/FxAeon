@@ -4,6 +4,7 @@ import type { PositionInfo } from '@aladdindao/fx-sdk';
 import { assertPublicClientChain, assertWalletAddress, getEthereumClient, getFxReadFacade, type FxPublicClient } from '@/lib/fx';
 import { withReadDeadline } from '@/lib/fx/readFacade';
 import { positionPoolAddress } from '@/lib/fx/policy';
+import { MIN_SHORT_TARGET } from '@/lib/fx/leverageTarget';
 import { discoverDirectWalletPositionIds, readDirectWalletPositionCount, readDirectWalletPositionCounts } from './directPositionDiscovery';
 import { FX_READ_DEADLINE_MS } from '@/lib/fx/readFacade';
 import { readCanonicalPositionContext, readCanonicalPositionInfo } from './canonicalPositionReader';
@@ -153,7 +154,7 @@ export function positionDisplayLeverage(position: UiPosition): { value: number |
 /** Seed the editable target from the measured position leverage. */
 export function positionTargetLeverage(position: UiPosition): number | null {
   const display = positionDisplayLeverage(position).value;
-  return display === null ? null : Number(Math.max(0.1, display).toFixed(2));
+  return display === null ? null : Number(Math.max(position.side === 'short' ? MIN_SHORT_TARGET : 0.1, display).toFixed(2));
 }
 
 /** Scope asynchronous refreshes to one mounted wallet session. */

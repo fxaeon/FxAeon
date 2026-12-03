@@ -10,11 +10,12 @@ import { ReviewFactValue } from '@/components/review/ReviewFactValue';
 import { readableReviewAmount } from '@/components/review/reviewHierarchy';
 import { decimalToUnits, groupDigits } from '@/lib/amount';
 import { compactAddress } from '@/lib/addressPresentation';
+import { useVerifiedWalletName } from '@/components/AccountControls';
 import { formatReviewTriggerAmount } from '@/components/review/actionReviewModel';
 import { isReviewInputStage } from '@/components/review/actionReviewTypes';
 
-import { Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { AlertTriangle, ArrowDownUp, ChevronDown, Code2, Pencil, UserRound } from 'lucide-react';
+import { Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react';
+import { AlertTriangle, ChevronDown, Code2, Pencil, UserRound } from 'lucide-react';
 import { formatUnits, isAddress, type Address } from 'viem';
 import { amountBlocker } from '@/lib/formBlockers';
 import { TransactionSettings } from '@/components/TransactionSettings';
@@ -195,7 +196,6 @@ export default function MovePage() {
   const [reviewStage, setReviewStage] = useState<ActionReviewStage>('input');
   const [advancedBalance, setAdvancedBalance] = useState<TokenBalanceView | undefined>(undefined);
   const [previewState, setPreviewState] = useState<{ key: string; status: 'loading' | 'ready' | 'unavailable' | 'expired'; data?: BridgePreview }>();
-  const [previewRevision, setPreviewRevision] = useState(0);
   const previousWalletContextRef = useRef<string | null>(null);
   // A review-rail connection is part of the current move action. Do not
   // clear its amount/recipient while the first wallet is hydrating; changes
@@ -225,14 +225,15 @@ export default function MovePage() {
   const externalRecipient = customRecipient && Boolean(recipientValue) && !recipientError
     && recipientValue.toLowerCase() !== wallet.address?.toLowerCase();
   const previewRecipientKey = customRecipient ? recipientInput.trim().toLowerCase() : wallet.address?.toLowerCase() ?? 'disconnected-default';
-  const previewKey = `${wallet.address?.toLowerCase() ?? 'disconnected'}:${sourceChainId}:${destinationChainId}:${token}:${amountWei}:${previewRecipientKey}:${advanced}:${previewRevision}`;
-  const preview = previewState?.key === previewKey && previewState.status === 'ready' && isFreshBridgePreview(previewState.data) ? previewState.data : undefined;
-  const previewStatus = previewState?.key === previewKey ? previewState.status : undefined;
+  const previewKey = `${wallet.address?.toLowerCase() ?? 'disconnected'}:${sourceChainId}:${destinationChainId}:${token}:${amountWei}:${previewRecipientKey}:${advanced}`;
   const recipientCanEstimate = customRecipient
     ? Boolean(recipientInput.trim() && !recipientError)
     : !wallet.address || validRecipient(wallet.address);
-  const canShowQuoteDetails = Boolean(amountWei && !advanced && recipientCanEstimate);
-  const quotePending = canShowQuoteDetails && (previewStatus === undefined || previewStatus === 'loading');
+  const canEstimate = amountWei !== null && !advanced && recipientCanEstimate;
+  const currentQuote = canEstimate && previewState?.key === previewKey ? previewState : undefined;
+  const preview = currentQuote?.status === 'ready' && isFreshBridgePreview(currentQuote.data) ? currentQuote.data : undefined;
+  const previewStatus = currentQuote?.status;
+  const quotePending = canEstimate && (previewStatus === undefined || previewStatus === 'loading');
   const receiveFigure = preview?.estimatedReceived !== undefined
     ? readableReviewAmount(formatUnits(preview.estimatedReceived, 18)) : undefined;
   const receiveDisplay = receiveFigure
@@ -243,30 +244,75 @@ export default function MovePage() {
   const receiveLabel = externalRecipient ? 'Recipient quote' : 'You receive';
   const nativeShortfall = preview?.nativeBalance !== undefined && preview.nativeBalance < preview.nativeFee + (preview.sourceGas ?? 0n);
   useEffect(() => {
-    if (advanced || !amountWei || reviewStage !== 'input') return;
+    if (!canEstimate || reviewStage !== 'input') return;
+    const quoteAmount = amountWei;
     const estimateRecipient = customRecipient ? recipientInput.trim() : wallet.address;
-    if (customRecipient && (!estimateRecipient || !validRecipient(estimateRecipient))) return;
-    if (wallet.address && !validRecipient(recipientValue)) return;
-    let active = true;
-    let expires: ReturnType<typeof setTimeout> | undefined;
-    setPreviewState({ key: previewKey, status: 'loading' });
-    const publish = (data: BridgePreview) => {
-      if (!active) return;
-      if (!isFreshBridgePreview(data)) { setPreviewState({ key: previewKey, status: 'expired' }); return; }
-      setPreviewState(current => ({ key: previewKey, status: 'ready', data:
-        current?.key === previewKey && current.data?.readAt === data.readAt ? { ...current.data, ...data } : data }));
-      if (expires) clearTimeout(expires);
-      expires = setTimeout(() => { if (active) setPreviewState({ key: previewKey, status: 'expired' }); }, Math.max(0, data.readAt + BRIDGE_PREVIEW_TTL - Date.now()));
-    };
-    const debounce = setTimeout(() => {
+    let generation = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    let latest: BridgePreview | undefined;
+    let hidden = document.hidden;
+    let retryAvailable = true;
+    let healthyQuote = false;
+
+    function invalidate(status: 'expired' | 'unavailable', normalExpiry = false) {
+      ++generation;
+      clearTimeout(timer);
+      latest = undefined;
+      setPreviewState({ key: previewKey, status });
+      if (!document.hidden && (normalExpiry || retryAvailable)) {
+        if (!normalExpiry) retryAvailable = false;
+        timer = setTimeout(read, normalExpiry ? 0 : 3_000);
+      }
+    }
+    function scheduleExpiry(data: BridgePreview) {
+      clearTimeout(timer);
+      timer = setTimeout(() => invalidate('expired', healthyQuote), Math.max(0, data.readAt + BRIDGE_PREVIEW_TTL - Date.now()));
+    }
+    function read() {
+      if (document.hidden) return;
+      const id = ++generation;
+      setPreviewState({ key: previewKey, status: 'loading' });
+      const publish = (data: BridgePreview) => {
+        if (id !== generation) return;
+        if (!isFreshBridgePreview(data)) { invalidate('expired'); return; }
+        if (latest?.readAt !== data.readAt) {
+          // A read with less than half its TTL left may still be displayed,
+          // but cannot replenish the retry budget on a slow or stale RPC.
+          healthyQuote = Date.now() - data.readAt <= BRIDGE_PREVIEW_TTL / 2;
+          if (healthyQuote) retryAvailable = true;
+        }
+        latest = latest?.readAt === data.readAt ? { ...latest, ...data } : data;
+        setPreviewState({ key: previewKey, status: 'ready', data: latest });
+        scheduleExpiry(latest);
+      };
       const request = wallet.address
-        ? fetchBridgePreview({ sourceChainId, destinationChainId, token, amount: amountWei, wallet: wallet.address as Address, recipient: recipientValue as Address }, publish)
-        : fetchCanonicalBridgeEstimate({ sourceChainId, destinationChainId, token, amount: amountWei, ...(estimateRecipient ? { recipient: estimateRecipient as Address } : {}) });
-      void request
-        .then(publish).catch(() => { if (active) setPreviewState({ key: previewKey, status: 'unavailable' }); });
-    }, 80);
-    return () => { active = false; clearTimeout(debounce); if (expires) clearTimeout(expires); };
-  }, [advanced, amountWei, customRecipient, destinationChainId, previewKey, recipientInput, recipientValue, reviewStage, sourceChainId, token, wallet.address]);
+        ? fetchBridgePreview({ sourceChainId, destinationChainId, token, amount: quoteAmount, wallet: wallet.address as Address, recipient: recipientValue as Address }, publish)
+        : fetchCanonicalBridgeEstimate({ sourceChainId, destinationChainId, token, amount: quoteAmount, ...(estimateRecipient ? { recipient: estimateRecipient as Address } : {}) });
+      void request.then(publish).catch(() => { if (id === generation) invalidate('unavailable'); });
+    }
+    function restore() {
+      if (isFreshBridgePreview(latest)) scheduleExpiry(latest);
+      else {
+        latest = undefined;
+        setPreviewState({ key: previewKey, status: 'loading' });
+        timer = setTimeout(read, 80);
+      }
+    }
+    const visibilityChanged = () => {
+      if (hidden === document.hidden) return;
+      hidden = document.hidden;
+      ++generation;
+      clearTimeout(timer);
+      if (!hidden) { retryAvailable = true; restore(); }
+    };
+    if (!hidden) restore();
+    document.addEventListener('visibilitychange', visibilityChanged);
+    return () => {
+      ++generation;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', visibilityChanged);
+    };
+  }, [amountWei, canEstimate, customRecipient, destinationChainId, previewKey, recipientInput, recipientValue, reviewStage, sourceChainId, token, wallet.address]);
   const draftState = useMemo(() => ({
     direction,
     mode,
@@ -376,7 +422,22 @@ export default function MovePage() {
     resetBridgeContext(asset, origin === null && !advanced);
   }
 
-  const changeDirection = useCallback(() => {
+  // Resetting the review remounts the editor. Carry the arrow's current angle
+  // and the button's focus across that single, user-initiated replacement.
+  const pendingReversal = useRef<{ angle: string; focused: boolean } | null>(null);
+  const attachRoutePair = useCallback((pair: HTMLDivElement | null) => {
+    const reversal = pendingReversal.current;
+    if (!pair || !reversal) return;
+    pendingReversal.current = null;
+    pair.style.setProperty('--route-turn-from', reversal.angle);
+    pair.dataset.reversed = '';
+    if (reversal.focused) pair.querySelector<HTMLButtonElement>('button[data-direction]')?.focus({ preventScroll: true });
+  }, []);
+
+  const changeDirection = useCallback((event: ReactMouseEvent<HTMLButtonElement>) => {
+    const button = event.currentTarget;
+    const arrow = button.querySelector('svg');
+    pendingReversal.current = { angle: arrow ? getComputedStyle(arrow).rotate : 'none', focused: document.activeElement === button };
     setDirection((current) => current === 'ethereum_to_base' ? 'base_to_ethereum' : 'ethereum_to_base');
     resetBridgeContext();
   }, [resetBridgeContext]);
@@ -648,7 +709,7 @@ export default function MovePage() {
             surface="content"
             editor={
           <div className={`${styles.moveFormFields} ${moveStyles.moveFormFields}`}>
-            <div className={moveStyles.routePair}>
+            <div className={moveStyles.routePair} ref={attachRoutePair}>
               <section className={moveStyles.sourcePanel} aria-label="Send assets">
                 <MoveAmountField amount={amount} onChange={setAmount} symbol={advanced ? 'OFT' : token} balance={moveBalanceState}
                   network={<NetworkField label="Send" name={sourceName} chainId={sourceChainId} />}
@@ -665,11 +726,18 @@ export default function MovePage() {
                 <button
                   type="button"
                   aria-label={`Reverse route to ${sourceName}`}
+                  title={`Reverse route to ${sourceName}`}
                   onClick={changeDirection}
                   data-direction={sourceChainId === 1 ? 'forward' : 'reverse'}
                   className={moveStyles.routeSwap}
                 >
-                  <span className={moveStyles.routeSwapFace}><ArrowDownUp size={16} aria-hidden="true" /></span>
+                  <span className={moveStyles.routeSwapFace}>
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"
+                      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M8 4v15m-4-4 4 4 4-4" />
+                      <path className={moveStyles.returnArrow} d="M16 20V5m-4 4 4-4 4 4" />
+                    </svg>
+                  </span>
                 </button>
               </div>
               <section className={moveStyles.destinationPanel} aria-label="Receive assets">
@@ -686,30 +754,17 @@ export default function MovePage() {
                   <span className={moveStyles.receiveAsset}>{!advanced && !receiveUnit.showUsd && <TokenIcon symbol={token} size={20} />}
                     <strong>{advanced ? 'Custom token' : receiveUnit.showUsd ? 'USD' : token}</strong></span>
                 </div>
-                <MoveReceiveDetails key={canShowQuoteDetails ? 'quote' : 'caption'} caption={
-                  <p className={moveStyles.receiveCaption} role={quotePending && !externalRecipient ? undefined : 'status'}
-                    aria-hidden={quotePending && !externalRecipient || undefined}>
-                    {externalRecipient && <span>Recipient quote</span>}
-                    {quotePending ? <span className={moveStyles.receiveCaptionPlaceholder} aria-hidden="true" />
-                      : received !== undefined && !advanced ? receiveUnit.showUsd ? `${receiveDisplay} ${token}` : receiveUnit.usdText
-                        ?? <MissingValue width="sm" status="unavailable" label="USD value unavailable" />
-                      : advanced ? 'Custom route checked at review'
-                      : recipientError ? 'Check the destination address' : customRecipient && !recipientInput.trim() ? 'Enter a recipient to preview'
-                      : previewStatus === 'expired' ? 'Quote expired'
-                      : previewStatus === 'unavailable' ? 'Quote unavailable' : null}
-                  </p>
-                }>
-                  {canShowQuoteDetails && <section className={moveStyles.quoteSummary} aria-label="Bridge quote">
-                    <div className={moveStyles.quoteHeading}>
-                      <button type="button" aria-label="Refresh quote" disabled={quotePending || reviewStage !== 'input'} onClick={() => setPreviewRevision(value => value + 1)}>Refresh</button>
-                    </div>
-                    <dl>
-                      <QuoteRow label="Minimum received" value={preview ? `${displayBridgeAmount(preview.minimumReceived)} ${token}` : ''} title={preview ? `${formatUnits(preview.minimumReceived, 18)} ${token}` : undefined} pending={quotePending}
-                        priced={preview ? { amount: formatUnits(preview.minimumReceived, 18), symbol: token } : undefined} />
-                      <QuoteRow label="Bridge fee" value={preview ? `${displayBridgeAmount(preview.nativeFee)} ETH` : ''} title={preview ? `${formatUnits(preview.nativeFee, 18)} ETH` : undefined} pending={quotePending} />
-                    </dl>
-                  </section>}
-                </MoveReceiveDetails>
+                <p className={moveStyles.receiveCaption} role={quotePending && !externalRecipient ? undefined : 'status'}
+                  aria-hidden={quotePending && !externalRecipient || undefined}>
+                  {externalRecipient && <span>Recipient quote</span>}
+                  {quotePending ? <span className={moveStyles.receiveCaptionPlaceholder} aria-hidden="true" />
+                    : received !== undefined && !advanced ? receiveUnit.showUsd ? `${receiveDisplay} ${token}` : receiveUnit.usdText
+                      ?? <MissingValue width="sm" status="unavailable" label="USD value unavailable" />
+                    : advanced ? 'Custom route checked at review'
+                    : recipientError ? 'Check the destination address' : customRecipient && !recipientInput.trim() ? 'Enter a recipient to preview'
+                    : previewStatus === 'expired' ? 'Quote expired'
+                    : previewStatus === 'unavailable' ? 'Quote unavailable' : null}
+                </p>
               </section>
             </div>
             {Boolean(amountWei) && nativeShortfall && <p className={moveStyles.gasNote} data-shortfall role="alert">
@@ -721,6 +776,12 @@ export default function MovePage() {
             <MoveRecipient walletAddress={wallet.address} savedAddress={savedRecipient}
               draft={recipientDraft} error={recipientError} destinationChainId={destinationChainId} destinationName={destinationName}
               onEdit={setRecipientDraft} onSelect={selectRecipient} />
+            {amountWei !== null && <section className={moveStyles.quoteSummary} aria-label="Bridge quote">
+              <dl>
+                <QuoteRow label="Minimum received" amount={preview?.minimumReceived} symbol={token} pending={quotePending} deferred={advanced} />
+                <QuoteRow label="Bridge fee" amount={preview?.nativeFee} symbol="ETH" pending={quotePending} deferred={advanced} />
+              </dl>
+            </section>}
           </div>
             }
             planBuilder={planBuilder}
@@ -748,21 +809,6 @@ export default function MovePage() {
   );
 }
 
-function MoveReceiveDetails({ caption, children }: { caption: ReactNode; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const detailsId = useId();
-  return <>
-    <div className={moveStyles.receiveMeta}>
-      {caption}
-      {children && <button type="button" className={moveStyles.quoteToggle}
-        aria-expanded={open} aria-controls={detailsId} onClick={() => setOpen(value => !value)}>
-        Quote details<ChevronDown size={12} aria-hidden="true" />
-      </button>}
-    </div>
-    {children && <div id={detailsId} hidden={!open}>{children}</div>}
-  </>;
-}
-
 function MoveRecipient({ walletAddress, savedAddress, draft, error, destinationChainId, destinationName, onEdit, onSelect }: {
   walletAddress?: string; savedAddress: string | null; draft: string | null; error?: string; destinationChainId: FxChainId; destinationName: string;
   onEdit: (value: string | null) => void; onSelect: (address: string) => void;
@@ -773,6 +819,7 @@ function MoveRecipient({ walletAddress, savedAddress, draft, error, destinationC
   const canSave = Boolean(address && !error);
   const externalAddress = savedAddress?.toLowerCase() !== walletAddress?.toLowerCase() ? savedAddress : null;
   const selectedAddress = externalAddress ?? walletAddress;
+  const walletName = useVerifiedWalletName(externalAddress ? undefined : walletAddress);
 
   function close(action: () => void) {
     action();
@@ -781,14 +828,14 @@ function MoveRecipient({ walletAddress, savedAddress, draft, error, destinationC
 
   return <section className={moveStyles.recipientSection} aria-label="Transfer recipient">
     {!editing && <div className={moveStyles.recipientHeading}>
-      <span className={moveStyles.recipientMark}><UserRound size={14} aria-hidden="true" /></span>
+      <span className={moveStyles.recipientMark}><UserRound size={16} aria-hidden="true" /></span>
       <div className={moveStyles.recipientIdentity}>
         <span>Recipient</span><span aria-hidden="true">·</span>
         <strong title={selectedAddress}>
           {selectedAddress ? <>
-            <span aria-hidden="true">{compactAddress(selectedAddress)}</span>
+            <bdi aria-hidden="true">{walletName ?? compactAddress(selectedAddress)}</bdi>
             <span id={externalAddress ? 'move-saved-recipient' : undefined} className="sr-only">
-              {externalAddress ? selectedAddress : `Your wallet, ${selectedAddress}`}
+              {externalAddress ? selectedAddress : [walletName, 'Your wallet', selectedAddress].filter(Boolean).join(', ')}
             </span>
           </> : 'Not connected'}
         </strong>
@@ -805,7 +852,7 @@ function MoveRecipient({ walletAddress, savedAddress, draft, error, destinationC
         if (event.key === 'Escape') { event.preventDefault(); close(() => onEdit(null)); }
       }}>
         <div className={moveStyles.recipientEditorHead}>
-          <label htmlFor="move-destination-wallet">Destination wallet</label>
+          <label htmlFor="move-destination-wallet"><UserRound size={16} aria-hidden="true" />Destination wallet</label>
           <span id="move-recipient-network" className={moveStyles.routeIdentity}>
             <span aria-hidden="true"><ChainIcon chainId={destinationChainId} size={16} /></span>{destinationName}
           </span>
@@ -922,10 +969,23 @@ function displayBridgeAmount(value: bigint): string {
   return `${omitted ? '≈ ' : ''}${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}${shown ? `.${shown}` : ''}`;
 }
 /** Each quote figure carries its USD estimate; a pending row reserves that space so nothing moves when the quote lands. */
-function QuoteRow({ label, value, title, pending = false, priced }: { label: string; value: string; title?: string; pending?: boolean; priced?: { amount: string; symbol: string } }) {
-  const fact = { label, value, title };
-  return <div><dt><MetricLabel minimalHelp label={label} definition={reviewHelpDefinition(label)} /></dt><dd>{pending
-    ? <><span className={moveStyles.quoteValuePlaceholder}><MissingValue width="md" announce={false} label={`Loading ${label.toLowerCase()}`} /></span>{(label === 'Bridge fee' || priced) && <span className={moveStyles.feeUsdPlaceholder} aria-hidden="true" />}</>
-    : priced ? <InlineAmount beside amount={priced.amount} symbol={priced.symbol} token={<ReviewFactValue fact={fact} />} />
-    : <><ReviewFactValue fact={fact} />{label === 'Bridge fee' && Boolean(value) && value !== 'Unavailable' && <FeeUsd fact={{ value, title }} />}</>}</dd></div>;
+function QuoteRow({ label, amount, symbol, pending, deferred }: {
+  label: 'Minimum received' | 'Bridge fee'; amount?: bigint; symbol: string; pending: boolean; deferred: boolean;
+}) {
+  let value;
+  if (pending) {
+    value = <MissingValue width="md" announce={false} label={`Loading ${label.toLowerCase()}`} />;
+  } else if (amount === undefined) {
+    value = <span className={moveStyles.quoteStatus}>{deferred ? 'At review' : 'Unavailable'}</span>;
+  } else {
+    const exact = formatUnits(amount, 18);
+    const fact = { label, value: `${displayBridgeAmount(amount)} ${symbol}`, title: `${exact} ${symbol}` };
+    const figure = <ReviewFactValue fact={fact} />;
+    value = label === 'Bridge fee' ? <>{figure}<FeeUsd fact={fact} /></>
+      : <InlineAmount beside amount={exact} symbol={symbol} token={figure} />;
+  }
+  return <div>
+    <dt><MetricLabel minimalHelp label={label} definition={reviewHelpDefinition(label)} /></dt>
+    <dd>{value}</dd>
+  </div>;
 }

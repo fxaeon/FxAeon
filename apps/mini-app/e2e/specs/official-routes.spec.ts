@@ -259,7 +259,7 @@ test.describe("connected browser wallet flows", () => {
     assertNoBackendRequests(requests);
   });
 
-  test("trade exposes supported inputs per side and rejects an empty leverage in all four position flows", async ({ page, requests }) => {
+  test("trade exposes supported inputs per side and enforces slider bounds in all four position flows", async ({ page, requests }) => {
     await page.goto("/trade", { waitUntil: "domcontentloaded" });
     // Restoring the fixture's account starts a new wallet-scoped form session.
     // Establish this connected-flow precondition before interacting with it.
@@ -294,27 +294,21 @@ test.describe("connected browser wallet flows", () => {
     await page.getByRole("listbox", { name: "Input asset options" }).getByRole("option", { name: /^ETH\b.*\bselected$/i }).click();
     for (const flow of [
       { market: "ETH", side: "Long", label: "Target leverage", min: "1.1", max: "6.1" },
-      { market: "ETH", side: "Short", label: "Target leverage", min: "0.1", max: "6" },
+      { market: "ETH", side: "Short", label: "Target leverage", min: "1", max: "6" },
       { market: "BTC", side: "Long", label: "Target leverage", min: "1.1", max: "6.1" },
-      { market: "BTC", side: "Short", label: "Target leverage", min: "0.1", max: "6" },
+      { market: "BTC", side: "Short", label: "Target leverage", min: "1", max: "6" },
     ] as const) {
       await page.getByRole("radio", { name: flow.market, exact: true }).click();
       await page.getByRole("radiogroup", { name: "Position side" }).getByRole("radio", { name: flow.side, exact: true }).click();
-      const leverage = page.getByRole("textbox", { name: flow.label, exact: true });
       const leverageSlider = page.getByRole("slider", { name: `${flow.label} slider`, exact: true });
       await expect(leverageSlider).toHaveAttribute("min", flow.min);
       await expect(leverageSlider).toHaveAttribute("max", flow.max);
-      // An empty numeric draft must stay empty and invalid. In particular,
-      // it must not silently regain the minimum leverage as a fallback.
-      const reviewAction = page.locator(".reviewTrigger button");
-      await leverage.fill("");
-      await expect(leverage).toHaveValue("");
-      await expect(leverage).toHaveAttribute("aria-invalid", "true");
-      await expect(reviewAction).toBeDisabled();
-      await leverage.blur();
-      await expect(leverage).toHaveValue("");
-      await expect(leverage).toHaveAttribute("aria-invalid", "true");
-      await expect(reviewAction).toBeDisabled();
+      await leverageSlider.press("Home");
+      await leverageSlider.press("ArrowLeft");
+      await expect(leverageSlider).toHaveValue(flow.min);
+      await leverageSlider.press("End");
+      await leverageSlider.press("ArrowRight");
+      await expect(leverageSlider).toHaveValue(flow.max);
     }
     assertNoBackendRequests(requests);
   });
@@ -443,7 +437,8 @@ test.describe("market price context", () => {
     const slider = page.getByRole("slider", { name: "Target leverage slider" });
     await expect(slider).toBeVisible();
     await slider.fill("3");
-    await expect(page.getByRole("textbox", { name: "Target leverage", exact: true })).toHaveValue("3");
+    await expect(slider).toHaveValue("3");
+    await expect(page.locator(".trade-ticket").getByText("3×", { exact: true })).toBeVisible();
     assertNoBackendRequests(requests);
   });
 

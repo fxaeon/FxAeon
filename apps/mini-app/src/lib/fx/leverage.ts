@@ -3,6 +3,7 @@ import { assertConfiguredPublicClientChain, assertPublicClientChain, getEthereum
 import { positionPoolAddress } from "./policy";
 import { DEFAULT_SLIPPAGE_PERCENT } from "../settings";
 import type { FxPublicClient } from "./types";
+import { MIN_SHORT_TARGET } from "./leverageTarget";
 
 export type FxPositionSide = "long" | "short";
 
@@ -46,6 +47,8 @@ export interface LeverageBounds {
   source: "live" | "fallback";
 }
 
+class EmptyLeverageRangeError extends RangeError {}
+
 type LeverageBoundsClient = Pick<FxPublicClient, "getChainId" | "readContract"> & {
   chain?: { id?: number };
 };
@@ -72,7 +75,16 @@ function safeStepUp(value: number): number {
 }
 
 function safeStepDown(value: number): number {
-  return Math.max(0.1, Math.floor((value - 0.001) * 10) / 10);
+  return Math.floor((value - 0.001) * 10) / 10;
+}
+
+function shortMinimum(minRatio: bigint): number {
+  // For a new short, the SDK adds 1 to the requested exposure. A target of
+  // t tenths therefore has a nominal debt ratio t/(10+t). Solve the inclusive
+  // pool floor in integers, without relying on fees or swap proceeds to pass.
+  const equity = WAD - minRatio;
+  const tenths = (10n * minRatio + equity - 1n) / equity;
+  return Math.max(MIN_SHORT_TARGET, Number(tenths) / 10);
 }
 
 function slippageBps(value: number): bigint {
@@ -93,7 +105,6 @@ export function leverageBoundsFromRatios(
   }
   const selectedSlippageBps = slippageBps(slippagePercent);
   const sdkOffset = side === "short" ? 1 : 0;
-  const minRaw = ratioToLeverage(minRatio) - sdkOffset;
   // The SDK may widen the requested route amount by slippage while using the
   // opposite slippage direction for the converted amount. Use the ratio of
   // those factors, plus the SDK's own 100 bps window, as headroom before the
@@ -102,12 +113,10 @@ export function leverageBoundsFromRatios(
     * (BPS - SDK_RATIO_GUARD_BPS) / BPS
     * (BPS - selectedSlippageBps) / (BPS + selectedSlippageBps);
   const maxRaw = ratioToLeverage(guardedMaxRatio) - sdkOffset;
-  // The SDK rejects zero, while 0.1× is the smallest editable step for an
-  // LSD-short request. Long pools retain their live minimum boundary.
-  const min = side === "short" ? 0.1 : safeStepUp(minRaw);
+  const min = side === "short" ? shortMinimum(minRatio) : safeStepUp(ratioToLeverage(minRatio));
   const max = safeStepDown(maxRaw);
   if (!Number.isFinite(min) || !Number.isFinite(max) || max < min) {
-    throw new RangeError("Pool leverage limits do not contain a safe 0.1x target.");
+    throw new EmptyLeverageRangeError("Pool leverage limits do not contain an editable leverage target.");
   }
   return { min, max, source: "live" };
 }
@@ -184,7 +193,10 @@ export async function prepareLeverageReview<T>({
   // bounds read settles. Attach a handler immediately, then surface the same
   // rejection below if the requested target is still valid.
   void planPromise.catch(() => undefined);
-  const bounds = await readBounds().catch(() => currentBounds);
+  const bounds = await readBounds().catch((error: unknown) => {
+    if (error instanceof EmptyLeverageRangeError) throw error;
+    return currentBounds;
+  });
   const adjustedLeverage = clampLeverage(leverage, bounds);
   if (adjustedLeverage !== leverage) {
     // The plan cannot be used after a bounds change. Its rejection handler is

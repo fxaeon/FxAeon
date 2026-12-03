@@ -1,5 +1,6 @@
 import { decodeFunctionData, getAddress, isAddress, parseAbi, type Address, type Hex } from "viem";
 import { validateReviewedAction } from "./actionValidation";
+import { MIN_SHORT_TARGET } from "./leverageTarget";
 import type { FxChainId, PlannedRoute, PlannedTransaction, TransactionPolicy } from "./types";
 
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
@@ -54,9 +55,12 @@ export function assertPositionId(value: number, allowNew = false): void {
   }
 }
 
-export function assertLeverage(value: number): void {
+export function assertLeverage(value: number, side?: "long" | "short"): void {
   if (!Number.isFinite(value) || value <= 0) {
     throw new RangeError("leverage must be greater than 0");
+  }
+  if (side === "short" && value < MIN_SHORT_TARGET) {
+    throw new RangeError(`Short leverage target must be at least ${MIN_SHORT_TARGET}×.`);
   }
 }
 

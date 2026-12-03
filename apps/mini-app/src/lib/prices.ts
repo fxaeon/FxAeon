@@ -235,15 +235,23 @@ export function usdValueForUnits(value: bigint, decimals: number, price: number 
   return usdValueForDecimal(formatUnits(value, decimals), price);
 }
 
+const usdFormatters = new Map<number, Intl.NumberFormat>();
+
 export function formatUsd(value: number | null | undefined, maximumFractionDigits = 2): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return '—';
   if (value > 0 && value < 0.01) return '<$0.01';
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-    maximumFractionDigits,
-  }).format(value);
+  let formatter = usdFormatters.get(maximumFractionDigits);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: 2,
+      maximumFractionDigits,
+    });
+    // Keep only the bounded integer precisions accepted by Intl.
+    if (Number.isInteger(maximumFractionDigits)) usdFormatters.set(maximumFractionDigits, formatter);
+  }
+  return formatter.format(value);
 }
 
 export function formatUsdPrice(value: number | null | undefined): string {

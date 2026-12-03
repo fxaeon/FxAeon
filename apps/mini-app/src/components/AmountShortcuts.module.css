@@ -5,7 +5,7 @@
   align-items: center;
   justify-content: flex-end;
   max-width: 100%;
-  color: var(--text);
+  color: var(--mut);
   font-variant-numeric: tabular-nums;
 }
 .shortcuts button {
@@ -22,20 +22,40 @@
   font-variant-numeric: tabular-nums;
 }
 .shortcuts button > span {
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 32px;
-  min-height: 20px;
+  min-width: 36px;
+  min-height: 22px;
   padding-inline: 6px;
-  background: var(--surface-2);
+  background: var(--bg);
   border-radius: inherit;
-  transition: background-color var(--dur-fast), color var(--dur-fast);
+  transition: background-color var(--dur-fast), color var(--dur-fast), transform var(--dur-fast) var(--ease-out);
 }
-.shortcuts button:enabled:hover > span { background: var(--line-strong); }
-.shortcuts button[aria-pressed='true'] > span { background: var(--line-strong); color: var(--text); }
+.shortcuts button > span::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--mint);
+  opacity: 0;
+  transform: scale(.76);
+  transition: transform 180ms var(--ease-out), opacity var(--dur-fast);
+}
+@media (hover: hover) {
+  .shortcuts button:enabled:hover > span { color: var(--text); background: var(--surface-3); }
+}
+.shortcuts button:enabled:active > span { transform: scale(.94); }
+.shortcuts button[aria-pressed='true']:enabled > span { color: var(--on-accent); }
+.shortcuts button[aria-pressed='true']:enabled > span::before { opacity: 1; transform: none; }
 .shortcuts button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .shortcuts button:disabled { color: var(--mut-2); cursor: default; opacity: 1; }
-.shortcuts button:disabled > span { background: color-mix(in srgb, var(--surface-2) 75%, transparent); }
+.shortcuts button:disabled > span { background: transparent; }
 @media (forced-colors: active) { .shortcuts button[aria-pressed='true'] > span { outline: 1px solid Highlight; } }
-@media (prefers-reduced-motion: reduce) { .shortcuts button > span { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .shortcuts button > span, .shortcuts button > span::before { transition: none; }
+  .shortcuts button:enabled:active > span { transform: none; }
+}

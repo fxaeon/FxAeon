@@ -1,7 +1,9 @@
 import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { extname, resolve } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { resolve } from 'node:path';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { exportMemeNames, type ExportMeme } from '../../src/lib/exportMeme';
+import { positionPnl } from '../../src/lib/positionCostBasis';
 
 /*
  * The real Positions page with its real rows, details, form and review shell,
@@ -84,10 +86,10 @@ export const useFxSaveClaimable = () => ({ data: null, status: 'idle', isFetchin
   '@/lib/fx': `const { tokens: t } = require('@aladdindao/fx-sdk');
 const drafts = require('@/lib/fx/drafts');
 const FX_TOKENS = {ETH:{address:t.eth,decimals:18,key:'ETH'},WETH:{address:t.weth,decimals:18,key:'WETH'},wstETH:{address:t.wstETH,decimals:18,key:'wstETH'},stETH:{address:t.stETH,decimals:18,key:'stETH'},WBTC:{address:t.WBTC,decimals:8,key:'WBTC'},USDC:{address:t.usdc,decimals:6,key:'USDC'},USDT:{address:t.usdt,decimals:6,key:'USDT'},fxUSD:{address:t.fxUSD,decimals:18,key:'fxUSD'},fxUSDBasePool:{address:t.fxUSDBasePool,decimals:18,key:'fxUSDBasePool'},fxSAVE:{address:'0x7743e50F534a7f9F1791DdE7dCD89F7783Eefc39',decimals:18,key:'fxSAVE'}};
-const bounds = { min: 1.1, max: 7, source: 'fixture' };
-const known = { FX_TOKENS, MAX_FX_SLIPPAGE_PERCENT: 2, clampLeverage: (v) => Math.min(bounds.max, Math.max(bounds.min, v)), leverageBoundsFor: () => bounds,
+const boundsFor = (_, side) => ({ min: side === 'short' ? 1 : 1.1, max: 7, source: 'fixture' });
+const known = { FX_TOKENS, MAX_FX_SLIPPAGE_PERCENT: 2, clampLeverage: (v, bounds) => Math.min(bounds.max, Math.max(bounds.min, v)), leverageBoundsFor: boundsFor,
   formatRouteGasCost: () => ({ gasFee: '0.0024 ETH', totalCost: '0.0024 ETH' }), planAdjustPositionLeverage: async () => null, planIncreasePosition: async (input) => { globalThis.__positionsScreens.lastIncreaseInput = input; return null; }, planReducePosition: async () => null,
-  prepareLeverageReview: async ({ leverage, buildPlan }) => ({ leverage, bounds, plan: await buildPlan(), adjusted: false }), readLeverageBounds: async () => bounds,
+  prepareLeverageReview: async ({ leverage, currentBounds, buildPlan }) => ({ leverage, bounds: currentBounds, plan: await buildPlan(), adjusted: false }), readLeverageBounds: async (market, side) => boundsFor(market, side),
   readSignatureRequiredDraft: drafts.readSignatureRequiredDraft, restoreSignatureRequiredDraftFromSearch: drafts.restoreSignatureRequiredDraftFromSearch, signatureDraftIdFromSearch: drafts.signatureDraftIdFromSearch };
 module.exports = new Proxy(known, { get: (target, key) => key in target ? target[key] : key === '__esModule' ? false : () => undefined });`,
   '@/lib/fx/policy': `import {FX_TOKENS} from '@/lib/fx'; const pools={long:['0x6Ecfa38FeE8a5277B91eFdA204c235814F0122E8','0xAB709e26Fa6B0A30c119D8c55B887DeD24952473'],short:['0x25707b9e6690B52C60aE6744d711cf9C1dFC1876','0xA0cC8162c523998856D59065fAa254F87D20A5b0']}; export const positionPoolAddress=(market,type)=>pools[type][market==='ETH'?0:1]; export const positionCollateralTokenAddress=(market,type)=>type==='short'?FX_TOKENS.fxUSD.address:market==='ETH'?FX_TOKENS.wstETH.address:FX_TOKENS.WBTC.address; export const positionDebtTokenAddress=(market,type)=>type==='long'?FX_TOKENS.fxUSD.address:market==='ETH'?FX_TOKENS.wstETH.address:FX_TOKENS.WBTC.address;`,
@@ -107,7 +109,7 @@ const inputs = { BTC: ['WBTC', 'USDC', 'USDT', 'fxUSD'], ETH: ['ETH', 'WETH', 's
 const outputs = { BTC: ['WBTC', 'USDC', 'USDT', 'fxUSD'], ETH: ['ETH', 'WETH', 'wstETH', 'USDC', 'USDT', 'fxUSD'] };
 export const positionInputTokenOptions = (market) => inputs[market];
 export const positionOutputTokenOptions = (market) => outputs[market];
-export const positionTargetLeverage = (position) => Number(Math.max(0.1, position.side === 'short' ? position.info.lsdLeverage : position.info.currentLeverage).toFixed(2));
+export const positionTargetLeverage = (position) => Number(Math.max(position.side === 'short' ? 1 : 0.1, position.side === 'short' ? position.info.lsdLeverage : position.info.currentLeverage).toFixed(2));
 export const tokenAddress = () => '0x0000000000000000000000000000000000000001';
 export const tokenDecimals = (token) => token === 'USDC' || token === 'USDT' ? 6 : token === 'WBTC' ? 8 : 18;`,
 };
@@ -151,7 +153,7 @@ async function open(page: Page, { theme = 'dark', positions, path = '/positions'
     if (url.pathname === '/lab.js') return request.fulfill({ contentType: 'text/javascript', body: lab.script });
     const file = resolve(publicRoot, `.${decodeURIComponent(url.pathname)}`);
     if (!existsSync(file)) return request.fulfill({ status: 404, body: '' });
-    return request.fulfill({ contentType: extname(file) === '.svg' ? 'image/svg+xml' : 'image/png', body: readFileSync(file) });
+    return request.fulfill({ path: file });
   });
   await page.goto(`http://lab.test${path}`);
   await expect(page.locator('html[data-harness-ready="true"]')).toHaveCount(1);
@@ -161,6 +163,116 @@ async function open(page: Page, { theme = 'dark', positions, path = '/positions'
 const list = (page: Page) => page.locator('section[aria-labelledby="open-positions-heading"]');
 const actions = (page: Page) => page.getByRole('radiogroup', { name: 'Position action', exact: true });
 const scrollTop = (page: Page) => page.evaluate(() => document.querySelector<HTMLElement>('[data-shell-content]')!.scrollTop);
+
+async function savePositionPreview(page: Page, info: TestInfo, position: string, art: 'classic' | ExportMeme) {
+  const dialog = page.getByRole('dialog', { name: 'Share position' });
+  const preview = dialog.getByRole('img');
+  await expect(preview).toHaveAttribute('data-ready', 'true');
+  if (art === 'classic') await expect(preview).not.toHaveAccessibleName(/artwork/i);
+  else await expect(preview).toHaveAccessibleName(new RegExp(exportMemeNames[art] + ' artwork'));
+  const [file] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'Download PNG' }).click()]);
+  expect(file.suggestedFilename()).toMatch(new RegExp('^fxaeon-' + position.replace(' ', '-').toLowerCase() + '-\\d{4}-\\d{2}-\\d{2}-' + art + '\\.png$'));
+  const path = info.outputPath(file.suggestedFilename());
+  await file.saveAs(path);
+  const bytes = readFileSync(path);
+  expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([1080, 1080]);
+  const pixels = await preview.evaluate(el => (el as HTMLCanvasElement).toDataURL('image/png').split(',')[1]);
+  expect(bytes.equals(Buffer.from(pixels, 'base64'))).toBe(true);
+}
+
+for (const [name, expected, automatic] of [
+  ['ETH long', 'Estimated PnL −5.73%', 'wojak'], ['BTC short', 'Estimated PnL −6.50%', 'wojak'],
+  ['BTC long', 'Current leverage 3.04×', 'keyboard-cat'], ['ETH short', 'Estimated PnL +7.25%', 'doge'],
+] as const) {
+  test(`share preview downloads the exact private-by-default ${name} position image on a phone`, async ({ page }, info) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await open(page, { positions: ['long', 'short', 'btcLong', 'ethShort'] });
+    const share = page.getByRole('button', { name: 'Share ' + name + ' position', exact: true });
+    await share.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Share position' });
+    const preview = dialog.getByRole('img');
+    const download = dialog.getByRole('button', { name: 'Download PNG' });
+    const include = dialog.getByRole('checkbox', { name: 'Include collateral amount' });
+    await expect(dialog.getByRole('button', { name: 'Close share preview' })).toBeFocused();
+    await expect(download).toBeEnabled();
+    await expect(include).not.toBeChecked();
+    await expect(dialog.getByRole('combobox')).toHaveCount(0);
+    expect(await preview.getAttribute('aria-label')).toContain(expected);
+    expect(await preview.getAttribute('aria-label')).not.toMatch(/collateral amount|0x|#2033|#109|#933|\bUTC\b|\bfees\b|\d{4}-\d{2}-\d{2}/i);
+    const bounds = await download.boundingBox();
+    expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(568);
+    await savePositionPreview(page, info, name, automatic);
+    // Count ink in the optional amount row. PNG encoders can choose different
+    // compression for equivalent pixels across separate renders.
+    const amountInk = () => preview.evaluate(el => {
+      const ctx = (el as HTMLCanvasElement).getContext('2d')!;
+      const { data } = ctx.getImageData(64, 888, 952, 75);
+      let pixels = 0;
+      for (let i = 0; i < data.length; i += 4) if (data[i] > 140) pixels++;
+      return pixels;
+    });
+    expect(await amountInk()).toBe(0);
+    await include.check();
+    await expect(download).toBeEnabled();
+    await expect(preview).toHaveAccessibleName(/Collateral amount .* (?:stETH|fxUSD|WBTC)/);
+    expect(await amountInk()).toBeGreaterThan(0);
+    await include.uncheck();
+    await include.check();
+    await include.uncheck();
+    await expect(download).toBeEnabled();
+    expect(await amountInk()).toBe(0);
+    await dialog.screenshot({ path: info.outputPath(name.replace(' ', '-') + '-phone.png') });
+    await include.check();
+    await page.keyboard.press('Escape');
+    await expect(share).toBeFocused();
+    await share.press('Enter');
+    await expect(include).not.toBeChecked();
+    await page.keyboard.press('Escape');
+    await expect(share).toBeFocused();
+    expect(await page.evaluate(() => globalThis.__positionsScreens.walletRequests)).toBe(0);
+  });
+}
+
+test('share preview updates an open card for strong gains, strong losses, flat and stale PnL', async ({ page }, info) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(page, { positions: ['long', 'short'] });
+  await page.getByRole('button', { name: 'Share ETH long position' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Share position' });
+  const priceWad = 244458n * 10n ** 16n;
+  for (const [move, expected, art] of [[5n, '+11.55%', 'gigachad'], [-5n, '−11.55%', 'this-is-fine'], [0n, '0.00%', 'pepe']] as const) {
+    // Vary the fixture's entry against the same current price and position size.
+    const entryWad = priceWad * 100n / (100n + move);
+    const pnl = positionPnl({ side: 'long', entryWad, priceWad, rawColls: 9176999662367526796n,
+      rawDebts: 12712585067464289054913n, rateWad: 10n ** 18n, targetLeverageWad: 231n * 10n ** 16n });
+    await page.evaluate(basis => {
+      globalThis.__positionsScreens.costBasis['ETH:long:2033'] = basis;
+      globalThis.__positionsScreens.rerender?.();
+    }, { status: 'ready', pnlStatus: 'ready', entryWad, priceWad, pnl });
+    await expect(dialog.getByRole('img')).toHaveAttribute('aria-label', new RegExp('Estimated PnL ' + expected.replace('+', '\\+')));
+    await savePositionPreview(page, info, 'ETH long', art);
+  }
+  await page.evaluate(() => {
+    const h = globalThis.__positionsScreens;
+    h.shared = { ...h.shared, status: 'partial', failedGroups: [{ market: 'ETH', side: 'long', reason: 'read timeout' }] };
+    h.rerender?.();
+  });
+  await expect(dialog.getByRole('img')).toHaveAccessibleName(/Keyboard Cat artwork.*Estimated PnL Unavailable/);
+  await savePositionPreview(page, info, 'ETH long', 'keyboard-cat');
+});
+
+test('share preview falls back to a matching branded PNG when the trade artwork fails, and retries on reopen', async ({ page }, info) => {
+  await open(page, { positions: ['long', 'short'] });
+  await page.route('**/brand/wojak.webp', route => route.abort());
+  const share = page.getByRole('button', { name: 'Share BTC short position' });
+  await share.click();
+  const dialog = page.getByRole('dialog', { name: 'Share position' });
+  await expect(dialog.getByRole('status')).toHaveText('Wojak artwork unavailable. Showing the branded card.');
+  await savePositionPreview(page, info, 'BTC short', 'classic');
+  await page.keyboard.press('Escape');
+  await page.unroute('**/brand/wojak.webp');
+  await share.click();
+  await savePositionPreview(page, info, 'BTC short', 'wojak');
+});
 
 test('management viewport captures keep controls and the primary action above the navigation', async ({ page }) => {
   test.setTimeout(120_000);
@@ -300,6 +412,27 @@ test('position overview does not turn missing prices or incomplete reads into po
   });
   await expect(overview.getByRole('status', { name: 'Debt unavailable', exact: true })).toBeVisible();
   await expect(overview).not.toContainText('$0.00');
+});
+
+test('a legacy short adjustment draft restores the target at 1× while the position still shows 0.50×', async ({ page }) => {
+  await open(page, { positions: ['ethShort'], path: '/positions?position=ETH%3Ashort%3A174' });
+  await page.evaluate(() => {
+    const h = globalThis.__positionsScreens;
+    const positions = h.shared.positions as Array<{ info: Record<string, unknown> }>;
+    const now = Date.now(), actionKey = 'position:174:manage';
+    const id = '1:' + h.wallet.address + ':adjustPositionLeverage:' + encodeURIComponent(actionKey) + ':' + encodeURIComponent('/positions');
+    localStorage.setItem('fxaeon:signature-drafts:v1', JSON.stringify([{ id, walletAddress: h.wallet.address, chainId: 1, operation: 'adjustPositionLeverage', actionKey, resumePath: '/positions', formState: { positionKey: 'ETH:short:174', action: 'leverage', leverage: '0.25', slippage: '0.5' }, createdAt: now, updatedAt: now, status: 'signature-required' }]));
+    history.replaceState(null, '', '/positions?fxDraft=' + encodeURIComponent(id));
+    h.shared.positions = positions.map(p => ({ ...p, info: { ...p.info, currentLeverage: 1.5, lsdLeverage: 0.5 } }));
+    h.rerender?.();
+  });
+  await expect(page.getByRole('textbox', { name: 'Target leverage', exact: true })).toHaveValue('1');
+  await expect(page.getByRole('slider', { name: 'Target leverage slider', exact: true })).toHaveAttribute('min', '1');
+  await expect(page.getByText('0.50×', { exact: true }).first()).toBeVisible();
+  for (const action of ['Reduce', 'Close']) {
+    await page.getByRole('radio', { name: action, exact: true }).click();
+    await expect(page.getByRole('button', { name: action === 'Close' ? 'Review close' : 'Review reduction', exact: true })).toBeEnabled();
+  }
 });
 
 test('Positions settings preserve restored planner slippage through a gas-only preference change', async ({ page }) => {

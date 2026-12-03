@@ -24,7 +24,7 @@ import { useProtocolPositions } from '@/components/ProtocolPositionProvider';
 import { ConfirmedPositionCards } from '@/components/ConfirmedPositionCards';
 import { AmountField, LeverageField, RangeField, Segmented, TokenSelect, tokenBalanceFor, useWalletTokenBalances, type TokenBalanceView } from '@/components/ProtocolForm';
 import { TransactionSettings } from '@/components/TransactionSettings';
-import { MAX_FX_SLIPPAGE_PERCENT, clampLeverage, leverageBoundsFor, planAdjustPositionLeverage, planIncreasePosition, planReducePosition, prepareLeverageReview, readLeverageBounds, readSignatureRequiredDraft, restoreSignatureRequiredDraftFromSearch, signatureDraftIdFromSearch, type LeverageBounds, type SignatureDraftState } from '@/lib/fx';
+import { MAX_FX_SLIPPAGE_PERCENT, clampLeverage, planAdjustPositionLeverage, planIncreasePosition, planReducePosition, prepareLeverageReview, readLeverageBounds, readSignatureRequiredDraft, restoreSignatureRequiredDraftFromSearch, signatureDraftIdFromSearch, type SignatureDraftState } from '@/lib/fx';
 import { usePrivyWallet } from '@/lib/wallet';
 import styles from '@/components/trade-surfaces.module.css';
 import positionStyles from './Positions.module.css';
@@ -34,6 +34,8 @@ import { MobileFlowSheetContext } from '@/components/MobileFlowSheet';
 import { isReviewInputStage } from '@/components/review/actionReviewTypes';
 import { positiveDecimal } from '@/lib/amount';
 import { positionLeveragePresentation, positionTokenPresentation } from '@/lib/positionPresentation';
+import { useLeverageBounds } from '@/lib/useLeverageBounds';
+import { restoredLeverageTarget } from '@/lib/fx/leverageTarget';
 import { positionCollateralSymbol } from '@/lib/positionUnits';
 import { freshDisplayPrices } from '@/lib/displayPrices';
 import { priceKeyForSymbol } from '@/lib/prices';
@@ -146,7 +148,6 @@ export default function PositionsPage() {
   const [leverage, setLeverage] = useState(2);
   const [slippage, setSlippage] = useState(String(DEFAULT_SLIPPAGE_PERCENT));
   const savedSlippageRef = useRef(DEFAULT_SLIPPAGE_PERCENT);
-  const [leverageBounds, setLeverageBounds] = useState<LeverageBounds>(() => leverageBoundsFor('ETH', 'long'));
   const [reviewRevision, setReviewRevision] = useState(0);
   const [resumeReview, setResumeReview] = useState(0);
   const [reviewStage, setReviewStage] = useState<ActionReviewStage>('input');
@@ -400,6 +401,7 @@ export default function PositionsPage() {
   }, [closePosition, positionViewOpen, reviewStage]);
 
   const selected = positions.find((position) => positionKey(position) === selectedKey);
+  const [leverageBounds, setLeverageBounds] = useLeverageBounds(selected?.market, selected?.side, Number(slippage));
   const managerPosition = reviewStage === 'input' ? selected : reviewPosition ?? selected;
   const preserveActionReview = reviewStage !== 'input' && Boolean(reviewPosition);
   const handleReviewStageChange = useCallback((nextStage: ActionReviewStage) => {
@@ -427,8 +429,8 @@ export default function PositionsPage() {
     // This is an editable target, not the measured position metric. Seed a
     // readable target and pass that exact displayed value into the review.
     const targetLeverage = positionTargetLeverage(selected);
-    if (targetLeverage !== null) setLeverage(clampLeverage(targetLeverage, leverageBounds));
-  }, [action, leverageBounds, marketTokens, selected]);
+    if (targetLeverage !== null) setLeverage(targetLeverage);
+  }, [action, marketTokens, selected]);
 
   // A selected position normally seeds a fresh leverage target from the
   // canonical read. Let a validated History draft override that seed once,
@@ -439,26 +441,17 @@ export default function PositionsPage() {
     if (pending.token && !marketTokens.includes(pending.token)) return;
     if (pending.token) setToken(pending.token);
     if (pending.leverage !== undefined && Number.isFinite(pending.leverage)) {
-      setLeverage(clampLeverage(pending.leverage, leverageBounds));
+      setLeverage(pending.leverage);
     }
     pendingRestoredInputsRef.current = null;
-  }, [leverageBounds, marketTokens, selected]);
+  }, [action, marketTokens, reviewRevision, selected]);
 
   useEffect(() => {
-    let active = true;
-    if (!selected) return () => { active = false; };
-    const chosenSlippage = Number(slippage);
-    if (!Number.isFinite(chosenSlippage) || chosenSlippage <= 0 || chosenSlippage > MAX_FX_SLIPPAGE_PERCENT) return;
-    const fallback = leverageBoundsFor(selected.market, selected.side, chosenSlippage);
-    setLeverageBounds(fallback);
-    void readLeverageBounds(selected.market, selected.side, undefined, chosenSlippage).then((next) => {
-      if (active) setLeverageBounds(next);
-    }).catch(() => {
-      // Keep the conservative fallback; the SDK remains the final planner
-      // authority when the user asks to review a transaction.
-    });
-    return () => { active = false; };
-  }, [selected, slippage]);
+    if (Number.isFinite(leverage)) {
+      const bounded = clampLeverage(leverage, leverageBounds);
+      if (bounded !== leverage) setLeverage(current => current === leverage ? bounded : current);
+    }
+  }, [leverage, leverageBounds]);
 
   // History resumes carry only safe form primitives. Verify the current
   // wallet, network, operation, stable position/action key, and same-origin
@@ -512,14 +505,16 @@ export default function PositionsPage() {
       : allowedTokens[0];
     const nextAmount = typeof form?.amount === 'string' && form.amount.length <= 100 ? form.amount : '';
     const nextFraction = typeof form?.fraction === 'string' ? Number(form.fraction) : NaN;
-    const nextLeverage = typeof form?.leverage === 'string' ? Number(form.leverage) : NaN;
+    const usesTarget = nextAction === 'increase' || nextAction === 'leverage';
+    const nextLeverage = usesTarget ? restoredLeverageTarget(selectedPosition.side, form?.leverage) : null;
+    if (usesTarget && nextLeverage === null) return;
     const nextSlippage = typeof form?.slippage === 'string' && form.slippage.length <= 32 ? form.slippage : slippage;
 
     restoredDraftRef.current = draftId;
     pendingRestoredInputsRef.current = {
       positionKey: draftPositionKey,
       token: nextToken,
-      leverage: Number.isFinite(nextLeverage) ? nextLeverage : undefined,
+      leverage: nextLeverage ?? undefined,
     };
     setSelectedKey(draftPositionKey);
     setAction(nextAction);
@@ -527,10 +522,10 @@ export default function PositionsPage() {
     setAmount(nextAmount);
     if (nextAction === 'close') setFraction(100);
     else if (Number.isFinite(nextFraction)) setFraction(Math.min(99, Math.max(1, Math.round(nextFraction))));
-    if (Number.isFinite(nextLeverage)) setLeverage(nextLeverage);
+    if (nextLeverage !== null) setLeverage(nextLeverage);
     setSlippage(nextSlippage);
     setReviewRevision((revision) => revision + 1);
-    setResumeReview((revision) => revision + 1);
+    setResumeReview(revision => !usesTarget || nextLeverage === Number(form?.leverage) ? revision + 1 : 0);
     setPositionViewOpen(true);
     // Remove the opaque local id after successful validation so a refresh
     // cannot re-consume an already restored draft. The saved draft itself
@@ -542,7 +537,7 @@ export default function PositionsPage() {
   }, [deepLinkKeyFor, positions, reviewStage, slippage, wallet.address, wallet.chainId]);
 
   const leverageError = leverage > 0 && leverage < leverageBounds.min
-    ? `Minimum pool leverage is ${leverageBounds.min.toFixed(1)}×.`
+    ? `Minimum target leverage is ${leverageBounds.min.toFixed(1)}×.`
     : null;
 
   const planBuilder = useMemo(() => {
@@ -570,11 +565,7 @@ export default function PositionsPage() {
           readBounds: () => readLeverageBounds(selected.market, selected.side, undefined, slippageValue),
           buildPlan: () => planIncreasePosition({ ...common, leverage, inputTokenAddress: tokenAddress(token), amount: amountWei }),
         });
-        setLeverageBounds((current) => current.min === prepared.bounds.min
-          && current.max === prepared.bounds.max
-          && current.source === prepared.bounds.source
-          ? current
-          : prepared.bounds);
+        setLeverageBounds(prepared.bounds);
         if (prepared.adjusted) {
           setLeverage(prepared.leverage);
           throw new RangeError(`Pool leverage limits changed to ${prepared.bounds.min.toFixed(1)}×–${prepared.bounds.max.toFixed(1)}×. The target was updated; review it again.`);
@@ -603,18 +594,14 @@ export default function PositionsPage() {
         readBounds: () => readLeverageBounds(selected.market, selected.side, undefined, slippageValue),
         buildPlan: () => planAdjustPositionLeverage({ ...common, leverage }),
       });
-      setLeverageBounds((current) => current.min === prepared.bounds.min
-        && current.max === prepared.bounds.max
-        && current.source === prepared.bounds.source
-        ? current
-        : prepared.bounds);
+      setLeverageBounds(prepared.bounds);
       if (prepared.adjusted) {
         setLeverage(prepared.leverage);
         throw new RangeError(`Pool leverage limits changed to ${prepared.bounds.min.toFixed(1)}×–${prepared.bounds.max.toFixed(1)}×. The target was updated; review it again.`);
       }
       return prepared.plan;
     };
-  }, [action, fraction, leverage, leverageBounds, selected, selectedStale, slippage, token, validAmount, wallet.address]);
+  }, [action, fraction, leverage, leverageBounds, selected, selectedStale, setLeverageBounds, slippage, token, validAmount, wallet.address]);
 
   const reviewLabel = action === 'close' ? 'Review close' : action === 'increase' ? 'Review deposit' : action === 'reduce' ? 'Review reduction' : 'Review leverage';
   const selectedLabel = managerPosition ? `${managerPosition.market} ${managerPosition.side} position` : 'position';
@@ -690,7 +677,7 @@ export default function PositionsPage() {
               <ProtocolPositionList label="Open positions" className={positionStyles.positionList}>
                 {positions.map((position) => {
                   const key = positionKey(position);
-                  return <ProtocolPositionCard key={key} position={position} selected={positionViewOpen && key === selectedKey} onSelect={() => openPosition(key)} className={positionStyles.positionRow} overview />;
+                  return <ProtocolPositionCard key={key} position={position} stale={positionIsStale(position, positionState.failedGroups)} selected={positionViewOpen && key === selectedKey} onSelect={() => openPosition(key)} className={positionStyles.positionRow} overview />;
                 })}
               </ProtocolPositionList>
             </section>

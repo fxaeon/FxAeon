@@ -122,7 +122,8 @@ for (const width of [320, 393, 575, 1280]) {
     const dateBox = (await reading.boundingBox())!;
     for (const name of ['Performance metric', 'Performance range']) {
       const controls = (await region.getByRole('group', { name }).boundingBox())!;
-      expect(controls.x).toBeGreaterThanOrEqual(dateBox.x + dateBox.width);
+      if (width <= 393) expect(controls.y).toBeGreaterThanOrEqual(dateBox.y + dateBox.height);
+      else expect(controls.x).toBeGreaterThanOrEqual(dateBox.x + dateBox.width);
       expect(controls.y + controls.height).toBeLessThanOrEqual(plotBox.y);
     }
     const dates = region.getByRole('group', { name: 'Chart dates' });
@@ -132,7 +133,7 @@ for (const width of [320, 393, 575, 1280]) {
     if (width === 393) {
       const card = (await region.boundingBox())!;
       expect(card.x).toBe(14);
-      expect(card.height).toBe(263);
+      expect(card.y + card.height).toBeGreaterThanOrEqual((await dates.boundingBox())!.y + (await dates.boundingBox())!.height);
       await region.screenshot({ path: testInfo.outputPath('earn-history-393.png') });
     }
     await expect(chart).toHaveAttribute('aria-valuetext', /8.00% annualized return/);
@@ -167,8 +168,10 @@ for (const width of [320, 393, 575, 1280]) {
     await expect(page.getByRole('button', { name: 'APY', exact: true })).toHaveAttribute('aria-pressed', 'true');
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    for (const name of ['APY', 'Unit price', '30D', '90D']) {
+    for (const name of ['APY', 'Unit price', '30D', '90D', 'Download chart']) {
       const box = (await page.getByRole('button', { name, exact: true }).boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.width).toBeGreaterThanOrEqual(44);
       expect(box.height).toBeGreaterThanOrEqual(44);
       expect(box.x + box.width).toBeLessThanOrEqual(width);
     }

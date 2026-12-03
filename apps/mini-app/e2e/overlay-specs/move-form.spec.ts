@@ -3,7 +3,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { enlargeFormText, expectFormMetricRows } from '../harness/form-metric-geometry';
+import { enlargeFormText } from '../harness/form-metric-geometry';
 
 const app = resolve(__dirname, '../..');
 const req = createRequire(resolve(app, 'package.json'));
@@ -14,6 +14,7 @@ const tailwind = req('@tailwindcss/postcss');
 // Real Move form, amount entry, asset picker, settings, CSS and local marks.
 // Wallet/market data and the review boundary are fixtures; nothing is sent.
 const mocks: Record<string, string> = {
+  '@/components/AccountControls': `export const useVerifiedWalletName = address => address ? globalThis.__moveForm.verifiedWalletName ?? null : null;`,
   'next/link': `export default ({href,children,prefetch,...props}) => <a href={href} {...props}>{children}</a>;`,
   'next/navigation': `export const useRouter = () => ({push:()=>{},replace:()=>{},back:()=>{}});export const usePathname=()=>'/move';import {useSyncExternalStore} from 'react'; const subscribe=f=>{window.addEventListener('popstate',f);return ()=>window.removeEventListener('popstate',f)};export const useSearchParams=()=>new URLSearchParams(useSyncExternalStore(subscribe,()=>location.search));`,
   '@/components/ui': `export const AppShell=({children})=><main className="move-fixture-shell">{children}</main>;export const Card=({children,className,...props})=><section className={'ui-card '+className} {...props}>{children}</section>;`,
@@ -75,7 +76,7 @@ test.beforeAll(async () => {
   bundle = { script: result.outputFiles.find((file: { path: string }) => file.path.endsWith('.js')).text,
     css: `${globals.css}\n${readFileSync(resolve(app, 'src/app/product-shell.css'), 'utf8')}\n${result.outputFiles.find((file: { path: string }) => file.path.endsWith('.css')).text}\n@font-face{font-family:MoveInter;src:url('/fixture-font.woff2');font-weight:100 900}:root{--font-sans:MoveInter}body{font-family:MoveInter,system-ui,sans-serif}.reviewTrigger{margin-top:12px}.reviewTrigger button{width:100%}` };
 });
-async function mount(page: Page, width: number, { disconnected = false, height = 900, shellStyle = 'padding:24px 14px 80px' } = {}) {
+async function mount(page: Page, width: number, { disconnected = false, height = 900, shellStyle = 'padding-block:24px 80px' } = {}) {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.setViewportSize({ width, height });
@@ -83,17 +84,23 @@ async function mount(page: Page, width: number, { disconnected = false, height =
     const path = new URL(route.request().url()).pathname;
     if (path === '/move') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><html data-theme="dark"><head></head><body><div id="root"></div></body></html>' });
     if (path === '/fixture-font.woff2') {
-      const font = process.env.FXAEON_REVIEW_INTER_FONT;
-      return font && existsSync(font) ? route.fulfill({ path: font }) : route.abort();
+      const font = process.env.FXAEON_REVIEW_INTER_FONT || resolve(app, 'src/app/fonts/inter-latin.woff2');
+      return route.fulfill({ path: font, contentType: 'font/woff2' });
     }
     const asset = resolve(app, 'public', `.${path}`);
     return /^\/(token-icons|chain-icons|fonts)\/[\w.-]+$/.test(path) && existsSync(asset) ? route.fulfill({ path: asset }) : route.abort();
   });
   await page.goto(`http://move.test/move${disconnected ? '?disconnected' : ''}`);
-  await page.addStyleTag({ content: `${bundle.css}\n.move-fixture-shell { ${shellStyle} }` });
+  // The Move shell uses 14px phone gutters, with a 10px override in globals.css below 360px.
+  await page.addStyleTag({ content: `${bundle.css}
+    .move-fixture-shell { padding-inline: var(--shell-inline-padding); }
+    @media (max-width: 760px) { .move-fixture-shell { padding-inline: 14px; } }
+    @media (max-width: 359px) { .move-fixture-shell { padding-inline: 10px; } }
+    .move-fixture-shell { ${shellStyle} }` });
   await page.addScriptTag({ content: bundle.script });
   await expect(page.getByRole('textbox', { name: 'Amount in fxUSD', exact: true })).toBeEnabled();
   await page.evaluate(() => document.fonts.ready);
+  expect(await page.evaluate(() => document.fonts.check('650 11px MoveInter', 'Ethereum'))).toBe(true);
   expect(errors).toEqual([]);
 }
 async function noOverflow(page: Page) {
@@ -140,7 +147,7 @@ for (const width of [320, 393, 768, 1440]) test(`Move form keeps amount, quote p
   expect(cta.height).toBeCloseTo(52, 0);
   expect(cta.width).toBeCloseTo(sendBox!.width, 0);
   if (mobile) {
-    expect(sendBox!.x).toBeCloseTo(14, 0);
+    expect(sendBox!.x).toBeCloseTo(width < 360 ? 10 : 14, 0);
     expect(recipient.y - receiveBox!.y - receiveBox!.height).toBeCloseTo(20, 0);
     expect(cta.y - recipient.y - recipient.height).toBeCloseTo(12, 0);
   }
@@ -193,10 +200,63 @@ for (const width of [320, 393, 768, 1440]) test(`Move form keeps amount, quote p
   await noOverflow(page);
 });
 
-for (const [width, height, gutter] of [[320, 640, 14], [393, 844, 14], [1440, 960, 32]]) {
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`Move keeps repeated keyboard reversals in sync with motion preference ${reducedMotion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion });
+    await mount(page, 393);
+    // Hold each cue at its first frame so the next keystroke interrupts it deterministically.
+    await page.addStyleTag({ content: '[class*="routePair"] * { animation-play-state: paused !important; }' });
+    const pair = page.locator('[class*="routePair"]');
+    const animatedTargets = () => pair.evaluate(node => node.getAnimations({ subtree: true }).map(animation => {
+      const target = (animation.effect as KeyframeEffect).target!;
+      return target.textContent?.trim() || target.tagName;
+    }).sort());
+    const send = page.getByRole('region', { name: 'Send assets' });
+    const receive = page.getByRole('region', { name: 'Receive assets' });
+    const reverse = page.getByRole('button', { name: /Reverse route to/ });
+    const arrow = reverse.locator('svg');
+    expect(await animatedTargets()).toEqual([]);
+    await send.getByRole('textbox').fill('2');
+    await reverse.focus();
+    await page.keyboard.press('Enter');
+    await expect(reverse).toHaveAccessibleName('Reverse route to Base');
+    await expect(reverse).toBeFocused();
+    await expect(send.locator('label')).toHaveText(/Send\s*Base/);
+    await expect(receive).toContainText(/Receive\s*Ethereum/);
+    await expect(send.getByRole('textbox')).toHaveValue('');
+    await expect(page.getByRole('button', { name: 'Enter an amount' })).toBeDisabled();
+    const moving = reducedMotion === 'no-preference';
+    if (!moving) {
+      await expect(reverse).toHaveCSS('transition-property', 'none');
+      await expect(reverse.locator('span')).toHaveCSS('transition-property', 'none');
+      await expect(arrow).toHaveCSS('rotate', '180deg');
+    }
+    expect(await animatedTargets()).toEqual(moving ? ['Base', 'Ethereum', 'svg'] : []);
+    const angle = await arrow.evaluate(svg => {
+      const [turn] = svg.getAnimations();
+      if (turn) turn.currentTime = Number(turn.effect!.getComputedTiming().duration) / 2;
+      return getComputedStyle(svg).rotate;
+    });
+    if (moving) {
+      expect(parseFloat(angle)).toBeGreaterThan(0);
+      expect(parseFloat(angle)).toBeLessThan(180);
+    }
+    await page.keyboard.press('Space');
+    await expect(reverse).toHaveAccessibleName('Reverse route to Ethereum');
+    await expect(reverse).toBeFocused();
+    await expect(send.locator('label')).toHaveText(/Send\s*Ethereum/);
+    await expect(receive).toContainText(/Receive\s*Base/);
+    await expect(arrow).toHaveCSS('rotate', moving ? angle : '0deg');
+    expect(await animatedTargets()).toEqual(moving ? ['Base', 'Ethereum', 'svg'] : []);
+    await page.getByRole('combobox', { name: 'Bridge asset' }).selectOption('fxSAVE');
+    expect(await animatedTargets()).toEqual([]);
+  });
+}
+
+for (const [width, height] of [[320, 640], [393, 844], [1440, 960]]) {
   test(`Move centers its input ticket in the scrollport at ${width}px`, async ({ page }, info) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await mount(page, width, { height, shellStyle: `height:100dvh; overflow-y:auto; padding:0 ${gutter}px` });
+    await mount(page, width, { height, shellStyle: 'height:100dvh; overflow-y:auto; padding-block:0' });
     const shell = page.locator('.move-fixture-shell');
     const heading = page.getByRole('heading', { name: 'Bridge', exact: true });
     const surface = page.getByRole('region', { name: 'Send assets' });
@@ -254,8 +314,9 @@ test('Move keeps failed quotes and invalid recipients clear with enlarged text',
   const receive = page.getByRole('region', { name: 'Receive assets' });
   await expect(receive.getByText('Quote unavailable', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Review bridge', exact: true })).toBeEnabled();
-  await receive.getByRole('button', { name: 'Quote details', exact: true }).click();
-  await expect(receive.getByRole('button', { name: 'Refresh quote', exact: true })).toBeEnabled();
+  const quote = page.getByRole('region', { name: 'Bridge quote' });
+  await expect(quote.locator('dd')).toHaveText(['Unavailable', 'Unavailable']);
+  await expect(page.getByRole('button', { name: /Refresh/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Set recipient', exact: true }).click();
   await page.getByRole('textbox', { name: 'Destination wallet', exact: true }).fill('invalid');
   await expect(page.getByRole('alert')).toContainText('Enter a valid, non-zero destination address.');
@@ -268,22 +329,48 @@ test('Move quote rows stay compact and wrap at 320px with 200% text', async ({ p
   for (const width of [390, 320]) {
     await mount(page, width);
     await page.getByRole('textbox', { name: 'Amount in fxUSD', exact: true }).fill('100');
-    await page.getByRole('button', { name: 'Quote details', exact: true }).click();
     const quote = page.getByRole('region', { name: 'Bridge quote', exact: true });
     await expect(quote).toContainText('Minimum received');
     await expect(quote).toContainText('Bridge fee');
+    await expect(quote.locator('dd').first()).toContainText('99.99 fxUSD');
     await page.evaluate(() => document.fonts.ready);
     const rows = quote.locator('dl > div');
-    const heights = await expectFormMetricRows(rows);
-    if (width === 390) expect(heights[0], 'A single-line minimum row must use the compact rhythm').toBeLessThanOrEqual(32);
-    await enlargeFormText(page);
-    await expectFormMetricRows(rows, { allowStacked: true });
+    for (const enlarged of [false, true]) {
+      if (enlarged) await enlargeFormText(page);
+      for (const row of await rows.all()) {
+        await row.scrollIntoViewIfNeeded();
+        const geometry = await row.evaluate(element => {
+          const label = element.querySelector('dt')!.getBoundingClientRect();
+          const value = element.querySelector('dd')!.getBoundingClientRect();
+          const targets = [...element.closest('dl')!.querySelectorAll('button')];
+          const controls = [...element.querySelectorAll('button')].map(button => {
+            const box = button.getBoundingClientRect();
+            const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+            const overlap = targets.some(other => {
+              if (other === button) return false;
+              const b = other.getBoundingClientRect();
+              return box.left < b.right && b.left < box.right && box.top < b.bottom && b.top < box.bottom;
+            });
+            return { width: box.width, height: box.height, centerHit: button.contains(hit), overlap };
+          });
+          return { height: element.getBoundingClientRect().height, separated: label.right <= value.left + 1 || label.bottom <= value.top + 1, controls };
+        });
+        if (width === 390 && !enlarged) expect(geometry.height).toBeCloseTo(28, 0);
+        expect(geometry.separated).toBe(true);
+        for (const control of geometry.controls) {
+          expect(control.width).toBeGreaterThanOrEqual(24 - 0.001);
+          expect(control.height).toBeGreaterThanOrEqual(24 - 0.001);
+          expect(control.centerHit).toBe(true);
+          expect(control.overlap).toBe(false);
+        }
+      }
+    }
     await noOverflow(page);
   }
 });
 
-test('populated Move keeps the Bridge CTA directly below Recipient with quote details closed', async ({ page }, info) => {
-  await mount(page, 393, { height: 844, shellStyle: 'height:100dvh;overflow-y:auto;padding:0 14px' });
+test('a valid positive Move amount places both quote facts between Recipient and Bridge', async ({ page }, info) => {
+  await mount(page, 393, { height: 844, shellStyle: 'height:100dvh;overflow-y:auto;padding-block:0' });
   const source = page.getByRole('region', { name: 'Send assets' });
   const receive = page.getByRole('region', { name: 'Receive assets' });
   const recipient = page.getByRole('region', { name: 'Transfer recipient' });
@@ -294,31 +381,25 @@ test('populated Move keeps the Bridge CTA directly below Recipient with quote de
   await expect(receive.getByText('Base', { exact: true })).toBeVisible();
   await expect(recipient.getByText(/Recipient\s*·\s*0xaaaa…aaaa/)).toBeVisible();
   await expect(recipient.getByRole('button', { name: 'Set recipient', exact: true })).toBeVisible();
-  await source.getByRole('textbox').fill('100');
+  const quote = page.getByRole('region', { name: 'Bridge quote', exact: true });
+  const amount = source.getByRole('textbox');
+  for (const invalid of ['0', '0.0000000000000000001', '']) {
+    await amount.fill(invalid);
+    await expect(quote).toHaveCount(0);
+  }
+  await amount.fill('100');
   const cta = page.getByRole('button', { name: 'Bridge 100.00 fxUSD to Base', exact: true });
-  const details = receive.getByRole('button', { name: 'Quote details', exact: true });
-  const quote = receive.getByRole('region', { name: 'Bridge quote', exact: true });
   await expect(cta).toBeEnabled();
-  await expect(details).toHaveAttribute('aria-expanded', 'false');
-  await expect(quote).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Refresh quote', exact: true })).toHaveCount(0);
-
-  const assertCtaSpacing = async () => {
-    const [recipientBox, ctaBox] = await Promise.all([recipient.boundingBox(), cta.boundingBox()]);
-    expect(ctaBox!.y - recipientBox!.y - recipientBox!.height).toBeCloseTo(12, 0);
-    expect(ctaBox!.width).toBeCloseTo(recipientBox!.width, 0);
-  };
-  await assertCtaSpacing();
+  await expect(page.getByRole('button', { name: 'Quote details', exact: true })).toHaveCount(0);
+  await expect(quote.locator('dt')).toHaveText(['Minimum received', 'Bridge fee']);
+  expect(await quote.evaluate(node => node.previousElementSibling?.getAttribute('aria-label'))).toBe('Transfer recipient');
+  const [recipientBox, quoteBox, ctaBox] = await Promise.all([recipient.boundingBox(), quote.boundingBox(), cta.boundingBox()]);
+  expect(quoteBox!.y).toBeGreaterThanOrEqual(recipientBox!.y + recipientBox!.height);
+  expect(ctaBox!.y - quoteBox!.y - quoteBox!.height).toBeCloseTo(12, 0);
+  await expect(receive.getByRole('button', { name: /Refresh/ })).toHaveCount(0);
   await page.mouse.click(0, 0);
   await page.screenshot({ path: info.outputPath('populated-move.png') });
-  await details.press('Enter');
-  await expect(details).toHaveAttribute('aria-expanded', 'true');
-  await expect(quote).toContainText('Minimum received');
-  await expect(quote).toContainText('Bridge fee');
-  await assertCtaSpacing();
-  await details.press('Space');
-  await expect(details).toHaveAttribute('aria-expanded', 'false');
-  await expect(details).toBeFocused();
+  await amount.fill('');
   await expect(quote).toHaveCount(0);
 });
 
@@ -334,11 +415,10 @@ test('Move canonical quote pending-to-ready preserves receive, quote and CTA geo
   const receive = page.getByRole('region', { name: 'Receive assets', exact: true });
   const quote = page.getByRole('region', { name: 'Bridge quote', exact: true });
   const cta = page.getByRole('button', { name: 'Connect wallet', exact: true });
-  await receive.getByRole('button', { name: 'Quote details', exact: true }).click();
-  await expect(quote.getByRole('button', { name: 'Refresh quote', exact: true })).toBeDisabled();
+  await expect(receive.getByRole('button', { name: /Refresh/ })).toHaveCount(0);
   await expect(receive.getByRole('status', { name: 'Loading receive amount' })).toHaveCount(1);
-  await expect(quote.getByRole('status', { name: 'Loading minimum received' })).toHaveCount(1);
-  await expect(quote.getByRole('status', { name: 'Loading bridge fee' })).toHaveCount(1);
+  await expect(quote.getByRole('status', { name: 'Loading minimum received' })).toBeVisible();
+  await expect(quote.getByRole('status', { name: 'Loading bridge fee' })).toBeVisible();
   const measure = async () => ({
     receive: await receive.boundingBox(),
     quote: await quote.boundingBox(),
@@ -379,7 +459,9 @@ test('Move commits a valid recipient, cancels edits and restores the connected w
   const field = recipient.getByRole('textbox', { name: 'Destination wallet' });
   const save = recipient.getByRole('button', { name: 'Save address' });
   const edit = recipient.getByRole('button', { name: 'Set recipient' });
+  await page.evaluate(() => { (globalThis as any).__moveForm.verifiedWalletName = 'sender.eth'; });
   await page.getByRole('textbox', { name: 'Amount in fxUSD' }).fill('1');
+  await expect(recipient.getByText('sender.eth', { exact: true })).toBeVisible();
   await recipient.getByRole('button', { name: 'Set recipient' }).click();
   await expect(field).toBeFocused();
   await expect(save).toBeDisabled();
@@ -388,6 +470,7 @@ test('Move commits a valid recipient, cancels edits and restores the connected w
   await field.press('Enter');
   await expect(edit).toBeFocused();
   await expect(recipient.getByText('0x0123…4567', { exact: true })).toBeVisible();
+  await expect(recipient.getByText('sender.eth', { exact: true })).toHaveCount(0);
   await expect(recipient.getByTitle(external)).toBeVisible();
   await expect(edit).toHaveAccessibleDescription(external);
   await expect(page.getByRole('button', { name: 'Bridge 1.00 fxUSD to Base', exact: true })).toBeEnabled();
@@ -418,6 +501,7 @@ test('Move commits a valid recipient, cancels edits and restores the connected w
   await self.click();
   await expect(recipient.getByRole('button', { name: 'Set recipient' })).toBeFocused();
   await expect(recipient).toContainText('Your wallet');
+  await expect(recipient.getByText('sender.eth', { exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Receive assets' })).toContainText('Receive');
 });
 
@@ -467,11 +551,10 @@ for (const width of [320, 390]) test(`Move shared shortcuts use selected token b
   const max = shortcuts.getByRole('button', { name: 'Use 100% of available balance', exact: true });
   await page.mouse.move(0, 0);
   await expect(max).toHaveAttribute('aria-pressed', 'true');
-  // Selection updates before the background-color transition has painted.
+  // The selected fill is painted by the shortcut's inset pseudo-element.
   await expect.poll(async () => {
-    const colors = await shortcuts.getByRole('button').evaluateAll(buttons => buttons.map(button => getComputedStyle(button.querySelector('span')!).backgroundColor));
-    return colors[3] !== colors[0];
-  }).toBe(true);
+    return shortcuts.getByRole('button').evaluateAll(buttons => buttons.map(button => getComputedStyle(button.querySelector('span')!, '::before').opacity));
+  }).toEqual(['0', '0', '0', '1']);
   await max.focus();
   await expect(max).toBeFocused();
   await noOverflow(page);
@@ -812,9 +895,12 @@ test('Move matches the approved HTML control geometry and state transitions', as
   for (const width of [320, 393, 768, 1440]) {
     await reference.setViewportSize({ width, height: 900 });
     await mount(page, width);
+    const reverse = page.getByRole('button', { name: /Reverse route/ });
+    await expectTouchTarget(reverse);
+    await expect(reverse.locator('span')).toHaveCSS('width', await ref.locator('.bridge-flip-btn').evaluate(button => getComputedStyle(button).width));
     const pairs = [
       { approved: ref.locator('.field-card').first(), actual: page.getByRole('region', { name: 'Send assets' }), mobileHeightDelta: 12, mobileTopDelta: 0 },
-      { approved: ref.locator('.bridge-flip-btn'), actual: page.getByRole('button', { name: /Reverse route/ }).locator('span'), mobileHeightDelta: 0, mobileTopDelta: 11 },
+      { approved: ref.locator('.bridge-flip-btn'), actual: reverse.locator('span'), mobileHeightDelta: 0, mobileTopDelta: 11 },
       { approved: ref.locator('.field-card').last(), actual: page.getByRole('region', { name: 'Receive assets' }), mobileHeightDelta: 4, mobileTopDelta: 10 },
     ];
     const [refStart, appStart] = await Promise.all([pairs[0].approved.boundingBox(), pairs[0].actual.boundingBox()]);

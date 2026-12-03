@@ -34,7 +34,7 @@ const mocks: Record<string, string> = {
   '@/lib/confirmedPositionStorage': `export const confirmedPositionHintKey = () => '';`,
   '@/components/WalletDataProvider': `export const useWalletBalances = () => ({status:'ready',data:null});`,
   '@/components/ProtocolForm': `import React from 'react'; export { AmountFieldView as AmountField } from '@/components/AmountField'; export { Segmented, LeverageField } from '${src.replaceAll('\\', '/')}/components/ProtocolForm.tsx'; export const SlippageField = () => null; export const TokenSelect = ({label,value,options,onChange}) => <select aria-label={label} value={value} onChange={e=>onChange(e.target.value)}>{options.map(o=><option key={o} value={o}>{o}</option>)}</select>; export const tokenBalanceFor = (balances,token) => balances[token]; export const useWalletTokenBalances = () => ({balances:{ETH:{status:'ready',amount:globalThis.__tradeMaxHarness.balance}},status:'ready',refresh:async()=>{}});`,
-  '@/lib/fx': `export const MAX_FX_SLIPPAGE_PERCENT=5; export const clampLeverage=(v)=>v; export const estimatePlannedRouteCost=async()=>({}); export const getEthereumClient=()=>({getBlockNumber:async()=>1n}); export const leverageBoundsFor=(market,side)=>({min:side==='long'?1.1:0.1,max:market==='ETH'?(side==='long'?10:6):(side==='long'?8:5)}); export const planIncreasePosition=async(input)=>({input}); export const prepareLeverageReview=async()=>({}); export const readLeverageBounds=async(market,side)=>globalThis.__tradeMaxHarness.nextBounds??leverageBoundsFor(market,side); export const readSignatureRequiredDraft=()=>null; export const restoreSignatureRequiredDraft=()=>null; export const signatureDraftIdFromSearch=()=>null;`,
+  '@/lib/fx': `export const MAX_FX_SLIPPAGE_PERCENT=5; export const clampLeverage=(v,bounds)=>Math.min(bounds.max,Math.max(bounds.min,v)); export const estimatePlannedRouteCost=async()=>({}); export const getEthereumClient=()=>({getBlockNumber:async()=>1n}); export const leverageBoundsFor=(market,side)=>({min:side==='long'?1.1:1,max:market==='ETH'?(side==='long'?10:6):(side==='long'?8:5)}); export const planIncreasePosition=async(input)=>({input}); export const prepareLeverageReview=async()=>({}); export const readLeverageBounds=async(market,side)=>globalThis.__tradeMaxHarness.nextBounds??leverageBoundsFor(market,side); export const readSignatureRequiredDraft=()=>null; export const restoreSignatureRequiredDraft=()=>null; export const signatureDraftIdFromSearch=()=>null;`,
   '@/lib/fx/nativeMax': `export const calculateVerifiedNativeMax = (input) => new Promise((resolve,reject) => globalThis.__tradeMaxHarness.requests.push({balanceWei:input.balanceWei,resolve:(amountWei)=>resolve({amountWei,validUntil:Date.now()+15000}),reject}));`,
   '@/lib/fx/gasCost': `export const routeGasCostCache = { getOrRefresh: async () => ({}) };`,
   '@/lib/fx/routePrefetch': `export { LatestOnlyWarmupQueue } from '${src.replaceAll('\\', '/')}/lib/fx/routePrefetch.ts'; export class RoutePrefetchStore { invalidate(){} prime(){return Promise.resolve();} get(){return null;} }`,
@@ -46,7 +46,7 @@ const mocks: Record<string, string> = {
   '@/lib/walletAssets': `export const ASSET_PRICE_MAX_AGE_MS=60000;`,
   '@/lib/settings': `export const DEFAULT_SLIPPAGE_PERCENT=0.5; export const readSlippagePercent=()=>globalThis.__tradeMaxHarness.slippage??0.5; export const readGasTier=()=> 'standard'; export const SETTINGS_KEY='settings'; export const SETTINGS_UPDATED_EVENT='settings-updated'; export const GAS_TIERS=['standard','fast','rapid']; export const DEFAULT_GAS_TIER='standard'; export const MIN_SLIPPAGE_BPS=10; export const MAX_SLIPPAGE_BPS=200; export const SLIPPAGE_PRESETS_BPS=[10,50,100,200]; export const isSlippageBps=(v)=>Number.isInteger(v)&&v>=10&&v<=200; export const writeTransactionSettings=()=>true;`,
   '@/lib/transactionState': `export const readTradeDeepLinkContext=()=>null; export const resetTransactionAmounts=()=>({amount:'',leverage:2});`,
-  '@/app/trade/fxUi': `export const parseAmount=(value)=>value ? BigInt(Math.round(Number(value)*1e18)) : null; export const positionInputTokenOptions=(market)=>market==='ETH'?['ETH','WETH','stETH','wstETH']:['WBTC']; export const positionKey=()=>''; export const tokenAddress=()=> '0x0000000000000000000000000000000000000001'; export const tokenDecimals=()=>18; export const positionCollateralDecimals=()=>18; export const positionDebtDecimals=()=>18;`,
+  '@/app/trade/fxUi': `export const positionIsStale=()=>false; export const parseAmount=(value)=>value ? BigInt(Math.round(Number(value)*1e18)) : null; export const positionInputTokenOptions=(market)=>market==='ETH'?['ETH','WETH','stETH','wstETH']:['WBTC']; export const positionKey=()=>''; export const tokenAddress=()=> '0x0000000000000000000000000000000000000001'; export const tokenDecimals=()=>18; export const positionCollateralDecimals=()=>18; export const positionDebtDecimals=()=>18;`,
 };
 
 async function buildHarness(): Promise<string> {
@@ -201,7 +201,7 @@ test('Max does no speculative work on mount or input edits, then reuses a verifi
   const amount = page.getByRole('textbox', { name: 'Amount in ETH' });
   const max = page.getByRole('button', { name: 'Calculate 100% after gas reserve' });
   await amount.fill('0.3');
-  await page.getByRole('textbox', { name: 'Target leverage', exact: true }).fill('3');
+  await page.getByRole('slider', { name: 'Target leverage slider', exact: true }).fill('3');
   await expect.poll(() => page.evaluate(() => globalThis.__tradeMaxHarness.requests.length)).toBe(0);
   await max.click();
   await expect.poll(() => page.evaluate(() => globalThis.__tradeMaxHarness.requests.length)).toBe(1);
@@ -226,31 +226,33 @@ for (const market of ['ETH', 'BTC']) {
     await page.getByRole('combobox', { name: 'Market', exact: true }).selectOption(market);
     const symbol = market === 'ETH' ? 'ETH' : 'WBTC';
     const amount = page.getByRole('textbox', { name: `Amount in ${symbol}` });
-    const leverage = page.getByRole('textbox', { name: 'Target leverage', exact: true });
+
     const slider = page.getByRole('slider', { name: 'Target leverage slider', exact: true });
     const sides = page.getByRole('radiogroup', { name: 'Position side' });
     await amount.fill('0.125');
-    await leverage.fill('3');
-    await leverage.blur();
+    await slider.fill('3');
     await expect(amount).toHaveValue('0.125');
-    await expect(leverage).toHaveValue('3');
+    await expect(slider).toHaveValue('3');
     await expect(slider).toHaveAttribute('min', '1.1');
     await expect(slider).toHaveAttribute('max', market === 'ETH' ? '10' : '8');
     await expect(slider).toHaveAttribute('aria-valuetext', '3.0×, 67% debt, 33% equity');
 
     await sides.getByRole('radio', { name: 'Short' }).click();
     await expect(amount).toHaveValue('');
-    await expect(leverage).toHaveValue('2');
-    await expect(leverage).toHaveCount(1);
+    await expect(slider).toHaveValue('2');
+    await expect(page.getByRole('textbox', { name: 'Target leverage' })).toHaveCount(0);
     await expect(slider).toHaveCount(1);
-    await expect(slider).toHaveAttribute('min', '0.1');
+    await expect(slider).toHaveAttribute('min', '1');
     await expect(slider).toHaveAttribute('max', market === 'ETH' ? '6' : '5');
-    await leverage.fill('3');
-    await leverage.blur();
+    await slider.press('Home');
+    await slider.press('ArrowLeft');
+    await expect(slider).toHaveValue('1');
+    await expect(slider).toHaveAttribute('aria-valuetext', '1.0×, 50% debt, 50% equity');
+    await slider.fill('3');
     await expect(slider).toHaveAttribute('aria-valuetext', '3.0×, 75% debt, 25% equity');
 
     await sides.getByRole('radio', { name: 'Long' }).click();
-    await expect(leverage).toHaveValue('2');
+    await expect(slider).toHaveValue('2');
     await expect(slider).toHaveAttribute('min', '1.1');
     await expect(slider).toHaveAttribute('max', market === 'ETH' ? '10' : '8');
     await sides.getByRole('radio', { name: 'Short' }).click();
@@ -258,18 +260,18 @@ for (const market of ['ETH', 'BTC']) {
     await page.getByRole('combobox', { name: 'Market', exact: true }).selectOption(nextMarket);
     await expect(sides.getByRole('radio', { name: 'Short' })).toBeChecked();
     await expect(page.getByRole('textbox', { name: `Amount in ${nextMarket === 'ETH' ? 'ETH' : 'WBTC'}`, exact: true })).toHaveValue('');
-    await expect(leverage).toHaveValue('2');
+    await expect(slider).toHaveValue('2');
     await expect(slider).toHaveAttribute('max', nextMarket === 'ETH' ? '6' : '5');
   });
 }
 
-test('a focused target becomes invalid when a later slippage-bound read lowers its live maximum', async ({ page }) => {
+test('the target clamps when a later slippage-bound read lowers its live maximum', async ({ page }) => {
   await mount(page);
-  const leverage = page.getByRole('textbox', { name: 'Target leverage' });
+
   const slider = page.getByRole('slider', { name: 'Target leverage slider' });
   const review = page.getByRole('button', { name: 'Open ETH Long', exact: true });
   await page.getByRole('textbox', { name: 'Amount in ETH' }).fill('0.1');
-  await leverage.fill('5');
+  await slider.fill('5');
   await expect(review).toBeEnabled();
   await page.evaluate(() => {
     const h = (globalThis as typeof globalThis & { __tradeMaxHarness: Control & { nextBounds: { min: number; max: number; source: string }; slippage: number } }).__tradeMaxHarness;
@@ -278,51 +280,21 @@ test('a focused target becomes invalid when a later slippage-bound read lowers i
     window.dispatchEvent(new CustomEvent('settings-updated', { detail: { slippageBps: 100 } }));
   });
   await expect(slider).toHaveAttribute('max', '3');
-  await expect(leverage).toHaveValue('5');
-  await expect(leverage).toHaveAttribute('aria-invalid', 'true');
-  await expect(review).toBeDisabled();
-  await leverage.blur();
-  await expect(leverage).toHaveValue('3');
+  await expect(slider).toHaveValue('3');
   await expect(review).toBeEnabled();
 });
 
-test('out-of-range leverage blocks review while typing and clamps only when committed', async ({ page }) => {
+test('keyboard entry stays inside the order limits and an empty amount still blocks review', async ({ page }) => {
   await mount(page);
-  const amount = page.getByRole('textbox', { name: 'Amount in ETH' });
-  const leverage = page.getByRole('textbox', { name: 'Target leverage' });
   const slider = page.getByRole('slider', { name: 'Target leverage slider' });
   const review = page.getByRole('button', { name: 'Open ETH Long', exact: true });
-  await amount.fill('0.1');
-  await leverage.fill('10000');
-  await expect(leverage).toHaveAttribute('aria-invalid', 'true');
+  await slider.press('End');
+  await slider.press('ArrowRight');
+  await expect(slider).toHaveValue((await slider.getAttribute('max'))!);
   await expect(review).toBeDisabled();
-  await leverage.press('Enter');
-  await expect(leverage).toHaveValue((await slider.getAttribute('max'))!);
+  await page.getByRole('textbox', { name: 'Amount in ETH' }).fill('0.1');
+  await slider.press('Home');
+  await slider.press('ArrowLeft');
+  await expect(slider).toHaveValue((await slider.getAttribute('min'))!);
   await expect(review).toBeEnabled();
-  await leverage.fill('0.5');
-  await expect(review).toBeDisabled();
-  await leverage.blur();
-  await expect(leverage).toHaveValue((await slider.getAttribute('min'))!);
-  await expect(review).toBeEnabled();
-});
-
-test('empty leverage cannot review a valid amount before or after blur', async ({ page }) => {
-  await mount(page);
-  const amount = page.getByRole('textbox', { name: 'Amount in ETH' });
-  const leverage = page.getByRole('textbox', { name: 'Target leverage' });
-  const review = page.getByRole('button', { name: 'Open ETH Long', exact: true });
-
-  await amount.fill('0.1');
-  await expect(leverage).toHaveValue('2');
-  await expect(review).toBeEnabled();
-
-  await leverage.fill('');
-  await expect(leverage).toHaveValue('');
-  await expect(leverage).toHaveAttribute('aria-invalid', 'true');
-  await expect(review, 'an empty leverage draft must block review').toBeDisabled();
-
-  await leverage.blur();
-  await expect(leverage).toHaveValue('');
-  await expect(leverage).toHaveAttribute('aria-invalid', 'true');
-  await expect(review, 'blur must not turn an empty leverage draft into a reviewable value').toBeDisabled();
 });
