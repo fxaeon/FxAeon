@@ -48,8 +48,8 @@ for (const scenario of scenarios) test(`amounts stay truthful through wallet and
   await page.getByRole('button', { name: 'Review position', exact: true }).click();
   const viewport = page.locator('[data-review-viewport]');
   const cta = viewport.locator('[data-review-actions] button');
-  await expect(page.getByRole('heading', { name: 'Review borrow', exact: true })).toBeVisible();
-  await expect(cta).toHaveText('Borrow fxUSD');
+  await expect(page.getByRole('heading', { name: 'Review deposit and mint', exact: true })).toBeVisible();
+  await expect(cta).toHaveText('Deposit and mint fxUSD');
   await expect(cta).toBeInViewport({ ratio: 1 });
   await expect(viewport.locator('[data-review-fact="Estimated fxUSD received"]')).toContainText('49.75');
   if (scenario.missingUsd) {
@@ -113,7 +113,7 @@ for (const scenario of scenarios) test(`amounts stay truthful through wallet and
   await expect(pending.getByRole('link')).toHaveCount(0);
   await status.press('Enter');
   expect(await metric(page, 'send')).toBe(1);
-  await expect(page.getByRole('heading', { name: 'Borrow fxUSD', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Deposit and mint fxUSD', exact: true })).toBeVisible();
   // The reviewed amounts stay where they were; only the action became progress.
   await expect(viewport.getByRole('region', { name: 'Reviewed transaction amounts' })).toBeVisible();
   await expect(viewport.locator('[data-review-actions]')).toHaveCount(0);

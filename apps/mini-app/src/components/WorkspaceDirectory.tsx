@@ -31,7 +31,7 @@ export default function WorkspaceDirectory({ standalone = false, openSettings = 
         <div className={styles.links}>
           <ActionRow icon={BookOpen} title="FxAeon docs" href="/docs" />
           <ActionRow icon={BookOpen} title="Protocol docs" href="https://fxprotocol.gitbook.io/fx-docs" external />
-          <ActionRow icon={MessageCircleQuestionMark} title="Feedback & reports" href="mailto:support@fxaeon.com" />
+          <ActionRow icon={MessageCircleQuestionMark} title="Feedback & reports" description="Email FxAeon support" href="mailto:support@fxaeon.com" />
         </div>
       </section>
     </div>

@@ -3,8 +3,6 @@ section.performanceCard { --chart-export-accent: #548af1; padding: 14px clamp(14
 .breakdownHeader > span { color: var(--mut); font-size: 12px; }
 .averages { font-size: 13px; }
 .averages > span { color: var(--text); font-weight: 550; }
-.method, .observation > small { color: var(--mut); font-size: 12px; }
-.method { margin: 2px 0 4px; }
 .averages dl { display: grid; margin: 0; }
 .averages dl > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 10px; padding-block: 6px; }
 .averages dt { color: var(--mut); }

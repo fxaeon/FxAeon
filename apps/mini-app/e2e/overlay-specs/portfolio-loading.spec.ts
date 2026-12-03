@@ -110,8 +110,10 @@ test('provider and wallet hydration reach the account without a disconnected fra
 
 test('unresolved wallet timeout offers recovery and later resolved disconnection remains usable', async ({ page }) => {
   await open(page, 'timeout');
-  await expect(page.getByText('Your wallet didn’t load', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
+  await expect(page.locator('[data-wallet-startup]').getByRole('status', { name: 'Loading wallet' })).toBeVisible();
+  await expect(page.getByText('Your wallet didn’t load', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible();
   await expect(page.locator('[data-portfolio-explore]')).toHaveCount(0);
   await page.evaluate(`window.__portfolioStates.transition('disconnected')`);
   await expect(page.locator('[data-portfolio-explore]')).toBeVisible();
@@ -233,6 +235,14 @@ test('connected wallet profile keeps its action rows accessible across widths', 
     // seeded balances and prices as the page, rather than real empty defaults.
     await expect(dialog.locator('section[aria-labelledby="wallet-value-heading"] strong')).toHaveText('$9,900.00');
     await expect(dialog.getByRole('heading', { level: 2 })).toHaveText('0x930f…98b9');
+    const holdings = dialog.locator('details').filter({ has: page.getByRole('heading', { name: 'Tokens', exact: true }) });
+    const summary = holdings.locator('summary');
+    await expect(summary).toContainText('4 holdings');
+    await expect(summary).toContainText('Ethereum and Base');
+    await summary.click();
+    await expect(holdings.getByRole('button', { name: /^View .* details on/ })).toHaveCount(4);
+    await page.screenshot({ path: info.outputPath(`wallet-holdings-${width}.png`), animations: 'disabled' });
+    await summary.click();
     for (const name of ['Positions', 'History', 'Settings']) {
       const row = dialog.getByRole('link', { name: new RegExp(`^${name}`) });
       await row.scrollIntoViewIfNeeded();
@@ -508,6 +518,15 @@ test('reads that fail end every placeholder: each section says so with a retry',
   await expect(page.locator('main .missing-value-bar, main .skeleton')).toHaveCount(0);
 });
 
+test('a retained portfolio total is labeled after a price becomes unavailable', async ({ page }) => {
+  await open(page, 'loaded');
+  const balance = page.getByRole('region', { name: 'Portfolio balance' });
+  await expect(balance.locator('[data-portfolio-value]')).toHaveText('$9,900.00');
+  await page.evaluate("window.__portfolioStates.transition('partial')");
+  await expect(balance).toContainText('Last verified');
+  await expect(balance.locator('[data-portfolio-value]')).toHaveText('$9,900.00');
+});
+
 test('partial prices stay attached to the affected token and do not obscure the balance headline', async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 1200 });
   await open(page, 'partial');
@@ -522,7 +541,7 @@ test('partial prices stay attached to the affected token and do not obscure the 
 test('an empty wallet is told what is missing and how to start, never shown a placeholder', async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 1500 });
   await open(page, 'empty');
-  await expect(page.getByText('No assets yet', { exact: true })).toBeVisible();
+  await expect(page.getByText('No supported assets yet', { exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Receive assets' })).toBeVisible();
   await page.getByRole('tab', { name: 'DeFi', exact: true }).click();
   const savings = page.getByRole('region', { name: 'Savings', exact: true });
@@ -541,7 +560,7 @@ test('a settled empty Positions section is compact while loading and read failur
   };
 
   const empty = await positions('empty');
-  await expect(empty).toContainText('No open trading positions');
+  await expect(empty).toContainText('No open positions');
   await expect(empty.locator('details')).toHaveCount(0);
   await expect(empty.getByRole('link', { name: 'Open trade', exact: true })).toHaveAttribute('href', '/trade');
   expect((await empty.boundingBox())!.height, 'empty Positions includes its start action without a large card').toBeLessThanOrEqual(128);
@@ -550,7 +569,7 @@ test('a settled empty Positions section is compact while loading and read failur
   const funded = await positions('loaded');
   const savings = page.getByRole('region', { name: 'Savings', exact: true });
   await expect(savings.locator('summary')).toBeVisible();
-  await expect(funded).toContainText('No open trading positions');
+  await expect(funded).toContainText('No open positions');
   expect((await savings.boundingBox())!.y).toBeLessThan((await funded.boundingBox())!.y);
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 
@@ -575,6 +594,10 @@ test('wallet holdings reflow from stacked mobile values to aligned desktop colum
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: width === 320 ? 568 : width === 1440 ? 900 : 844 });
     const figure = await box(balance.locator('[data-portfolio-value]'));
+    const tabs = await box(page.getByRole('tablist', { name: 'Portfolio views' }));
+    const network = await box(page.getByRole('button', { name: /^Portfolio network:/ }));
+    expect(Math.abs(tabs.y + tabs.height / 2 - network.y - network.height / 2)).toBeLessThanOrEqual(1);
+    expect(network.height).toBeGreaterThanOrEqual(44);
     const bridge = await box(balance.getByRole('link', { name: 'Bridge' }));
     const quantity = await box(eth.locator('[id$="-quantity"]'));
     const worth = await box(eth.getByText('$3,000.00', { exact: true }));

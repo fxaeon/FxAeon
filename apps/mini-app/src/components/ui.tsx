@@ -282,7 +282,7 @@ function HeaderWallet() {
   return (
     <span role="status" className={headerWalletControl.identityPlaceholder} data-settled={timedOut || undefined}>
       <span className={`skeleton ${headerWalletControl.placeholderName}`} aria-hidden="true" />
-      <span className="sr-only">{timedOut ? 'Wallet unavailable' : 'Loading wallet'}</span>
+      <span className="sr-only">Loading wallet</span>
     </span>
   );
 }

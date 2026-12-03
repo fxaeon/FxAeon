@@ -29,11 +29,11 @@ const mocks: Record<string, string> = {
 mocks['./ui'] = mocks['@/components/ui'];
 mocks['@/lib/walletSend'] += `export async function prepareWalletSendMax(input,balanceWei) { window.H.maxInputs ??= []; window.H.maxInputs.push(input); if (window.H.deferMax) return new Promise((resolve,reject)=>(window.H.maxResolvers??=[]).push({resolve:(amountWei)=>resolve({amountWei,validUntil:Date.now()+30000}),reject})); return {amountWei:balanceWei-600000000000000n,validUntil:Date.now()+30000}; }`;
 mocks['./BridgeTracker'] = mocks['@/components/BridgeTracker'];
-const entry = `import React from 'react'; import {createRoot} from 'react-dom/client'; import Activity from '@/components/WalletActivity'; import Send from '@/app/send/page';
+const entry = `import React from 'react'; import {createRoot} from 'react-dom/client'; import { PriceContext } from '@/components/PriceContext'; import Activity from '@/components/WalletActivity'; import Send from '@/app/send/page';
 const address='0x1111111111111111111111111111111111111111', other='0x2222222222222222222222222222222222222222';
 const hash='0x'+'a'.repeat(64);
 window.H={prepares:0,sends:[],records:[],mode:'history',activity:{isPending:false,isFetching:false,hasMore:false,data:{views:[],protocol:{items:[]},drafts:[],partial:false,transfers:[{id:'incoming',chainId:1,hash,timestamp:1791000000000,from:other,to:address,amountRaw:123000000000000000n,symbol:'ETH',decimals:18,tokenAddress:null}]}},wallet:{address,ready:true,authenticated:true,connectionVersion:1,isEmbedded:true,sendTransaction:async(req)=>{window.H.sends.push(req);await new Promise(r=>setTimeout(r,100));return {hash};}},assets:{status:'ready',refresh:async()=>{},data:{assets:[{id:'eth',chainId:1,tokenAddress:null,symbol:'ETH',decimals:18,balanceWei:1000000000000000000n,balance:'1'}]}}};
-function App(){const[,update]=React.useReducer(x=>x+1,0);window.H.render=update;React.useLayoutEffect(()=>{if(!window.H.confirmDuringCommit)return;window.H.confirmDuringCommit=false;[...document.querySelectorAll('button')].find(button=>button.textContent?.trim()==='Confirm')?.click();});return <div style={{maxWidth:900,margin:'auto',padding:16}}><button onClick={()=>{window.H.mode='send';update();}}>Test send</button>{window.H.mode==='history'?<Activity walletAddress={window.H.wallet.address}/>:<Send/>}</div>}; createRoot(document.getElementById('root')).render(<App/>);`;
+function App(){const[,update]=React.useReducer(x=>x+1,0);window.H.render=update;React.useLayoutEffect(()=>{if(!window.H.confirmDuringCommit)return;window.H.confirmDuringCommit=false;[...document.querySelectorAll('button')].find(button=>button.textContent?.trim()==='Confirm')?.click();});return <div style={{maxWidth:900,margin:'auto',padding:16}}><button onClick={()=>{window.H.mode='send';update();}}>Test send</button>{window.H.mode==='history'?<PriceContext.Provider value={{prices:{ETH:2000},updatedAt:Date.now(),status:'ready',refreshing:false,refresh:async()=>{}}}><Activity walletAddress={window.H.wallet.address}/></PriceContext.Provider>:<Send/>}</div>}; createRoot(document.getElementById('root')).render(<App/>);`;
 let bundle: { js: string; css: string };
 test.beforeAll(async () => {
   const result = await esbuild.build({ stdin: { contents: entry, resolveDir: app, loader: 'tsx' }, bundle: true, write: false, outdir: 'harness', format:'iife', jsx:'automatic', platform:'browser', target:'es2020', loader:{'.module.css':'local-css'},
@@ -185,7 +185,7 @@ test('Send submitted footer stays compact and never labels a hash or estimated f
   await page.getByRole('button', { name: 'Confirm', exact: true }).click();
   const submitted = page.getByRole('region', { name: 'Send submitted', exact: true });
   await expect(submitted.getByRole('heading', { name: 'Submitted', exact: true })).toBeVisible();
-  await expect(submitted.getByText('Not confirmed by the network yet. History shows its status.')).toBeVisible();
+  await expect(submitted.getByText('Track network confirmation in History.')).toBeVisible();
   const details = submitted.getByLabel('Submitted transaction details', { exact: true });
   await expect(details.locator('dt')).toHaveText(['Transaction submitted', 'Network fee']);
   await expect(details.getByText('Pending confirmation', { exact: true })).toBeVisible();
@@ -504,8 +504,10 @@ test('history detail fits short/mobile/desktop, closes with focus restored, and 
   for(const size of [{width:320,height:568},{width:393,height:852},{width:1280,height:800}]) {
     await page.setViewportSize(size);
     const row=page.getByRole('button').filter({hasText:'Received'});
+    await expect(row).toContainText('$246.00 now');
     await row.click();
     const dialog=page.getByRole('dialog',{name:'Transaction details'});
+    await expect(dialog).toContainText('$246.00 at current prices');
     const received = dialog.getByRole('region', { name: 'You received', exact: true }).locator('strong[data-direction="in"]');
     await expect(received).toHaveText('+0.123 ETH');
     await expect(received).toHaveAttribute('title', '0.123');

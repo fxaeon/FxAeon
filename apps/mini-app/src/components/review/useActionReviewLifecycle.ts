@@ -11,6 +11,7 @@ import { haptic } from '@/lib/telegram';
 import { unsignedBridgeCheckError, userSafeError } from '@/lib/errors';
 import { hasTransactionHash, transactionStepProgress } from '@/lib/transactionProgress';
 import { chainName } from '@/components/review/ReviewProgress';
+import { transactionCardIdentity } from './transactionCardIdentity';
 import { primaryReviewFacts } from '@/components/review/actionReviewPresentation';
 import { fetchGasTierQuotes, formatGasTierQuote, selectedGasTierQuote, type GasFeeSelection } from '@/lib/fx/gasFeePolicy';
 import { announceSettingsUpdated, readGasTier, readSlippagePercent, SETTINGS_KEY, SETTINGS_UPDATED_EVENT, type GasTier } from '@/lib/settings';
@@ -734,6 +735,7 @@ export function useActionReviewLifecycle(props: ActionReviewProps) {
     let signingStepIndex = -1;
     try {
       setExecutionRoute(currentRoute);
+      const action = transactionCardIdentity(currentRoute, primaryReviewFacts(currentRoute), reviewTitle ?? 'Transaction');
       const execution = await runTransactionRoute({
         route: currentRoute,
         feeSelection: executionIsEmbedded ? feeSelection ?? undefined : undefined,
@@ -775,12 +777,12 @@ export function useActionReviewLifecycle(props: ActionReviewProps) {
             const approvalToken = Object.values(FX_TOKENS).find((token) => token.address.toLowerCase() === transaction.to.toLowerCase());
             const signingLabel = transaction.kind === 'approval'
               ? transaction.type === 'approvePosition' ? 'Approve position' : `Approve ${approvalToken ? tokenSymbol(approvalToken.key) : 'token'}`
-              : 'Confirm';
+              : action.confirm ?? 'Confirm';
             // Name the exact request the wallet is showing; the status model
             // appends the instruction to review it there.
             const stepIndex = signingStepIndex;
             const stepCount = currentRoute.transactions.length;
-            const requestLabel = transaction.kind === 'approval' ? signingLabel : `Confirm ${reviewTitle ?? 'the action'}`;
+            const requestLabel = transaction.kind === 'approval' ? signingLabel : action.confirm ?? `Confirm ${action.name}`;
             setStatusDetail(stepCount > 1 && stepIndex >= 0 ? `${requestLabel} (step ${stepIndex + 1} of ${stepCount})` : requestLabel);
             // Persist the unsigned resume hint only after the runner's final
             // validation/simulation has reached the wallet request boundary.
@@ -812,8 +814,8 @@ export function useActionReviewLifecycle(props: ActionReviewProps) {
               maxFeePerGas: request.maxFeePerGas,
               maxPriorityFeePerGas: request.maxPriorityFeePerGas,
             }, {
-              action: transaction.kind === 'approval' ? signingLabel : reviewTitle ?? currentRoute.operation,
-              description: transaction.kind === 'approval' ? `${signingLabel} for this action.` : `${reviewTitle ?? 'Confirm action'} on ${chainName(request.chainId)}.`,
+              action: transaction.kind === 'approval' ? signingLabel : action.name,
+              description: transaction.kind === 'approval' ? `${signingLabel} for this action.` : `${action.name} on ${chainName(request.chainId)}.`,
               buttonText: signingLabel,
               successHeader: transaction.kind === 'approval' ? 'Approval submitted' : 'Transaction submitted',
               successDescription: transaction.kind === 'approval' ? 'Approval submitted. Close this screen to continue.' : 'Waiting for confirmation on-chain.',

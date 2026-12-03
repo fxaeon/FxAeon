@@ -33,20 +33,20 @@ export function transactionCardIdentity(route: PlannedRoute, facts: readonly Rev
     case 'deposit-and-mint': {
       const borrow = intent.mintAmount > 0n;
       const deposit = intent.depositAmount > 0n;
-      const combined = borrow && deposit && intent.positionId > 0;
-      return { ...defaults, name: combined ? 'Adjust fxUSD loan' : borrow ? (intent.positionId ? 'Borrow more fxUSD' : 'Borrow fxUSD') : 'Add collateral', subtitle: loanSubtitle, symbol: combined || !deposit ? 'fxUSD' : defaults.symbol, amount: combined ? find('Estimated fxUSD received') ?? find('Debt added') : first, amountLabel: combined ? (find('Estimated fxUSD received') ? 'You receive · est.' : 'Debt added') : deposit ? 'You lock' : (first?.label === 'Debt added' ? 'Debt added' : 'You receive · est.'), review: borrow ? 'Review borrow' : 'Review collateral', confirm: combined ? 'Adjust loan' : borrow ? 'Borrow fxUSD' : 'Add collateral' };
+      const combined = borrow && deposit;
+      return { ...defaults, name: combined ? 'Deposit and mint fxUSD' : borrow ? (intent.positionId ? 'Borrow more fxUSD' : 'Borrow fxUSD') : 'Add collateral', subtitle: loanSubtitle, symbol: combined || !deposit ? 'fxUSD' : defaults.symbol, amount: combined ? find('Estimated fxUSD received') ?? find('Debt added') : first, amountLabel: combined ? (find('Estimated fxUSD received') ? 'You receive · est.' : 'Debt added') : deposit ? 'You lock' : (first?.label === 'Debt added' ? 'Debt added' : 'You receive · est.'), review: combined ? 'Review deposit and mint' : borrow ? 'Review borrowing' : 'Review collateral', confirm: combined ? 'Deposit and mint fxUSD' : borrow ? 'Borrow fxUSD' : 'Add collateral' };
     }
     case 'repay-and-withdraw': {
       const repay = intent.minimumRepayAmount > 0n;
       const withdraw = intent.withdrawAmount > 0n;
-      return { ...defaults, name: repay && withdraw ? 'Repay and withdraw' : repay ? 'Repay fxUSD debt' : 'Withdraw collateral', subtitle: loanSubtitle, amountLabel: repay ? 'You repay' : 'You withdraw', review: repay ? 'Review repayment' : 'Review withdrawal', confirm: repay && withdraw ? 'Confirm changes' : repay ? 'Repay fxUSD' : 'Withdraw collateral' };
+      return { ...defaults, name: repay && withdraw ? 'Repay and withdraw' : repay ? 'Repay fxUSD debt' : 'Withdraw collateral', subtitle: loanSubtitle, amountLabel: repay ? 'You repay' : 'You withdraw', review: repay && withdraw ? 'Review repayment and withdrawal' : repay ? 'Review repayment' : 'Review withdrawal', confirm: repay && withdraw ? 'Repay and withdraw' : repay ? 'Repay fxUSD' : 'Withdraw collateral' };
     }
     case 'fxsave-deposit': return { ...defaults, name: 'Deposit into fxSAVE', symbol: 'fxSAVE', review: 'Review deposit', confirm: `Deposit ${defaults.symbol ?? 'asset'}` };
     case 'fxsave-withdraw': {
       const queued = !intent.directBasePool && !intent.instant;
       return { ...defaults, name: queued ? 'Queue fxSAVE withdrawal' : 'Withdraw fxSAVE', symbol: 'fxSAVE', subtitle: `${network} · ${intent.directBasePool ? 'Direct' : queued ? 'Queued' : 'Instant'}`, amountLabel: queued ? 'You queue' : 'You redeem', review: queued ? 'Review queued withdrawal' : 'Review withdrawal', confirm: intent.directBasePool ? 'Redeem to fxSP' : queued ? 'Queue withdrawal' : 'Withdraw instantly' };
     }
-    case 'fxsave-claim': return { ...defaults, name: 'Claim withdrawal', symbol: 'fxSAVE', amount: undefined, amountLabel: 'Claimable assets', value: 'fxUSD / USDC', review: 'Review claim', confirm: 'Claim withdrawal' };
+    case 'fxsave-claim': return { ...defaults, name: 'Claim withdrawal', symbol: 'fxSAVE', amount: undefined, review: 'Review claim', confirm: 'Claim withdrawal' };
   }
   return defaults;
 }

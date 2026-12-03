@@ -28,7 +28,7 @@ export default function PortfolioExplore() {
       void (async () => {
         const range = await withReadDeadline(readDebtRatioRange('ETH', 'long'));
         if (!controller.signal.aborted && range.source === 'live' && range.min >= 0n && range.max > range.min && range.max < 10n ** 18n) {
-          setMaxLtv(`${(Number(range.max / 10n ** 15n) / 10).toFixed(1)}% max LTV`);
+          setMaxLtv(`${(Number(range.max / 10n ** 15n) / 10).toFixed(1)}% ETH max LTV`);
         }
       })().catch(() => {});
       timer = window.setTimeout(refresh, FX_SAVE_APY_MAX_AGE_MS);

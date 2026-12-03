@@ -19,7 +19,7 @@ const mocks: Record<string, string> = {
   '@/components/ui': `import React from 'react'; export const AppShell = ({children}) => <main>{children}</main>; export const Card = ({children, ...props}) => <section {...props}>{children}</section>;`,
   '@/components/ProductUI': `import React from 'react'; export const PageHeading = ({title}) => <h1>{title}</h1>;`,
   '@/components/ProductLayout': `import React from 'react'; export const ActionWorkspace = ({children}) => <main>{children}</main>;`,
-  '@/components/ActionReview': `import React from 'react'; export const ActionReview = ({editor, onStageChange, blocker, disabled, triggerLabel, label='Review transfer'}) => { const [stage,setStage] = React.useState('input'); const move = (next) => { setStage(next); onStageChange?.(next); }; if (stage === 'input') return <>{editor}<button type="button" disabled={Boolean(blocker || disabled)} onClick={() => move('review')}>{blocker || (!disabled && triggerLabel) || label}</button></>; if (stage === 'review') return <section><h2>Reviewed bridge route</h2><button type="button" onClick={() => { globalThis.__moveSessionHarness.executionCount++; move('executing'); }}>Confirm transfer</button><button type="button" onClick={() => move('input')}>Edit</button></section>; return <section><h2>Bridge execution in progress</h2><button type="button" onClick={() => move('input')}>Edit</button></section>; };`,
+  '@/components/ActionReview': `import React from 'react'; export const ActionReview = ({editor, renderEditorFeedback, onStageChange, blocker, disabled, triggerLabel, label='Review transfer'}) => { const [stage,setStage] = React.useState('input'); const move = (next) => { setStage(next); onStageChange?.(next); }; if (stage === 'input') return <>{editor}{renderEditorFeedback?.(null)}<button type="button" disabled={Boolean(blocker || disabled)} onClick={() => move('review')}>{blocker || (!disabled && triggerLabel) || label}</button></>; if (stage === 'review') return <section><h2>Reviewed bridge route</h2><button type="button" onClick={() => { globalThis.__moveSessionHarness.executionCount++; move('executing'); }}>Confirm transfer</button><button type="button" onClick={() => move('input')}>Edit</button></section>; return <section><h2>Bridge execution in progress</h2><button type="button" onClick={() => move('input')}>Edit</button></section>; };`,
   '@/components/WalletDataProvider': `export const useMoveBalances = () => ({ data: { balances: {} }, status: 'ready', refresh: async () => {} });`,
   '@/lib/fx': `export const asFxSdkRpcTransport = (value) => value; export const assertAddress = (value) => value; export const assertBridgeActionTarget = () => {}; export const advancedBridgePolicy = () => ({}); export const assertChecksummedAddress = (value) => value; export const assertPublicClientChain = () => {}; export const bridgeDeliveryLowerBound = () => 0n; export const getBridgeApprovalAllowance = async () => 0n; export const getFxReadFacade = () => ({}); export const withReadDeadline = (value) => value; export const getPublicClient = () => ({ readContract: async () => 0n }); export const planBridgeRoute = async () => ({}); export const resolveBridgeApprovalTokenAddress = () => '0x0000000000000000000000000000000000000001'; export const resolveBridgeTokenAddress = () => '0x0000000000000000000000000000000000000001'; export const requireRpcUrl = () => 'http://localhost'; export const restoreSignatureRequiredDraftFromSearch = () => undefined; export const validateAdvancedBridgeContracts = async () => ({});`,
   '@/lib/fx/bridgePreview': `export const BRIDGE_PREVIEW_TTL = 30000; export const fetchBridgePreview = (params,onUpdate) => { const h = globalThis.__moveSessionHarness; h.preview ??= { calls: [], pending: [], responses: [], defaultResponse: { readAt: Date.now(), nativeFee: 10n ** 15n, minimumReceived: 9n * 10n ** 17n, estimatedReceived: 95n * 10n ** 16n, nativeBalance: 10n ** 18n, sourceGas: 2n * 10n ** 15n } }; h.executionCount ??= 0; h.preview.calls.push(params); if (h.preview.fetch) return h.preview.fetch(params,onUpdate); return Promise.resolve(h.preview.responses.shift() ?? h.preview.defaultResponse); }; export const fetchCanonicalBridgeEstimate = (params) => { const h = globalThis.__moveSessionHarness; h.canonicalPreview ??= { calls: [] }; h.canonicalPreview.calls.push(params); if (h.canonicalPreview.fetch) return h.canonicalPreview.fetch(params); const minimumReceived = params.amount - 10n ** 15n; return Promise.resolve({ readAt: Date.now(), nativeFee: 10n ** 15n, minimumReceived, estimatedReceived: minimumReceived }); }; export const isFreshBridgePreview = (preview, now = Date.now()) => Boolean(preview && preview.readAt <= now && now - preview.readAt < BRIDGE_PREVIEW_TTL); export const readBridgeReceiptEstimate = async () => undefined;`,
@@ -238,7 +238,11 @@ test('Move keeps a late quote bound to the current amount and recipient', async 
     const h = (window as Window & { __moveSessionHarness: any }).__moveSessionHarness;
     h.preview.pending[1].update({ ...h.preview.current, sourceGas: 2n * 10n ** 15n });
   });
-  await expect(page.getByRole('alert')).toContainText('Your balance does not cover the bridge fee and required network fees');
+  const notice = page.locator('[data-move-feedback]');
+  await expect(notice.getByRole('status')).toHaveText('Add ETH on Ethereum to cover the bridge fee and estimated gas.');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await notice.getByRole('button', { name: 'Dismiss bridge notice' }).click();
+  await expect(notice).toHaveCount(0);
   const review = page.getByRole('button', { name: 'Add ETH on Ethereum for fees' });
   await expect(review).toBeDisabled();
   await expect.poll(() => page.evaluate(() => (window as Window & { __moveSessionHarness: any }).__moveSessionHarness.executionCount)).toBe(0);
@@ -255,9 +259,9 @@ test('Move automatically recovers an expired read and blocks zero or invalid rec
     h.preview.responses.push(expired);
   }, { ...fresh(), readAt: Date.now() - 31_000 });
   await page.getByRole('textbox', { name: 'Amount in fxUSD', exact: true }).fill('1');
-  await expect(page.getByRole('status').filter({ hasText: 'Quote expired' })).toContainText('Quote expired');
+  await expect(page.locator('[data-move-feedback]').getByRole('status')).toContainText('Bridge quote expired');
   const quote = page.getByRole('region', { name: 'Bridge quote' });
-  await expect(quote.locator('dd')).toHaveText(['Unavailable', 'Unavailable']);
+  await expect(quote.getByRole('status', { name: /^(Minimum received|Bridge fee) unavailable$/ })).toHaveCount(2);
   await page.evaluate((response) => { (window as Window & { __moveSessionHarness: any }).__moveSessionHarness.preview.responses.push(response); }, fresh());
   await expect(page.getByRole('button', { name: /Refresh/ })).toHaveCount(0);
   await expect(page.locator('section[aria-label="Receive assets"] [data-receive-amount]').first()).toHaveText('0.95');
@@ -269,7 +273,7 @@ test('Move automatically recovers an expired read and blocks zero or invalid rec
     await destination.fill(value);
     await expect(destination).toHaveAttribute('aria-invalid', 'true');
     await expect(page.getByRole('alert')).toContainText('Enter a valid, non-zero destination address.');
-    await expect(quote.locator('dd')).toHaveText(['Unavailable', 'Unavailable']);
+    await expect(quote.getByRole('status', { name: /^(Minimum received|Bridge fee) unavailable$/ })).toHaveCount(2);
     await expect(page.getByRole('button', { name: 'Refresh quote' })).toHaveCount(0);
     await expect(page.locator('[data-receive-amount]')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Enter a valid address' })).toBeDisabled();
@@ -346,7 +350,7 @@ for (const mode of ['failure', 'near expiry'] as const) {
     await page.clock.runFor(2_900);
     expect(await calls()).toBe(1);
     await page.clock.runFor(500);
-    await expect(quote.locator('dd')).toHaveText(['Unavailable', 'Unavailable']);
+    await expect(quote.getByRole('status', { name: /^(Minimum received|Bridge fee) unavailable$/ })).toHaveCount(2);
     await page.clock.fastForward(180_000);
     expect(await calls()).toBe(2);
     await setHidden(page, true);

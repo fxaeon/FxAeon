@@ -730,21 +730,21 @@ test('funding status distinguishes verified zero, positive and tiny positive cha
   await mount(page);
   const overview = page.getByRole('region', { name: 'fxUSD borrowing overview' });
   const metric = overview.locator('dl > div').filter({ hasText: 'Borrow Rate (8h)' });
-  await expect(metric.locator('small')).toContainText('Funding OFF');
+  await expect(metric.locator('small')).toContainText('Net funding OFF');
   await expect(metric.locator('dd')).toHaveText('0%');
   await expect(metric.getByRole('status')).toHaveCount(0);
   await expect(metric).not.toContainText('APR');
   const history = page.getByRole('region', { name: 'ETH borrow funding history', exact: true });
   await expect(history).not.toContainText('Funding status');
-  await expect(history).toContainText('Average cost APR');
+  await expect(history).toContainText('Average gross APR');
   await expect(metric.getByRole('button', { name: 'About Borrow Rate (8h)', exact: true })).toBeVisible();
   await page.evaluate(() => { Object.assign(window, { __borrowFundingRatio: 35000000000000000n }); window.dispatchEvent(new Event('online')); });
   await expect(metric.locator('dd')).toHaveText('≈ 0.0031%');
-  await expect(metric.locator('small')).toContainText('Funding ON');
+  await expect(metric.locator('small')).toContainText('Net funding ON');
   await expect(metric.getByRole('status')).toHaveCount(0);
   await page.evaluate(() => { Object.assign(window, { __borrowFundingRatio: 1n }); window.dispatchEvent(new Event('online')); });
   await expect(metric.locator('dd')).toHaveText('<0.0001%');
-  await expect(metric.locator('small')).toContainText('Funding ON');
+  await expect(metric.locator('small')).toContainText('Net funding ON');
 });
 
 test('failed and expired funding quotes never retain a zero rate, and foreground recovery rereads', async ({ page }) => {
@@ -760,14 +760,14 @@ test('failed and expired funding quotes never retain a zero rate, and foreground
   await page.keyboard.press('Escape');
   await page.evaluate(() => { Object.assign(window, { __borrowFundingUnavailable: false }); window.dispatchEvent(new Event('online')); });
   await expect(metric.locator('dd')).toHaveText('0%');
-  await expect(metric.locator('small')).toContainText('Funding OFF');
+  await expect(metric.locator('small')).toContainText('Net funding OFF');
   await page.evaluate(() => Object.assign(window, { __borrowFundingUnavailable: true }));
   await page.clock.fastForward(60_001);
   await expect(metric.locator('dd').getByRole('status', { name: 'Funding rate unavailable', exact: true })).toHaveText('');
   await expect(metric.locator('small[role="status"]')).toHaveCount(0);
   await page.evaluate(() => { Object.assign(window, { __borrowFundingUnavailable: false, __borrowFundingRatio: 10000000000000000n }); document.dispatchEvent(new Event('visibilitychange')); });
   await expect(metric.locator('dd')).toHaveText('≈ 0.0009%');
-  await expect(metric.locator('small')).toContainText('Funding ON');
+  await expect(metric.locator('small')).toContainText('Net funding ON');
 });
 
 test('a late funding response from the previous market cannot replace the current pool quote', async ({ page }) => {
@@ -783,14 +783,14 @@ test('a late funding response from the previous market cannot replace the curren
     (window as unknown as { __resolveBorrowFunding: () => void }).__resolveBorrowFunding();
   });
   await expect(metric.locator('dd')).toHaveText('≈ 0.0031%');
-  await expect(metric.locator('small')).toContainText('Funding ON');
+  await expect(metric.locator('small')).toContainText('Net funding ON');
 });
 
 test('pointer-selected funding sample remains selected when the chart receives focus', async ({ page }) => {
   await mount(page);
   await page.getByRole('button', { name: 'Rates', exact: true }).click();
   const history = page.getByRole('region', { name: 'ETH borrow funding history', exact: true });
-  const chart = history.getByRole('slider', { name: 'Explore historical funding charge' });
+  const chart = history.getByRole('slider', { name: 'Explore historical gross funding' });
   await expect(chart).toBeVisible();
   await expect(chart).toHaveAttribute('aria-valuenow', '1');
 
@@ -987,7 +987,7 @@ test('styled Borrow outcome rows stay compact and wrap at 320px with 200% text',
     if (width === 390) expect(heights[0], 'Single-line borrowing terms use the compact rhythm').toBeLessThanOrEqual(36);
     await page.getByRole('button', { name: 'Market', exact: true }).click();
     const funding = page.getByRole('region', { name: 'fxUSD borrowing overview' }).locator('dl > div').filter({ hasText: 'Borrow Rate (8h)' });
-    await expect(funding.locator('small')).toContainText('Funding OFF');
+    await expect(funding.locator('small')).toContainText('Net funding OFF');
     await expect(funding.locator('small span[class*="fundingStatusOff"]')).toHaveCount(1);
     await expect(funding).not.toContainText('APR');
     const overview = page.getByRole('region', { name: 'fxUSD borrowing overview' });
@@ -1032,7 +1032,7 @@ test('styled Borrow outcome rows stay compact and wrap at 320px with 200% text',
     await expectFormMetricRows(rows);
     await page.getByRole('button', { name: 'Market', exact: true }).click();
     const history = page.getByRole('region', { name: 'ETH borrow funding history', exact: true });
-    await expect(history.getByRole('slider', { name: 'Explore historical funding charge' })).toBeVisible();
+    await expect(history.getByRole('slider', { name: 'Explore historical gross funding' })).toBeVisible();
     const periods = history.getByRole('group', { name: 'Funding history period' });
     await expect(periods.getByRole('button', { name: '1Y', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(history).toContainText('5.25%');
@@ -1045,7 +1045,7 @@ test('styled Borrow outcome rows stay compact and wrap at 320px with 200% text',
     const definitions = history.locator('[data-info-help-trigger]');
     await expect(definitions).toHaveCount(1);
     expect(await definitions.evaluateAll(controls => controls.map(control => control.getAttribute('aria-label')))).toEqual([
-      'About Average cost APR',
+      'About Average gross APR',
     ]);
     for (const control of await definitions.all()) {
       await control.scrollIntoViewIfNeeded();
@@ -1156,7 +1156,7 @@ test('Borrow debt editor groups collateral, borrowing targets and risk with oper
     await expectDisabledPresets(group);
     await expect(risk).toContainText('85.5%');
     await expectRiskFacts(risk, '—Awaiting estimate');
-    await expect(risk).toContainText('Enter both amounts to estimate LTV.');
+    await expect(risk).not.toContainText('Enter both amounts to estimate LTV.');
     await expect(risk.getByRole('meter')).toHaveCount(0);
     const surfaces = editor.locator('.amount-control');
     expect(await surfaces.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).boxShadow))).toEqual(['none', 'none']);
@@ -1287,7 +1287,7 @@ test('target LTV fills only guarded, representable amounts and risk navigation p
   await expect(terms.getByText('66.67%')).toBeVisible();
   await page.getByRole('button', { name: 'Rates', exact: true }).click();
   await expect(terms).toHaveCount(0);
-  await expect(page.getByRole('slider', { name: 'Explore historical funding charge' })).toBeVisible();
+  await expect(page.getByRole('slider', { name: 'Explore historical gross funding' })).toBeVisible();
   await expect(debt).toHaveValue('0.0000000000000018');
   await changeSnapshot(page, harness => { harness.prices = {}; });
   await expectDisabledPresets(targets);
@@ -1309,13 +1309,13 @@ test('393px Borrow market overview fits the reference card dimensions with verif
   await expect(ticket.locator('.amount-control label')).toHaveText(['Supply Collateral', 'Borrow fxUSD']);
   await expectRiskFacts(ticket.getByRole('region', { name: 'Position risk' }), '60%');
   await expect(page.getByRole('group', { name: 'Borrow details' }).getByRole('button')).toHaveText(['Market', 'Rates', 'Risk']);
-  await expect(page.getByText('Average cost APR (1Y)', { exact: true })).toBeVisible();
+  await expect(page.getByText('Average gross APR (1Y)', { exact: true })).toBeVisible();
   const breakdown = page.getByRole('region', { name: 'Borrowing cost breakdown' });
   await expect(breakdown.locator('h3')).toHaveText('Rate Breakdown');
-  await expect(breakdown.locator('dt')).toHaveText(['Native Funding Rate (8h)', 'Instantaneous Rate', '30D Average Cost APR', '1Y Average Cost APR', 'Opening / Repayment Fee']);
+  await expect(breakdown.locator('dt')).toHaveText(['Gross funding (8h)', 'Net funding (8h)', '30D average gross APR', '1Y average gross APR', 'Opening / Repayment Fee']);
   const marketRisk = page.getByRole('region', { name: 'Borrowing details', exact: true });
   await expect(marketRisk.locator('h3')).toHaveText('Market & Risk');
-  await expect(marketRisk.locator('dt')).toHaveText(['Loan Asset', 'Collateral Assets', 'Max Origination LTV', 'Rebalance Brake Threshold (LLTV)', 'Oracle Price', 'Pool Utilization']);
+  await expect(marketRisk.locator('dt')).toHaveText(['Loan Asset', 'Collateral Assets', 'Max Origination LTV', 'Rebalance LTV', 'Oracle Price', 'Pool Utilization']);
   const guides = marketRisk.getByRole('navigation', { name: 'Borrowing guides' }).getByRole('link');
   await expect(guides).toHaveText(['Rebalancing guide', 'Borrowing fees']);
   const [rebalanceGuide, feeGuide] = await guides.evaluateAll(links => links.map(link => link.getBoundingClientRect().toJSON()));
@@ -1324,9 +1324,9 @@ test('393px Borrow market overview fits the reference card dimensions with verif
   expect(feeGuide.y).toBe(rebalanceGuide.y);
   expect(Math.abs(rebalanceGuide.width - feeGuide.width)).toBeLessThanOrEqual(1);
   const historyCard = page.getByRole('region', { name: 'ETH borrow funding history', exact: true });
-  const plot = historyCard.getByRole('slider', { name: 'Explore historical funding charge' });
+  const plot = historyCard.getByRole('slider', { name: 'Explore historical gross funding' });
   const header = historyCard.locator('header');
-  const title = header.getByRole('heading', { name: /Average cost APR/ });
+  const title = header.getByRole('heading', { name: /Average gross APR/ });
   const headline = header.locator('b');
   const download = header.getByRole('button', { name: 'Download chart', exact: true });
   const periods = header.getByRole('group', { name: 'Funding history period', exact: true });

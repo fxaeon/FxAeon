@@ -30,15 +30,13 @@ function declaration(file: ts.SourceFile, name: string) {
 const css = readFileSync(new URL('../src/components/SavingsWorkspace.module.css', import.meta.url), 'utf8');
 const presentation = Object.fromEntries([...css.matchAll(/\.([_a-zA-Z][\w-]*)/g)].map(match => [match[1], match[1]]));
 const functions = [
-  declaration(page, 'ClaimState'), declaration(page, 'formatDisplayAmount'), declaration(page, 'formatTimestamp'),
+  declaration(page, 'VaultAmount'), declaration(page, 'ClaimState'), declaration(page, 'formatDisplayAmount'), declaration(page, 'formatTimestamp'),
   declaration(source('../src/app/trade/fxUi.ts'), 'formatAmount'),
   declaration(source('../src/components/ProductUI.tsx'), 'StatusNotice'),
 ].join('\n');
 function evaluate<T>(code: string, bindings: object): T {
   const js = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS } }).outputText;
-  // Without a price provider an amount renders only its token text, as InlineAmount does without a fresh price.
-  const InlineAmount = ({ token }: { token: React.ReactNode }) => token;
-  return runInNewContext(js, { React, Check, Info, TokenIcon, ChainIcon, claimAvailability, formatUnits, presentation, styles: {}, InlineAmount, ...bindings }) as T;
+  return runInNewContext(js, { React, Check, Info, TokenIcon, ChainIcon, claimAvailability, formatUnits, presentation, styles: {}, useAmountInUnit: () => ({ usd: null }), ...bindings }) as T;
 }
 
 type ClaimRead = ClaimableLike & { previewReceive?: { amountYieldOutWei: bigint; amountStableOutWei: bigint } };
@@ -60,7 +58,7 @@ test('queued card groups the real fxSP amount and waiting status without local-c
   const html = render(pending);
   assert.match(html, /aria-label="Withdrawal details" data-claim-status="cooldown"/);
   assert.match(html, /<h3>Withdrawal queued<\/h3>/);
-  assert.match(html, /<dt>Amount queued<\/dt><dd>≈ 2\.34567 fxSP<\/dd>/);
+  assert.match(html, /<dt>Amount queued<\/dt><dd>2\.3456789 fxSP<\/dd>/);
   assert.doesNotMatch(html, /title="2\.3456789 fxSP"/);
   assert.match(html, /<dt>Claim status<\/dt><dd>Waiting<\/dd>/);
   assert.match(html, /Available to claim/);
@@ -72,7 +70,7 @@ test('queued card groups the real fxSP amount and waiting status without local-c
   assert.equal(claimAvailability(pending).canReview, false, 'a timestamp in the past is not readiness evidence');
 });
 
-test('queued shares stay compact while non-zero amounts that would round to zero remain readable', () => {
+test('queued shares retain their exact precision while non-zero amounts that would round to zero remain readable', () => {
   const exact = render({ ...pending, pendingSharesWei: 2_000n * 10n ** 18n });
   assert.match(exact, /<dd>2,000 fxSP<\/dd>/);
   assert.doesNotMatch(exact, /<dd[^>]*title=/);
@@ -87,8 +85,8 @@ test('ready card preserves separate approximate fxUSD and USDC amounts and final
   assert.match(html, /<h3>Withdrawal ready<\/h3>/);
   assert.match(html, /Claimable assets<\/dt><dd>fxUSD \/ USDC/);
   assert.match(html, /class="claimReady">Ready to claim/);
-  assert.match(html, /fxUSD to receive<\/dt><dd>≈ 3\.125 fxUSD/);
-  assert.match(html, /USDC to receive<\/dt><dd>≈ 0\.75 USDC/);
+  assert.match(html, /Estimated fxUSD payout<\/dt><dd>3\.125 fxUSD/);
+  assert.match(html, /Estimated USDC payout<\/dt><dd>0\.75 USDC/);
   assert.match(html, /A fresh read is required before review/);
   assert.match(html, /Final amounts may change/);
   assert.doesNotMatch(html, /Available to claim|No payout yet|Minimum|received<\/dt>/);
@@ -100,9 +98,9 @@ test('a zero individual payout asset stays explicit and never becomes a fake com
     { amountYieldOutWei: 3_125000000000000000n, amountStableOutWei: 0n },
   ]) {
     const html = render({ ...pending, isCooldownComplete: true, previewReceive });
-    assert.match(html, previewReceive.amountYieldOutWei === 0n ? /≈ 0 fxUSD/ : /≈ 0 USDC/);
-    assert.match(html, /fxUSD to receive/);
-    assert.match(html, /USDC to receive/);
+    assert.match(html, previewReceive.amountYieldOutWei === 0n ? /0 fxUSD/ : /0 USDC/);
+    assert.match(html, /Estimated fxUSD payout/);
+    assert.match(html, /Estimated USDC payout/);
     assert.doesNotMatch(html, /Minimum|Total payout/);
   }
 });
@@ -110,7 +108,7 @@ test('a zero individual payout asset stays explicit and never becomes a fake com
 test('missing amounts and unknown unlock time remain unknown, not zero or ready', () => {
   const ready = render({ ...pending, isCooldownComplete: true });
   assert.match(ready, /Claimable amounts require fresh contract reads/);
-  assert.doesNotMatch(ready, /fxUSD to receive|USDC to receive|≈ 0/);
+  assert.doesNotMatch(ready, /Estimated fxUSD payout|Estimated USDC payout|>0 (?:fxUSD|USDC)</);
   const queued = render({ ...pending, redeemableAt: null });
   assert.match(queued, /Waiting for the configured cooldown/);
   assert.doesNotMatch(queued, /Available to claim|Ready to claim/);

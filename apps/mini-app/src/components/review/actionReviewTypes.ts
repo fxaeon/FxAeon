@@ -25,6 +25,8 @@ export interface ActionReviewProps {
   triggerLabel?: string;
   /** Return an unsigned failed check to its editable inputs for a fresh review. */
   retryCheckInEditor?: boolean | ((cause: unknown) => string);
+  /** Render editor feedback in the caller’s UI instead of the default inline error. */
+  renderEditorFeedback?: (error: string | null) => ReactNode;
   disabled?: boolean;
   /** What the form still needs; shown on the disabled primary action instead of the review label. */
   blocker?: string | null;

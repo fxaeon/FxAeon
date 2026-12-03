@@ -29,11 +29,27 @@ test('Borrow gross debt is never labelled as net wallet receipt', () => {
   assert.equal(card.amountLabel, 'Debt added'); assert.equal(card.amount, debt); assert.equal(card.name, 'Borrow more fxUSD');
 });
 
+test('fxMINT names each nonzero operation in combined and single-leg reviews', () => {
+  const card = (depositAmount: bigint, mintAmount: bigint) => transactionCardIdentity(
+    route('depositAndMint', { kind: 'deposit-and-mint', positionId: 42, depositAmount, mintAmount }), [], 'Loan',
+  );
+  assert.equal(card(10n, 1n).confirm, 'Deposit and mint fxUSD');
+  assert.equal(card(10n, 0n).confirm, 'Add collateral');
+  assert.equal(card(0n, 1n).confirm, 'Borrow fxUSD');
+
+  const repay = (minimumRepayAmount: bigint, withdrawAmount: bigint) => transactionCardIdentity(
+    route('repayAndWithdraw', { kind: 'repay-and-withdraw', positionId: 42, minimumRepayAmount, withdrawAmount }), [], 'Loan',
+  );
+  assert.equal(repay(1n, 1n).confirm, 'Repay and withdraw');
+  assert.equal(repay(1n, 0n).confirm, 'Repay fxUSD');
+  assert.equal(repay(0n, 1n).confirm, 'Withdraw collateral');
+});
+
 test('queue and claim identities keep different actions and do not fabricate payout amounts', () => {
   const queued = transactionCardIdentity(route('withdrawFxSave', { kind: 'fxsave-withdraw', directBasePool: false, instant: false }), [{ label: 'fxSAVE', value: '200 fxSAVE' }], 'Withdraw');
   const claim = transactionCardIdentity(route('claimFxSave', { kind: 'fxsave-claim' }), [], 'Claim');
   assert.equal(queued.amountLabel, 'You queue'); assert.equal(queued.confirm, 'Queue withdrawal');
-  assert.equal(claim.value, 'fxUSD / USDC'); assert.equal(claim.amount, undefined); assert.equal(claim.confirm, 'Claim withdrawal');
+  assert.equal(claim.value, undefined); assert.equal(claim.amount, undefined); assert.equal(claim.confirm, 'Claim withdrawal');
 });
 
 test('bridge identity retains actual route networks and accepted sent token', () => {

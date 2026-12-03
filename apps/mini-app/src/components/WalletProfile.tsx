@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { Address } from 'viem';
-import { ArrowDownToLine, ArrowUpRight, ChevronRight, History, Layers2, ExternalLink, LogOut, RefreshCw, Settings, Wallet, X } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpRight, Coins, ChevronRight, History, Layers2, ExternalLink, LogOut, RefreshCw, Settings, Wallet, X } from 'lucide-react';
 import { AssetListSkeleton, AssetRowContent, networkLabel } from '@/components/AssetPresentation';
 import { ActionRow } from '@/components/ProductUI';
 import presentation from '@/components/WalletProfile.module.css';
@@ -122,6 +122,7 @@ export default function WalletProfile() {
   }, [open, refreshPositions, wallet.address, wallet.ready]);
 
   const nonZero = useMemo(() => displayAssets?.assets.filter((asset) => asset.balanceWei > 0n) ?? [], [displayAssets]);
+  const holdingsComplete = displayAssets && Object.values(displayAssets.networks).every(network => network.status === 'ready');
   // Like Portfolio, the sheet lists six holdings so its account rows stay within reach.
   const visibleAssets = assetsExpanded ? nonZero : nonZero.slice(0, WALLET_SHEET_ASSET_LIMIT);
   // On Portfolio (also the app's home) "View portfolio" would only close the sheet.
@@ -192,7 +193,7 @@ export default function WalletProfile() {
           </header>
           <div className={presentation.body}>
             <section className={`${presentation.summary} ${balancePresentation.hero}`} aria-labelledby="wallet-value-heading">
-              <div className={presentation.valueTop}><span id="wallet-value-heading">Wallet assets</span><div>
+              <div className={presentation.valueTop}><span id="wallet-value-heading">Wallet token value</span><div>
                 <button type="button" disabled={manualRefresh.refreshing} aria-busy={manualRefresh.refreshing} aria-label="Refresh balances and positions" title="Refresh balances and positions"
                   className={presentation.iconButton} onClick={refreshAll}>
                   <RefreshCw size={18} className={manualRefresh.refreshing ? 'animate-spin' : ''} aria-hidden="true" />
@@ -212,15 +213,20 @@ export default function WalletProfile() {
               {!onPortfolio && <Link href="/portfolio" className={presentation.portfolioLink}>View portfolio<ChevronRight size={16} aria-hidden="true" /></Link>}
             </section>
             <details className={presentation.assets} open={!onPortfolio || undefined}>
-              <summary className={presentation.sectionHeading}><h3 id="wallet-profile-balances-title">Tokens</h3><span>{nonZero.length || 'All networks'}<ChevronRight size={16} aria-hidden="true" /></span></summary>
+              <summary className={presentation.sectionHeading}>
+                <span className={presentation.tokenMark}><Coins size={18} aria-hidden="true" /></span>
+                <div className={presentation.tokenLabel}><h3 id="wallet-profile-balances-title">Tokens</h3><small>Ethereum and Base</small></div>
+                {(holdingsComplete || nonZero.length > 0) && <span className={presentation.count}>{nonZero.length}{!holdingsComplete && '+'}<span className="sr-only"> holdings</span></span>}
+                <ChevronRight size={16} aria-hidden="true" />
+              </summary>
               {loading && nonZero.length === 0 && <AssetListSkeleton compact />}
               {!loading && nonZero.length === 0 && !walletSnapshotValuation.complete && <div className={presentation.assetRetry}>
-                <span role="status">Couldn’t load assets. Your funds are unaffected.</span>
+                <span role="status">Couldn’t load token balances.</span>
                 <button type="button" onClick={refreshAll} disabled={manualRefresh.refreshing} aria-busy={manualRefresh.refreshing}>
                   <RefreshCw size={16} className={manualRefresh.refreshing ? 'animate-spin' : ''} aria-hidden="true" />Retry
                 </button>
               </div>}
-              {!loading && displayAssets && walletSnapshotValuation.complete && nonZero.length === 0 && <p className={presentation.helper}>No assets on Ethereum or Base yet. Use Receive to add some.</p>}
+              {!loading && displayAssets && walletSnapshotValuation.complete && nonZero.length === 0 && <p className={presentation.helper}>No supported token balances on Ethereum or Base.</p>}
               <ul className={presentation.assetList}>{visibleAssets.map((asset) => <li key={asset.id}>
                 <button type="button" className={presentation.assetDetails} aria-label={`View ${tokenSymbol(asset.symbol)} details on ${networkLabel(asset.chainId)}`} onClick={() => setSelectedAssetId(asset.id)}>
                   <AssetRowContent asset={asset} loading={walletValueLoading} />

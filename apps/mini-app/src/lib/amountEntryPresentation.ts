@@ -9,9 +9,8 @@ export function compactAmountEntry(value: string, maxDecimals: number): string |
   const leadingZeros = integer === '0' ? /^0*/.exec(fraction)![0].length : 0;
   const places = integer === '0' ? leadingZeros + 5 : Math.max(0, 5 - integer.length);
   const kept = fraction.slice(0, places).replace(/0+$/, '');
-  const shortened = /[1-9]/.test(fraction.slice(places));
   const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  const preview = `${shortened ? '≈ ' : ''}${grouped}${kept ? `.${kept}` : ''}`;
+  const preview = `${grouped}${kept ? `.${kept}` : ''}`;
   // Preserve dust and large whole amounts when a preview buys no space.
   return preview.length < value.length ? preview : null;
 }

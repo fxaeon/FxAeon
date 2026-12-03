@@ -90,7 +90,7 @@ export function BorrowFundingHistory({ market, overview = false }: { market: FxS
   const activeIndex = inspection.index;
   const active = activeIndex === null ? undefined : points[activeIndex];
   const formatRate = annual ? formatBorrowFundingApr : formatBorrowFundingEightHour;
-  const averageLabel = annual ? 'Average cost APR' : 'Average cost / 8h';
+  const averageLabel = annual ? 'Average gross APR' : 'Average gross funding / 8h';
   const unit = annual ? 'APR' : 'per eight hours';
   const peak = points.reduce((max, point) => point.ratio > max ? point.ratio : max, 0n);
   const axis = fundingAxis(peak, annual);
@@ -110,7 +110,7 @@ export function BorrowFundingHistory({ market, overview = false }: { market: FxS
   return <section className={`${plot.card} ${plot.fundingCard}`} data-overview={overview || undefined} aria-label={`${market} borrow funding history`}>
     <header className={plot.fundingHeader}>
       <div className={plot.exportAction}><ChartExport getData={data && last ? () => ({
-        title: `${market} borrowing cost`, slug: `borrow-${market.toLowerCase()}-funding-${annual ? 'apr' : '8h'}`,
+        title: `${market} gross funding`, slug: `borrow-${market.toLowerCase()}-funding-${annual ? 'apr' : '8h'}`,
         range, unit: annual ? '% APR' : '% / 8h',
         start: data.startAt * 1000, end: data.endAt * 1000, source: 'f(x) Protocol · Funding index',
         series: { kind: 'step', points: points.map(p => ({
@@ -122,7 +122,7 @@ export function BorrowFundingHistory({ market, overview = false }: { market: FxS
         <h3><MetricLabel minimalHelp label={averageLabel} visualLabel={`${averageLabel} (${range})`}
           help="Time-weighted gross collateral charge over the covered dates. Each step holds the observed rate until the next snapshot or verified index block." /></h3>
         <b className={plot.fundingHeadline} title={annual && averageRatio != null ? formatUnits(averageRatio, 16) + '%' : undefined}>
-          {averageRatio != null ? (overview ? overviewApr(averageRatio) : formatRate(averageRatio)) : <MissingValue status={loading ? 'loading' : 'unavailable'} label="Average funding cost" />}</b>
+          {averageRatio != null ? (overview ? overviewApr(averageRatio) : formatRate(averageRatio)) : <MissingValue status={loading ? 'loading' : 'unavailable'} label="Average gross funding" />}</b>
       </div>
       <div className={`${plot.choices} ${plot.fundingPeriods}`} role="group" aria-label="Funding history period">
         {ranges.map(value => <button key={value} type="button" aria-pressed={range === value} onClick={() => setRange(value)}>{value}</button>)}
@@ -132,7 +132,7 @@ export function BorrowFundingHistory({ market, overview = false }: { market: FxS
       {data && last && observation ? <>
         <HistoryPlot plotRef={ref} width={width} ticks={axis.ticks}
           dates={[0, .25, .5, .75, 1].map(fraction => new Date((data.startAt + (data.endAt - data.startAt) * fraction) * 1000).toLocaleDateString('en-US', { month: 'short', ...(range === '1M' || range === '3M' ? { day: 'numeric' as const } : { year: '2-digit' as const }), timeZone: 'UTC' }))}
-          slider={{ 'aria-label': 'Explore historical funding charge', 'aria-valuemin': 0, 'aria-valuemax': points.length - 1,
+          slider={{ 'aria-label': 'Explore historical gross funding', 'aria-valuemin': 0, 'aria-valuemax': points.length - 1,
             'aria-valuenow': activeIndex ?? points.length - 1, 'aria-describedby': id + '-hint',
             'aria-valuetext': `${observedAt}: ${formatRate(observation.ratio)} ${unit}`, ...inspection.handlers }}>
           <defs>

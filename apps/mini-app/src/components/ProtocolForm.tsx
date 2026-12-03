@@ -272,6 +272,7 @@ export function TokenSelect<T extends string>({
   onChange,
   label,
   compact = false,
+  labelUsdEstimates = false,
   balances,
   balanceStatus,
 }: {
@@ -280,6 +281,7 @@ export function TokenSelect<T extends string>({
   onChange: (value: T) => void;
   label: string;
   compact?: boolean;
+  labelUsdEstimates?: boolean;
   balances?: TokenBalanceMap;
   balanceStatus?: Exclude<WalletTokenBalanceSnapshot['status'], 'idle'> | 'disconnected';
 }) {
@@ -451,7 +453,7 @@ export function TokenSelect<T extends string>({
                         <span id={balanceId} className={styles.tokenPickerBalance} title={balance?.amount ? `${balance.amount} ${displayTokenSymbol(option)}` : balance?.reason}>
                           {balance?.status === 'ready' && <span className="sr-only">Available: </span>}{optionBalanceLabel(balance, option, pickerStatus)}
                         </span>
-                        <span id={balanceUsdId} className={styles.tokenPickerBalanceUsd}>{optionBalanceUsdContent(balance, option, prices)}</span>
+                        <span id={balanceUsdId} className={styles.tokenPickerBalanceUsd}>{optionBalanceUsdContent(balance, option, prices, labelUsdEstimates)}</span>
                       </span>
                     )}
                     <span className={styles.tokenPickerCheckWrap}>
@@ -719,7 +721,7 @@ function optionBalanceLabel(balance: TokenBalanceView | undefined, symbol: strin
   return `${formatBalanceDecimal(balance.amount, 4)} ${display}`;
 }
 
-function optionBalanceUsdContent(balance: TokenBalanceView | undefined, symbol: string, prices: UsdPriceMap): ReactNode {
+function optionBalanceUsdContent(balance: TokenBalanceView | undefined, symbol: string, prices: UsdPriceMap, labelEstimate = false): ReactNode {
   if (balance?.status === 'disconnected') return 'Connect wallet to see balances';
   if (balance?.status === 'loading') return <span className="skeleton inline-block h-3 w-20 align-middle" aria-label="Loading value" />;
   const cents = usdCentsForTokenBalance(balance, symbol, prices);
@@ -727,6 +729,9 @@ function optionBalanceUsdContent(balance: TokenBalanceView | undefined, symbol: 
     return <span className="text-warn" aria-label="Price unavailable">Price unavailable</span>;
   }
   if (cents === null) return null;
+  if (labelEstimate && /[1-9]/.test(balance?.amount ?? '')) {
+    return <span title="Estimated USD value"><span className="sr-only">Estimated USD value </span>{cents === 0n ? '<$0.01' : formatUsdCents(cents)}</span>;
+  }
   // An empty balance is exactly $0.00, and "<$0.01" already says it is approximate: "≈" marks only a priced estimate.
   if (cents === 0n) return /[1-9]/.test(balance?.amount ?? '') ? '<$0.01' : formatUsdCents(0n);
   return `≈ ${formatUsdCents(cents)}`;

@@ -71,7 +71,7 @@ test('long amount previews preserve exact editing and focus/blur never rewrites 
     const input = page.getByRole('textbox', { name: 'Amount in ETH', exact: true });
     const field = page.locator('[data-amount-field="unified"]');
     const preview = field.locator('[aria-hidden="true"][class*="entryPreview"]');
-    for (const [value, copy] of [['0.008793346701694145', '≈ 0.0087933'], ['1.204548856269749526', '≈ 1.2045']]) {
+    for (const [value, copy] of [['0.008793346701694145', '0.0087933'], ['1.204548856269749526', '1.2045']]) {
       // Begin with a settled large short figure, then inspect the long edit
       // immediately. Waiting after the long paste would hide transient clipping.
       await input.fill('1');

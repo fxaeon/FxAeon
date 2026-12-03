@@ -25,11 +25,12 @@ export function useVerifiedWalletName(address?: string, enabled = true): string 
 export function AccountSummary() {
   const wallet = usePrivyWallet();
   const { setWalletProfileAddress } = useWalletProfileSession();
-  const activeAddress = wallet.ready && wallet.authenticated ? wallet.address : undefined;
+  const ready = wallet.ready && !wallet.restoring;
+  const activeAddress = ready && wallet.authenticated ? wallet.address : undefined;
   const name = useVerifiedWalletName(activeAddress);
-  const timedOut = useWalletReadyTimeout(wallet.ready);
-  if (!wallet.ready) return timedOut ? <div className={styles.account} role="status">
-    <span>Wallet provider is unavailable.</span><button className={styles.iconButton} type="button" aria-label="Retry wallet provider" onClick={() => window.location.reload()}><RefreshCw size={18} aria-hidden="true" /></button>
+  const timedOut = useWalletReadyTimeout(ready);
+  if (!ready) return timedOut ? <div className={styles.account} role="status">
+    <span>Still loading wallet…</span><button className={styles.iconButton} type="button" aria-label="Reload page" onClick={() => window.location.reload()}><RefreshCw size={18} aria-hidden="true" /></button>
   </div> : <div className={`${styles.account} ${styles.loading}`} role="status" aria-label="Loading account">
     {/* The connected card's shape: a round avatar beside a name and an address. */}
     <span className={`skeleton ${styles.skeletonAvatar}`} /><span className={styles.copy}><span className={`skeleton ${styles.skeletonName}`} /><span className={`skeleton ${styles.skeletonAddress}`} /></span>

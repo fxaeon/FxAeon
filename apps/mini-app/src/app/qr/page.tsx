@@ -29,7 +29,8 @@ export default function QRPage() {
 
 function WalletQr() {
   const walletState = usePrivyWallet();
-  const { ready, authenticated } = walletState;
+  const { authenticated } = walletState;
+  const ready = walletState.ready && !walletState.restoring;
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
   const wallet = walletState.selectedWallet;
@@ -66,7 +67,7 @@ function WalletQr() {
           </span>
         </div>
         <div className={styles.qrTile}>
-          <QRCodeSVG value={address} size={208} level="M" marginSize={4} title="Your EVM wallet address for Ethereum or Base" />
+          <QRCodeSVG value={address} size={208} level="M" marginSize={4} title="Your wallet address for Ethereum or Base" />
         </div>
         <p className={styles.addressValue} title="Select this address to copy it manually">
           <GroupedAddress address={address} align="center" />

@@ -4,17 +4,18 @@ import { useSearchParams } from 'next/navigation';
 import { useNavigationInputs } from '@/lib/useNavigationInputs';
 
 import { MetricLabel, InfoHelp } from '@/components/InfoHelp';
-import { reviewHelpDefinition } from '@/components/review/reviewHelp';
-import { FeeUsd, InlineAmount, useAmountInUnit } from '@/components/review/AmountUsd';
-import { ReviewFactValue } from '@/components/review/ReviewFactValue';
+import { UnitSwap, useAmountInUnit } from '@/components/review/AmountUsd';
+import { formatUsd } from '@/lib/prices';
+import presentationStyles from '@/components/review/ActionReviewPresentation.module.css';
+import { createPortal } from 'react-dom';
 import { readableReviewAmount } from '@/components/review/reviewHierarchy';
-import { decimalToUnits, groupDigits } from '@/lib/amount';
+import { decimalToUnits, formatBalanceDecimal, groupDigits } from '@/lib/amount';
 import { compactAddress } from '@/lib/addressPresentation';
 import { useVerifiedWalletName } from '@/components/AccountControls';
 import { isReviewInputStage } from '@/components/review/actionReviewTypes';
 
 import { Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react';
-import { AlertTriangle, ChevronDown, Code2, Pencil, UserRound } from 'lucide-react';
+import { AlertTriangle, ChevronDown, Code2, Pencil, UserRound, X } from 'lucide-react';
 import { formatUnits, isAddress, type Address } from 'viem';
 import { amountBlocker } from '@/lib/formBlockers';
 import { TransactionSettings } from '@/components/TransactionSettings';
@@ -148,7 +149,7 @@ function validRecipient(address: string) {
 function ReceiveAmountPlaceholder({ amount, loading }: { amount: string; loading: boolean }) {
   const empty = amount.trim() === '' || /^(?:0+(?:\.0*)?|\.0+)$/.test(amount.trim());
   return <strong className={moveStyles.receiveAmount} data-empty={empty || undefined} aria-hidden={empty || undefined}>
-    {empty ? '0.00' : <MissingValue width="lg" status={loading ? 'loading' : 'unavailable'} label={loading ? 'Loading receive amount' : 'Receive amount unavailable'} />}
+    {empty ? '0.00' : <MissingValue width="lg" announce={loading} status={loading ? 'loading' : 'unavailable'} label={loading ? 'Loading receive amount' : 'Receive amount unavailable'} />}
   </strong>;
 }
 
@@ -228,13 +229,20 @@ export default function MovePage() {
   const quotePending = canEstimate && (previewStatus === undefined || previewStatus === 'loading');
   const receiveFigure = preview?.estimatedReceived !== undefined
     ? readableReviewAmount(formatUnits(preview.estimatedReceived, 18)) : undefined;
-  const receiveDisplay = receiveFigure
-    ? `${receiveFigure.shortened ? '≈ ' : ''}${groupDigits(receiveFigure.value)}` : '';
+  const receiveDisplay = receiveFigure ? groupDigits(receiveFigure.value) : '';
   const received = preview?.estimatedReceived !== undefined ? formatUnits(preview.estimatedReceived, 18) : undefined;
   const receiveUnit = useAmountInUnit(received, advanced ? 'OFT' : token);
-  const receiveNumber = receiveUnit.showUsd ? receiveUnit.usdText! : receiveDisplay;
-  const receiveLabel = externalRecipient ? 'Recipient quote' : 'You receive';
+  const receiveUsd = receiveUnit.usd === null ? null : formatUsd(receiveUnit.usd);
+  const receiveNumber = receiveUnit.showUsd ? receiveUsd! : receiveDisplay;
+  const receiveLabel = externalRecipient ? 'Estimated amount for recipient' : 'Estimated amount you receive';
   const nativeShortfall = preview?.nativeBalance !== undefined && preview.nativeBalance < preview.nativeFee + (preview.sourceGas ?? 0n);
+  const previewNotice = nativeShortfall
+    ? preview?.sourceGas === undefined
+      ? `Add ETH on ${sourceName} to cover the bridge fee. You’ll also need ETH for gas.`
+      : `Add ETH on ${sourceName} to cover the bridge fee and estimated gas.`
+    : previewStatus === 'unavailable' ? 'Bridge quote unavailable. The quote will be checked again at review.'
+    : previewStatus === 'expired' ? 'Bridge quote expired. A fresh quote is required at review.'
+    : null;
   useEffect(() => {
     if (!canEstimate || reviewStage !== 'input') {
       setPreviewState(undefined);
@@ -253,7 +261,7 @@ export default function MovePage() {
       ++generation;
       clearTimeout(timer);
       latest = undefined;
-      setPreviewState({ key: previewKey, status });
+      setPreviewState({ key: previewKey, status: normalExpiry ? 'loading' : status });
       if (!document.hidden && (normalExpiry || retryAvailable)) {
         if (!normalExpiry) retryAvailable = false;
         timer = setTimeout(read, normalExpiry ? 0 : 3_000);
@@ -266,7 +274,9 @@ export default function MovePage() {
     function read() {
       if (document.hidden) return;
       const id = ++generation;
-      setPreviewState({ key: previewKey, status: 'loading' });
+      // Keep an outstanding failure quiet while its background retry is pending.
+      setPreviewState(current => current?.key === previewKey && (current.status === 'unavailable' || current.status === 'expired')
+        ? current : { key: previewKey, status: 'loading' });
       const publish = (data: BridgePreview) => {
         if (id !== generation) return;
         if (!isFreshBridgePreview(data)) { invalidate('expired'); return; }
@@ -725,12 +735,13 @@ export default function MovePage() {
                 </button>
               </div>
               <section className={moveStyles.destinationPanel} aria-label="Receive assets">
-                <NetworkField label="Receive" name={destinationName} chainId={destinationChainId} />
+                <NetworkField label={received === undefined ? 'Receive' : 'Receive · est.'} name={destinationName} chainId={destinationChainId} />
                 <div className={moveStyles.receiveLine}>
                   <div className={moveStyles.receiveValue}>
                     {received !== undefined && !advanced ? <button type="button" className={moveStyles.receiveAmount}
                       data-receive-amount
-                      aria-label={`${receiveLabel} ${receiveNumber}${receiveUnit.showUsd ? '' : ' ' + token}. Show ${receiveUnit.showUsd ? 'token amount' : 'US dollar value'}.`}
+                      title={`${receiveLabel}: ${received} ${token}`}
+                      aria-label={`${receiveLabel}: ${received} ${token}.${receiveUsd ? ` Estimated value ${receiveUsd}.` : ''}${receiveUsd ? ` Show ${receiveUnit.showUsd ? 'token amount' : 'US dollar value'}.` : ''}`}
                       aria-pressed={receiveUnit.showUsd} disabled={receiveUnit.usd === null} onClick={receiveUnit.toggle}
                       style={{ '--receive-length': receiveNumber.length } as CSSProperties}><span>{receiveNumber}</span></button>
                       : <ReceiveAmountPlaceholder amount={amount} loading={quotePending} />}
@@ -742,22 +753,13 @@ export default function MovePage() {
                   aria-hidden={quotePending && !externalRecipient || undefined}>
                   {externalRecipient && <span>Recipient quote</span>}
                   {quotePending ? <span className={moveStyles.receiveCaptionPlaceholder} aria-hidden="true" />
-                    : received !== undefined && !advanced ? receiveUnit.showUsd ? `${receiveDisplay} ${token}` : receiveUnit.usdText
+                    : received !== undefined && !advanced ? receiveUnit.showUsd ? `${receiveDisplay} ${token}` : receiveUsd
                       ?? <MissingValue width="sm" status="unavailable" label="USD value unavailable" />
                     : advanced ? 'Custom route checked at review'
-                    : recipientError ? 'Check the destination address' : customRecipient && !recipientInput.trim() ? 'Enter a recipient to preview'
-                    : previewStatus === 'expired' ? 'Quote expired'
-                    : previewStatus === 'unavailable' ? recipientDraft !== null ? 'Quote unavailable for this address'
-                      : 'Quote unavailable. Checked again at review.' : null}
+                    : customRecipient && !recipientInput.trim() ? 'Enter a recipient to preview' : null}
                 </p>
               </section>
             </div>
-            {Boolean(amountWei) && nativeShortfall && <p className={moveStyles.gasNote} data-shortfall role="alert">
-              {preview?.sourceGas !== undefined
-                ? `Add ETH on ${sourceName}. Your balance does not cover the bridge fee and required network fees.`
-                : `Add ETH on ${sourceName}. Your balance does not cover the bridge fee; transaction gas is also required.`}
-            </p>}
-
             <MoveRecipient walletAddress={wallet.address} savedAddress={savedRecipient}
               draft={recipientDraft} error={recipientError} destinationChainId={destinationChainId} destinationName={destinationName}
               onEdit={setRecipientDraft} onSelect={selectRecipient} />
@@ -774,6 +776,7 @@ export default function MovePage() {
             blocker={reviewBlocker}
             label="Review bridge"
             retryCheckInEditor
+            renderEditorFeedback={error => <MoveFeedback key={previewKey} message={(recipientDraft === null && error) || previewNotice} />}
             operationLabel={`Send ${advanced ? 'custom token' : token} to ${destinationName}`}
             draftActionKey={draftActionKey}
             draftState={draftState}
@@ -930,7 +933,7 @@ function AdvancedRiskSummary() {
     <div className={`${moveStyles.expertRisk} mt-3 rounded-xl border border-[rgba(255,194,102,.28)] bg-[var(--warn-dim)] p-3 text-[11.5px] leading-relaxed text-warn`}>
       <div className="flex gap-2.5">
         <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-        <p>Custom contracts can put your funds at risk. Live checks do not establish that a token is safe. <InfoHelp label="Custom contract checks">Both networks must have deployed 18-decimal metadata, matching non-zero cross-chain peers, quote support and the exact send target. Source confirmation is not destination delivery.</InfoHelp></p>
+        <p>Custom contracts can put your funds at risk. Verify both contract addresses before sending. <InfoHelp label="Custom contract checks">Move checks the underlying tokens’ 18 decimals, the OFT peer on each network, quotes in both directions and the source send target. Delivery requires a matching receive event on the destination network.</InfoHelp></p>
       </div>
     </div>
   );
@@ -960,31 +963,60 @@ function NetworkField({ label, name, chainId }: { label: string; name: string; c
   );
 }
 
-function displayBridgeAmount(value: bigint): string {
-  if (value > 0n && value < 10n ** 10n) return '<0.00000001';
-  const [whole, fraction = ''] = formatUnits(value, 18).split('.');
-  const shown = fraction.slice(0, 8).replace(/0+$/, '');
-  const omitted = /[1-9]/.test(fraction.slice(8));
-  return `${omitted ? '≈ ' : ''}${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}${shown ? `.${shown}` : ''}`;
+function MoveFeedback({ message }: { message: string | null }) {
+  const [portal, setPortal] = useState<HTMLElement | null>(null);
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  const previousFocus = useRef<HTMLElement | null>(null);
+  useEffect(() => setPortal(document.body), []);
+  useEffect(() => {
+    if (!message) setDismissed(null);
+  }, [message]);
+  if (!portal) return null;
+  const visible = Boolean(message && message !== dismissed);
+  return createPortal(<div data-move-feedback={visible || undefined}
+    className={visible ? `wallet-connect-toast ${moveStyles.feedback}` : 'sr-only'}>
+    <span role="status" aria-live="polite" aria-atomic="true">{visible ? message : ''}</span>
+    {visible && <button type="button" aria-label="Dismiss bridge notice"
+      onFocus={event => { previousFocus.current = event.relatedTarget instanceof HTMLElement ? event.relatedTarget : null; }}
+      onClick={() => {
+        setDismissed(message);
+        previousFocus.current?.focus({ preventScroll: true });
+      }}>
+      <X size={16} aria-hidden="true" />
+    </button>}
+  </div>, portal);
 }
-/** Each quote figure carries its USD estimate; a pending row reserves that space so nothing moves when the quote lands. */
+
 function QuoteRow({ label, amount, symbol, pending, deferred }: {
   label: 'Minimum received' | 'Bridge fee'; amount?: bigint; symbol: string; pending: boolean; deferred: boolean;
 }) {
+  const exact = amount === undefined ? undefined : formatUnits(amount, 18);
+  const unit = useAmountInUnit(exact, symbol);
+  const fee = label === 'Bridge fee';
+  const help = fee
+    ? 'The LayerZero messaging fee, quoted in ETH on the sending network. Source transaction gas is charged separately.'
+    : 'The minimum set in the bridge request. The bridge rounds the send amount down to four decimal places.';
   let value;
   if (pending) {
     value = <MissingValue width="md" announce={false} label={`Loading ${label.toLowerCase()}`} />;
-  } else if (amount === undefined) {
-    value = <span className={moveStyles.quoteStatus}>{deferred ? 'At review' : 'Unavailable'}</span>;
+  } else if (exact === undefined) {
+    value = deferred ? <span className={moveStyles.quoteStatus}>At review</span>
+      : <MissingValue width="md" status="unavailable" announce={false} label={`${label} unavailable`} />;
   } else {
-    const exact = formatUnits(amount, 18);
-    const fact = { label, value: `${displayBridgeAmount(amount)} ${symbol}`, title: `${exact} ${symbol}` };
-    const figure = <ReviewFactValue fact={fact} />;
-    value = label === 'Bridge fee' ? <>{figure}<FeeUsd fact={fact} /></>
-      : <InlineAmount beside amount={exact} symbol={symbol} token={figure} />;
+    const tokenValue = <span title={`${exact} ${symbol}`}>{formatBalanceDecimal(exact)} {symbol}</span>;
+    const usd = unit.usd === null ? null : <span><span className="sr-only">Estimated US dollar value </span>{formatUsd(unit.usd)}</span>;
+    const usdLeads = !fee && unit.showUsd;
+    value = <>{usdLeads ? usd : tokenValue}
+      {usd && <small data-usd-state="estimate">{fee ? usd :
+        <UnitSwap toUsd={!usdLeads} onToggle={unit.toggle} className={presentationStyles.unitSwapInline}>
+          {usdLeads ? tokenValue : usd}
+        </UnitSwap>}
+      </small>}
+      {fee && !usd && <MissingValue width="sm" status="unavailable" announce={false} label="USD value unavailable" />}
+    </>;
   }
   return <div>
-    <dt><MetricLabel minimalHelp label={label} definition={reviewHelpDefinition(label)} /></dt>
+    <dt><MetricLabel minimalHelp label={label} help={<>{help}{exact !== undefined && <> Exact quote: {exact} {symbol}.</>}</>} /></dt>
     <dd>{value}</dd>
   </div>;
 }

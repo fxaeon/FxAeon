@@ -55,8 +55,8 @@ export function BorrowMarketTerms({ market, collateral, poolMax, formMax, rebala
       <div><dt>Collateral Assets</dt><dd>{collateral.join(' · ')}</dd></div>
     </dl>
     <dl className={styles.factRows} aria-label="Borrowing limits">
-      <div><dt>Max Origination LTV</dt><dd title={formMax ? `Guarded form borrowing limit: ${formMax}` : undefined}>{poolMax ?? 'Unavailable'}</dd></div>
-      <div><dt>Rebalance Brake Threshold (LLTV)</dt><dd>{rebalance !== null ? formatUnits(rebalance, 16) + '%' : 'Unavailable'}</dd></div>
+      <div><dt>Max Origination LTV</dt><dd title={formMax ? `Form borrowing limit: ${formMax}` : undefined}>{poolMax ?? 'Unavailable'}</dd></div>
+      <div><dt>Rebalance LTV</dt><dd>{rebalance !== null ? formatUnits(rebalance, 16) + '%' : 'Unavailable'}</dd></div>
     </dl>
     <dl className={styles.factRows} aria-label="Pool observations">
       <div><dt>Oracle Price</dt><dd>{oracle.value ? `1 ${oracle.value.token} = ${formatUsdPrice(oracle.value.usd)}` : <MissingValue status={oracle.status === 'loading' ? 'loading' : 'unavailable'} label="Pool oracle price" />}</dd></div>

@@ -113,15 +113,14 @@ test('preset selection uses the exact token fraction, including fractional dust'
   }
 });
 
-test('the USD line marks only a priced estimate with ≈', async () => {
+test('the USD line formats the estimate and preserves sub-cent values', async () => {
   const price = { unitPrice: 2_400, priceStatus: 'ready' as const };
   // Nothing entered, or an exact zero, is exactly $0.00, priced or not.
   assert.equal((await field({ ...price })).usd, '$0.00');
   assert.equal((await field({})).usd, '$0.00');
   assert.equal((await field({ ...price, value: '0', allowZero: true })).usd, '$0.00');
   assert.equal((await field({ ...price, value: '0.' })).usd, '$0.00');
-  assert.equal((await field({ ...price, value: '1.5' })).usd, '≈ $3,600.00');
-  // "<$0.01" already says it is approximate; it never doubles up as "≈ <$0.01".
+  assert.equal((await field({ ...price, value: '1.5' })).usd, '$3,600.00');
   assert.equal((await field({ ...price, value: '0.000001' })).usd, '<$0.01');
   // Unparseable text is not $0.00: its worth is unknown.
   const malformed = await field({ ...price, value: '1,5' });
@@ -131,7 +130,7 @@ test('the USD line marks only a priced estimate with ≈', async () => {
 
 test('using the whole balance is worth what the balance is worth', async () => {
   const all = await field({ value: 'all', allowAll: true, symbol: 'fxSAVE', unitPrice: 1.05, priceStatus: 'ready', balanceState: { status: 'ready', amount: '600' } });
-  assert.equal(all.usd, '≈ $630.00');
+  assert.equal(all.usd, '$630.00');
   const unknown = await field({ value: 'all', allowAll: true, symbol: 'fxSAVE', unitPrice: 1.05, priceStatus: 'ready', balanceState: { status: 'unavailable' } });
   assert.doesNotMatch(unknown.usd, /\$/);
 });
@@ -170,8 +169,8 @@ test('asset precision remains visible as a field error', async () => {
 
 test('a shortened resting preview leaves the exact controlled amount in the input', async () => {
   for (const [symbol, value, preview] of [
-    ['ETH', '0.008793346701694145', '≈ 0.0087933'],
-    ['fxUSD', '1.204548856269749526', '≈ 1.2045'],
+    ['ETH', '0.008793346701694145', '0.0087933'],
+    ['fxUSD', '1.204548856269749526', '1.2045'],
   ]) {
     const result = await field({ symbol, value });
     assert.ok(result.html.includes(`value="${value}"`));

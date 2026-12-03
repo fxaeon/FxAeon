@@ -35,7 +35,7 @@ function BrowserWalletControls() {
     try { await wallet.connect(); haptic('success'); }
     catch (cause) {
       if (isWalletConnectCancellation(cause)) return;
-      setError(userSafeError(cause, 'Browser wallet connection was cancelled.')); haptic('error');
+      setError(userSafeError(cause, 'Couldn’t connect to the wallet. Try again.')); haptic('error');
     }
     finally { setBusy(false); }
   };

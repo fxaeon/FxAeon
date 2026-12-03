@@ -88,7 +88,7 @@ export function FxSaveHistory({ currentApy }: { currentApy?: ReactNode }) {
   const points = metric === 'yield'
     ? navHistoryRange(range === 30 ? shortReturns : longReturns, range, latest)
     : shares.map(point => ({ timestamp: point.timestamp, value: point.price }));
-  const label = metric === 'yield' ? '30-day NAV return' : 'Unit price';
+  const label = metric === 'yield' ? 'Annualized return' : 'Share value';
   const format = (value: number) => metric === 'yield' ? percent(value) : usd.format(value);
   const first = points[0];
   const last = points.at(-1);
@@ -134,29 +134,28 @@ export function FxSaveHistory({ currentApy }: { currentApy?: ReactNode }) {
             {label}
             {ready && observation && <> · <time dateTime={new Date(observation.timestamp).toISOString()} title={new Date(observation.timestamp).toISOString()}>{date(observation.timestamp)}</time></>}
           </>} help={<><span>{metric === 'yield'
-            ? 'Annualized change in USD NAV per fxSAVE over the preceding 30 days. The quoted vault APY is a separate rate.'
-            : 'USD net asset value per fxSAVE, read at the observed Ethereum block time.'}</span>
+            ? 'Each point shows how the USD value of one fxSAVE changed over the previous 30 days, expressed as an annual rate. The vault APY comes from f(x) Protocol.'
+            : 'USD value of one fxSAVE share at the sampled Ethereum block.'}</span>
             <a className={earn.source} aria-label="Performance source: fxSAVE contract (opens in a new tab)" href={FX_SAVE_SHARE_HISTORY_SOURCE} target="_blank" rel="noopener noreferrer">fxSAVE contract<ExternalLink size={12} aria-hidden="true" /></a>
           </>} /></h3>
-          {metric === 'yield' && <small>Annualized USD return per share</small>}
           <div className={earn.readout}>
             <strong>{ready && observation ? format(observation.value) : <span className={vault.pendingReading} aria-hidden="true"><MissingValue width="md" status={history.isPending ? 'loading' : 'unavailable'} announce={false} /></span>}</strong>
             {ready && change !== null && Math.abs(change) >= .005 && !active && <small data-direction={Math.sign(change)}
-              title={`${range}D ${metric === 'yield' ? 'change in annualized NAV return' : 'NAV change'}`}>
-              <span className="sr-only">{range}D {metric === 'yield' ? 'return change' : 'NAV change'} </span>
+              title={`${range}D ${metric === 'yield' ? 'change in annualized return' : 'change in share value'}`}>
+              <span className="sr-only">{range}D {metric === 'yield' ? 'return change' : 'change in share value'} </span>
               {change > 0 ? '+' : ''}{change.toFixed(2)}{metric === 'yield' ? ' pp' : '%'}
             </small>}
           </div>
         </div>
         <div className={plot.exportAction}><ChartExport getData={ready ? () => ({
-          title: metric === 'yield' ? 'fxSAVE 30-day NAV return (annualized)' : 'fxSAVE unit price',
-          slug: `earn-fxsave-${metric === 'yield' ? 'realized-apy' : 'unit-price'}`, range: range + 'D',
+          title: metric === 'yield' ? 'fxSAVE annualized return (trailing 30 days)' : 'fxSAVE share value',
+          slug: `earn-fxsave-${metric === 'yield' ? 'annualized-return' : 'share-value'}`, range: range + 'D',
           unit: metric === 'yield' ? '% annualized' : 'USD / fxSAVE',
           source: 'Ethereum · fxSAVE NAV', start, end: latest, series: { kind: 'line', points, maxGapMs: gapLimit },
         }) : null} /></div>
         <div className={earn.actions}>
           <div className={plot.choices} role="group" aria-label="Performance metric">
-            {(['yield', 'share'] as const).map(value => <button key={value} type="button" aria-pressed={metric === value} onClick={() => setMetric(value)}>{value === 'yield' ? 'Return' : 'Unit price'}</button>)}
+            {(['yield', 'share'] as const).map(value => <button key={value} type="button" aria-pressed={metric === value} onClick={() => setMetric(value)}>{value === 'yield' ? 'Return' : 'Share value'}</button>)}
           </div>
           <div className={plot.choices} role="group" aria-label="Performance range">
             {([30, 90] as const).map(days => <button key={days} type="button" aria-pressed={range === days} onClick={() => setRange(days)}>{days}D</button>)}
@@ -187,8 +186,8 @@ export function FxSaveHistory({ currentApy }: { currentApy?: ReactNode }) {
         </HistoryPlot>
         <span className={earn.mean} style={{ top: y(average) }} title={`Mean of ${points.length} displayed observations`}>Avg {format(average)}</span>
         <span id={id + '-hint'} className="sr-only">Drag horizontally to inspect observations. Swipe vertically to scroll. Arrow keys move between observations. Home and End select the first and last sample. Escape clears inspection.</span>
-      </> : <div ref={ref}>{history.isError || history.data ? <div className={styles.empty} role="status"><span>{metric === 'yield' ? 'Yield history unavailable' : 'Share value history unavailable'}</span><button type="button" disabled={history.isFetching} onClick={() => void history.refetch()}>{history.isFetching ? 'Loading…' : 'Retry'}</button></div>
-        : <div className={earn.loading} role="status">Loading {range}-day {metric === 'yield' ? 'yield' : 'share value'} history…</div>}</div>}
+      </> : <div ref={ref}>{history.isError || history.data ? <div className={styles.empty} role="status"><span>{metric === 'yield' ? 'Return history unavailable' : 'Share value history unavailable'}</span><button type="button" disabled={history.isFetching} onClick={() => void history.refetch()}>{history.isFetching ? 'Loading…' : 'Retry'}</button></div>
+        : <div className={earn.loading} role="status">Loading {range}-day {metric === 'yield' ? 'return' : 'share value'} history…</div>}</div>}
       </div>
       {ready && points.length < range + 1 && <small className={earn.coverage}>{points.length} of {range + 1} daily observations</small>}
     </section>
@@ -196,9 +195,8 @@ export function FxSaveHistory({ currentApy }: { currentApy?: ReactNode }) {
       <header className={earn.breakdownHeader}><h3>APY Breakdown</h3><span>Auto-compounding</span></header>
       {currentApy}
       <div className={earn.averages}>
-        <MetricLabel minimalHelp label="Average annualized NAV return" help="Each daily observation measures the annualized change in vault NAV per share over the preceding 30 days. Each average uses a complete window of daily observations." />
-        <p className={earn.method}>Average of daily returns, each calculated from 30 days of USD NAV per share and annualized.</p>
-        <dl aria-label="Average annualized NAV return">{means.map(({ days, value }) => <div key={days}>
+        <MetricLabel minimalHelp label="Average annualized return" help="Each row averages daily annualized returns over the selected number of days. Each daily return uses the change in USD value per fxSAVE over the preceding 30 days." />
+        <dl aria-label="Average annualized return">{means.map(({ days, value }) => <div key={days}>
           <dt>{days} days</dt>
           <dd data-state={value !== null ? 'ready' : breakdownPending ? 'loading' : 'unavailable'}>
             {value !== null ? percent(value) : breakdownPending

@@ -194,7 +194,7 @@ test.describe('the ticket’s outcome preview', () => {
     await expect(page.locator('[data-review-fact="Liquidation price"]')).toBeVisible();
     await expect(reviewFact(page, 'Execution price').locator('details, summary')).toHaveCount(0);
     const collateral = page.locator('[data-review-fact="Estimated collateral"]').first();
-    await expect(collateral).toContainText('Position size');
+    await expect(collateral).toContainText('Estimated collateral');
     const collateralValue = collateral.locator('[data-usd-state="unavailable"]');
     await expect(collateralValue).toHaveText(/^≈ [\d,]+(?:\.\d+)? stETH$/);
     await expect(collateralValue).not.toHaveAttribute('title', /wstETH at .* per wstETH/);

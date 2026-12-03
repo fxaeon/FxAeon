@@ -93,11 +93,11 @@ test('Earn downloads the selected metric and range as a PNG', async ({ page }) =
   await open(page, 'earn-gap');
   const region = page.getByRole('region', { name: 'fxSAVE performance' });
   const apy = await downloadChart(region);
-  expect(apy.name).toMatch(/^fxaeon-earn-fxsave-realized-apy-30d-.*\.png$/);
-  await region.getByRole('button', { name: 'Unit price', exact: true }).click();
+  expect(apy.name).toMatch(/^fxaeon-earn-fxsave-annualized-return-30d-.*\.png$/);
+  await region.getByRole('button', { name: 'Share value', exact: true }).click();
   await region.getByRole('button', { name: '90D', exact: true }).click();
   const share = await downloadChart(region);
-  expect(share.name).toMatch(/^fxaeon-earn-fxsave-unit-price-90d-.*\.png$/);
+  expect(share.name).toMatch(/^fxaeon-earn-fxsave-share-value-90d-.*\.png$/);
   expect(share.bytes.equals(apy.bytes)).toBe(false);
 });
 
@@ -141,7 +141,7 @@ for (const chart of ['earn', 'borrow']) {
   test(`${chart}: date notch tracks exact keyboard readouts through refresh and context reset`, async ({ page, requests }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await open(page, chart);
-    if (chart === 'earn') await page.getByRole('button', { name: 'Unit price', exact: true }).click();
+    if (chart === 'earn') await page.getByRole('button', { name: 'Share value', exact: true }).click();
     const slider = page.getByRole('slider');
     await slider.focus(); await slider.press('Home'); await slider.press('ArrowRight');
     await expect(slider).toHaveAttribute('aria-valuenow', '1');
@@ -216,7 +216,7 @@ for (const chart of ['earn', 'borrow']) {
 
 test('Earn gaps break both the trace and indicator motion; pointer cancellation resets inspection', async ({ page }) => {
   await open(page, 'earn-gap');
-  await page.getByRole('button', { name: 'Unit price', exact: true }).click();
+  await page.getByRole('button', { name: 'Share value', exact: true }).click();
   const slider = page.getByRole('slider');
   expect((await slider.locator('path').getAttribute('d'))!.split('M').length).toBeGreaterThan(2);
   await slider.focus(); await slider.press('Home');
@@ -323,7 +323,7 @@ for (const chart of ['earn', 'borrow']) {
       await page.setViewportSize({ width, height: 844 });
       await open(page, chart);
       if (chart === 'borrow') await page.getByRole('button', { name: '8h', exact: true }).click();
-      else await page.getByRole('button', { name: 'Unit price', exact: true }).click();
+      else await page.getByRole('button', { name: 'Share value', exact: true }).click();
       const slider = page.getByRole('slider');
       const region = page.getByRole('region', { name: chart === 'earn' ? 'fxSAVE performance' : 'ETH borrow funding history' });
       const dates = region.getByRole('group', { name: 'Chart dates' });
@@ -379,7 +379,7 @@ test('Borrow scales the guides and time-weighted average in the selected unit an
   const average = history.locator('b');
   // 4.531857606…% applies for 70% of the covered time. The rest has a verified zero rate.
   await expect(average).toHaveText('≈ 3.1723%');
-  await expect(history.getByRole('button', { name: 'About Average cost APR' })).toBeVisible();
+  await expect(history.getByRole('button', { name: 'About Average gross APR' })).toBeVisible();
   await slider.focus();
   await slider.press('Home');
   await slider.press('ArrowRight');
@@ -404,7 +404,7 @@ test('Borrow scales the guides and time-weighted average in the selected unit an
   await history.getByRole('button', { name: '8h', exact: true }).click();
   await expect(ticks).toHaveText(['0.005%', '0.0025%', '0%']);
   await expect(average).toHaveText('≈ 0.0028%');
-  await expect(history.getByRole('button', { name: 'About Average cost / 8h' })).toBeVisible();
+  await expect(history.getByRole('button', { name: 'About Average gross funding / 8h' })).toBeVisible();
   await slider.focus();
   await slider.press('Home');
   await slider.press('ArrowRight');

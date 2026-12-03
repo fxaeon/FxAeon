@@ -23,14 +23,14 @@ test('Borrow history labels historical annualized figures as costs and exposes a
   client.setQueryData(['borrow-funding-history', 'ETH', '1Y'], { market: 'ETH', startAt: now - 365 * 86_400, endAt: now, indexedAt: now,
     averageRatio: ratio / 2n, snapshots: [{ timestamp: now - 30 * 86_400, ratio: 0n }, { timestamp: now - 15 * 86_400, ratio }] });
   const html = renderToStaticMarkup(React.createElement(QueryClientProvider, { client }, React.createElement(BorrowFundingHistory, { market: 'ETH' })));
-  assert.match(html, /Average cost APR \(1Y\)/);
+  assert.match(html, /Average gross APR \(1Y\)/);
   assert.match(html, /<text[^>]*>Avg ≈ 2\.2659%<\/text>/);
   assert.equal((html.match(/>1Y</g) ?? []).length, 1, 'The selected range is labelled once');
   assert.match(html, /aria-label="Value axis"><span>5%<\/span><span>2\.5%<\/span><span>0%<\/span>/);
   assert.match(html, /<time dateTime=/);
   assert.doesNotMatch(html, /Funding status/);
   assert.doesNotMatch(html, /Current cost APR|Period average/);
-  assert.match(html, /Average cost APR/);
+  assert.match(html, /Average gross APR/);
   assert.match(html, /2\.2659%/);
   assert.match(html, /aria-pressed="true">1Y/);
   assert.match(html, /Funding chart units/);

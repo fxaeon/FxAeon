@@ -180,4 +180,26 @@
 .quoteSummary dd > span { display: inline-block; }
 .quoteSummary dd [data-usd-state] { display: inline; margin: 0; font-size: inherit; color: var(--mut); }
 @container (max-width: 220px) { .quoteSummary dt { flex-basis: 100%; } }
-.gasNote { margin: 12px 2px 0; color: var(--warn); font-size: 12px; line-height: 1.5; }
+.feedback {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  top: max(12px, env(safe-area-inset-top));
+  bottom: auto;
+  margin-inline: auto max(12px, env(safe-area-inset-right));
+  padding: 8px 10px 8px 14px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.feedback button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  min-height: 32px;
+  margin-inline-start: auto;
+  border-radius: 8px;
+  color: var(--mut);
+  pointer-events: auto;
+}
