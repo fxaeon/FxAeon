@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import Link from 'next/link';
 import { formatEther, formatUnits, isAddress, type Address } from 'viem';
-import { ArrowLeft, ChevronRight, Clock3, Wallet } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Clock3, RefreshCw, Wallet } from 'lucide-react';
 import { AppShell } from '@/components/ui';
 import { DecimalInput } from '@/components/DecimalInput';
 import TokenIcon, { ChainIcon } from '@/components/TokenIcon';
@@ -28,7 +28,7 @@ import { displayAssetSymbol } from '@/components/AssetPresentation';
 import { WalletAssetPicker } from '@/components/WalletAssetPicker';
 import { StickyAction } from '@/components/StickyAction';
 import { TransactionSettings } from '@/components/TransactionSettings';
-import { StatusNotice } from '@/components/ProductUI';
+import { MissingValue } from '@/components/MissingValue';
 import WalletTransferWorkspace from '@/components/WalletTransferWorkspace';
 import { useRefreshAction } from '@/lib/useRefreshAction';
 import type { WalletAsset } from '@/lib/walletAssets';
@@ -70,6 +70,7 @@ function SendForm() {
   const readFailed = assets.status === 'unavailable' || assets.status === 'partial';
   const refreshAction = useRefreshAction(`${wallet.address?.toLowerCase()}:${wallet.connectionVersion}`);
   const refreshing = refreshAction.refreshing || assets.isFetching || assets.status === 'loading' || assets.status === 'idle';
+  const balanceStatus = refreshing ? 'loading' : readFailed || missingBalance ? 'unavailable' : undefined;
   const [amount, setAmount] = useState('');
   const [recipient, setRecipient] = useState('');
   const [tier, setTier] = useState<GasTier>(readGasTier);
@@ -254,7 +255,11 @@ function SendForm() {
         <div><dt>Network cost · estimated</dt><dd><span title={`${formatEther(quote.estimatedFee)} ETH`}>≈ {formatSignificantDecimalUp(formatEther(quote.estimatedFee), 3)} ETH<AmountUsd amount={formatEther(quote.estimatedFee)} symbol="ETH" /></span></dd></div>
       </dl>
     </> : <>
-      <div className={styles.cardHead}><h2>Send to a wallet</h2><TransactionSettings scope="Send" chainId={asset?.chainId ?? 1} /></div>
+      <div className={styles.cardHead}><h2>Send to a wallet</h2>
+        {(readFailed || missingBalance || refreshAction.refreshing) && <button type="button" className={styles.retry} aria-label="Retry balances" title="Retry balances"
+          disabled={busy || refreshing} aria-busy={refreshing || undefined} onClick={() => void refreshAction.run([assets.refresh])}><RefreshCw size={16} aria-hidden="true" /></button>}
+        <TransactionSettings scope="Send" chainId={asset?.chainId ?? 1} />
+      </div>
       <div data-focus-field className={styles.amountPanel}>
         <div className={styles.panelHead}>
           <label htmlFor="send-amount">Amount</label>
@@ -270,21 +275,21 @@ function SendForm() {
                   setError('');
                 }}><span>{String(percent)}%</span></button>;
             })}
-            <button type="button" disabled={busy || nativeMax.pending || !fundedAsset || !asset?.tokenAddress && !selectedNetworkReady} aria-busy={nativeMax.pending || undefined} onClick={maximum}><span>{nativeMax.pending ? 'Checking Max…' : 'Max'}</span></button>
+            <button type="button" disabled={busy || nativeMax.pending || !fundedAsset || !asset?.tokenAddress && !selectedNetworkReady} aria-busy={nativeMax.pending || undefined} aria-label={nativeMax.pending ? 'Checking Max…' : undefined} onClick={maximum}><span>Max</span></button>
           </div>
         </div>
         <div className={styles.amountRow}>
           <span className={styles.amountFit}><DecimalInput id="send-amount" className={styles.amountInput} style={{ '--amount-length': Math.max(trimmedAmount.length, 4) } as CSSProperties} autoComplete="off" spellCheck={false} placeholder="0.00" value={amount} disabled={busy} aria-invalid={Boolean(amountProblem || amountEntryError) || undefined} onKeyDown={reviewOnEnter} onInvalidInput={setAmountEntryError} onValueChange={(next) => { nativeMax.cancel(); setAmount(next); setError(''); setAmountEntryError(''); }} maxLength={100} /></span>
-          <WalletAssetPicker label="Asset to send" assets={tokens} value={asset} disabled={busy} loading={assets.status === 'loading' || assets.status === 'idle'} emptyLabel={readFailed ? 'Unavailable' : undefined} onChange={(next) => { nativeMax.cancel(); setSelectedAsset(next); setAmount(''); setError(''); setAmountEntryError(''); }} />
+          <WalletAssetPicker label="Asset to send" assets={tokens} value={asset} disabled={busy} missing={balanceStatus} onChange={(next) => { nativeMax.cancel(); setSelectedAsset(next); setAmount(''); setError(''); setAmountEntryError(''); }} />
         </div>
         {amountEntryError ? <p className={styles.hint} role="alert">{amountEntryError}</p>
           : amountProblem && trimmedAmount !== '.' ? <p className={styles.hint}>{amountProblem}</p>
-          : asset && <p className={styles.balance}>{missingBalance ? 'Balance unavailable' : <>{fundedAsset && !selectedNetworkReady ? 'Last checked' : 'Available'}: <span title={fundedAsset ? `${fundedAsset.balance} ${symbol}` : undefined}>{fundedAsset ? formatBalanceDecimal(fundedAsset.balance, 8) : '0'} {symbol}</span>{fundedAsset?.usdValue != null && selectedNetworkReady && <span className={styles.balanceUsd}>{formatUsd(fundedAsset.usdValue)}</span>}</>}</p>}
+          : <p className={styles.balance}>{missingBalance || !asset && balanceStatus
+            ? <MissingValue width="lg" status={balanceStatus} label={refreshing ? 'Loading balance' : 'Balance unavailable'} />
+            : asset && <>{fundedAsset && !selectedNetworkReady ? 'Last checked' : 'Available'}: <span title={fundedAsset ? `${fundedAsset.balance} ${symbol}` : undefined}>{fundedAsset ? formatBalanceDecimal(fundedAsset.balance, 8) : '0'} {symbol}</span>
+              {fundedAsset && <span className={styles.balanceUsd}>{fundedAsset.usdValue != null && selectedNetworkReady ? formatUsd(fundedAsset.usdValue)
+                : <MissingValue width="sm" loading={refreshing} label={refreshing ? 'Loading balance value' : 'Balance value unavailable'} />}</span>}</>}</p>}
       </div>
-      {(readFailed || missingBalance) && <StatusNotice tone="warning" title={refreshing ? 'Checking balances…' : asset ? 'Couldn’t refresh balances' : 'Couldn’t load balances'}
-        action={<button type="button" disabled={busy || refreshing} aria-busy={refreshing || undefined} onClick={() => void refreshAction.run([assets.refresh])}>{refreshing ? 'Checking…' : 'Retry'}</button>}>
-        {fundedAsset ? 'Showing the last checked balance. Review checks it again before you can send.' : 'Retry to check your supported assets on Ethereum and Base.'}
-      </StatusNotice>}
       <div data-focus-field className={styles.recipientPanel}>
         <label htmlFor="send-recipient" className={styles.fieldLabel}>To</label>
         <div className={styles.recipientRow}>
@@ -297,6 +302,6 @@ function SendForm() {
     </>}
     {(error || nativeMax.error) && <p role="alert" className={styles.error}>{error || nativeMax.error}</p>}
     {quote && quoteExpired && <p role="status" className={styles.hint}>{quote.validUntil <= Date.now() ? 'Network fee quote expired. ' : ''}Review an updated fee before confirming.</p>}
-    <StickyAction><button type="button" className={`button button-primary ${styles.action}`} aria-busy={busy || undefined} disabled={busy || !quote && blocker !== null} onClick={quote && !quoteExpired ? confirm : review}>{busy ? awaitingSignature ? 'Confirm in wallet' : 'Preparing' : quote ? quoteExpired ? 'Review updated fee' : 'Confirm' : blocker ?? <>Review<ChevronRight aria-hidden="true" /></>}</button></StickyAction>
+    <StickyAction><button type="button" className={`button button-primary ${styles.action}`} aria-busy={busy || undefined} disabled={busy || !quote && blocker !== null} onClick={quote && !quoteExpired ? confirm : review}>{busy ? awaitingSignature ? 'Confirm in wallet' : 'Preparing' : quote ? quoteExpired ? 'Review updated fee' : 'Confirm' : blocker === 'Loading assets' ? <MissingValue width="md" label="Loading assets" /> : blocker ?? <>Review<ChevronRight aria-hidden="true" /></>}</button></StickyAction>
   </section>;
 }

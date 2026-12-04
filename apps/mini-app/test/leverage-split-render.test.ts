@@ -105,7 +105,7 @@ test('Trade, Earn and Borrow keep their live facts and f(x) explainer, and leave
   const { BorrowSections, EarnSections, TradeSections } = await import('../src/components/ProductSections');
   const pages = [
     { docs: 'trade', html: renderToStaticMarkup(React.createElement(TradeSections, { market: 'ETH', side: 'long', openPositions: 2, positionsStatus: 'ready' })),
-      keeps: ['Protocol conditions', 'Gross funding charge', 'Your existing exposure', 'How protection works'] },
+      keeps: ['Market conditions', 'Funding Rate', 'fxUSD', 'Your existing exposure', 'How protection works'] },
     { docs: 'earn', html: renderToStaticMarkup(React.createElement(EarnSections, { cooldown: '1h', instantFee: '1%', vaultStatus: 'unavailable' })),
       keeps: ['Withdrawal terms', '1h', 'Instant withdrawal fee', 'How fxSAVE earns yield', 'stability pool shares', 'The APY is variable'] },
     { docs: 'borrow', html: renderToStaticMarkup(React.createElement(BorrowSections, { ltvLimit: '85.4%' })),

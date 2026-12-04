@@ -7,6 +7,7 @@ import type { ReviewFact } from '@/lib/fx/reviewFormatting';
 import { groupDigits } from '@/lib/amount';
 import { AmountCounterpart, AmountFigure } from './AmountUsd';
 import { ReviewTermRow } from './ReviewTermRow';
+import { ValueOrSkeleton } from '@/components/MissingValue';
 import { plainAmountLabel, tokenAmountParts } from './transactionAmountPresentation';
 import { readableReviewAmount } from './reviewHierarchy';
 import styles from './TransactionHero.module.css';
@@ -64,6 +65,7 @@ export function TransactionHero({ title, headingRef, headingLabel, legs, lead = 
   provenance?: 'review' | 'receipt' | 'simulation' | 'mixed';
 }) {
   const leading = legs[lead] ?? legs[0];
+  const missingLead = leading && /^(?:Unavailable|Not quoted|—|-)$/i.test(leading.value.trim());
   const shown = leading ? displayedAmount(leading) : null;
   const rest = legs.filter(leg => leg !== leading);
   // At most two marks: what leaves, then what arrives on top of it.
@@ -93,7 +95,8 @@ export function TransactionHero({ title, headingRef, headingLabel, legs, lead = 
           {/* Tall sheets give the context its own line; shorter ones run it on after the value. */}
           {caption && <><span aria-hidden="true" className={styles.captionSeparator}>·</span><span className={styles.caption} data-hero-caption>{caption}</span></>}</p>
       </div> : <>
-        {value !== undefined && <div className={styles.lead}><p className={styles.amount}>{value}</p></div>}
+        {(missingLead || value !== undefined) && <div className={styles.lead}><p className={styles.amount}><ValueOrSkeleton value={missingLead ? leading.value : value} width="lg" /></p>
+          {missingLead && <p className={styles.meta}>{legRole(leading.label, labels)}</p>}</div>}
         {caption && <p className={styles.caption} data-hero-caption>{caption}</p>}
       </>}
     </div>

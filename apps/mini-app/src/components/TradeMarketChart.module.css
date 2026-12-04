@@ -5,7 +5,9 @@
 .marketChart :global(.market-chart-header),
 .marketChart :global(.market-chart-content) { grid-column: 1 / -1; }
 .quote { min-width: 0; overflow-wrap: anywhere; }
-.quoteNote { color: var(--mut); font-size: var(--fs-caption); }
+.quote > :global(.text-display) { display: flex; align-items: center; min-block-size: 1lh; }
+.quoteDetail { display: flex; align-items: center; gap: 4px; min-block-size: 1lh; }
+.quoteNote { color: var(--mut); font-weight: 500; white-space: nowrap; }
 .marketChart:global(.market-chart-panel) :global(.market-chart-toggle) {
   display: inline-flex;
   width: fit-content;
@@ -20,11 +22,32 @@
   inset: 0;
   z-index: 5;
   pointer-events: none;
+  border-radius: inherit;
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
 .marketChart :global(.market-chart-content) { container-type: inline-size; }
+.marketChart :global(.market-chart-frame) {
+  margin-inline: clamp(2px, 1.2cqi, 10px);
+  border-radius: var(--radius-sm);
+}
+.marketChart :global(.market-chart-graphic) { border-radius: inherit; }
 .marketChart :global(.market-chart-footer) { flex-wrap: nowrap; }
+.marketChart :global(.market-chart-market-switch button:focus-visible),
+.marketChart :global(.market-chart-toggle:focus-visible),
+.marketChart :global(.chart-range-tabs button:focus-visible),
+.compactStyle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -3px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .marketChart :global(.market-chart-market-switch button[aria-checked='false']:hover),
+  .marketChart :global(.chart-range-tabs button:not([aria-checked='true']):hover),
+  .compactStyle:hover {
+    background-color: var(--surface-3);
+    color: var(--mint-text);
+  }
+}
 .compactStyle { display: none; }
 @container (max-width: 360px) {
   .marketChart:global(.market-chart-panel) :global(.market-chart-footer) { padding-inline: 0; gap: 2px; }
@@ -56,7 +79,6 @@
     align-items: baseline;
     gap: 2px 12px;
   }
-  .marketChart .quote:has(.quoteNote) { display: block; }
   .marketChart .quote > p { margin: 0; }
   .marketChart:global(.market-chart-panel) :global(.market-chart-market-switch) {
     padding: 0 0 var(--controls-bottom) var(--market-inset);
@@ -66,6 +88,7 @@
   }
 }
 @media (max-width: 640px) {
+  .quote > p { justify-content: flex-end; }
   .marketChart:global(.market-chart-panel) :global(.market-chart-header) {
     padding-block-end: 10px;
   }
@@ -73,3 +96,16 @@
 @media (max-width: 300px) {
   .marketChart:global(.market-chart-panel) { grid-template-columns: minmax(0, 1fr); }
 }
+.retryChart {
+  position: absolute;
+  inset: 8px 8px auto auto;
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--mut);
+}
+.retryChart:hover,
+.retryChart:focus-visible { color: var(--text); }

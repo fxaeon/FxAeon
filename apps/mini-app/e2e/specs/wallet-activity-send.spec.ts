@@ -7,12 +7,18 @@ const requireApp = createRequire(resolve(app, 'package.json'));
 const esbuild = createRequire(requireApp.resolve('tsx/package.json'))('esbuild');
 const src = resolve(app, 'src');
 const mocks: Record<string, string> = {
-  '@tanstack/react-query': `export const useQuery=()=>({});`,
+  '@tanstack/react-query': `export const useQuery=()=>({...window.H.receipt,refetch:async()=>{
+    window.H.receipt={data:{status:'confirmed',executionCost:21000000000000n}};
+    window.H.render();
+  }});`,
   '@/lib/activityReceipt': `export const loadActivityReceipt=async()=>({});`,
   'next/link': `import React from 'react'; export default function Link(props) { return <a {...props}/>; }`,
   'next/navigation': `export const useRouter=()=>({push(){},replace(){},back(){}});`,
   '@/components/ui': `import React from 'react'; export const SectionTitle=({children,right})=><header style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}><h2>{children}</h2>{right}</header>; export const AppShell=({children,title})=><main><h1>{title}</h1>{children}</main>;`,
-  '@/lib/useWalletActivity': `export const useWalletActivity=()=>({...window.H.activity,refetch:async()=>{},loadMore:async()=>{}});`,
+  '@/lib/useWalletActivity': `export const useWalletActivity=()=>({...window.H.activity,refetch:async()=>{
+    window.H.activity.data.partial=false;
+    window.H.render();
+  },loadMore:async()=>{}});`,
   '@/lib/fx/drafts': `export const cancelSignatureRequiredDraft=()=>{}; export const signatureDraftResumePath=()=>'/trade';`,
   '@/components/BridgeTracker': `export const BridgeTracker=()=>null;`,
   '@/lib/wallet': `export const usePrivyWallet=()=>window.H.wallet;`,
@@ -33,7 +39,26 @@ const entry = `import React from 'react'; import {createRoot} from 'react-dom/cl
 const address='0x1111111111111111111111111111111111111111', other='0x2222222222222222222222222222222222222222';
 const hash='0x'+'a'.repeat(64);
 window.H={prepares:0,sends:[],records:[],mode:'history',activity:{isPending:false,isFetching:false,hasMore:false,data:{views:[],protocol:{items:[]},drafts:[],partial:false,transfers:[{id:'incoming',chainId:1,hash,timestamp:1791000000000,from:other,to:address,amountRaw:123000000000000000n,symbol:'ETH',decimals:18,tokenAddress:null}]}},wallet:{address,ready:true,authenticated:true,connectionVersion:1,isEmbedded:true,sendTransaction:async(req)=>{window.H.sends.push(req);await new Promise(r=>setTimeout(r,100));return {hash};}},assets:{status:'ready',refresh:async()=>{},data:{assets:[{id:'eth',chainId:1,tokenAddress:null,symbol:'ETH',decimals:18,balanceWei:1000000000000000000n,balance:'1'}]}}};
-function App(){const[,update]=React.useReducer(x=>x+1,0);window.H.render=update;React.useLayoutEffect(()=>{if(!window.H.confirmDuringCommit)return;window.H.confirmDuringCommit=false;[...document.querySelectorAll('button')].find(button=>button.textContent?.trim()==='Confirm')?.click();});return <div style={{maxWidth:900,margin:'auto',padding:16}}><button onClick={()=>{window.H.mode='send';update();}}>Test send</button>{window.H.mode==='history'?<PriceContext.Provider value={{prices:{ETH:2000},updatedAt:Date.now(),status:'ready',refreshing:false,refresh:async()=>{}}}><Activity walletAddress={window.H.wallet.address}/></PriceContext.Provider>:<Send/>}</div>}; createRoot(document.getElementById('root')).render(<App/>);`;
+function App() {
+  const [, update] = React.useReducer(x => x + 1, 0);
+  window.H.render = update;
+  React.useLayoutEffect(() => {
+    if (!window.H.confirmDuringCommit) return;
+    window.H.confirmDuringCommit = false;
+    [...document.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Confirm')?.click();
+  });
+  const history = window.H.mode === 'history';
+  const quote = history
+    ? { prices: window.H.prices ?? { ETH: 2000 }, updatedAt: Date.now(), status: 'ready' }
+    : { prices: {}, updatedAt: null, status: window.H.sendPriceStatus ?? 'loading' };
+  return <div style={{maxWidth:900,margin:'auto',padding:16}}>
+    <button onClick={() => { window.H.mode = 'send'; update(); }}>Test send</button>
+    <PriceContext.Provider value={{...quote, refreshing:false, refresh:async()=>{}}}>
+      {history ? <Activity walletAddress={window.H.wallet.address}/> : <Send/>}
+    </PriceContext.Provider>
+  </div>;
+}
+createRoot(document.getElementById('root')).render(<App/>);`;
 let bundle: { js: string; css: string };
 test.beforeAll(async () => {
   const result = await esbuild.build({ stdin: { contents: entry, resolveDir: app, loader: 'tsx' }, bundle: true, write: false, outdir: 'harness', format:'iife', jsx:'automatic', platform:'browser', target:'es2020', loader:{'.module.css':'local-css'},
@@ -51,7 +76,10 @@ test.beforeAll(async () => {
       build.onLoad({filter:/.*/,namespace:'fixture'},({path})=>({contents:mocks[path],loader:'tsx',resolveDir:app}));
     }}],
   });
-  bundle={js:result.outputFiles.find((f:{path:string})=>f.path.endsWith('.js')).text,css:result.outputFiles.find((f:{path:string})=>f.path.endsWith('.css')).text};
+  // The standalone fixture supplies its own shell. Include the real field and
+  // skeleton styles, omitting the Tailwind build directives.
+  const globals = readFileSync(resolve(src, 'app/globals.css'), 'utf8').replace(/^@(import|source|config)\b[^;]+;/gm, '');
+  bundle={js:result.outputFiles.find((f:{path:string})=>f.path.endsWith('.js')).text,css:globals + result.outputFiles.find((f:{path:string})=>f.path.endsWith('.css')).text};
 });
 async function mount(page: import('@playwright/test').Page) {
   await page.route('**/*', async route => {
@@ -89,6 +117,7 @@ type SendHarness = {
   sends: unknown[];
   records: unknown[];
   fee?: bigint;
+  sendPriceStatus?: 'loading' | 'unavailable';
   requiredNative?: bigint;
   maxFee?: bigint;
   priorityFee?: bigint;
@@ -407,19 +436,23 @@ test('send distinguishes loading, failed and verified empty holdings; retry pres
   await page.getByLabel('Recipient address').fill('0x2222222222222222222222222222222222222222');
   for (const status of ['unavailable', 'partial']) {
     await page.evaluate((status) => { const h = (window as unknown as { H: SendHarness }).H; h.assets.status = status; h.render(); }, status);
-    await expect(page.getByText('Couldn’t load balances', { exact: true })).toBeVisible();
+    await expect(page.getByRole('status', { name: 'Balance unavailable' })).toHaveText('');
     await expect(page.getByRole('button', { name: 'Check balances', exact: true })).toBeDisabled();
     await expect(page.getByText('No assets', { exact: true })).toHaveCount(0);
   }
   for (const width of [320, 393, 412, 480]) {
     await page.setViewportSize({ width, height: 818 });
-    const retry = page.getByRole('button', { name: 'Retry', exact: true });
+    const retry = page.getByRole('button', { name: 'Retry balances', exact: true });
     await expect(retry).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: info.outputPath(`send-unavailable-${width}.png`) });
   }
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Checking…', exact: true })).toBeDisabled();
+  const fieldsAndAction = () => page.locator('#send-amount, #send-recipient, .button-primary').evaluateAll(nodes =>
+    nodes.map(node => { const { x, y, width, height } = node.getBoundingClientRect(); return [x, y, width, height]; }));
+  const beforeRetry = await fieldsAndAction();
+  await page.getByRole('button', { name: 'Retry balances', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Retry balances', exact: true })).toBeDisabled();
+  expect(await fieldsAndAction()).toEqual(beforeRetry);
   expect(await page.evaluate(() => (window as unknown as { H: SendHarness }).H.refreshes)).toBe(1);
   await page.evaluate(() => {
     const h = (window as unknown as { H: SendHarness }).H;
@@ -428,7 +461,8 @@ test('send distinguishes loading, failed and verified empty holdings; retry pres
     h.finishRefresh?.();
   });
   await expect(page.getByRole('button', { name: 'No assets to send', exact: true })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Retry balances', exact: true })).toHaveCount(0);
+  expect(await fieldsAndAction()).toEqual(beforeRetry);
   await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('0.25');
   await expect(page.getByLabel('Recipient address')).toHaveValue('0x2222222222222222222222222222222222222222');
 });
@@ -454,7 +488,7 @@ test('send rechecks retained holdings but never turns an unavailable selected ba
     h.assets.data!.assets = [];
     h.render();
   });
-  await expect(page.getByText('Balance unavailable', { exact: true })).toBeVisible();
+  await expect(page.getByRole('status', { name: 'Balance unavailable' })).toHaveText('');
   await expect(page.getByText('Available: 0 ETH')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Check ETH balance', exact: true })).toBeDisabled();
   await page.getByLabel('Amount', { exact: true }).press('Enter');
@@ -465,9 +499,72 @@ test('send rechecks retained holdings but never turns an unavailable selected ba
     h.assets.data!.networks[1].status = 'pending';
     h.render();
   });
-  await expect(page.getByText('Checking balances…', { exact: true })).toBeVisible();
+  await expect(page.getByRole('status', { name: 'Loading balance' })).toHaveText('');
   await expect(page.getByText('Couldn’t refresh balances', { exact: true })).toHaveCount(0);
 });
+test('partial history keeps the verified transfer and recovers its missing row on retry', async ({ page }) => {
+  await mount(page);
+  await page.evaluate(() => {
+    const { H } = window as unknown as { H: { activity: { data: { partial: boolean } }; render(): void } };
+    H.activity.data.partial = true;
+    H.render();
+  });
+  const row = page.getByRole('button').filter({ hasText: 'Received' });
+  await expect(row).toContainText('+0.123 ETH');
+  await expect(row).toContainText('$246.00 now');
+  await page.evaluate(() => {
+    const { H } = window as unknown as { H: { prices: object; render(): void } };
+    H.prices = {};
+    H.render();
+  });
+  const priceBar = row.getByRole('status', { name: 'Current USD value unavailable' }).locator('.missing-value-bar');
+  await expect(priceBar).toBeVisible();
+  await expect(priceBar).toHaveCSS('animation-name', 'none');
+  await expect(row).toContainText('+0.123 ETH');
+  const failed = page.getByRole('status', { name: 'Some history unavailable' });
+  const bars = failed.locator('.skeleton');
+  await expect(bars).toHaveCount(5);
+  for (const bar of await bars.all()) {
+    await expect(bar).toBeVisible();
+    await expect(bar).toHaveCSS('animation-name', 'none');
+    await expect(bar).toHaveCSS('background-image', 'none');
+    await expect(bar).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  }
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(failed).toHaveCount(0);
+  await expect(row).toContainText('+0.123 ETH');
+});
+
+test('receipt failure reserves status and cost in the detail sheet and Retry resolves both', async ({ page }, info) => {
+  await mount(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  type ReceiptFixture = { H: { receipt: { isFetching?: boolean; isError?: boolean }; render(): void } };
+  await page.evaluate(() => { (window as unknown as ReceiptFixture).H.receipt = { isFetching: true }; });
+  await page.getByRole('button').filter({ hasText: 'Received' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Transaction details' });
+  const footer = dialog.locator('footer');
+  const facts = dialog.locator('dl').first();
+  const height = (element: import('@playwright/test').Locator) => element.evaluate(node => node.getBoundingClientRect().height);
+  await expect(dialog.getByRole('status', { name: 'Transaction cost loading' })).toBeVisible();
+  await expect(dialog.getByRole('status', { name: 'Receipt status loading' })).toBeVisible();
+  const pending = [await height(facts), await height(footer)];
+  await page.evaluate(() => { const { H } = window as unknown as ReceiptFixture; H.receipt = { isError: true }; H.render(); });
+  for (const name of ['Transaction cost unavailable', 'Receipt status unavailable']) {
+    const bar = dialog.getByRole('status', { name }).locator('.missing-value-bar');
+    await expect(bar).toBeVisible();
+    await expect(bar).toHaveCSS('animation-name', 'none');
+    await expect(bar).toHaveCSS('background-image', 'none');
+    await expect(bar).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  }
+  expect([await height(facts), await height(footer)]).toEqual(pending);
+  await dialog.screenshot({ path: info.outputPath('receipt-failed.png'), animations: 'disabled' });
+  await dialog.getByRole('button', { name: 'Retry receipt' }).click();
+  await expect(facts).toContainText('Confirmed');
+  await expect(facts).toContainText('0.000021 ETH');
+  await expect(dialog.getByRole('region', { name: 'You received' })).toContainText('+0.123 ETH');
+  await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toBeInViewport();
+});
+
 test('history filters support keyboard selection, cancellation and resetting at phone width', async ({ page }) => {
   await mount(page);
   await page.setViewportSize({ width: 320, height: 568 });
@@ -565,7 +662,18 @@ test('send reviews the exact amount it signs, rounds its cost up, and opens on E
   const networkCost = page.getByTitle('0.000252000000000001 ETH', { exact: true });
   await expect(networkCost).toBeVisible();
   expect(await networkCost.evaluate((element) => [...element.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent).join('').trim())).toBe('≈ 0.000253 ETH');
-  const unavailableUsd = networkCost.locator('[data-usd-state="unavailable"]');
-  await expect(unavailableUsd).toBeEmpty();
-  await expect(unavailableUsd.getByRole('status', { name: 'USD value unavailable' })).toHaveCount(1);
+  const loadingUsd = networkCost.getByRole('status', { name: 'Loading USD value', exact: true });
+  await expect(loadingUsd).toBeVisible();
+  const pendingBox = await loadingUsd.boundingBox();
+  await page.evaluate(() => {
+    const { H } = window as unknown as { H: SendHarness };
+    H.sendPriceStatus = 'unavailable';
+    H.render();
+  });
+  const unavailableUsd = networkCost.getByRole('status', { name: 'USD value unavailable', exact: true });
+  const bar = unavailableUsd.locator('.missing-value-bar');
+  await expect(bar).toBeVisible();
+  await expect(bar).toHaveCSS('animation-name', 'none');
+  expect(await unavailableUsd.boundingBox()).toEqual(pendingBox);
+  await expect(networkCost).toHaveText('≈ 0.000253 ETH');
 });

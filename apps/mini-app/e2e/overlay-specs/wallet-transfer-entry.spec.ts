@@ -17,7 +17,7 @@ const routes = [
 // Mount the two real pages inside their normal data providers. Supply wallet
 // state at the adapter boundary so the CTA can transition without a signer.
 const fixture = `
-  import { useState } from 'react';
+  import { useEffect, useState } from 'react';
   import { createRoot } from 'react-dom/client';
   import { PathnameContext } from 'next/dist/shared/lib/hooks-client-context.shared-runtime';
   import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
@@ -29,8 +29,14 @@ const fixture = `
 
   function Fixture() {
     const [stage, setStage] = useState(location.search.slice(1) || 'disconnected');
-    const selectedWallet = stage === 'connected' ? { address: '${address}', chainId: 1 } : undefined;
+    useEffect(() => {
+      const restore = () => setStage('connected');
+      window.addEventListener('fixture-wallet-restored', restore);
+      return () => window.removeEventListener('fixture-wallet-restored', restore);
+    }, []);
+    const selectedWallet = stage === 'connected' || stage === 'restoring' ? { address: '${address}', chainId: 1 } : undefined;
     const wallet = { ready: stage !== 'loading', authenticated: !!selectedWallet || stage === 'choice',
+      restoring: stage === 'restoring',
       selectionRequired: stage === 'choice', selectedWallet, address: selectedWallet?.address,
       wallets: selectedWallet ? [selectedWallet] : [], chainId: 1, connectionVersion: selectedWallet ? 1 : 0,
       isEmbedded: false, connect: async () => setStage('connected') };
@@ -69,6 +75,71 @@ async function open(page: Page, path: string) {
   await page.goto(LAB_ORIGIN + path);
   return page.getByRole('main');
 }
+
+test('Receive reserves the QR and copy action until the selected address is ready', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 320, height: 740 });
+  const main = await open(page, '/qr?loading');
+  const action = main.getByRole('button', { name: 'Copy address', exact: true });
+  const pending = main.getByRole('status', { name: 'Loading wallet QR code' });
+  await expect(action).toBeDisabled();
+  const tile = await pending.boundingBox();
+  const measure = () => action.evaluate(button => {
+    const box = button.getBoundingClientRect();
+    return [box.width, box.height, box.top - button.closest('.ui-card')!.getBoundingClientRect().top];
+  });
+  const before = await measure();
+  await page.goto(LAB_ORIGIN + '/qr?connected');
+  await expect(action).toBeEnabled();
+  await expect(main.getByText(address, { exact: true })).toBeVisible();
+  const qr = main.locator('svg').filter({ has: page.locator('title', { hasText: 'Your wallet address for Ethereum or Base' }) });
+  const loaded = await qr.boundingBox();
+  expect(loaded!.width).toBeCloseTo(tile!.width, 1);
+  expect(loaded!.height).toBeCloseTo(tile!.height, 1);
+  expect(await measure()).toEqual(before);
+});
+
+test('Receive settles a stalled restoration in place and recovers the selected wallet', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.clock.install();
+  const main = await open(page, '/qr?restoring');
+  const qr = main.getByRole('status', { name: 'Loading wallet QR code' });
+  const addressBar = main.getByRole('status', { name: 'Loading wallet address' });
+  const copy = main.getByRole('button', { name: 'Copy address', exact: true });
+  await expect(qr).toBeVisible();
+  await expect(qr).not.toHaveCSS('animation-name', 'none');
+  await expect(addressBar).toBeVisible();
+  await expect(copy).toBeDisabled();
+  const initial = await Promise.all([qr.boundingBox(), addressBar.boundingBox(), copy.boundingBox()]);
+  await page.clock.fastForward(WALLET_READY_TIMEOUT_MS + 1);
+
+  const failedQr = main.getByRole('status', { name: 'Wallet QR code unavailable' });
+  const failedAddress = main.getByRole('status', { name: 'Wallet address unavailable' });
+  const reload = main.getByRole('button', { name: 'Reload page' });
+  await expect(failedQr).toBeVisible();
+  await expect(failedAddress).toBeVisible();
+  await expect(failedQr).toHaveCSS('animation-name', 'none');
+  await expect(failedAddress.locator('.missing-value-bar')).toHaveCSS('animation-name', 'none');
+  await expect(main.locator('.skeleton[aria-hidden="true"]')).toHaveCSS('animation-name', 'none');
+  await expect(main.getByText(address, { exact: true })).toHaveCount(0);
+  await expect(reload).toBeEnabled();
+  expect(await Promise.all([failedQr.boundingBox(), failedAddress.boundingBox(), reload.boundingBox()])).toEqual(initial);
+  await Promise.all([page.waitForEvent('domcontentloaded'), reload.click()]);
+  await expect(qr).toBeVisible();
+  await expect(copy).toBeDisabled();
+
+  await page.clock.fastForward(WALLET_READY_TIMEOUT_MS + 1);
+  await expect(failedQr).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-wallet-restored')));
+  await expect(main.getByText(address, { exact: true })).toBeVisible();
+  await expect(copy).toBeEnabled();
+  await expect(reload).toHaveCount(0);
+  await expect(failedAddress).toHaveCount(0);
+  const verifiedQr = main.locator('svg:has(title)').filter({ hasText: 'Your wallet address for Ethereum or Base' });
+  expect(await verifiedQr.boundingBox()).toEqual(initial[0]);
+  expect(await copy.boundingBox()).toEqual(initial[2]);
+});
 
 for (const route of routes) {
   for (const width of [320, 390, 1440]) {
@@ -113,10 +184,20 @@ for (const route of routes) {
   test(`${route.title} retains provider recovery and wallet choice`, async ({ page }) => {
     await page.clock.install();
     const main = await open(page, route.path + '?loading');
-    await expect(main.getByRole('status')).toContainText('Loading wallet state');
+    const pending = main.getByRole('status', { name: route.path === '/qr' ? 'Loading wallet QR code' : 'Loading sending wallet' });
+    await expect(pending).toBeVisible();
+    await expect(pending).toHaveText('');
+    if (route.path === '/qr') {
+      await expect(main.getByRole('button', { name: 'Copy address' })).toBeDisabled();
+      await expect(main.getByText(address, { exact: true })).toHaveCount(0);
+    }
     await expect(main.getByRole('button', { name: 'Connect wallet' })).toHaveCount(0);
     await page.clock.fastForward(WALLET_READY_TIMEOUT_MS + 1);
     await expect(main.getByRole('button', { name: 'Reload page' })).toBeVisible();
+    if (route.path === '/send') {
+      const source = main.getByRole('status', { name: 'Sending wallet unavailable' });
+      await expect(source.locator('.missing-value-bar')).toHaveCSS('animation-name', 'none');
+    }
     await expect(main.getByRole('alert')).toHaveCount(0);
     await page.goto(LAB_ORIGIN + route.path + '?choice');
     await expect(main.getByRole('link', { name: 'Choose wallet' })).toHaveAttribute('href', '/settings');

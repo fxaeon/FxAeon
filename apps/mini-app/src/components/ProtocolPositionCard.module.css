@@ -306,37 +306,18 @@
 .shareRow > button:last-child { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
 .listItem + .listItem { border-top: 0; }
 
-/* Discovery notices say what happened and offer the retry beside it. */
 .notice {
   display: flex;
-  min-width: 0;
   align-items: center;
   gap: 10px;
+  min-height: 64px;
+  padding: 8px 84px 8px 12px;
   border-radius: var(--radius-md);
-  padding: 8px 6px 8px 14px;
-  background: var(--warn-dim);
-  color: var(--warn);
-  font-size: var(--fs-small);
-  line-height: 1.45;
+  background: var(--surface);
 }
-.notice > svg { flex: 0 0 16px; width: 16px; height: 16px; }
-.notice > span { min-width: 0; flex: 1; }
-.notice > button {
-  display: inline-flex;
-  min-width: 44px;
-  min-height: 44px;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 0 10px;
-  border-radius: var(--radius-sm);
-  font-weight: 650;
-  transition: background-color var(--dur-fast) ease;
-}
-.notice > button:hover:not(:disabled) { background: color-mix(in srgb, var(--warn) 14%, transparent); }
-.notice > button:disabled { opacity: .6; }
-.notice > button svg { width: 15px; height: 15px; }
+.notice[data-compact] { min-height: 52px; }
+.noticeLines { display: grid; min-width: 0; gap: 6px; }
+.noticeLines > span { max-width: 100%; }
 
 .confirmedList { display: grid; min-width: 0; gap: 8px; }
 .confirmedRow { min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }

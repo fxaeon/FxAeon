@@ -505,7 +505,7 @@ export default function TradePage() {
             (routes) => {
               if (prefetchDescriptorRef.current === descriptor) settle(settledTradeOutcome(key, routes));
             },
-            // A failed warm-up shows no preview; the review plans afresh.
+            // A failed warm-up clears its figures. Review plans afresh.
             () => settle({ key, status: 'failed' }),
           );
         } catch {
@@ -726,8 +726,10 @@ export default function TradePage() {
                   <AmountField compact label="Amount" symbol={token} value={amount} onChange={changeAmount} maxDecimals={tokenDecimals(token)} showMax showUnitPrice={false} constraintError={token === 'ETH' ? nativeMax.error : undefined} maxAmount={token === 'ETH' ? nativeMaxAmount : undefined} onMax={token === 'ETH' ? nativeMax.resolveMax : undefined} maxPending={token === 'ETH' && nativeMax.pending} balanceState={selectedTokenBalance} tokenSelector={<TokenSelect compact label="Input asset" value={token} options={tokenOptions} onChange={changeToken} balances={wallet.address ? walletBalances.balances : undefined} balanceStatus={wallet.address ? (walletBalances.status !== 'idle' ? walletBalances.status : undefined) : 'disconnected'} />} />
                   <TradeLeverageControl value={leverage} onChange={changeLeverage} min={leverageBounds.min} max={leverageBounds.max} error={leverageError} side={side} />
                   {/* Complete tickets show quote facts; wallet-scoped routes stay separate from public facts. */}
-                  {wallet.address ? shownOutcome && shownOutcome.status !== 'failed' && <TradeOutcomePreview market={market} side={side} route={shownOutcome.status === 'ready' ? shownOutcome.route : null} />
-                    : shownPublicOutcome && shownPublicOutcome.status !== 'failed' && <TradeOutcomePreview market={market} side={side} route={null} facts={shownPublicOutcome.status === 'ready' ? shownPublicOutcome.facts : undefined} />}
+                  {outcomeKey && <TradeOutcomePreview market={market} side={side}
+                    unavailable={!foreground || (wallet.address ? shownOutcome : shownPublicOutcome)?.status === 'failed'}
+                    route={wallet.address && shownOutcome?.status === 'ready' ? shownOutcome.route : null}
+                    facts={shownPublicOutcome?.status === 'ready' ? shownPublicOutcome.facts : undefined} />}
                 </div>
               }
               confirmedPosition={confirmedPosition}

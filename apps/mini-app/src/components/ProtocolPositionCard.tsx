@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { AlertTriangle, ArrowUpRight, ChevronDown, ChevronRight, RefreshCw } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, ChevronDown, ChevronRight } from 'lucide-react';
 import React from 'react';
 import {
   positionKey,
@@ -30,6 +30,7 @@ import styles from './ProtocolPositionCard.module.css';
 // route shares, adding stylesheets to every page.
 import { costBasisFigures, estimatedPnlHelp, PositionCostBasisFacts } from '@/components/PositionCostBasisFacts';
 import { PositionShare } from './PositionShare';
+import { AccountReadFailure } from './AccountReadFailure';
 
 function Skeleton({ className = '' }: { className?: string }) {
   return <span aria-hidden="true" className={`skeleton ${className}`} />;
@@ -129,7 +130,7 @@ function PositionBody({
     if (reached) return <span data-threshold-reached>Reached</span>;
     const price = brakeView ? brakeThresholdText(brakeView, kind, position.market) : null;
     if (price !== null) return price;
-    return <span title={`Estimated ${kind} price unavailable`}><span aria-hidden="true">—</span><span className="sr-only">Estimated {kind} price unavailable</span></span>;
+    return <MissingValue width="sm" status={brake.status === 'loading' ? 'loading' : 'unavailable'} label={`Estimated ${kind} price ${brake.status === 'loading' ? 'loading' : 'unavailable'}`} />;
   };
   const thresholds = <span className={styles.cardMetrics}>
     <span><span className={styles.cardMetricLabel}>Est. rebalance</span><span className={styles.cardMetricValue} data-position-price="rebalance">{thresholdValue('rebalance')}</span></span>
@@ -171,8 +172,8 @@ function PositionBody({
         {brakeView?.liquidateAt != null && <i className={styles.liquidationMarker} data-brake-marker="liquidation" />}
         {brakeView?.rebalanceAt != null && <i className={styles.rebalanceMarker} data-brake-marker="rebalance" />}
       </span>}
-      {brake.status === 'loading' && <span className={styles.brake} role="status" aria-label="Loading rebalance point">
-        <Skeleton className={styles.brakeSkeleton} />
+      {!brakeView && <span className={styles.brake} role="status" aria-label={brake.status === 'loading' ? 'Loading rebalance point' : 'Rebalance point unavailable'}>
+        <span aria-hidden="true" className={`skeleton ${styles.brakeSkeleton}`} data-state={brake.status === 'loading' ? undefined : 'unavailable'} />
       </span>}
       {brakeView && brakeCopy && <span
         className={styles.brake}
@@ -369,6 +370,7 @@ export function ProtocolPositionNotice({
   refreshing,
   onRefresh,
   compact = false,
+  placeholder,
 }: {
   status: 'idle' | 'loading' | 'ready' | 'partial' | 'unavailable';
   failedGroups: readonly PositionGroupFailure[];
@@ -376,6 +378,7 @@ export function ProtocolPositionNotice({
   refreshing: boolean;
   onRefresh?: () => void;
   compact?: boolean;
+  placeholder?: React.ReactNode;
 }) {
   if (status === 'idle' || status === 'loading' || status === 'ready') return null;
   const groups = failedGroups.map((group) => `${group.market} ${group.side}`).join(', ');
@@ -386,18 +389,12 @@ export function ProtocolPositionNotice({
       ? `Couldn’t refresh ${groups || 'positions'}. Showing the last verified details.`
       : 'Couldn’t load positions. Your funds are unaffected.';
 
-  return (
-    <div role="status" aria-label={refreshing ? 'Checking positions' : label} className={styles.notice} data-compact={compact || undefined}>
-      <AlertTriangle aria-hidden="true" />
-      {/* Sighted users see the same state the label announces. */}
-      <span>{refreshing ? 'Checking positions…' : label}</span>
-      {onRefresh && (
-        <button type="button" onClick={onRefresh} disabled={refreshing} aria-busy={refreshing}>
-          <RefreshCw className={refreshing ? 'animate-spin' : ''} aria-hidden="true" />Retry
-        </button>
-      )}
-    </div>
-  );
+  return <AccountReadFailure label={refreshing ? 'Checking positions' : label} onRetry={onRefresh} retrying={refreshing}>
+    {placeholder ?? <div className={styles.notice} data-compact={compact || undefined}>
+      <Skeleton className={styles.skeletonToken} />
+      <span className={styles.noticeLines}><Skeleton className={styles.skeletonMarket} /><Skeleton className={styles.skeletonMeta} /></span>
+    </div>}
+  </AccountReadFailure>;
 }
 
 export { ProtocolPositionSkeleton } from './ProtocolPositionSkeleton';

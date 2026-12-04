@@ -430,7 +430,7 @@ test.describe("market price context", () => {
     const ethOption = page.getByRole("listbox", { name: "Input asset options" }).getByRole("option", { name: /^ETH\b.*\bselected$/i });
     // This build has no RPC configured: a known token price is not evidence
     // of an owned balance, and must not appear as the wallet's USD worth.
-    await expect(ethOption.locator('.missing-value')).toBeVisible();
+    await expect(ethOption.getByRole('status', { name: 'Balance unavailable' })).toBeVisible();
     await expect(ethOption).not.toContainText(/unavailable/i);
     await expect(ethOption.getByText("$2,400.00", { exact: true })).toHaveCount(0);
     await page.keyboard.press("Escape");

@@ -2,6 +2,30 @@ import { expect, test } from '../fixtures/test';
 
 test.use({ telegram: false, marketPrices: true });
 
+test('Trade keeps sub-dollar BTC ticks distinct on the price axis', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const start = Math.floor(Date.now() / 300000) * 300 - 3600;
+  const candles = Array.from({ length: 12 }, (_, i) => {
+    const price = 104000 + i / 20;
+    return [start + i * 300, price, price, price, price, 1];
+  });
+  await page.route('https://api.exchange.coinbase.com/products/BTC-USD/candles**', route => route.fulfill({ json: candles }));
+  await page.addInitScript(() => {
+    const labels = new Set<string>();
+    Object.assign(window, { priceAxisLabels: labels });
+    const fillText = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (...args) {
+      if (/^104,000\.\d{2}$/.test(args[0])) labels.add(args[0]);
+      return fillText.apply(this, args);
+    };
+  });
+  await page.goto('/trade?market=BTC');
+  const plot = page.getByRole('slider', { name: 'BTC 1D USD price chart' });
+  await expect(plot).toBeVisible();
+  // The last-price badge alone would supply one precise label even if the axis rounded.
+  await expect.poll(() => page.evaluate(() => (window as Window & { priceAxisLabels?: Set<string> }).priceAxisLabels?.size ?? 0)).toBeGreaterThan(2);
+});
+
 test('short targets start at 1× and show the exact slider selection', async ({ page }) => {
   await page.setViewportSize({ width: 591, height: 686 });
   await page.goto('/trade', { waitUntil: 'domcontentloaded' });
@@ -70,6 +94,10 @@ for (const width of [319, 320, 362, 390, 768, 899, 900, 1280]) {
     await expect(chart).toBeVisible();
     await expect(chart).toHaveAttribute('data-chart-style', 'line');
     await expect(chart.locator('canvas').first()).toBeVisible();
+    const attribution = chart.getByTitle('Charting by TradingView');
+    await expect(attribution).toBeVisible();
+    await expect(attribution).toHaveAttribute('href', /^https:\/\/www\.tradingview\.com\//);
+    await expect(chart).toHaveAccessibleDescription(/Use arrow keys to inspect prices/);
     await expect(panel).not.toContainText(/Latest bar|Coinbase|CoinGecko|(?:min|hr) (?:candles|closes)/i);
     const expanded = await measure();
     await info.attach('geometry', { body: JSON.stringify({ initial, expanded }), contentType: 'application/json' });
@@ -119,6 +147,7 @@ for (const width of [319, 320, 362, 390, 768, 899, 900, 1280]) {
       await expect(view).toHaveAttribute('aria-pressed', 'true');
     }
     await expect(chart).toHaveAttribute('data-chart-style', 'candles');
+    await expect(attribution).toBeVisible();
     await panel.screenshot({ path: info.outputPath('candles.png') });
     for (const range of ['1H', '7D', '30D', '1D']) {
       await panel.getByRole('radio', { name: range }).click();

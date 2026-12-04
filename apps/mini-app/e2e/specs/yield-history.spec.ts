@@ -60,7 +60,10 @@ test('pending history reserves its heading and preserves verified means through 
   const reads = () => page.evaluate(() => (window as Window & { __navReads?: number }).__navReads);
   const release = (days: number) => page.evaluate(days => { dispatchEvent(new Event('release-' + days)); }, days);
   await expect.poll(reads).toBe(1);
-  await expect(chart.getByRole('status').filter({ hasText: 'Loading 30-day return history…' })).toBeVisible();
+  const skeleton = chart.getByRole('status', { name: 'Loading 30-day APY history' });
+  await expect(skeleton).toBeVisible();
+  expect((await skeleton.boundingBox())!.height).toBe(148);
+  await expect(skeleton.locator('.missing-value-bar')).toBeVisible();
   await expect(chart.getByRole('slider')).toHaveCount(0);
   await expect(breakdown.getByText(/%|Unavailable|—/)).toHaveCount(0);
   // Match the chart columns in the phone and desktop Earn workspace.
@@ -83,20 +86,32 @@ test('pending history reserves its heading and preserves verified means through 
     waitingHeadings.get(width)!.forEach((top, index) => expect(readyHeadings[index]).toBeCloseTo(top, 0));
   }
   await expect.poll(reads).toBe(2);
+  const anchors = [chart.locator('header'), chart.getByRole('group', { name: 'Performance metric' }), chart.getByRole('group', { name: 'Performance range' }), breakdown.getByRole('heading')];
+  const positions = () => Promise.all(anchors.map(item => item.evaluate(node => node.getBoundingClientRect().top + scrollY)));
+  const initial = await positions();
+  const checkPositions = async () => {
+    (await positions()).forEach((y, index) => expect(Math.abs(y - initial[index])).toBeLessThanOrEqual(1));
+  };
   await chart.getByRole('button', { name: '90D' }).press('Enter');
-  await expect(chart.getByText('Loading 90-day return history…')).toBeVisible();
+  await expect(chart.getByRole('status', { name: 'Loading 90-day APY history' })).toBeVisible();
   await expect(chart.getByRole('slider')).toHaveCount(0);
   await expect(breakdown.locator('dd')).toHaveText(['8.00%', '8.00%', '']);
+  await checkPositions();
   await page.evaluate(() => { (window as Window & { __navFailure?: boolean }).__navFailure = true; });
   await release(90);
-  await expect(chart.getByText('Return history unavailable')).toBeVisible();
-  await expect(breakdown.locator('dd')).toHaveText(['8.00%', '8.00%', 'Unavailable']);
+  await expect(chart.getByRole('status', { name: 'APY history unavailable' })).toBeVisible();
+  await expect(breakdown.locator('dd')).toHaveText(['8.00%', '8.00%', '']);
+  await expect(breakdown.getByRole('status', { name: '90-day mean unavailable' })).toBeVisible();
+  await checkPositions();
   await page.evaluate(() => { (window as Window & { __navFailure?: boolean }).__navFailure = false; });
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await page.getByRole('button', { name: /^Retry (30|90)-day APY history$/ }).click();
   await expect.poll(reads).toBe(3);
+  await expect(chart.getByRole('status', { name: 'Loading 90-day APY history' })).toBeVisible();
+  await checkPositions();
   await release(90);
   await expect(chart.getByRole('slider')).toHaveAttribute('aria-valuemax', '90');
   await expect(breakdown.locator('dd')).toHaveText(['8.00%', '8.00%', '8.00%']);
+  await checkPositions();
 });
 
 for (const width of [320, 393, 575, 1280]) {
@@ -105,47 +120,51 @@ for (const width of [320, 393, 575, 1280]) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openChart(page);
     if (width === 393) await page.addStyleTag({ content: '#root{padding-inline:14px!important}' });
-    const reading = page.locator('section[aria-label="fxSAVE performance"] div[aria-live="off"] time');
-    await expect(reading).toHaveText(/^\d{1,2} [A-Z][a-z]{2,3}$/);
-    await expect(page.getByRole('button', { name: 'About Annualized return', exact: true })).toBeVisible();
+    const region = page.getByRole('region', { name: 'fxSAVE performance' });
+    const reading = region.getByRole('heading');
+    await expect(reading).toHaveAccessibleName('APY 8.00%');
+    await expect(region.locator('header time')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'About Historical APY', exact: true })).toBeVisible();
     const chart = page.getByRole('slider');
-    await expect(chart).toHaveAccessibleName('Explore fxSAVE annualized return');
+    await expect(chart).toHaveAccessibleName('Explore fxSAVE historical APY');
     await expect(chart).toHaveAttribute('aria-valuemax', '30');
     const breakdown = page.getByRole('region', { name: 'APY Breakdown' });
     await expect(breakdown.locator('dt')).toHaveText(['7 days', '30 days', '90 days']);
     await expect(breakdown.getByRole('heading', { name: 'APY Breakdown' })).toBeVisible();
-    await expect(breakdown.getByRole('button', { name: 'About Average annualized return' })).toBeVisible();
+    await expect(breakdown.getByRole('button', { name: 'About Average historical APY' })).toBeVisible();
     const rightEdges = await breakdown.locator('dd').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().right));
     expect(new Set(rightEdges).size).toBe(1);
-    const region = page.getByRole('region', { name: 'fxSAVE performance' });
     const plotBox = (await chart.boundingBox())!;
-    const dateBox = (await reading.boundingBox())!;
+    const readoutBox = (await reading.boundingBox())!;
     for (const name of ['Performance metric', 'Performance range']) {
       const controls = (await region.getByRole('group', { name }).boundingBox())!;
-      if (width <= 393) expect(controls.y).toBeGreaterThanOrEqual(dateBox.y + dateBox.height);
-      else expect(controls.x).toBeGreaterThanOrEqual(dateBox.x + dateBox.width);
+      if (width <= 393) expect(controls.y).toBeGreaterThanOrEqual(readoutBox.y + readoutBox.height);
+      else expect(controls.x).toBeGreaterThanOrEqual(readoutBox.x + readoutBox.width);
       expect(controls.y + controls.height).toBeLessThanOrEqual(plotBox.y);
     }
     const dates = region.getByRole('group', { name: 'Chart dates' });
     expect((await dates.boundingBox())!.y).toBeGreaterThanOrEqual(plotBox.y + plotBox.height);
     const chartHeight = plotBox.height;
-    expect(chartHeight).toBe(152);
+    expect(chartHeight).toBe(148);
     if (width === 393) {
       const card = (await region.boundingBox())!;
       expect(card.x).toBe(14);
       expect(card.y + card.height).toBeGreaterThanOrEqual((await dates.boundingBox())!.y + (await dates.boundingBox())!.height);
       await region.screenshot({ path: testInfo.outputPath('earn-history-393.png') });
     }
-    await expect(chart).toHaveAttribute('aria-valuetext', /8.00% annualized return/);
-    await page.getByRole('button', { name: 'About Annualized return', exact: true }).click();
+    await expect(chart).toHaveAttribute('aria-valuetext', /8.00% historical APY/);
+    await page.getByRole('button', { name: 'About Historical APY', exact: true }).click();
     await expect(page.getByRole('link', { name: /Performance source/ })).toHaveAttribute('href', /etherscan.io/);
-    await expect(page.getByText('Each point shows how the USD value of one fxSAVE changed over the previous 30 days, expressed as an annual rate. The vault APY comes from f(x) Protocol.', { exact: true })).toBeVisible();
+    await expect(page.getByRole('dialog')).toContainText('Historical APY compounds the change in USD value per fxSAVE over the preceding 30 days');
+    await expect(page.getByRole('dialog')).toContainText('Current APY is a separate quote from f(x) Protocol');
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: '90D', exact: true }).click();
     await expect(chart).toHaveAttribute('aria-valuemax', '90');
     await chart.focus();
     await chart.press('Home');
     await expect(chart).toHaveAttribute('aria-valuenow', '0');
+    const inspectedDate = (await chart.getAttribute('aria-valuetext'))!.split(':')[0];
+    await expect(chart.getByText(inspectedDate, { exact: true })).toBeVisible();
     await chart.press('ArrowRight');
     await expect(chart).toHaveAttribute('aria-valuenow', '1');
     await chart.press('End');
@@ -157,18 +176,20 @@ for (const width of [320, 393, 575, 1280]) {
     await chart.dispatchEvent('pointerleave', { pointerType: 'touch' });
     await expect(chart).toHaveAttribute('aria-valuenow', '0');
     await page.getByRole('button', { name: 'Share value', exact: true }).click();
-    await expect(reading).toHaveText(/^\d{1,2} [A-Z][a-z]{2,3}$/);
+    await expect(reading).toContainText('$');
     await expect(chart).toHaveAccessibleName('Explore fxSAVE share value');
     await chart.focus(); await chart.press('Home');
     await expect(chart).toHaveAttribute('aria-valuetext', /per fxSAVE/);
     await chart.press('Escape');
-    await expect(page.getByTitle('90D change in share value')).toBeVisible();
-    await page.getByRole('button', { name: 'Return', exact: true }).click();
+    await page.getByRole('button', { name: 'About Share value' }).click();
+    await expect(page.getByRole('dialog')).toContainText('The share value changed by');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'APY', exact: true }).click();
     expect(await page.evaluate(() => (window as Window & { __navReads?: number }).__navReads), 'switching metric never refetches NAV').toBe(2);
-    await expect(page.getByRole('button', { name: 'Return', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'APY', exact: true })).toHaveAttribute('aria-pressed', 'true');
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    for (const name of ['Return', 'Share value', '30D', '90D', 'Download chart']) {
+    for (const name of ['APY', 'Share value', '30D', '90D', 'Download chart']) {
       const box = (await page.getByRole('button', { name, exact: true }).boundingBox())!;
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.width).toBeGreaterThanOrEqual(44);
@@ -179,21 +200,22 @@ for (const width of [320, 393, 575, 1280]) {
     if (width === 320) await page.screenshot({ path: testInfo.outputPath('earn-yield-320.png'), fullPage: true });
     await page.addInitScript(() => { (window as Window & { __navFailure?: boolean }).__navFailure = true; });
     await page.reload();
-    await expect(page.getByText('Return history unavailable')).toBeVisible();
-    const unavailable = page.getByRole('status').filter({ hasText: 'Return history unavailable' });
-    expect((await unavailable.boundingBox())!.height).toBe(44);
-    expect((await page.getByRole('button', { name: 'Retry', exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(page.getByRole('status', { name: 'APY history unavailable' })).toBeVisible();
+    const unavailable = page.getByRole('status', { name: 'APY history unavailable' });
+    expect((await unavailable.boundingBox())!.height).toBe(148);
+    await expect(unavailable.locator('.missing-value-bar')).toHaveCSS('animation-name', 'none');
+    expect((await page.getByRole('button', { name: /^Retry (30|90)-day APY history$/ }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await page.evaluate(() => { (window as Window & { __navFailure?: boolean }).__navFailure = false; });
-    await page.getByRole('button', { name: 'Retry', exact: true }).click();
+    await page.getByRole('button', { name: /^Retry (30|90)-day APY history$/ }).click();
     await expect(chart).toBeVisible();
     expect(requests.all.filter(url => /(?:llama\.fi|defillama\.com)/.test(url))).toEqual([]);
   });
 }
 
-test('negative annualized returns remain visible and gaps break the trace', async ({ page }) => {
+test('negative historical APYs remain visible and gaps break the trace', async ({ page }) => {
   await openChart(page, 'negative');
   const chart = page.getByRole('slider');
-  await expect(chart).toHaveAttribute('aria-valuetext', /-8.00% annualized return/);
+  await expect(chart).toHaveAttribute('aria-valuetext', /-8.00% historical APY/);
   await expect(page.getByRole('region', { name: 'APY Breakdown' }).locator('dd')).toHaveText(['-8.00%', '-8.00%', '-8.00%']);
   await expect(page.getByRole('group', { name: 'Value axis' }).locator('span').last()).toContainText('-');
   await openChart(page, 'gap');
@@ -208,47 +230,51 @@ test('both metrics plot the observed arithmetic mean and stop the fill at each m
   const slider = chart.getByRole('slider');
   for (const days of [30, 90]) {
     await chart.getByRole('button', { name: days + 'D' }).click();
-    for (const metric of ['Return', 'Share value']) {
+    for (const metric of ['APY', 'Share value']) {
       await chart.getByRole('button', { name: metric, exact: true }).click();
       const price = (i: number) => 1 + i * i / 100000;
       const values: number[] = [];
       const missing = days + 8;
       for (let i = 30; i <= 30 + days; i++) {
-        if (i === missing || (metric === 'Return' && i - 30 === missing)) continue;
-        values.push(metric === 'Return' ? ((price(i) / price(i - 30)) ** (365 / 30) - 1) * 100 : price(i));
+        if (i === missing || (metric === 'APY' && i - 30 === missing)) continue;
+        values.push(metric === 'APY' ? ((price(i) / price(i - 30)) ** (365 / 30) - 1) * 100 : price(i));
       }
       const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
-      const formatted = metric === 'Return' ? mean.toFixed(2) + '%' : mean.toLocaleString('en-US', {
+      const formatted = metric === 'APY' ? mean.toFixed(2) + '%' : mean.toLocaleString('en-US', {
         style: 'currency', currency: 'USD', maximumFractionDigits: 4,
       });
       await expect(chart.getByText('Avg ' + formatted, { exact: true })).toBeVisible();
       await expect(chart.getByText(`${values.length} of ${days + 1} daily observations`)).toBeVisible();
-      await expect(slider.locator('polygon')).toHaveCount(2);
-      const trace = await slider.locator('path').getAttribute('d');
-      const segments = trace!.split('M').slice(1).map(run => run.trim().split(' L'));
-      const fillRuns = await slider.locator('polygon').evaluateAll(nodes => nodes.map(node =>
-        node.getAttribute('points')!.split(' ').slice(1, -1)));
+      // A resize can reproject every x coordinate between Playwright calls.
+      const geometry = await slider.evaluate(svg => ({
+        trace: svg.querySelector(':scope > path')!.getAttribute('d')!,
+        fills: Array.from(svg.querySelectorAll(':scope > polygon'), fill => fill.getAttribute('points')!),
+        meanY: svg.querySelector<SVGLineElement>(':scope > line')!.y1.baseVal.value,
+      }));
+      const segments = geometry.trace.split('M').slice(1).map(run => run.trim().split(' L'));
+      expect(segments.map(run => run.length)).toEqual([missing - 30, 30 + days - missing]);
+      const fillRuns = geometry.fills.map(points => points.split(' ').slice(1, -1));
       expect(fillRuns).toEqual(segments);
       const ordinates = segments.flat().map(pair => Number(pair.split(',')[1]));
       const meanY = ordinates.reduce((sum, value) => sum + value, 0) / ordinates.length;
-      const lineY = await slider.locator(':scope > line').last().getAttribute('y1');
-      expect(Number(lineY)).toBeCloseTo(meanY, 2);
+      expect(geometry.meanY).toBeCloseTo(meanY, 2);
     }
   }
 });
 
 test('insufficient warmup leaves Yield unavailable while valid share values remain usable', async ({ page }) => {
   await openChart(page, 'short');
-  await expect(page.getByText('Return history unavailable')).toBeVisible();
+  await expect(page.getByRole('status', { name: 'APY history unavailable' })).toBeVisible();
   await expect(page.getByRole('slider')).toHaveCount(0);
   await page.getByRole('button', { name: 'Share value', exact: true }).click();
   await expect(page.getByRole('slider')).toBeVisible();
-  await expect(page.getByText(/change in share value/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'About Share value' }).click();
+  await expect(page.getByRole('dialog')).not.toContainText('changed by');
 });
 
 test('stale archive history cannot masquerade as a current return', async ({ page }) => {
   await openChart(page, 'stale');
-  await expect(page.getByText('Return history unavailable')).toBeVisible();
+  await expect(page.getByRole('status', { name: 'APY history unavailable' })).toBeVisible();
   await expect(page.getByRole('slider')).toHaveCount(0);
 });
 
@@ -256,13 +282,13 @@ test('Yield expires on its own observation time even when newer NAV has no full 
   await page.clock.install({ time: new Date(Date.UTC(2026, 10, 3)) });
   await openChart(page, 'lagging-yield');
   await expect(page.getByRole('slider')).toHaveAttribute('aria-valuetext', /1 Nov: 8.00%/);
-  await expect(page.getByText(/change in share value/)).toHaveCount(0);
   await page.clock.fastForward(86_400_001);
-  await expect(page.getByText('Return history unavailable')).toBeVisible();
+  await expect(page.getByRole('status', { name: 'APY history unavailable' })).toBeVisible();
   await page.getByRole('button', { name: 'Share value', exact: true }).click();
   await expect(page.getByRole('slider')).toHaveAttribute('aria-valuetext', /3 Nov:/);
   // The missing 30-day boundary also prevents a full-range period summary.
-  await expect(page.getByText(/change in share value/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'About Share value' }).click();
+  await expect(page.getByRole('dialog')).not.toContainText('changed by');
 });
 
 test('unconfigured archive reads leave the real Earn form usable', async ({ page }) => {
@@ -273,7 +299,7 @@ test('unconfigured archive reads leave the real Earn form usable', async ({ page
   await expect(amount).toBeVisible();
   expect(await amount.evaluate(node => node.getBoundingClientRect().bottom)).toBeLessThan(await history.evaluate(node => node.getBoundingClientRect().top));
   await history.scrollIntoViewIfNeeded();
-  await expect(history.getByText('Return history unavailable')).toBeVisible();
+  await expect(history.getByRole('status', { name: 'APY history unavailable' })).toBeVisible();
   await amount.fill('12.5');
   await expect(amount).toHaveValue('12.5');
 });
@@ -286,6 +312,6 @@ test('Earn quote omits the routine read date and exposes a failed rate read', as
   await expect(summary.getByText(/^Read [A-Z][a-z]{2} \d/)).toHaveCount(0);
   await installEarnMarketFixture(page, false);
   await page.reload();
-  await expect(summary.getByText('Rate unavailable', { exact: true })).toBeVisible();
+  await expect(summary.getByRole('status', { name: 'fxSAVE APY unavailable' })).toBeVisible();
   await expect(summary.getByText('8.40%', { exact: true })).toHaveCount(0);
 });

@@ -11,11 +11,10 @@
 .cardHead { display: flex; align-items: center; justify-content: space-between; min-height: 44px; gap: 12px; margin: 0 2px 14px; }
 .cardHead h2 { margin: 0; font-size: 26px; line-height: 1.2; font-weight: 700; letter-spacing: -.03em; }
 .moveCard .moveFormFields { display: flex; flex-direction: column; gap: 0; min-width: 0; }
-.routePair { min-width: 0; }
+.routePair { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr auto 1fr; min-width: 0; }
 .sourcePanel, .destinationPanel { min-width: 0; border: 1px solid transparent; border-radius: 16px; padding-inline: 15px; background: var(--surface); }
 .sourcePanel { padding-block: 6px; }
 .sourcePanel:has([aria-invalid='true']) { border-color: var(--danger); }
-.sourcePanel:focus-within:not(:has([aria-invalid='true'])), .destinationPanel:focus-within { border-color: var(--line-strong); }
 
 .sourceHeader, .entryRow, .entryFooter, .receiveLine { display: flex; align-items: center; justify-content: space-between; min-width: 0; }
 .sourceHeader { min-height: 26px; flex-wrap: wrap; gap: 18px 6px; margin-bottom: 2px; }
@@ -23,9 +22,6 @@
 .sourceHeader label .routeNode { flex-wrap: wrap; row-gap: 0; margin-block: -5px; }
 /* Center the 44px shortcuts on the source header's 26px network row. */
 .sourceHeader > [role='group'] { margin-block: -9px; margin-inline-start: auto; }
-.assetPicker:has(:focus-visible), .amountEntry input:focus-visible,
-.entryFooter button:focus-visible, .receiveAmount:focus-visible,
-.recipientSection button:focus-visible, .routeSwap:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .entryRow { min-height: 44px; gap: 10px; }
 .amountEntry { flex: 1; min-width: 0; display: flex; gap: 3px; align-items: baseline; }
 .amountEntry > span { color: var(--mut); font-size: 21px; }
@@ -46,7 +42,7 @@
 .assetPicker > :first-child, .assetPicker > svg { position: absolute; pointer-events: none; }
 .assetPicker > :first-child { inset-inline-start: 8px; }
 .assetPicker > svg { inset-inline-end: 8px; color: var(--mut); }
-.assetPicker select { position: relative; appearance: none; height: 44px; padding: 0 27px 0 34px; color: var(--text); background: transparent; border: 0; outline: none; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.assetPicker select { position: relative; appearance: none; height: 44px; padding: 0 27px 0 34px; color: var(--text); background: transparent; border: 0; border-radius: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
 .assetPicker option { color: var(--text); background: var(--surface-2); }
 @media (forced-colors: active) { .assetPicker select { appearance: auto; padding-right: 4px; } .assetPicker > svg { display: none; } }
 
@@ -85,7 +81,7 @@
 }
 @keyframes network-arrive { from { transform: translateY(var(--network-offset)); opacity: .65; } }
 @keyframes route-turn { from { rotate: var(--route-turn-from); } }
-.destinationPanel { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; padding-block: 15px 3px; }
+.destinationPanel { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; align-content: center; column-gap: 10px; padding-block: 15px 3px; }
 .destinationPanel .receiveLine { display: contents; }
 .destinationPanel > .routeNode { grid-area: 1 / 1; margin-bottom: 2px; }
 .receiveLine .receiveValue { grid-area: 2 / 1; min-height: 38px; }
@@ -98,7 +94,6 @@
 .receiveAsset { gap: 6px; padding-inline: 8px 12px; background: var(--surface-2); white-space: nowrap; }
 .receiveAsset strong { font-weight: inherit; }
 .receiveCaption { display: flex; flex: 1; min-width: 0; flex-wrap: wrap; align-items: center; gap: 5px; min-height: 15px; margin: 0; color: var(--mut); font-size: 12px; line-height: 1.25; overflow-wrap: anywhere; }
-.receiveCaptionPlaceholder { width: 6em; height: 8px; border-radius: 99px; background: var(--surface-2); }
 .quoteStatus { color: var(--mut); }
 
 .recipientSection { min-width: 0; margin-top: 16px; border-radius: 16px; background: var(--surface); }
@@ -113,21 +108,22 @@
 .recipientChange > span { display: flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: inherit; background: var(--surface-3); line-height: 16px; white-space: nowrap; }
 .recipientChange > span svg { flex: none; }
 .recipientChange:hover > span { background: var(--mint-dim); color: var(--mint-text); }
-.recipientEditor { padding: 12px; }
-.recipientEditorHead { flex-wrap: wrap; justify-content: space-between; min-height: 28px; margin-bottom: 8px; }
+.recipientEditor { padding: 8px 12px 4px; }
+.recipientEditorHead { flex-wrap: wrap; justify-content: space-between; min-height: 22px; margin-bottom: 4px; }
 .recipientEditorHead .routeIdentity { gap: 5px; color: var(--mut); font-size: 12px; font-weight: 500; }
 .recipientEditorHead label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
-.recipientEditorHead label svg { box-sizing: content-box; padding: 6px; border-radius: 8px; color: var(--mut); background: var(--surface-2); }
-.recipientTextAction, .cancelRecipient { padding-inline: 6px; border-radius: 10px; color: var(--mut); }
-.recipientWell { display: block; box-sizing: border-box; width: 100%; resize: none; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg-raised); color: var(--text); font: 400 16px/1.5 ui-monospace, monospace; overflow-wrap: anywhere; }
+.recipientEditorHead label svg { flex: none; color: var(--mut); }
+.recipientActions button { border-radius: 10px; }
+.recipientActions button > span { padding: 4px 8px; border-radius: inherit; line-height: 20px; }
+.recipientTextAction, .cancelRecipient { color: var(--mut); }
+.recipientWell { display: block; box-sizing: border-box; field-sizing: content; width: 100%; min-height: 44px; max-height: 8lh; resize: none; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg-raised); color: var(--text); font: 400 16px/1.25 ui-monospace, monospace; overflow-wrap: anywhere; }
 .recipientWell::placeholder { color: var(--mut); }
-.recipientWell:focus-visible { border-color: var(--focus-ring); outline: 1px solid var(--focus-ring); outline-offset: 0; }
-.recipientWell[aria-invalid='true'] { border-color: var(--danger); outline-color: var(--danger); }
-.recipientActions { flex-wrap: wrap; gap: 4px 8px; margin-top: 8px; }
+.recipientWell[aria-invalid='true'] { border-color: var(--danger); }
+.recipientActions { flex-wrap: wrap; gap: 0 4px; }
 .cancelRecipient { margin-inline-start: auto; }
-.saveRecipient { padding-inline: 16px; border-radius: 10px; background: var(--mint); color: var(--on-accent); }
-.saveRecipient:disabled { background: var(--surface-2); color: var(--mut); }
-.saveRecipient:enabled:hover { background: var(--cyan); }
+.saveRecipient > span { background: var(--mint); color: var(--on-accent); }
+.saveRecipient:disabled > span { background: var(--surface-2); color: var(--mut); }
+.saveRecipient:enabled:hover > span { background: var(--cyan); }
 .recipientTextAction:hover, .cancelRecipient:hover { color: var(--text); }
 .moveCard[data-flow-stage='input'] :global(.sticky-action), .moveCard[data-flow-stage='planning'] :global(.sticky-action) { position: static; margin: 0; padding: 0; }
 .moveCard :global(.sticky-action)::before { display: none; }
@@ -179,6 +175,24 @@
 .quoteSummary dd { display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 2px 6px; margin: 0 0 0 auto; min-width: min-content; max-width: 100%; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .quoteSummary dd > span { display: inline-block; }
 .quoteSummary dd [data-usd-state] { display: inline; margin: 0; font-size: inherit; color: var(--mut); }
+@media (max-width: 359px) {
+  .quoteSummary { margin-inline: 8px; }
+  .quoteSummary dl > div { column-gap: 4px; }
+}
+/* Use the entered amount to reserve space before the first quote arrives.
+   A wrapped minimum needs one text line, the 2px gap and the 24px unit switch. */
+@container (max-width: 400px) {
+  .quoteSummary[data-long-amount] dl > div:first-child {
+    display: grid;
+    grid-template-columns: minmax(min-content, 1fr) minmax(0, 2fr);
+    min-height: calc(1lh + 26px);
+  }
+  .quoteSummary[data-long-amount] dl > div:first-child dt > span { flex-wrap: nowrap; }
+}
+@container (max-width: 320px) {
+  .quoteSummary dl > div:first-child { min-height: calc(1lh + 26px); }
+  .quoteSummary dl > div:last-child { min-height: calc(2lh + 2px); }
+}
 @container (max-width: 220px) { .quoteSummary dt { flex-basis: 100%; } }
 .feedback {
   display: flex;

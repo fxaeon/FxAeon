@@ -1,6 +1,7 @@
 'use client';
 
 import { ArrowUpRight } from 'lucide-react';
+import { MissingValue } from '@/components/MissingValue';
 import { transactionExplorerUrl } from '@/lib/transactionProgress';
 import { useTransactionEvidence } from './TransactionEvidenceContext';
 import styles from './CompactTransactionFooter.module.css';
@@ -17,7 +18,7 @@ export function CompactSubmissionFooter({ chainId, hash }: { chainId: number; ha
       <dt>{simulated ? 'Simulation submitted' : 'Transaction submitted'}</dt>
       <dd>{explorerUrl
         ? <a className={styles.link} href={explorerUrl} target="_blank" rel="noopener noreferrer" aria-label="View submitted transaction on explorer">View <ArrowUpRight size={14} aria-hidden="true" /></a>
-        : <span className={styles.note}>{simulated ? 'No on-chain link' : 'Explorer unavailable'}</span>}</dd>
+        : simulated ? <span className={styles.note}>No on-chain link</span> : <MissingValue width="sm" status="unavailable" label="Explorer unavailable" />}</dd>
     </div>
     <div className={styles.row}>
       <dt>{simulated ? 'Simulated network fee' : 'Network fee'}</dt>

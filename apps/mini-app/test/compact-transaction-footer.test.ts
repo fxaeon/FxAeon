@@ -167,7 +167,8 @@ test('renders just two compact rows with accessible native fee fallback and one 
   assert.equal((html.match(/class="test-row"/g) ?? []).length, 2);
   assert.match(html, /Transaction confirmed/);
   assert.match(html, /Network fee/);
-  assert.match(html, /USD unavailable/);
+  assert.match(html, /aria-label="Loading fee value in USD"/);
+  assert.doesNotMatch(html, />USD unavailable</);
   assert.match(html, /aria-label="Gas paid: 0\.000000000000000001 ETH/);
   assert.match(html, new RegExp(`href="https://etherscan.io/tx/${ACTION}"`));
   assert.match(html, /rel="noopener noreferrer"/);

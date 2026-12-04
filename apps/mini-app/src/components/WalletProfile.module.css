@@ -34,11 +34,6 @@
 .total :global(.missing-value) { width: 4.8em; }
 .total :global(.missing-value-bar) { height: .66em; border-radius: var(--radius-sm); }
 /* An unreadable total says so at text size inside the figure's line, with its retry. */
-.totalUnavailable { display: inline-flex; min-height: 1.02em; max-width: 100%; flex-wrap: wrap; align-items: center; column-gap: 8px; vertical-align: top; color: var(--mut); }
-.totalUnavailable > span { display: inline-flex; align-items: center; gap: 8px; }
-.totalUnavailable > :is(span, button) { font-size: var(--fs-body); font-weight: 500; letter-spacing: 0; line-height: 1.3; }
-.totalUnavailable button { display: inline-flex; min-height: 44px; align-items: center; padding: 0 4px; color: var(--mint-text); font-weight: 600; }
-.totalUnavailable button:disabled { opacity: .7; }
 .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 14px 0 0; }
 .actions > a { display: flex; min-width: 0; min-height: 52px; align-items: center; justify-content: center; gap: 8px; padding: 10px; border: 0; border-radius: var(--radius-md); background: var(--surface-2); color: var(--text); font-size: var(--fs-body); font-weight: 600; text-align: center; transition: background-color var(--dur-fast) ease, transform var(--dur-slow) var(--ease-spring); }
 .actions > a:hover { background: var(--surface-3); }
@@ -76,10 +71,6 @@
 .assets[open] .sectionHeading > svg { transform: rotate(90deg); }
 .assets[open] .sectionHeading { border-bottom: 1px solid var(--line); border-radius: 0; }
 .assetList { list-style: none; padding: 0; margin: 0; }
-.assetRetry { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 8px; color: var(--mut); font-size: var(--fs-small); }
-.assetRetry button { display: inline-flex; min-height: 44px; align-items: center; gap: 8px; padding-inline: 12px; border-radius: 999px; color: var(--mint-text); font-weight: 600; }
-.assetRetry button:hover:not(:disabled) { background: var(--mint-dim); }
-.assetRetry button:disabled { opacity: .65; cursor: progress; }
 .assetDetails { display: flex; width: 100%; min-height: 64px; align-items: center; gap: 12px; border: 0; background: transparent; color: inherit; cursor: pointer; padding: 8px; border-radius: var(--radius-md); text-align: left; transition: background-color var(--dur-fast) ease, transform var(--dur-slow) var(--ease-spring); }
 .assetDetails:hover { background: var(--surface-2); }
 .assetDetails:active { transform: scale(0.985); transition-duration: var(--dur-press); }

@@ -1,45 +1,42 @@
-/* Top bar placeholders sit inside the real control classes: the chain mark,
-   the network label (shown from 431px), the wallet avatar and name, and the
-   theme button's icon. */
-.chainMark { flex: 0 0 17px; width: 17px; height: 17px; border-radius: 50%; }
-.networkLabel { width: 52px; height: 9px; border-radius: var(--radius-full); }
-.avatar { flex: 0 0 22px; width: 22px; height: 22px; border-radius: 50%; }
-.identity { flex: 0 1 auto; width: 82px; min-width: 28px; height: 10px; border-radius: var(--radius-full); }
-
-/* The content area: .app-content's width and the live scroll area's flex,
-   without its class name. */
+/* Use the shell scroll surface's dimensions during the provider handoff. */
 .content { min-height: 0; flex: 1 1 auto; overflow: hidden; }
+@media (max-width: 839px) { .content { padding-bottom: var(--content-bottom-clearance); } }
 
-/* Portfolio's market cards match the live MarketChart card frame. Keep this
-   placeholder self-contained: the provider fallback must not acquire live
-   selectors or behavior. */
-.marketCard {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--product-radius);
-  background: var(--surface);
-  box-shadow: none;
-  padding: 20px;
-}
-.marketCard :global(.market-chart-skeleton) { border-radius: 6px; }
-
-/* A route title drawn before the live one: plain, so the live title's light
-   crosses it only once. */
-header.stillHeading h1 { animation: none; background: none; -webkit-text-fill-color: currentColor; }
-
-/* Other routes: a heading and two quiet blocks in the action layout. */
-.heading { width: 120px; height: 32px; margin: 0 0 14px; border-radius: var(--radius-xs); }
-.workspace { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 24px; }
-.overview, .form { padding: 24px; border: 1px solid var(--hairline); border-radius: var(--radius-lg); background: var(--surface); }
-.overview { display: flex; gap: 16px; align-items: flex-start; }
-.overview > span { width: 28%; height: 24px; border-radius: var(--radius-xs); }
-.form { display: grid; gap: 16px; }
-.form > span { height: 32px; border-radius: var(--radius-xs); }
-.form > div { height: 88px; border-radius: var(--radius-md); }
-@media (max-width: 767px) {
-  .workspace { grid-template-columns: 1fr; gap: 16px; }
-  .overview { min-height: 100px; padding: 16px; }
-  .form { padding: 16px; }
-}
+:where(.bar) { display: block; width: 6rem; max-width: 42%; height: .65rem; border-radius: var(--radius-full); }
+.short { width: 3rem; }
+.icon { max-width: none; width: 18px; height: 12px; }
+.token { width: 38px; max-width: none; height: 38px; border-radius: 50%; }
+.squareControl { width: 44px; height: 44px; border-radius: 12px; }
+.amountValue { width: 4.5rem; height: 22px; }
+.assetPill { width: 5.5rem; height: 32px; border-radius: var(--radius-full); }
+.receiveValue { display: flex; align-items: center; }
+.row { display: flex; min-width: 0; min-height: 44px; align-items: center; justify-content: space-between; gap: 10px; }
+.ticket, .amount, .column { display: flex; min-width: 0; flex-direction: column; }
+.ticket { gap: 8px; }
+.amount { justify-content: space-between; gap: 4px; padding: 12px 14px; border-radius: 16px; background: var(--surface); }
+.amount .row > :first-child { height: 22px; }
+.cta { display: block; width: 100%; max-width: none; min-width: min(7rem, 100%); height: 52px; border-radius: var(--radius-full); }
+.tradeTicket, .history, .surface { min-width: 0; border-radius: 16px; background: var(--surface); }
+.tradeTicket, .history { padding: 14px; }
+.tradeTicket .amount { background: var(--surface-2); }
+.track { width: 100%; max-width: none; height: 6px; margin-block: 12px; }
+.chartWell, .historyWell { display: block; width: 100%; max-width: none; border-radius: 8px; }
+.historyWell { height: 148px; }
+.routeTitle, .identityTitle { min-height: 44px; }
+.routeTitle h1 { line-height: 1.25; }
+.content .routeTitle h1 { animation: none; background: none; -webkit-text-fill-color: currentColor; }
+.instrument, .switches { display: flex; align-items: center; gap: 10px; }
+.switches { min-height: 54px; width: min(12rem, 100%); padding-inline: 12px; }
+.price { display: flex; align-items: center; min-height: 1.12em; min-width: 3em; }
+.price > span { height: .6em; max-width: 95%; }
+.expandedChart .row { flex: 1; }
+.collateralMark { width: 32px; height: 32px; max-width: none; border-radius: 50%; }
+.symbol { display: inline-block; width: 2.9em; max-width: none; height: .55em; vertical-align: baseline; }
+.figure { display: inline-block; width: 3em; height: .55em; max-width: 95%; vertical-align: middle; }
+.metricTitle { display: grid; min-height: 44px; align-content: center; }
+.listRow { min-height: 48px; padding-inline: 12px; }
+.search { display: flex; align-items: center; min-height: 46px; padding-inline: 12px; border-radius: 12px; background: var(--surface-2); }
+.content :is([data-standalone] section, [data-standalone] section > div) > .row { min-height: 48px; padding-inline: 12px; }
+.standalone { display: grid; min-height: 100dvh; place-items: center; }
+@media (max-width: 899px) { .expandedChart { display: none; } }
+@media (max-width: 640px) { .switches { min-height: 50px; } }

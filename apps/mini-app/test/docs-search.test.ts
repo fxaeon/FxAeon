@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement, Fragment } from 'react';
 import { readFileSync } from 'node:fs';
-import { createDocsEntries, createHeadingEntries, legacyDocsDestinations, searchDocs, searchExcerpt, textFromContent } from '../src/app/docs/docsSearch';
+import { createDocsEntries, createHeadingEntries, fetchDocsSearchIndex, legacyDocsDestinations, searchDocs, searchExcerpt, textFromContent } from '../src/app/docs/docsSearch';
 import { OFFICIAL_FX_METHODS } from '../src/lib/fx/types';
 
 const entries = createDocsEntries([
@@ -20,6 +20,20 @@ test('docs search derives all visible text, including nested JSX and code, witho
   assert.equal(textFromContent(example).replace(/\s+/g, ' ').trim(), 'Read only sdk.getPositions() Hello wallet 15');
   assert.equal(textFromContent(null), '');
   assert.equal(textFromContent(false), '');
+});
+
+test('index failures can be retried and concurrent readers share the recovered result', async t => {
+  const entry = { id: 'earn', title: 'Earn', href: '/docs/guide/earn', page: 'Product guide', text: 'Savings vault' };
+  const responses = [new Response(null, { status: 503 }), Response.json({}), Response.json([{ ...entry, title: null }]), Response.json([entry])];
+  const read = t.mock.method(globalThis, 'fetch', async () => responses.shift()!);
+  await assert.rejects(fetchDocsSearchIndex(), /unavailable/);
+  await assert.rejects(fetchDocsSearchIndex(), /Invalid/);
+  await assert.rejects(fetchDocsSearchIndex(), /Invalid/);
+  const retry = fetchDocsSearchIndex();
+  assert.equal(fetchDocsSearchIndex(), retry);
+  assert.deepEqual(await retry, [entry]);
+  assert.deepEqual(await fetchDocsSearchIndex(), [entry]);
+  assert.equal(read.mock.callCount(), 4);
 });
 
 test('docs search ranks the title first and also searches actual article content across pages', () => {

@@ -1,7 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { BarChart3 } from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { DeepPartial, IChartApi, ISeriesApi, TimeChartOptions, UTCTimestamp } from 'lightweight-charts';
 import type { MarketCandleSnapshot, MarketCandle, LiveMarketRange } from '@/lib/liveMarket';
 import type { ChartExportData } from '@/lib/chartExport';
@@ -11,7 +10,7 @@ import { formatUsdPrice } from '@/lib/prices';
 export const barMinutes: Record<LiveMarketRange, number> = { '1H': 1, '1D': 30, '7D': 180, '30D': 720 };
 type ChartStyle = 'line' | 'candles';
 type ChartModule = typeof import('lightweight-charts');
-type ChartTheme = { accent: string; axis: string; crosshair: string; label: string; surface: string; up: string; down: string; font: string };
+type ChartTheme = { accent: string; axis: string; grid: string; label: string; surface: string; up: string; down: string; font: string };
 type SeriesEntry = { style: 'line'; series: ISeriesApi<'Area'> } | { style: 'candles'; series: ISeriesApi<'Candlestick'> };
 
 // Group observed exchange bars on UTC boundaries. A missing interval stays empty.
@@ -38,9 +37,9 @@ function readChartTheme(): ChartTheme {
   const tokens = getComputedStyle(document.documentElement);
   const token = (name: string, fallback: string) => tokens.getPropertyValue(name).trim() || fallback;
   return {
-    accent: token('--mint', '#2973ff'),
-    axis: token('--mut-2', '#8d869d'),
-    crosshair: token('--line-strong', '#3f3a52'),
+    accent: token('--mint-bright', '#7da5ff'),
+    axis: token('--mut', '#b3b3b3'),
+    grid: token('--line', '#2b2b2b'),
     label: token('--surface-3', '#282535'),
     surface: token('--surface', '#16151e'),
     up: token('--success', '#53d5a0'),
@@ -62,21 +61,24 @@ const priceCents = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, ma
 const priceWhole = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
 /** Exact readings (crosshair and last price) always keep cents, grouped. */
 function formatPrice(price: number) { return priceCents.format(price); }
-/** Axis ticks drop cents once prices reach five figures, where they only add noise. */
-function formatTickmarks(prices: number[]) { return prices.map((price) => (Math.abs(price) >= 10_000 ? priceWhole : priceCents).format(price)); }
+/** Omit cents on large whole-dollar scales. A tight BTC range still needs its cents. */
+function formatTickmarks(prices: number[]) {
+  const wholeDollars = prices.every(price => Math.abs(price) >= 10_000 && Number.isInteger(price));
+  return prices.map(price => (wholeDollars ? priceWhole : priceCents).format(price));
+}
 
 function chartOptions(theme: ChartTheme, module: ChartModule): DeepPartial<TimeChartOptions> {
   return {
-    layout: { background: { color: 'transparent' }, textColor: theme.axis, fontFamily: theme.font, fontSize: 11 },
+    layout: { background: { color: 'transparent' }, textColor: theme.axis, fontFamily: theme.font, fontSize: 11, attributionLogo: true },
     localization: { priceFormatter: formatPrice, tickmarksPriceFormatter: formatTickmarks },
-    grid: { vertLines: { visible: false }, horzLines: { visible: false } },
+    grid: { vertLines: { visible: false }, horzLines: { color: theme.grid, style: module.LineStyle.Dotted } },
     // The bottom margin keeps the line clear of the attribution mark; the fill fades beneath it.
     rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.14, bottom: 0.24 } },
-    timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false, rightOffset: 2, fixLeftEdge: true },
+    timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false, fixLeftEdge: true, fixRightEdge: true, lockVisibleTimeRangeOnResize: true },
     crosshair: {
       mode: module.CrosshairMode.Magnet,
-      vertLine: { color: theme.crosshair, width: 1, style: module.LineStyle.Solid, labelBackgroundColor: theme.label },
-      horzLine: { visible: false, labelBackgroundColor: theme.label },
+      vertLine: { color: theme.axis, width: 1, style: module.LineStyle.Dashed, labelBackgroundColor: theme.label },
+      horzLine: { color: withAlpha(theme.axis, 0.65), width: 1, style: module.LineStyle.Dashed, labelBackgroundColor: theme.label },
     },
     // A display chart: vertical swipes and the mouse wheel keep scrolling the page.
     handleScroll: { mouseWheel: false, vertTouchDrag: false },
@@ -90,10 +92,11 @@ function lineOptions(theme: ChartTheme) {
   return {
     lineColor: theme.accent,
     lineWidth: 2 as const,
-    topColor: withAlpha(theme.accent, 0.3),
+    relativeGradient: true,
+    topColor: withAlpha(theme.accent, 0.22),
     bottomColor: withAlpha(theme.accent, 0),
     priceLineVisible: false,
-    crosshairMarkerRadius: 4,
+    crosshairMarkerRadius: 5,
     crosshairMarkerBorderWidth: 2,
     crosshairMarkerBorderColor: theme.surface,
     crosshairMarkerBackgroundColor: theme.accent,
@@ -138,6 +141,7 @@ export function TradeMarketPlot({ snapshot, chartStyle, onScrub, onReady }: {
   const [engine, setEngine] = useState<ChartModule | null>(null);
   const [failed, setFailed] = useState(false);
   const [selectedTime, setSelectedTime] = useState<number | null>(null);
+  const instructionsId = useId();
   const host = useRef<HTMLDivElement>(null);
   const plot = useRef<Plot | null>(null);
   const bars = useMemo(() => tradeChartBars(snapshot, chartStyle), [snapshot, chartStyle]);
@@ -201,6 +205,7 @@ export function TradeMarketPlot({ snapshot, chartStyle, onScrub, onReady }: {
     plot.current?.chart.clearCrosshairPosition();
   }
   function inspect(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.target !== event.currentTarget) return;
     if (event.key === 'Escape') { event.preventDefault(); clearSelection(); return; }
     if (!['Home', 'End', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowUp'].includes(event.key)) return;
     const state = plot.current;
@@ -217,14 +222,13 @@ export function TradeMarketPlot({ snapshot, chartStyle, onScrub, onReady }: {
     if (state?.entry) state.chart.setCrosshairPosition(bar.close, bar.timestamp as UTCTimestamp, state.entry.series);
     setSelectedTime(bar.timestamp);
   }
-  if (failed) return <div className="market-chart-empty" role="status"><BarChart3 aria-hidden="true" />
-    <span><strong>Chart unavailable</strong><small>High {formatUsdPrice(snapshot.high)} · Low {formatUsdPrice(snapshot.low)}</small></span></div>;
+  if (failed) return <div className="market-chart-skeleton" data-state="unavailable" role="status" aria-label="Market chart unavailable" />;
   return <div ref={host} className="market-chart-graphic" data-chart-style={chartStyle} role="slider" tabIndex={0}
-    aria-label={`${snapshot.market} ${snapshot.range} USD price chart`} aria-orientation="horizontal"
+    aria-label={`${snapshot.market} ${snapshot.range} USD price chart`} aria-orientation="horizontal" aria-describedby={instructionsId}
     aria-valuemin={0} aria-valuemax={bars.length - 1} aria-valuenow={index < 0 ? bars.length - 1 : index}
     aria-valuetext={`${formatUsdPrice(readout.close)} · ${formatScrubTime(readout.time, snapshot.range, 'en-GB', 'UTC')} UTC`}
     onFocus={event => { if (event.target === event.currentTarget && event.currentTarget.matches(':focus-visible')) inspectBar(readout); }}
     onKeyDown={inspect} onBlur={clearSelection}>
-    <span className="sr-only">Use arrow keys to inspect prices. Home and End select the first and last. Escape returns to the current quote.</span>
+    <span id={instructionsId} className="sr-only">Use arrow keys to inspect prices. Home and End select the first and last. Escape returns to the current quote.</span>
   </div>;
 }

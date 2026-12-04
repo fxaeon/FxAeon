@@ -242,14 +242,15 @@ test.describe('the ticket’s outcome preview', () => {
     await expect(outcome(page)).toHaveCount(0);
   });
 
-  test('a failed warm-up leaves no preview and no error behind, and review still plans afresh', async ({ page }) => {
+  test('a failed warm-up retains silent preview rows, and review still plans afresh', async ({ page }) => {
     let failing = false;
     await mount(page, { failCalls: () => failing });
     failing = true;
     await page.getByRole('textbox', { name: 'Amount in ETH' }).fill('0.0003');
     await slider(page).fill('2.8');
     await expect.poll(() => page.evaluate(() => (globalThis as Harness).__longReview.events.some((event) => event.name === 'planIncreasePosition' && event.purpose === 'ticket' && event.error))).toBe(true);
-    await expect(outcome(page)).toHaveCount(0);
+    await expect(outcome(page)).toHaveAttribute('data-trade-outcome', 'unavailable');
+    await expect(outcome(page).locator('.missing-value-unavailable')).toHaveCount(3);
     await expect(page.locator('[data-trade-ticket] [role="alert"]')).toHaveCount(0);
     failing = false;
     const plansBeforeReview = await planCount(page);
@@ -276,7 +277,7 @@ test.describe('the ticket’s outcome preview', () => {
     await expect(displayedFact(page, 'Rebalance price')).toHaveText(rebalancePrice);
   });
 
-  test('an untouched ticket refreshes risk reads without replanning and hides its preview offline', async ({ page }) => {
+  test('an untouched ticket refreshes risk reads without replanning and clears its preview values offline', async ({ page }) => {
     await page.clock.install();
     await mount(page);
     await page.getByRole('textbox', { name: 'Amount in ETH' }).fill('0.0003');
@@ -302,9 +303,8 @@ test.describe('the ticket’s outcome preview', () => {
     expect(await planCount(page)).toBe(plans);
     await page.context().setOffline(true);
     await page.clock.fastForward(30_001);
-    // The parent ticket deliberately withholds the entire advisory preview
-    // while offline; the risk hook also invalidates its pool parameters.
-    await expect(outcome(page)).toHaveCount(0);
+    await expect(outcome(page)).toHaveAttribute('data-trade-outcome', 'unavailable');
+    await expect(outcome(page).locator('.missing-value-unavailable')).toHaveCount(3);
     expect(await planCount(page)).toBe(plans);
     await expect(page.getByRole('textbox', { name: 'Amount in ETH' })).toHaveValue('0.0003');
     await expect(slider(page)).toHaveValue('2.8');
@@ -677,13 +677,24 @@ test('disconnected preview refresh retains valid exact-ticket facts but never di
   await page.getByRole('textbox', {name: 'Amount in ETH'}).fill('0.1');
   await expect(outcome(page)).toHaveAttribute('data-trade-outcome', 'ready');
   const execution = await displayedFact(page, 'Execution price').innerText();
+  const preview = (await outcome(page).boundingBox())!;
+  const connect = page.getByRole('button', {name: 'Connect wallet', exact: true}).last();
+  const actionOffset = (await connect.boundingBox())!.y - preview.y;
   failed = true;
   await page.clock.fastForward(15_001);
   await expect.poll(() => page.evaluate(() => (globalThis as Harness).__longReview.events.filter(event => event.name === 'planIncreasePosition').length)).toBeGreaterThanOrEqual(2);
   await expect(outcome(page)).toHaveAttribute('data-trade-outcome', 'ready');
   await expect(displayedFact(page, 'Execution price')).toHaveText(execution);
   await page.clock.fastForward(15_001);
-  await expect(outcome(page)).toHaveCount(0);
+  await expect(outcome(page)).toHaveAttribute('data-trade-outcome', 'unavailable');
+  await expect(fact(page, 'Execution price')).not.toContainText(execution);
+  const failedBox = (await outcome(page).boundingBox())!;
+  expect(Math.abs(failedBox.height - preview.height)).toBeLessThanOrEqual(1);
+  expect(Math.abs((await connect.boundingBox())!.y - failedBox.y - actionOffset)).toBeLessThanOrEqual(1);
+  failed = false;
+  await page.clock.fastForward(15_001);
+  await expect(outcome(page)).toHaveAttribute('data-trade-outcome', 'ready');
+  expect(Math.abs((await outcome(page).boundingBox())!.height - preview.height)).toBeLessThanOrEqual(1);
 });
 
 test('short input selector offers only native SDK conversion paths and safely switches away from stETH', async ({page}) => {

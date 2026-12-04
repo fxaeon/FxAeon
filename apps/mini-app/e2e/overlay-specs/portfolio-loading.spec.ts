@@ -13,9 +13,9 @@ import { USD_PRICE_MAX_AGE_MS } from '../../src/lib/prices';
 const publicRoot = resolve(__dirname, '../../public');
 let lab: PortfolioStatesLab;
 
-test.beforeAll(async () => {
+test.beforeAll(async ({}, info) => {
   // Bundling the real portfolio graph can exceed the per-interaction deadline.
-  test.setTimeout(120_000);
+  test.setTimeout(Math.max(info.project.timeout, 120_000));
   lab = await buildPortfolioStatesLab();
 });
 
@@ -99,7 +99,7 @@ test('provider and wallet hydration reach the account without a disconnected fra
       await expect(page.locator('[data-portfolio-value], [aria-label="Portfolio views"]')).toHaveCount(0);
     }
     if (stage === 'wallet' || stage === 'hydrating' || stage === 'restoring') {
-      await expect(page.getByText('Loading wallet', { exact: true })).toBeAttached();
+      await expect(page.locator('[data-wallet-startup]').getByRole('status', { name: 'Loading wallet' })).toBeVisible();
     }
   }
   expect(await page.evaluate('window.__disconnectedFrames')).toEqual([]);
@@ -109,14 +109,32 @@ test('provider and wallet hydration reach the account without a disconnected fra
 });
 
 test('unresolved wallet timeout offers recovery and later resolved disconnection remains usable', async ({ page }) => {
-  await open(page, 'timeout');
-  await expect(page.locator('[data-wallet-startup]').getByRole('status', { name: 'Loading wallet' })).toBeVisible();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await open(page, 'wallet');
+  const startup = page.locator('[data-wallet-startup]');
+  const pending = startup.getByRole('status', { name: 'Loading wallet' });
+  await expect(pending).toBeVisible();
+  await expect(startup).toHaveAttribute('aria-busy', 'true');
+  const before = await pending.boundingBox();
+  await page.evaluate(`window.__portfolioStates.transition('timeout')`);
+  const failed = startup.getByRole('status', { name: 'Wallet unavailable' });
+  await expect(failed).toBeVisible();
+  await expect(startup).toHaveAttribute('aria-busy', 'false');
+  await expect(failed.locator('.skeleton')).toHaveCSS('animation-name', 'none');
+  expect(await failed.boundingBox()).toEqual(before);
   await expect(page.getByText('Your wallet didn’t load', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible();
+  const reload = startup.getByRole('button', { name: 'Reload page' });
+  await expect(reload).toBeEnabled();
   await expect(page.locator('[data-portfolio-explore]')).toHaveCount(0);
+  await Promise.all([page.waitForEvent('domcontentloaded'), reload.click()]);
+  await expect(pending).toBeVisible();
+  await expect(reload).toHaveCount(0);
+  await page.evaluate(`window.__portfolioStates.transition('timeout')`);
+  await expect(failed).toBeVisible();
   await page.evaluate(`window.__portfolioStates.transition('disconnected')`);
   await expect(page.locator('[data-portfolio-explore]')).toBeVisible();
+  await expect(startup).toHaveCount(0);
   await expect(page.getByText('Your wallet didn’t load', { exact: true })).toHaveCount(0);
 });
 
@@ -502,20 +520,34 @@ test('the live page takes over the first paint without fading in a second time',
   expect(samples[0].opacity).toBe(1);
 });
 
-test('reads that fail end every placeholder: each section says so with a retry', async ({ page }) => {
+async function expectStaticPlaceholder(status: Locator) {
+  await expect(status).toBeVisible();
+  const bars = status.locator('.missing-value-bar, .skeleton');
+  await expect(bars.first()).toBeVisible();
+  const visibleAndStill = await bars.evaluateAll(nodes => nodes.every(node => {
+    const style = getComputedStyle(node);
+    const box = node.getBoundingClientRect();
+    return box.width > 0 && box.height > 0 && style.animationName === 'none' && style.backgroundImage === 'none'
+      && style.backgroundColor !== 'rgba(0, 0, 0, 0)';
+  }));
+  expect(visibleAndStill).toBe(true);
+}
+
+test('failed reads retain visible static rows and a retry in each Portfolio tab', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 393, height: 1500 });
   await open(page, 'unavailable');
-  await expect(page.getByRole('status', { name: 'Portfolio value unavailable', exact: true })).toBeVisible();
+  await expectStaticPlaceholder(page.getByRole('status', { name: 'Portfolio value unavailable', exact: true }));
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(1);
-  await expect(page.getByText('Couldn’t load balances', { exact: true })).toBeVisible();
+  await expectStaticPlaceholder(page.getByRole('status', { name: 'Token balances unavailable' }));
   await page.getByRole('tab', { name: 'DeFi', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Positions' }).getByRole('status', { name: 'Couldn’t load positions. Your funds are unaffected.', exact: true })).toBeVisible();
+  await expectStaticPlaceholder(page.getByRole('region', { name: 'Positions' }).getByRole('status', { name: 'Couldn’t load positions. Your funds are unaffected.', exact: true }));
   const savings = page.getByRole('region', { name: 'Savings', exact: true });
-  await expect(savings.getByText('Couldn’t load fxSAVE', { exact: true })).toBeVisible();
+  await expectStaticPlaceholder(savings.getByRole('status', { name: 'fxSAVE balance unavailable' }));
+  await expect(savings.getByRole('button', { name: 'Try again' })).toBeEnabled();
   await page.getByRole('tab', { name: 'Activity', exact: true }).click();
-  await expect(page.getByText('Couldn’t load history', { exact: true })).toBeVisible();
-  // Nothing is left shimmering once its read has failed.
-  await expect(page.locator('main .missing-value-bar, main .skeleton')).toHaveCount(0);
+  await expectStaticPlaceholder(page.getByRole('status', { name: 'History unavailable' }));
+  await expect(page.getByRole('button', { name: 'Retry', exact: true })).toBeEnabled();
 });
 
 test('a retained portfolio total is labeled after a price becomes unavailable', async ({ page }) => {
@@ -525,6 +557,43 @@ test('a retained portfolio total is labeled after a price becomes unavailable', 
   await page.evaluate("window.__portfolioStates.transition('partial')");
   await expect(balance).toContainText('Last verified');
   await expect(balance.locator('[data-portfolio-value]')).toHaveText('$9,900.00');
+});
+
+test('wallet drawer preserves balance geometry through failure and retains verified holdings through a price loss', async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await open(page, 'reads');
+  await page.getByRole('button', { name: 'Open wallet profile' }).click();
+  const drawer = page.getByRole('dialog');
+  const holdings = drawer.locator('details').filter({ has: page.getByRole('heading', { name: 'Tokens', exact: true }) });
+  await holdings.locator('summary').click();
+  const headline = drawer.locator('[aria-labelledby="wallet-value-heading"] strong');
+  const bar = headline.locator('.missing-value-bar');
+  const size = (element: Locator) => element.evaluate(node => [node.getBoundingClientRect().width, node.getBoundingClientRect().height]);
+  await expect(bar).toBeVisible();
+  const headlineSize = await size(bar);
+  const rowsSize = await size(holdings.getByRole('status', { name: 'Loading assets' }));
+  await page.evaluate("window.__portfolioStates.transition('unavailable')");
+  await expectStaticPlaceholder(headline.getByRole('status', { name: 'Wallet value unavailable' }));
+  const failed = holdings.getByRole('status', { name: 'Token balances unavailable' });
+  await expectStaticPlaceholder(failed);
+  expect(await size(bar)).toEqual(headlineSize);
+  expect(await size(failed)).toEqual(rowsSize);
+  await expect(drawer.getByRole('button', { name: 'Refresh balances and positions' })).toBeEnabled();
+  await holdings.getByRole('button', { name: 'Retry', exact: true }).click();
+  await drawer.screenshot({ path: info.outputPath('wallet-failed.png'), animations: 'disabled' });
+  await page.evaluate("window.__portfolioStates.transition('loaded')");
+  await expect(headline).toHaveText('$9,900.00');
+  await page.evaluate("window.__portfolioStates.transition('partial')");
+  await expect(headline).toHaveText('$9,900.00');
+  await expect(drawer.locator('#wallet-value-heading')).toContainText('Last verified');
+  const fxUsd = holdings.getByRole('button', { name: 'View fxUSD details on Ethereum' });
+  await expectStaticPlaceholder(fxUsd.getByRole('status', { name: 'Holding value unavailable' }));
+  await expect(fxUsd).toContainText('fxUSD');
+  await page.evaluate("window.__portfolioStates.transition('empty')");
+  await expect(headline).toHaveText('$0.00');
+  await expect(holdings).toContainText('No supported token balances on Ethereum or Base.');
+  await expect(holdings.locator('.missing-value-bar, .skeleton')).toHaveCount(0);
 });
 
 test('partial prices stay attached to the affected token and do not obscure the balance headline', async ({ page }) => {
@@ -542,13 +611,15 @@ test('an empty wallet is told what is missing and how to start, never shown a pl
   await page.setViewportSize({ width: 393, height: 1500 });
   await open(page, 'empty');
   await expect(page.getByText('No supported assets yet', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Wallet assets' }).locator('.skeleton, .missing-value-bar')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Receive assets' })).toBeVisible();
   await page.getByRole('tab', { name: 'DeFi', exact: true }).click();
   const savings = page.getByRole('region', { name: 'Savings', exact: true });
   await expect(savings.getByRole('link', { name: 'Deposit', exact: true })).toBeVisible();
   await page.getByRole('tab', { name: 'Activity', exact: true }).click();
   await expect(page.getByText('No activity yet', { exact: true })).toBeVisible();
-  await expect(page.locator('main .missing-value-bar, main .skeleton')).toHaveCount(0);
+  await expect(page.getByRole('tabpanel').locator('.missing-value-bar, .skeleton')).toHaveCount(0);
+  await expect(page.locator('[data-portfolio-value]')).toHaveText('$0.00');
 });
 
 test('a settled empty Positions section is compact while loading and read failures stay visible', async ({ page }) => {

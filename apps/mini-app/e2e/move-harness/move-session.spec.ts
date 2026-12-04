@@ -259,8 +259,9 @@ test('Move automatically recovers an expired read and blocks zero or invalid rec
     h.preview.responses.push(expired);
   }, { ...fresh(), readAt: Date.now() - 31_000 });
   await page.getByRole('textbox', { name: 'Amount in fxUSD', exact: true }).fill('1');
-  await expect(page.locator('[data-move-feedback]').getByRole('status')).toContainText('Bridge quote expired');
   const quote = page.getByRole('region', { name: 'Bridge quote' });
+  await expect(quote.getByRole('status').filter({ hasText: 'Bridge quote expired' })).toHaveCount(1);
+  await expect(page.locator('[data-move-feedback]')).toHaveCount(0);
   await expect(quote.getByRole('status', { name: /^(Minimum received|Bridge fee) unavailable$/ })).toHaveCount(2);
   await page.evaluate((response) => { (window as Window & { __moveSessionHarness: any }).__moveSessionHarness.preview.responses.push(response); }, fresh());
   await expect(page.getByRole('button', { name: /Refresh/ })).toHaveCount(0);

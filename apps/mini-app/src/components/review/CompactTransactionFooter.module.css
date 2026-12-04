@@ -15,8 +15,7 @@
 .link:focus-visible, .fee:focus-visible { border-radius: 4px; outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 .fee { padding: 8px 0; }
 .note { color: var(--mut); font-size: 13px; font-weight: 400; }
-.fee .note { display: block; margin-top: 1px; }
-.fee[data-fee-state='priced'] .note { display: inline; margin-left: 4px; }
+.fee > span + :global(.missing-value) { margin-inline-start: 4px; }
 @media (max-width: 360px) { .row { column-gap: 10px; font-size: 14px; } }
 @media (max-width: 600px) and (max-height: 620px) {
   .embedded { margin-top: 6px; }

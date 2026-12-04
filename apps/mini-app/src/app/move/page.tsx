@@ -240,8 +240,6 @@ export default function MovePage() {
     ? preview?.sourceGas === undefined
       ? `Add ETH on ${sourceName} to cover the bridge fee. You’ll also need ETH for gas.`
       : `Add ETH on ${sourceName} to cover the bridge fee and estimated gas.`
-    : previewStatus === 'unavailable' ? 'Bridge quote unavailable. The quote will be checked again at review.'
-    : previewStatus === 'expired' ? 'Bridge quote expired. A fresh quote is required at review.'
     : null;
   useEffect(() => {
     if (!canEstimate || reviewStage !== 'input') {
@@ -704,7 +702,7 @@ export default function MovePage() {
             editor={
           <div className={`${styles.moveFormFields} ${moveStyles.moveFormFields}`}>
             <div className={moveStyles.routePair} ref={attachRoutePair}>
-              <section className={moveStyles.sourcePanel} aria-label="Send assets">
+              <section className={moveStyles.sourcePanel} data-focus-field aria-label="Send assets">
                 <MoveAmountField amount={amount} onChange={setAmount} symbol={advanced ? 'OFT' : token} balance={moveBalanceState}
                   network={<NetworkField label="Send" name={sourceName} chainId={sourceChainId} />}
                   asset={advanced ? <span className={moveStyles.receiveAsset}>OFT</span> : (
@@ -735,7 +733,7 @@ export default function MovePage() {
                 </button>
               </div>
               <section className={moveStyles.destinationPanel} aria-label="Receive assets">
-                <NetworkField label={received === undefined ? 'Receive' : 'Receive · est.'} name={destinationName} chainId={destinationChainId} />
+                <NetworkField label="Receive" name={destinationName} chainId={destinationChainId} />
                 <div className={moveStyles.receiveLine}>
                   <div className={moveStyles.receiveValue}>
                     {received !== undefined && !advanced ? <button type="button" className={moveStyles.receiveAmount}
@@ -752,18 +750,20 @@ export default function MovePage() {
                 <p className={moveStyles.receiveCaption} role={quotePending && !externalRecipient ? undefined : 'status'}
                   aria-hidden={quotePending && !externalRecipient || undefined}>
                   {externalRecipient && <span>Recipient quote</span>}
-                  {quotePending ? <span className={moveStyles.receiveCaptionPlaceholder} aria-hidden="true" />
+                  {quotePending ? <MissingValue width="sm" announce={false} label="Loading receive value" />
                     : received !== undefined && !advanced ? receiveUnit.showUsd ? `${receiveDisplay} ${token}` : receiveUsd
                       ?? <MissingValue width="sm" status="unavailable" label="USD value unavailable" />
                     : advanced ? 'Custom route checked at review'
-                    : customRecipient && !recipientInput.trim() ? 'Enter a recipient to preview' : null}
+                    : canEstimate ? <MissingValue width="sm" status="unavailable" announce={false} label="Receive value unavailable" /> : null}
                 </p>
               </section>
             </div>
             <MoveRecipient walletAddress={wallet.address} savedAddress={savedRecipient}
               draft={recipientDraft} error={recipientError} destinationChainId={destinationChainId} destinationName={destinationName}
               onEdit={setRecipientDraft} onSelect={selectRecipient} />
-            {amountWei !== null && <section className={moveStyles.quoteSummary} aria-label="Bridge quote">
+            {amountWei !== null && <section className={moveStyles.quoteSummary} aria-label="Bridge quote"
+              data-long-amount={formatBalanceDecimal(formatUnits(amountWei, 18)).length > 5 || undefined}>
+              {previewStatus === 'expired' && <span className="sr-only" role="status">Bridge quote expired. A fresh quote is required at review.</span>}
               <dl>
                 <QuoteRow label="Minimum received" amount={preview?.minimumReceived} symbol={token} pending={quotePending} deferred={advanced} />
                 <QuoteRow label="Bridge fee" amount={preview?.nativeFee} symbol="ETH" pending={quotePending} deferred={advanced} />
@@ -872,10 +872,10 @@ function MoveRecipient({ walletAddress, savedAddress, draft, error, destinationC
         {error && <p id="move-recipient-error" role="alert" className={moveStyles.fieldError}>{error}</p>}
         <div className={moveStyles.recipientActions}>
           {externalAddress && <button type="button" className={moveStyles.recipientTextAction}
-            onClick={() => close(() => onSelect(''))}>Use your wallet</button>}
-          <button type="button" className={moveStyles.cancelRecipient} onClick={() => close(() => onEdit(null))}>Cancel</button>
+            onClick={() => close(() => onSelect(''))}><span>Use your wallet</span></button>}
+          <button type="button" className={moveStyles.cancelRecipient} onClick={() => close(() => onEdit(null))}><span>Cancel</span></button>
           <button type="button" className={moveStyles.saveRecipient} disabled={!canSave}
-            onClick={() => close(() => onSelect(address))}>Save address</button>
+            onClick={() => close(() => onSelect(address))}><span>Save address</span></button>
         </div>
       </div>}
     </div>
@@ -1012,7 +1012,7 @@ function QuoteRow({ label, amount, symbol, pending, deferred }: {
           {usdLeads ? tokenValue : usd}
         </UnitSwap>}
       </small>}
-      {fee && !usd && <MissingValue width="sm" status="unavailable" announce={false} label="USD value unavailable" />}
+      {!usd && <MissingValue width="sm" loading={unit.usdLoading} announce={false} label={unit.usdLoading ? 'Loading USD value' : 'USD value unavailable'} />}
     </>;
   }
   return <div>

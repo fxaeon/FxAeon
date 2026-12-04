@@ -425,8 +425,8 @@ test('loading shows placeholders, not a globe or an empty pill, and they settle 
   await expect(placeholder).toHaveText('Loading wallet');
   expect(await placeholder.locator('[aria-hidden="true"]').first().evaluate((element) => getComputedStyle(element).animationName)).not.toBe('none');
 
-  await expect(placeholder).toHaveText('Loading wallet');
   await expect(placeholder).toHaveAttribute('data-settled', 'true');
+  await expect(placeholder).toHaveText('Wallet unavailable');
   expect(await placeholder.locator('[aria-hidden="true"]').first().evaluate((element) => getComputedStyle(element).animationName)).toBe('none');
 
   await setLab(page, { wallet: STATES[1][1] });
@@ -921,6 +921,57 @@ async function shellLayout(page: Page) {
       // Visible History headings must still hand over at exactly the same rect.
       heading: (() => { const box = rect('.app-content h1'); return box && box[2] > 1 && box[3] > 1 ? box : null; })(),
     };
+  });
+}
+
+for (const width of [320, 390, 840, 1440]) {
+  test(`provider first paint matches the route layout at ${width}px`, async ({ page }) => {
+    await open(page, { width });
+    const content = page.locator('.app-workspace[inert] > .app-content');
+    for (const [path, firstArea] of [['/trade', 'market'], ['/earn', 'summary'], ['/borrow', 'overview']]) {
+      await setLab(page, { path, outline: true });
+      const grid = await content.evaluate((root, area) => {
+        const boxes = [...root.querySelectorAll('div')];
+        const first = boxes.find(node => getComputedStyle(node).gridArea.split(' / ')[0] === area)!;
+        const action = [...first.parentElement!.children].find(node => ['order', 'action'].includes(getComputedStyle(node).gridArea.split(' / ')[0]))!;
+        const a = first.getBoundingClientRect(), b = action.getBoundingClientRect();
+        return { sideBySide: b.left >= a.right, stacked: b.top >= a.bottom, overflow: root.scrollWidth - root.clientWidth };
+      }, firstArea);
+      const split = width >= (path === '/trade' ? 900 : 840);
+      expect(grid, path).toEqual({ sideBySide: split, stacked: !split, overflow: 0 });
+      if (path === '/trade') await expect(content.locator('.market-chart-content')).toBeVisible({ visible: width >= 900 });
+    }
+    await setLab(page, { path: '/move', outline: true });
+    const move = await content.evaluate(root => {
+      const pair = [...root.querySelectorAll('div')].find(node => node.children.length === 3 &&
+        getComputedStyle(node).display === 'grid' && getComputedStyle(node).gridTemplateRows.split(' ').length === 3)!;
+      const [source, , destination] = Array.from(pair.children, node => node.getBoundingClientRect());
+      const css = getComputedStyle(root);
+      const available = root.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+      return { width: source.width, available, height: source.height, sameBounds: source.x === destination.x &&
+        source.width === destination.width && source.height === destination.height, stacked: destination.y > source.bottom };
+    });
+    expect(move.sameBounds).toBe(true);
+    expect(move.stacked).toBe(true);
+    expect(move.width).toBe(Math.min(move.available, width >= 900 ? 494 : 440));
+    expect(move.height).toBeGreaterThan(90);
+    for (const path of ['/more', '/settings']) {
+      await setLab(page, { path, outline: true });
+      const initial = await content.locator('section').first().boundingBox();
+      await setLab(page, { outline: false });
+      await expect(page.locator('header.app-topbar')).toBeVisible();
+      expect(await page.locator('main.app-content section').first().boundingBox(), path).toEqual(initial);
+    }
+    for (const [path, mode] of [['/send', 'send'], ['/qr', 'receive']]) {
+      await setLab(page, { path, outline: true });
+      const transfer = content.locator(`[data-transfer-workspace="${mode}"]`);
+      await expect(transfer).toBeVisible();
+      if (mode === 'receive') {
+        const qr = await transfer.locator('[data-pending]').boundingBox();
+        expect(qr!.height).toBe(qr!.width);
+        expect(qr!.width).toBeLessThanOrEqual(236);
+      }
+    }
   });
 }
 

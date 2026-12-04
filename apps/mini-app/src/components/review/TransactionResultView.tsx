@@ -127,9 +127,12 @@ export function TransactionResultView({
     {earlierSubmitted.map((step: TransactionStepResult) => hasTransactionHash(step)
       ? <TransactionHashLink key={`${step.index}-${step.hash}`} step={step} chainId={result.chainId} /> : null)}
   </div>;
-  const readbackSection = positionReadback && <section className={conciseSuccess ? receiptStyles.position : styles.positionReadback} aria-label="Latest position read" data-position-readback="verified">
-    <p role="status">{simulated ? 'Simulated position' : 'Position'} #{positionReadback.key.split(':')[2]} · updated</p>
-    <dl>{positionReadback.facts.map(fact => {
+  const readbackState = positionReadback ? 'verified' : refreshing ? 'refreshing' : 'unavailable';
+  const readbackFacts = positionReadback?.facts ?? ['Collateral', 'Debt', 'Leverage'].map(label => ({ label, value: refreshing ? '—' : 'Unavailable' }));
+  const readbackSection = <section className={receiptStyles.position} aria-label="Latest position read" data-position-readback={readbackState}>
+    <p>{positionReadback ? <span role="status">{simulated ? 'Simulated position' : 'Position'} #{positionReadback.key.split(':')[2]} · updated</span>
+      : <MissingValue width="lg" loading={refreshing} label={refreshing ? 'Position updating' : 'Position values unavailable'} />}</p>
+    <dl>{readbackFacts.map(fact => {
       const parts = tokenAmountParts(fact);
       const token = <ReviewFactValue fact={fact} />;
       return <div key={fact.label}><dt>{fact.label}</dt><dd>{parts
@@ -154,11 +157,10 @@ export function TransactionResultView({
             <div className={receiptStyles.panel}>
             {queuedWithdrawal && <dl className={styles.resultPositionStatus}><dt>Claim status</dt><dd>Check live status</dd></dl>}
             {!outcome.rows.length && !queuedWithdrawal && <dl className={styles.resultPositionStatus}><dt>{noTransferAdjustment ? 'Token transfers' : 'Token amounts'}</dt><dd>{noTransferAdjustment ? 'None' : <MissingValue width="md" status="unavailable" announce={false} label="Token amounts unavailable" />}</dd></dl>}
-            {hasAdditionalMovements && <dl className={styles.resultPositionStatus}><dt>Additional movements</dt><dd>{additionalMovementDetails.length > 0 ? 'See receipt details' : 'Details unavailable · view receipt'}</dd></dl>}
+            {hasAdditionalMovements && <dl className={styles.resultPositionStatus}><dt>Additional movements</dt><dd>{additionalMovementDetails.length > 0 ? 'See receipt details' : <MissingValue width="md" status="unavailable" label="Additional movement details unavailable" />}</dd></dl>}
             {queuedWithdrawal && <dl className={styles.resultPositionStatus} role="status"><dt>Payout</dt><dd>After cooldown</dd></dl>}
-            {refreshing && !positionAction && <dl className={styles.resultPositionStatus} role="status"><dt>Balances</dt><dd>Refreshing</dd></dl>}
+            {refreshing && !positionAction && <span className="sr-only" role="status">Refreshing balances</span>}
             {positionAction && !positionClosed && readbackSection}
-            {positionAction && !positionClosed && !positionReadback && <p className={receiptStyles.status} data-position-readback={refreshing ? 'refreshing' : 'unavailable'} role="status">{refreshing ? 'Position updating' : 'Position values unavailable'}</p>}
             <CompactTransactionFooter result={result} receipts={receipts} embedded />
             </div>
           </>}
@@ -168,7 +170,7 @@ export function TransactionResultView({
               title={safePresentation.title} headingRef={headingRef} caption={reviewIdentity?.name && recoveryWarning ? <><span>{reviewIdentity.name}</span> · <span>{recoveryWarning}</span></> : reviewIdentity?.name ?? recoveryWarning} legs={[]} tokens={reviewIdentity?.symbol ? [{ symbol: reviewIdentity.symbol }] : []} />
             {lastSubmitted && <p className={styles.resultStatusLinks}><span>{simulated ? 'Simulation submitted' : lastSubmitted.transaction.kind === 'approval' ? 'Approval submitted' : 'Transaction submitted'}</span>{recoveryExplorer
               ? <a href={recoveryExplorer} target="_blank" rel="noopener noreferrer">View on explorer <ArrowUpRight size={13} aria-hidden="true" /></a>
-              : <span>{simulated ? 'No on-chain link' : 'Explorer unavailable'}</span>}</p>}
+              : simulated ? <span>No on-chain link</span> : <MissingValue width="sm" status="unavailable" label="Explorer unavailable" />}</p>}
           </section>}
           {!bridgeTracker && !bridge && !conciseSuccess && <div className={styles.recoveryRows}>
             {exactMovements.length > 0 && <section className={styles.resultStats} aria-label={simulated ? 'Earlier simulated steps' : 'Already confirmed movements'} data-amount-provenance={simulated ? 'simulation' : 'receipt'}>
@@ -178,7 +180,7 @@ export function TransactionResultView({
             {/* The action is named in the caption above; each amount here is labelled by its role, so a borrow's collateral never reads as the borrow. */}
             {reviewIdentity && (reviewIdentity.amount || reviewIdentity.value) && <section aria-label="Transaction summary" data-amount-provenance="review">
               {reviewIdentity.amount ? <ReviewTermRow fact={reviewIdentity.amount} displayLabel={reviewIdentity.amountLabel ?? plainAmountLabel(reviewIdentity.amount.label)} />
-                : <div className={styles.recoveryIdentity}><span>{reviewIdentity.amountLabel ?? reviewIdentity.name}</span><strong>{reviewIdentity.value}</strong></div>}
+                : <div className={styles.recoveryIdentity}><span>{reviewIdentity.amountLabel ?? reviewIdentity.name}</span><strong><ReviewFactValue fact={{ label: reviewIdentity.amountLabel ?? reviewIdentity.name, value: reviewIdentity.value! }} /></strong></div>}
             </section>}
           </div>}
           {!bridgeTracker && !conciseSuccess && transactionLinks && <section className={styles.receiptLinks} aria-label="Transaction receipts">{transactionLinks}</section>}

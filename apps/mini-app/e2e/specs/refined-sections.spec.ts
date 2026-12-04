@@ -30,7 +30,7 @@ for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/borrow');
     const funding = page.getByRole('region', { name: 'ETH borrow funding history' });
-    await expect(funding).toContainText('Average gross APR (1Y)');
+    await expect(funding).toContainText('Avg Funding Cost (1Y)');
     const tabs = page.getByRole('group', { name: 'Borrow details', exact: true });
     const overview = page.getByRole('region', { name: 'fxUSD borrowing overview' });
     const editor = page.getByTestId('borrow-workspace-card');

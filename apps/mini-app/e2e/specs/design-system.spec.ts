@@ -198,7 +198,7 @@ test.describe('cohesive responsive design', () => {
       await expect(page.getByRole('button', { name: 'Collapse navigation' })).toHaveAttribute('aria-expanded', 'true');
 
       const overview = page.getByRole('region', { name: 'fxUSD borrowing overview' });
-      for (const label of ['Borrow Rate (8h)', 'Avg gross APR (1Y)']) {
+      for (const label of ['Funding Rate', 'Avg Funding Cost (1Y)']) {
         const trigger = overview.getByRole('button', { name: `About ${label}`, exact: true });
         await trigger.click();
         const help = page.getByRole('dialog', { name: label, exact: true });

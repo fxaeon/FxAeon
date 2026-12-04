@@ -118,7 +118,7 @@ export function useWalletActivity(address: Address) {
       // verify as this wallet's is filtered on purpose and is no reason to warn.
       partial: journal.isError || protocol.isError || transfers.isError || Boolean(protocol.data?.incomplete || transfers.data?.partial)
         || Boolean(journal.data?.some((view) => view.verification === 'rpc-error')) },
-    isPending: journal.isPending && protocol.isPending && transfers.isPending,
+    isPending: journal.isPending || protocol.isPending || transfers.isPending,
     isFetching: journal.isFetching || protocol.isFetching || transfers.isFetching,
     hasMore: Boolean(protocol.data?.hasMore || hasTransferPages), loadMore,
     refetch: () => Promise.allSettled([journal.refetch(), protocol.refetch(), transfers.refetch(), ...(missingCalls.length ? [calls.refetch()] : [])]),

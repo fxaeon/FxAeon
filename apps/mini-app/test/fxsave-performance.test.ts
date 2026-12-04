@@ -4,6 +4,13 @@ import { annualizedNavReturn, trailingNavReturns, navHistoryRange, navPeriodRetu
 const end = Date.UTC(2026, 10, 3);
 const point = (ago: number, price: number) => ({ timestamp: end - ago, price });
 
+test('historical APY compounds the measured share growth over a 365-day year', () => {
+  const apy = annualizedNavReturn(point(RETURN_WINDOW_MS, 1), point(0, 1.01));
+  assert.ok(apy !== null);
+  assert.equal(apy.toFixed(2), '12.87');
+  assert.notEqual(apy.toFixed(2), (365 / 30).toFixed(2), 'simple annualization would give 12.17%');
+});
+
 test('annualizes full 30-day NAV growth using actual elapsed milliseconds, including negative and flat returns', () => {
   for (const rate of [-.25, 0, .08]) {
     const elapsed = RETURN_WINDOW_MS + 24_000;

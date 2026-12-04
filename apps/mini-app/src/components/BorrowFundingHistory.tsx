@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, RefreshCw } from 'lucide-react';
 import { formatUnits } from 'viem';
 import { readBorrowFundingHistory, type BorrowFundingHistoryRange } from '@/lib/fx/borrowFundingHistory';
 import { BORROW_FUNDING_PERIODS_PER_YEAR, formatBorrowFundingApr, formatBorrowFundingEightHour } from '@/lib/fx/borrowFunding';
@@ -13,7 +13,6 @@ import { useChartWidth } from './useChartWidth';
 import { useChartInspection } from './useChartInspection';
 import { ChartIndicator } from './ChartIndicator';
 import { chartStepObservations } from '@/lib/chartObservation';
-import styles from './ProductAnalytics.module.css';
 import { HistoryPlot } from './HistoryPlot';
 import { ChartExport } from './ChartExport';
 import plot from './HistoryPlot.module.css';
@@ -35,12 +34,12 @@ function overviewApr(ratio: bigint): string {
 function fundingAxis(peak: bigint, annual: boolean): { ceilingRatio: number; ticks: [string, string, string] } {
   const ratioPerPercent = 1e16 * (annual ? 1 : Number(BORROW_FUNDING_PERIODS_PER_YEAR));
   const peakPercent = Number(peak || 10n ** 16n) / ratioPerPercent;
-  const halfRange = peakPercent * 1.1 / 2;
+  const halfRange = peakPercent * 1.04 / 2;
   const magnitude = 10 ** Math.floor(Math.log10(halfRange));
-  const multiple = [1, 2, 2.5, 5, 10].find(value => value * magnitude >= halfRange) ?? 10;
+  const multiple = [1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 7.5, 8, 10].find(value => value * magnitude >= halfRange) ?? 10;
   const step = multiple * magnitude;
   const label = (value: number) => {
-    const rounded = Number(value.toPrecision(2));
+    const rounded = Number(value.toPrecision(12));
     return `${rounded >= 1e6 || rounded < 1e-5 ? rounded.toExponential().replace('e+', 'e') : rounded}%`;
   };
   return { ceilingRatio: 2 * step * ratioPerPercent, ticks: [label(2 * step), label(step), '0%'] };
@@ -90,7 +89,7 @@ export function BorrowFundingHistory({ market, overview = false }: { market: FxS
   const activeIndex = inspection.index;
   const active = activeIndex === null ? undefined : points[activeIndex];
   const formatRate = annual ? formatBorrowFundingApr : formatBorrowFundingEightHour;
-  const averageLabel = annual ? 'Average gross APR' : 'Average gross funding / 8h';
+  const averageLabel = annual ? 'Avg Funding Cost' : 'Avg Funding Cost / 8h';
   const unit = annual ? 'APR' : 'per eight hours';
   const peak = points.reduce((max, point) => point.ratio > max ? point.ratio : max, 0n);
   const axis = fundingAxis(peak, annual);
@@ -107,6 +106,8 @@ export function BorrowFundingHistory({ market, overview = false }: { market: FxS
   );
   const observedLabel = active && observedAt ? `${observedDate} · ${observedAt.slice(11, sharesMinute ? 19 : 16)} UTC` : observedDate;
   const averageRatio = data?.averageRatio;
+  const plotPending = loading || (history.isFetching && foreground);
+  const plotLabel = plotPending ? 'Loading funding history' : online === false ? 'Offline · funding history unavailable' : 'Funding history unavailable';
   return <section className={`${plot.card} ${plot.fundingCard}`} data-overview={overview || undefined} aria-label={`${market} borrow funding history`}>
     <header className={plot.fundingHeader}>
       <div className={plot.exportAction}><ChartExport getData={data && last ? () => ({
@@ -119,10 +120,10 @@ export function BorrowFundingHistory({ market, overview = false }: { market: FxS
         })) },
       }) : null} /></div>
       <div className={plot.observation}>
-        <h3><MetricLabel minimalHelp label={averageLabel} visualLabel={`${averageLabel} (${range})`}
-          help="Time-weighted gross collateral charge over the covered dates. Each step holds the observed rate until the next snapshot or verified index block." /></h3>
+        <h3><MetricLabel minimalHelp label={`${averageLabel} (${range})`}
+          help={`Time-weighted gross funding cost on the whole collateral over the covered dates, before any short-pool offset. Shown as ${annual ? 'annualized APR' : 'a charge per 8 hours'}. Each step holds the observed rate until the next snapshot or verified index block.`} /></h3>
         <b className={plot.fundingHeadline} title={annual && averageRatio != null ? formatUnits(averageRatio, 16) + '%' : undefined}>
-          {averageRatio != null ? (overview ? overviewApr(averageRatio) : formatRate(averageRatio)) : <MissingValue status={loading ? 'loading' : 'unavailable'} label="Average gross funding" />}</b>
+          {averageRatio != null ? (overview ? overviewApr(averageRatio) : formatRate(averageRatio)) : <MissingValue width="sm" loading={plotPending} label="Average gross funding" announce={false} />}</b>
       </div>
       <div className={`${plot.choices} ${plot.fundingPeriods}`} role="group" aria-label="Funding history period">
         {ranges.map(value => <button key={value} type="button" aria-pressed={range === value} onClick={() => setRange(value)}>{value}</button>)}
@@ -136,27 +137,36 @@ export function BorrowFundingHistory({ market, overview = false }: { market: FxS
             'aria-valuenow': activeIndex ?? points.length - 1, 'aria-describedby': id + '-hint',
             'aria-valuetext': `${observedAt}: ${formatRate(observation.ratio)} ${unit}`, ...inspection.handlers }}>
           <defs>
-            <linearGradient id={id + '-wash'} x2="0" y2="1">
-              <stop stopColor="currentColor" stopOpacity=".22" />
-              <stop offset="1" stopColor="currentColor" stopOpacity=".03" />
+            <linearGradient id={id + '-wash'} x1="0" y1="14" x2="0" y2="126" gradientUnits="userSpaceOnUse">
+              <stop stopColor="currentColor" stopOpacity=".24" />
+              <stop offset="1" stopColor="currentColor" stopOpacity=".04" />
             </linearGradient>
           </defs>
           <path d={`${line} V126 H${x(points[0].timestamp).toFixed(2)} Z`} fill={`url(#${id}-wash)`} aria-hidden="true" />
           {averageRatio != null && <g aria-hidden="true">
             <line className={plot.averageGuide} x1={8} x2={width - 8} y1={y(averageRatio)} y2={y(averageRatio)} />
-            <text className={plot.meanLabel} x={12} y={Math.max(12, y(averageRatio) - 5)}>Avg {formatRate(averageRatio)}</text>
+            {!active && <text className={plot.meanLabel} x={10} y={Math.max(12, y(averageRatio) - 6)}>Avg {formatRate(averageRatio)}</text>}
           </g>}
           <path d={line} className={plot.trace} vectorEffect="non-scaling-stroke" />
           <ChartIndicator key={market + range} x={x(active ? active.timestamp : data.endAt)} y={y(observation.ratio)} active={Boolean(active)} immediate={inspection.dragging} step />
         </HistoryPlot>
         <span id={id + '-hint'} className="sr-only">Drag or use arrow keys to inspect snapshots. Home and End select the first and last observation. Escape clears inspection. Dates are UTC.</span>
-      </> : online === false || history.isError || history.data ? <div className={styles.empty} role="status"><span>{online === false ? 'Offline · funding history unavailable' : 'Funding history unavailable'}</span><button type="button" disabled={history.isFetching || !foreground} onClick={() => void history.refetch()}>{history.isFetching ? 'Loading…' : 'Retry'}</button></div> : <div className={styles.loading} role="status" aria-label="Loading funding history" />}
+      </> : <div className={plot.axes}>
+        <div className={plot.pendingTrack}>
+          <div className={`skeleton ${plot.plotShape}`} data-state={plotPending ? 'loading' : 'unavailable'} role="img" aria-label={plotLabel} />
+          {!plotPending && <button type="button" aria-label="Retry funding history" title="Retry funding history" disabled={!foreground} onClick={() => void history.refetch()}><RefreshCw size={16} aria-hidden="true" /></button>}
+        </div>
+        <div className={plot.scale} aria-hidden="true">{[0, 1, 2].map(i => <MissingValue key={i} width="xs" loading={plotPending} announce={false} />)}</div>
+        <div className={plot.dates} aria-hidden="true"><div className={plot.datePlaceholders}>
+          <MissingValue width="sm" loading={plotPending} announce={false} /><MissingValue width="sm" loading={plotPending} announce={false} />
+        </div></div>
+      </div>}
     </div>
     {(!overview || active) && <div className={plot.fundingFooter}>
-      {observation && <div className={plot.readout} data-active={Boolean(active)}>
+      {observation ? <div className={plot.readout} data-active={Boolean(active)}>
         <strong>{formatRate(observation.ratio)} <small>{annual ? 'APR' : '/ 8h'}</small></strong>
         <time dateTime={observedAt} title={observedAt}>{observedLabel}</time>
-      </div>}
+      </div> : <div className={plot.readout}><MissingValue width="xl" loading={plotPending} label="Funding observation" announce={false} /></div>}
       {!overview && <div className={plot.choices} role="group" aria-label="Funding chart units">
         <button type="button" aria-pressed={annual} onClick={() => setAnnual(true)}>APR</button>
         <button type="button" aria-pressed={!annual} onClick={() => setAnnual(false)}>8h</button>

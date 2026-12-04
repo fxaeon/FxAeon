@@ -1,4 +1,38 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { writeFile } from 'node:fs/promises';
+import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
+
+/** Record the same controls in one mounted form while a read settles or retries. */
+export function trackFormLandmarks(page: Page, info: TestInfo, landmarks: Record<string, Locator>) {
+  type Box = { x: number; y: number; width: number; height: number };
+  const phases: Record<string, Record<string, Box>> = {};
+  let baseline: Record<string, Box> | undefined;
+  return async (phase: 'ready' | 'loading' | 'stale' | 'failed' | 'retry' | 'recovered') => {
+    const boxes: Record<string, Box> = {};
+    for (const [name, locator] of Object.entries(landmarks)) {
+      boxes[name] = await locator.evaluate(node => {
+        const { x, y, width, height } = node.getBoundingClientRect();
+        // Product shells can scroll inside the viewport when a retry takes focus.
+        let left = x, top = y;
+        for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+          left += parent.scrollLeft;
+          top += parent.scrollTop;
+        }
+        return { x: left, y: top, width, height };
+      });
+    }
+    phases[phase] = boxes;
+    baseline ??= boxes;
+    await page.screenshot({ path: info.outputPath(phase + '.png'), animations: 'disabled' });
+    await writeFile(info.outputPath('landmarks.json'), JSON.stringify(phases, null, 2));
+    for (const [name, box] of Object.entries(boxes)) {
+      expect(box.width, name).toBeGreaterThan(0);
+      expect(box.height, name).toBeGreaterThan(0);
+      for (const dimension of ['x', 'y', 'width', 'height'] as const) {
+        expect.soft(Math.abs(box[dimension] - baseline[name][dimension]), phase + ' ' + name + ' ' + dimension).toBeLessThanOrEqual(1);
+      }
+    }
+  };
+}
 
 /** The actions and metadata must share a row and remain separate touch targets. */
 export async function expectMetadataRow(items: Locator[]) {

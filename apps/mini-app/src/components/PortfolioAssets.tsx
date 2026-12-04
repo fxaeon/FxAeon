@@ -10,6 +10,7 @@ import { AssetIcon, AssetListSkeleton, AssetQuantity, displayAssetSymbol, networ
 export { AssetIcon, AssetNetworkIcon, AssetQuantity, displayAssetSymbol, networkLabel } from '@/components/AssetPresentation';
 import { filterSupportedWalletAssets, summarizeWalletAssets, type WalletAsset, type WalletAssetSnapshot } from '@/lib/walletAssets';
 import { ValueOrSkeleton } from '@/components/MissingValue';
+import { AccountReadFailure } from './AccountReadFailure';
 import { formatUsd, formatUsdPrice } from '@/lib/prices';
 import { WalletAssetModal } from '@/components/WalletAssetDetails';
 import { ChainIcon } from '@/components/TokenIcon';
@@ -139,8 +140,7 @@ export function PortfolioAssets({ snapshot, loading, pricesLoading = false, netw
     balancesPending || pricesLoading && assets.some(asset => asset.usdValue === null));
   const needsStatus = assets.length > 0 && (countState === 'unavailable' || countState === 'partial');
   const statusLabel = countState === 'partial' ? 'Some balances incomplete.' : 'Some balances unavailable.';
-  const retryAction = onRefresh && <button type="button" onClick={onRefresh} disabled={refreshing} aria-busy={refreshing}>{refreshing ? 'Refreshing…' : 'Try again'}</button>;
-  const unavailableState = <div className={styles.empty}><Coins size={24} aria-hidden="true" /><p><strong>Couldn’t load balances</strong></p>{retryAction}</div>;
+  const failedList = !showAssetLoading && !loading && assets.length === 0 && (!snapshot || incomplete && !search);
   const where = network === 'all' ? '' : ` on ${networkLabel(network)}`;
   const assetRows = (rows: readonly WalletAsset[]) => <ul className={styles.assetList}>{rows.map((asset) => {
     const rowId = `${assetDescriptionId}-${encodeURIComponent(asset.id)}`;
@@ -170,18 +170,16 @@ export function PortfolioAssets({ snapshot, loading, pricesLoading = false, netw
     <h2 id="portfolio-assets-heading" className="sr-only">Wallet assets</h2>
     {onNetworkChange && <div className={styles.sectionHeading}><PortfolioNetworkTabs value={network} onChange={onNetworkChange} /></div>}
     {!showAssetLoading && showSearch && <label data-focus-field className={styles.search}><Search size={18} aria-hidden="true" /><span className="sr-only">Search assets</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search assets" autoComplete="off" /></label>}
-    {!showAssetLoading && needsStatus && <div className={styles.status} role="status"><span>{statusLabel}</span>{!loading && assets.length > 0 && retryAction}</div>}
-    {(assets.length > 0 || showAssetLoading || (loading && !snapshot)) && <div className={styles.columnLabels} aria-hidden="true">
+    {(assets.length > 0 || showAssetLoading || failedList || (loading && !snapshot)) && <div className={styles.columnLabels} aria-hidden="true">
       <span>Asset</span><span>Unit price</span><span>Balance</span><span>Value</span>
     </div>}
-    {loading && !snapshot ? <AssetListSkeleton />
-      : !snapshot ? unavailableState
-      : showAssetLoading ? <AssetListSkeleton />
-      : assets.length === 0 && incomplete && !search ? unavailableState
+    {showAssetLoading || loading && !assets.length && (!snapshot || incomplete && !search) ? <AssetListSkeleton />
+      : failedList ? <AccountReadFailure label="Token balances unavailable" onRetry={onRefresh} retrying={refreshing} retryLabel="Try again"><AssetListSkeleton /></AccountReadFailure>
         : assets.length === 0 ? <div className={styles.empty}><Coins size={24} aria-hidden="true" />
           {search ? <><p><strong>No matching assets{where}</strong></p><button type="button" onClick={() => setSearch('')}>Clear search</button></>
             : <><p><strong>No supported assets{where} yet</strong></p><Link href="/qr">Receive assets</Link></>}</div>
       : assetRows(visibleAssets)}
+    {!showAssetLoading && needsStatus && <AccountReadFailure label={statusLabel} onRetry={onRefresh} retrying={refreshing} retryLabel="Try again"><AssetListSkeleton count={1} /></AccountReadFailure>}
     {!showAssetLoading && !query && mainAssets.length > 6 && <button type="button" className={styles.showAll} onClick={() => setExpanded((value) => !value)}>{expanded ? 'Show fewer assets' : `View all ${mainAssets.length} assets`}</button>}
     {!showAssetLoading && lowValueAssets.length > 0 && <details className={styles.lowValueGroup} open={mainAssets.length === 0 || undefined}>
       <summary><span><strong>Low-value assets ({lowValueAssets.length})</strong></span><span className={styles.lowValueTotal}>{formatUsd(lowValueAssets.reduce((sum, asset) => sum + asset.usdValue!, 0))}</span><ChevronDown size={16} aria-hidden="true" /></summary>

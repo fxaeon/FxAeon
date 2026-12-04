@@ -216,16 +216,14 @@ export function TradeMarketChart({ market, onMarketChange }: { market: MarketSym
             value={formatUsdPrice(price) === '—' ? '—' : <RollingFigure value={formatUsdPrice(price)} />}
             width="lg" status={priceValueStatus} label={priceValueStatus === 'loading' ? 'Market price loading' : 'Market price unavailable'} />}
         </p>
-        {scrub ? <p className={`mt-1 text-[11px] font-semibold ${scrub.changePercent === null ? 'text-mut' : scrubRising ? 'text-success' : 'text-danger'}`} data-scrub-time>
+        {scrub ? <p className={`${styles.quoteDetail} mt-1 text-[11px] font-semibold ${scrub.changePercent === null ? 'text-mut' : scrubRising ? 'text-success' : 'text-danger'}`} data-scrub-time>
           {scrub.changePercent !== null && <><span aria-hidden="true">{scrubRising ? '↗ ' : '↘ '}</span>{scrubRising ? '+' : ''}{scrub.changePercent.toFixed(2)}% · </>}
           <time className="text-mut" dateTime={new Date(scrub.unixSeconds * 1_000).toISOString()}>{formatScrubTime(scrub.unixSeconds, range, 'en-GB', 'UTC')} UTC</time>
-        </p> : <>
-          {showingLastClose && <p className={styles.quoteNote}>Last close</p>}
-          <p className={`mt-1 inline-flex items-center gap-1 text-[11px] font-semibold ${change === undefined ? 'text-mut' : positive ? 'text-success' : 'text-danger'}`}>
+        </p> : <p className={`${styles.quoteDetail} mt-1 text-[11px] font-semibold ${change === undefined ? 'text-mut' : positive ? 'text-success' : 'text-danger'}`}>
+            {showingLastClose && <span className={styles.quoteNote}>Last close</span>}
             <ValueOrSkeleton value={change === undefined ? '—' : <><span aria-hidden="true">{positive ? '↗' : '↘'}</span>{positive ? '+' : ''}{change.toFixed(2)}% {statsPeriod}</>}
               width="md" status={changeStatus} label={`${statsPeriodLabel} change ${changeStatus === 'loading' ? 'loading' : 'unavailable'}`} />
-          </p>
-        </>}
+        </p>}
       </div>
     </header>
     <div className="sr-only">
@@ -234,8 +232,10 @@ export function TradeMarketChart({ market, onMarketChange }: { market: MarketSym
     {onMarketChange && <div className="market-chart-market-switch"><Segmented value={market} onChange={onMarketChange} ariaLabel="Market" options={[{ value: 'ETH', label: 'ETH', sub: 'Ethereum', ariaLabel: 'ETH', icon: <TokenIcon symbol="ETH" size={20} /> }, { value: 'BTC', label: 'BTC', sub: 'Wrapped BTC', ariaLabel: 'BTC', icon: <TokenIcon symbol="WBTC" size={20} /> }]} /></div>}
     <button type="button" className="market-chart-toggle" aria-expanded={expanded} aria-controls={chartId} aria-disabled={isMobile === null || undefined} disabled={isMobile === null} onClick={() => { (isMobile ? setMobileExpanded : setDesktopExpanded)(value => !value); haptic('selection'); }}><BarChart3 className="h-4 w-4" aria-hidden="true" /><span>{expanded ? 'Hide chart' : 'Show chart'}</span><ChevronDown className={`h-4 w-4 transition-transform ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" /></button>
     <div id={chartId} className="market-chart-content" hidden={!expanded}><div className="market-chart-frame">
-      {history.status === 'loading' && <ChartSkeleton />}
-      {history.status === 'unavailable' && <div className="market-chart-empty" role="status" aria-live="polite"><BarChart3 className="h-5 w-5 shrink-0 text-mut" aria-hidden="true" /><span><strong>Chart couldn’t load</strong><small>Price history for this range is unavailable right now.</small></span><button type="button" onClick={history.retry} className="glass-press flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold text-mint"><RefreshCw className="h-4 w-4" aria-hidden="true" />Retry</button></div>}
+      {history.status !== 'ready' && <div className="market-chart-skeleton" role="status" data-state={history.status}
+        aria-label={history.status === 'loading' ? 'Loading market chart' : 'Market chart unavailable'} />}
+      {history.status === 'unavailable' && <button type="button" className={styles.retryChart} onClick={history.retry}
+        aria-label="Retry market chart" title="Retry market chart"><RefreshCw size={16} aria-hidden="true" /></button>}
       {history.status === 'ready' && historyStats && <TradeMarketPlot key={market + range} snapshot={historyStats} chartStyle={chartStyle} onScrub={setScrub} onReady={setPlotReady} />}
     </div>
     <footer className="market-chart-footer">
@@ -271,7 +271,8 @@ export function MarketMiniCard({ market }: { market: MarketSymbol }) {
       </span>
       <div className={`${miniCard.trace} market-chart-compact`}>{history.status === 'ready' && history.snapshot
         ? <Sparkline snapshot={history.snapshot} rising={change === undefined ? undefined : positive} />
-        : <div role="status" aria-label={history.status === 'loading' ? 'Loading market history' : 'Market history unavailable'} />}</div>
+        : <div role="status" className="market-chart-skeleton h-full" data-state={history.status}
+            aria-label={history.status === 'loading' ? 'Loading market history' : 'Market history unavailable'} />}</div>
     </div>
   </Link>;
 }
@@ -285,6 +286,3 @@ function Sparkline({ snapshot, rising }: { snapshot: MarketHistorySnapshot; risi
   const color = (rising ?? snapshot.percentChange >= 0) ? 'var(--success)' : 'var(--danger)';
   return <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-full w-full" role="img" aria-label={`${snapshot.market} 24 hour trend`}><defs><linearGradient id={fillId} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor={color} stopOpacity="0.2" /><stop offset="1" stopColor={color} stopOpacity="0" /></linearGradient></defs><polygon className="sparkline-fill" points={`0,100 ${coordinates} 100,100`} fill={`url(#${fillId})`} /><polyline className="sparkline-line" pathLength={1} points={coordinates} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" /><title>{snapshot.market} trend</title></svg>;
 }
-
-/** Fills the chart frame at every breakpoint, so the loaded chart takes its exact place. */
-function ChartSkeleton() { return <div role="status" aria-label="Loading market chart" className="market-chart-skeleton" />; }

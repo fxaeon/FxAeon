@@ -85,7 +85,8 @@ for (const market of ['ETH', 'BTC'] as const) for (const side of ['long', 'short
         assert.doesNotMatch(html, /Loading|aria-busy="true"|>0×/);
         if (metric === 2) assert.match(html, /2×/);
         else {
-          assert.match(visibleText(html), /Leverage unavailable/);
+          assert.doesNotMatch(visibleText(html), /Leverage unavailable/);
+          assert.match(html, /aria-label="Leverage unavailable/);
           assert.match(html, /current leverage metric cannot be provided for this position/);
         }
       }
@@ -245,8 +246,9 @@ test('a Borrow card shows where rebalancing starts, as its Positions row does', 
   assert.match(card({ status: 'ready', reading: { ...reading, priceAtRead: 2_400 }, readAt: Date.now() }), /data-position-price="rebalance">≈\u00a0\$1,800</);
   assert.match(card({ status: 'ready', reading: { ...reading, debtRatio: 9n * E18 / 10n }, readAt: Date.now() }), /data-position-price="rebalance"><span class="test-reached">Reached<\/span>/);
   assert.match(card({ status: 'none' }), /data-position-price="rebalance">No debt</);
-  assert.match(card({ status: 'loading' }), /data-position-price="rebalance"><span role="status" aria-label="Loading rebalance price" class="missing-value missing-value-sm"/);
-  assert.match(card({ status: 'unavailable' }), /aria-label="Estimated rebalance price unavailable" class="missing-value missing-value-sm missing-value-unavailable/);
+  assert.match(card({ status: 'loading' }), /data-position-price="rebalance"><span role="status"[^>]*aria-label="Loading rebalance price"[^>]*><span class="missing-value-bar"/);
+  const unavailablePrice = /data-position-price="rebalance"><span role="status"[^>]*aria-label="Estimated rebalance price unavailable"[^>]*missing-value-unavailable[^>]*><span class="missing-value-bar"/;
+  assert.match(card({ status: 'unavailable' }), unavailablePrice);
   // A card awaiting an update never shows a figure from the old read.
-  assert.match(card({ status: 'ready', reading, readAt: Date.now() }, true), /aria-label="Estimated rebalance price unavailable" class="missing-value missing-value-sm missing-value-unavailable/);
+  assert.match(card({ status: 'ready', reading, readAt: Date.now() }, true), unavailablePrice);
 });

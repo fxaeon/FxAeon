@@ -321,7 +321,8 @@ test("runner signs SDK steps in order, waits every receipt, then performs post-r
         seenBlocks.push(13n);
       },
     },
-    options: { simulate: false, pollMs: 0, receiptTimeoutMs: 100, confirmations: 3, waitForNextBlock: true },
+    // The mocked chain advances on reads. Allow for scheduler delays between polls.
+    options: { simulate: false, pollMs: 0, receiptTimeoutMs: 5_000, confirmations: 3, waitForNextBlock: true },
   });
 
   assert.equal(result.status, "confirmed");

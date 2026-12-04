@@ -3,9 +3,10 @@
 import { useState } from 'react';
 import { Wallet, type LucideIcon } from 'lucide-react';
 import { haptic } from '@/lib/telegram';
-import { isWalletConnectCancellation, usePrivyWallet } from '@/lib/wallet';
+import { isWalletConnectCancellation, usePrivyWallet, useWalletReadyTimeout } from '@/lib/wallet';
 import { userSafeError } from '@/lib/errors';
 import { Button } from '@/components/ui';
+import { WalletOptionsSkeleton } from './WalletOptionsSkeleton';
 import styles from './WalletSection.module.css';
 
 function ActionRow({ icon: Icon, title, detail, label, onClick, loading = false, disabled = false, variant = 'ghost' }: {
@@ -27,6 +28,8 @@ function ActionRow({ icon: Icon, title, detail, label, onClick, loading = false,
 
 function BrowserWalletControls() {
   const wallet = usePrivyWallet();
+  const ready = wallet.ready && !wallet.restoring;
+  const stalled = useWalletReadyTimeout(ready);
   const passkey = wallet.selectedWallet?.walletClientType === 'telegram-passkey';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -40,7 +43,7 @@ function BrowserWalletControls() {
     finally { setBusy(false); }
   };
 
-  if (!wallet.ready) return <div className={`${styles.panel} ${styles.loading}`} role="status" aria-live="polite"><span className="sr-only">Loading wallet provider</span></div>;
+  if (!ready) return <WalletOptionsSkeleton stalled={stalled} />;
   return <div className={styles.panel} data-wallet-options>
     <ActionRow icon={Wallet} title={passkey ? 'Telegram wallet connected' : wallet.authenticated && wallet.selectedWallet ? 'Browser wallet connected' : 'Connect a browser wallet'}
       detail={passkey ? 'Protected by your passkey.' : wallet.authenticated && wallet.selectedWallet ? undefined : 'Use a browser extension or open fxaeon.com in your wallet’s mobile browser.'}

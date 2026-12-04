@@ -23,14 +23,14 @@ test('Borrow history labels historical annualized figures as costs and exposes a
   client.setQueryData(['borrow-funding-history', 'ETH', '1Y'], { market: 'ETH', startAt: now - 365 * 86_400, endAt: now, indexedAt: now,
     averageRatio: ratio / 2n, snapshots: [{ timestamp: now - 30 * 86_400, ratio: 0n }, { timestamp: now - 15 * 86_400, ratio }] });
   const html = renderToStaticMarkup(React.createElement(QueryClientProvider, { client }, React.createElement(BorrowFundingHistory, { market: 'ETH' })));
-  assert.match(html, /Average gross APR \(1Y\)/);
+  assert.match(html, /Avg Funding Cost \(1Y\)/);
   assert.match(html, /<text[^>]*>Avg ≈ 2\.2659%<\/text>/);
   assert.equal((html.match(/>1Y</g) ?? []).length, 1, 'The selected range is labelled once');
   assert.match(html, /aria-label="Value axis"><span>5%<\/span><span>2\.5%<\/span><span>0%<\/span>/);
   assert.match(html, /<time dateTime=/);
   assert.doesNotMatch(html, /Funding status/);
   assert.doesNotMatch(html, /Current cost APR|Period average/);
-  assert.match(html, /Average gross APR/);
+  assert.match(html, /Avg Funding Cost/);
   assert.match(html, /2\.2659%/);
   assert.match(html, /aria-pressed="true">1Y/);
   assert.match(html, /Funding chart units/);
@@ -59,6 +59,31 @@ test('Borrow overview rounds the average APR only for display and keeps tiny cha
     const html = renderToStaticMarkup(React.createElement(QueryClientProvider, { client }, React.createElement(BorrowFundingHistory, { market: 'ETH', overview: true })));
     assert.ok(html.includes(`title="${exact}">${visible}</b>`), `headline for ${exact}`);
   }
+  client.clear();
+});
+
+test('a one-second funding spike retains both step edges and its own inspection stop in a yearly plot', async () => {
+  const { BorrowFundingHistory } = await import('../src/components/BorrowFundingHistory');
+  const { averageBorrowFundingRatio } = await import('../src/lib/fx/borrowFundingHistory');
+  const client = new QueryClient();
+  const endAt = Math.floor(Date.now() / 1000);
+  const startAt = endAt - 365 * 86_400;
+  const snapshots = [
+    { timestamp: startAt, ratio: 0n },
+    { timestamp: startAt + 86_400, ratio: 4n * 10n ** 18n },
+    { timestamp: startAt + 86_401, ratio: 0n },
+  ];
+  client.setQueryData(['borrow-funding-history', 'ETH', '1Y'], {
+    market: 'ETH', startAt, endAt, indexedAt: endAt, snapshots, averageRatio: averageBorrowFundingRatio(snapshots, startAt, endAt),
+  });
+  const html = renderToStaticMarkup(React.createElement(QueryClientProvider, { client }, React.createElement(BorrowFundingHistory, { market: 'ETH' })));
+  assert.match(html, /aria-valuemax="2"/);
+  const trace = html.match(/<path d="([^"]+)" class="trace"/)?.[1];
+  assert.ok(trace);
+  const edges = [...trace.matchAll(/ H[\d.]+ V([\d.]+)/g)].map(match => Number(match[1]));
+  assert.equal(edges.length, 2);
+  assert.ok(edges[0] >= 14 && edges[0] < 50, 'the peak fits inside the labelled domain');
+  assert.equal(edges[1], 126, 'the rate returns directly to zero');
   client.clear();
 });
 
@@ -103,7 +128,7 @@ test('no-cache offline history is explicit, then foreground connectivity enables
         },
       };
       if (name === '@tanstack/react-query') return { useQueryClient: () => queryClient, useQuery: (options: Record<string, unknown>) => { queryOptions = options; return { data: undefined, isError: false, isFetching: false, refetch: async () => undefined }; } };
-      if (name === 'lucide-react') return { ExternalLink: () => null };
+      if (name === 'lucide-react') return { ExternalLink: () => null, RefreshCw: () => null };
       if (name === './InfoHelp') return { MetricLabel: ({ label }: { label: string }) => React.createElement('span', null, label) };
       if (name === './MissingValue') return { MissingValue: () => null };
       if (name === './ChartExport') return { ChartExport: () => null };
@@ -125,7 +150,8 @@ test('no-cache offline history is explicit, then foreground connectivity enables
   };
   render();
   const offline = render();
-  assert.match(offline, /Offline · funding history unavailable/);
+  assert.match(offline, /class="skeleton [^"]*" data-state="unavailable" role="img" aria-label="Offline · funding history unavailable"/);
+  assert.match(offline, /<button[^>]*aria-label="Retry funding history"[^>]*disabled/);
   assert.doesNotMatch(offline, /Loading funding history/);
   assert.equal(queryOptions.enabled, false);
   assert.equal(queryOptions.refetchInterval, false);

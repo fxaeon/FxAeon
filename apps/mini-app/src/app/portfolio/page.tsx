@@ -58,6 +58,7 @@ import { useOverlayDialog } from '@/lib/useOverlayDialog';
 import { claimAvailability, type ClaimableLike } from '@/lib/earnState';
 import { selectWalletTasks } from '@/lib/taskState';
 import { MissingValue, ValueOrSkeleton } from '@/components/MissingValue';
+import { AccountReadFailure } from '@/components/AccountReadFailure';
 import { PortfolioAssets, PortfolioNetworkTabs, type PortfolioNetwork } from '@/components/PortfolioAssets';
 import { PortfolioWorkspace } from '@/components/ProductLayout';
 import { PortfolioPositionRows } from '@/components/PortfolioPositionRows';
@@ -285,7 +286,7 @@ function ConnectedPortfolioWallet({ wallet }: { wallet: FxSelectedWallet }) {
           <PositionsSection>
             <ProtocolPositionNotice status={positionState.status} failedGroups={positionState.failedGroups}
               hasPositions={positionState.positions.length + positionState.pendingPositions.length > 0} refreshing={positionState.refreshing}
-              onRefresh={() => void positionState.refresh()} compact />
+              onRefresh={() => void positionState.refresh()} compact placeholder={<PortfolioPositionSkeleton />} />
             <ConfirmedPositionCards />
             {(positionState.status === 'loading' || positionState.status === 'idle') && !positionState.positions.length && !positionState.pendingPositions.length ? <PortfolioPositionSkeleton />
               : positionState.positions.length > 0 ? <PortfolioPositionRows positions={positionState.positions} failedGroups={positionState.failedGroups} />
@@ -359,14 +360,10 @@ function EarnPositionCard({ protocol, loading, prices, pricesLoading = false, on
     {content}
   </section>;
   if (protocol.fxSaveShares === null) {
-    if (loading) {
-      return earnSection(<div className={presentation.earnLoading} role="status" aria-label="Loading fxSAVE">
+    const row = <div className={presentation.earnLoading} role="status" aria-label="Loading fxSAVE">
         <span className="skeleton" /><span><span className="skeleton" /><span className="skeleton" /></span><span className="skeleton" />
-      </div>);
-    }
-    return earnSection(<div className={presentation.emptyEarn}><p><TokenIcon symbol="fxSAVE" size={32} />
-      <span><strong>Couldn’t load fxSAVE</strong></span>
-      {onRetry ? <button type="button" onClick={onRetry}>Try again</button> : <Link href="/earn">Open Earn</Link>}</p></div>);
+      </div>;
+    return earnSection(loading ? row : <AccountReadFailure label="fxSAVE balance unavailable" onRetry={onRetry} retryLabel="Try again">{row}</AccountReadFailure>);
   }
   // The card reads fxSAVE on Ethereum, where deposits and withdrawals happen;
   // fxSAVE held on Base is listed with the assets above, so its zero says where.

@@ -3,7 +3,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { enlargeFormText } from '../harness/form-metric-geometry';
+import { enlargeFormText, trackFormLandmarks } from '../harness/form-metric-geometry';
 
 const app = resolve(__dirname, '../..');
 const req = createRequire(resolve(app, 'package.json'));
@@ -25,7 +25,7 @@ const mocks: Record<string, string> = {
       const status = globalThis.__moveForm.balanceStatus;
       if (status) return {status, refresh};
       return {status:'ready', data:{balances:{
-        fxUSD:{status:'ready',amount:chainId===1?'1000':'3.5'},
+        fxUSD:{status:'ready',amount:chainId===1?(globalThis.__moveForm.usdBalance??'1000'):'3.5'},
         fxSAVE:{status:'ready',amount:chainId===1?(globalThis.__moveForm.shareBalance??'200'):'0.0125'},
       }}, refresh};
     }
@@ -44,7 +44,7 @@ const mocks: Record<string, string> = {
       </button></div></>;
     }`,
   '@/lib/fx': `export const asFxSdkRpcTransport=v=>v;export const assertAddress=v=>v;export const assertBridgeActionTarget=()=>{};export const advancedBridgePolicy=()=>({});export const assertChecksummedAddress=v=>v;export const assertPublicClientChain=()=>{};export const bridgeDeliveryLowerBound=()=>0n;export const getBridgeApprovalAllowance=async()=>0n;export const getFxReadFacade=()=>({});export const withReadDeadline=v=>v;export const getPublicClient=()=>({readContract:async()=>0n});export const planBridgeRoute=async()=>({});export const resolveBridgeApprovalTokenAddress=()=> '0x0000000000000000000000000000000000000001';export const resolveBridgeTokenAddress=resolveBridgeApprovalTokenAddress;export const requireRpcUrl=()=> 'http://localhost';export const restoreSignatureRequiredDraftFromSearch=()=>undefined;export const validateAdvancedBridgeContracts=async()=>({});`,
-  '@/lib/fx/bridgePreview': `export const BRIDGE_PREVIEW_TTL=30000;export const fetchBridgePreview=async({amount,token,sourceChainId})=>{(globalThis.__moveForm.quotes??=[]).push({amount:String(amount),token,sourceChainId});if(globalThis.__moveForm.failQuote)throw new Error('Quote unavailable');return {readAt:Date.now(),nativeFee:1234567890123456n,minimumReceived:amount-10000000000000000n,estimatedReceived:amount-123456789012345n,nativeBalance:10n**18n,sourceGas:2n*10n**15n};};export const fetchCanonicalBridgeEstimate=async({amount})=>{if(globalThis.__moveForm.canonicalFetch)return globalThis.__moveForm.canonicalFetch(amount);if(globalThis.__moveForm.failQuote)throw new Error('Quote unavailable');return {readAt:Date.now(),nativeFee:1234567890123456n,minimumReceived:amount-10000000000000000n,estimatedReceived:amount-123456789012345n};};export const isFreshBridgePreview=(p)=>Boolean(p&&Date.now()-p.readAt<30000);export const readBridgeReceiptEstimate=async()=>undefined;`,
+  '@/lib/fx/bridgePreview': `export const BRIDGE_PREVIEW_TTL=30000;export const fetchBridgePreview=async({amount,token,sourceChainId})=>{(globalThis.__moveForm.quotes??=[]).push({amount:String(amount),token,sourceChainId});if(globalThis.__moveForm.fundedFetch)return globalThis.__moveForm.fundedFetch(amount);if(globalThis.__moveForm.failQuote)throw new Error('Quote unavailable');return {readAt:Date.now(),nativeFee:1234567890123456n,minimumReceived:amount-10000000000000000n,estimatedReceived:amount-123456789012345n,nativeBalance:10n**18n,sourceGas:2n*10n**15n};};export const fetchCanonicalBridgeEstimate=async({amount})=>{if(globalThis.__moveForm.canonicalFetch)return globalThis.__moveForm.canonicalFetch(amount);if(globalThis.__moveForm.failQuote)throw new Error('Quote unavailable');return {readAt:Date.now(),nativeFee:1234567890123456n,minimumReceived:amount-10000000000000000n,estimatedReceived:amount-123456789012345n};};export const isFreshBridgePreview=(p)=>Boolean(p&&Date.now()-p.readAt<30000);export const readBridgeReceiptEstimate=async()=>undefined;`,
 };
 let bundle: { script: string; css: string };
 test.beforeAll(async () => {
@@ -136,7 +136,7 @@ for (const width of [320, 393, 768, 1440]) test(`Move form keeps amount, quote p
   const [sendBox, receiveBox] = await Promise.all([source.boundingBox(), received.boundingBox()]);
   const mobile = width <= 640;
   expect(sendBox!.height).toBeCloseTo(mobile ? 122 : 110, 0);
-  expect(receiveBox!.height).toBeCloseTo(mobile ? 97 : 93, 0);
+  expect(receiveBox!.height).toBeCloseTo(sendBox!.height, 1);
   await expect(source).toHaveCSS('border-radius', '16px');
   await expect(received).toHaveCSS('border-radius', '16px');
   const gap = receiveBox!.y - (sendBox!.y + sendBox!.height);
@@ -172,6 +172,8 @@ for (const width of [320, 393, 768, 1440]) test(`Move form keeps amount, quote p
   const figure = exactEstimate;
   await expect(figure).toHaveText('100');
   await expect(figure).toHaveAccessibleName(/Estimated amount you receive: 99\.999876543210987655 fxUSD/);
+  await expect(received).not.toContainText('est.');
+  expect((await received.boundingBox())!.height).toBeCloseTo((await source.boundingBox())!.height, 1);
   await expect(page.locator('[data-flow-stage]')).not.toContainText('≈');
   expect(await figure.evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(28);
   expect(await figure.evaluate(element => element.getBoundingClientRect().width <= element.parentElement!.getBoundingClientRect().width + 1)).toBe(true);
@@ -185,6 +187,8 @@ for (const width of [320, 393, 768, 1440]) test(`Move form keeps amount, quote p
   if (width === 320) {
     await page.getByRole('textbox', { name: 'Amount in fxUSD', exact: true }).fill('123456789012345678901234567890');
     await expect(exactEstimate).toBeVisible();
+    await expect(source.getByRole('alert')).toContainText('Amount exceeds');
+    expect((await received.boundingBox())!.height).toBeCloseTo((await source.boundingBox())!.height, 1);
     await expect(received.locator('details')).toHaveCount(0);
     await expect(received).not.toContainText('123456789012345678901234567889.999876543210987655 fxUSD');
     expect(await figure.evaluate(element => element.getBoundingClientRect().width <= element.parentElement!.getBoundingClientRect().width + 1)).toBe(true);
@@ -200,6 +204,28 @@ for (const width of [320, 393, 768, 1440]) test(`Move form keeps amount, quote p
   await source.getByRole('button', { name: 'Use 100% of available balance' }).click();
   await expect(source.getByRole('textbox')).toHaveValue('0.0125');
   await noOverflow(page);
+});
+
+test('Move shows one keyboard focus indicator on the rounded amount card, including in forced colors', async ({ page }) => {
+  await mount(page, 390);
+  const send = page.getByRole('region', { name: 'Send assets' });
+  const amount = send.getByRole('textbox');
+  const max = send.getByRole('button', { name: 'Use 100% of available balance' });
+  const asset = send.getByRole('combobox');
+  for (const forcedColors of ['none', 'active'] as const) {
+    await page.emulateMedia({ forcedColors });
+    await max.focus();
+    await page.keyboard.press('Tab');
+    await expect(amount).toBeFocused();
+    await expect(amount).toHaveCSS('outline-style', 'none');
+    await expect(amount).toHaveCSS('box-shadow', 'none');
+    await expect(send).toHaveAttribute('data-focus-field');
+    await expect(send).toHaveCSS('outline-style', 'solid');
+    await page.keyboard.press('Tab');
+    await expect(asset).toBeFocused();
+    await expect(asset).toHaveCSS('outline-style', 'solid');
+    await expect(send).toHaveCSS('outline-style', 'none');
+  }
 });
 
 for (const reducedMotion of ['no-preference', 'reduce'] as const) {
@@ -324,8 +350,7 @@ test('Move keeps failed quotes and invalid recipients clear with enlarged text',
   await expect(page.getByRole('status', { name: 'Receive amount unavailable', exact: true })).toHaveText('');
   const receive = page.getByRole('region', { name: 'Receive assets' });
   const notice = page.locator('[data-move-feedback]');
-  await expect(notice.getByRole('status')).toContainText('Bridge quote unavailable');
-  await expect(notice).toHaveCSS('position', 'fixed');
+  await expect(notice).toHaveCount(0);
   await expect(receive).not.toContainText('quote unavailable', { ignoreCase: true });
   const card = page.locator('[data-flow-stage]');
   // Measure the form's layout independently of the entrance transform.
@@ -338,6 +363,7 @@ test('Move keeps failed quotes and invalid recipients clear with enlarged text',
     fixture.setQuote((quote: object) => ({ ...quote }));
   }, message);
   await setReviewError(reviewError);
+  await expect(notice).toHaveCSS('position', 'fixed');
   await expect(notice.getByRole('status')).toHaveText(reviewError);
   await expect(page.getByText('Bridge quote unavailable.', { exact: false })).toHaveCount(0);
   await expect(page.getByRole('textbox', { name: 'Amount in fxUSD' })).toBeFocused();
@@ -448,11 +474,17 @@ test('a valid positive Move amount places both quote facts between Recipient and
   await expect(quote).toHaveCount(0);
 });
 
-test('Move canonical quote pending-to-ready preserves receive, quote and CTA geometry', async ({ page }) => {
-  await mount(page, 390, { disconnected: true });
+for (const width of [320, 393, 1280]) test(`Bridge quote failure and recovery keep the editor anchored at ${width}px`, async ({ page }, info) => {
+  // Compare quote states at the card's resting position.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mount(page, width, { disconnected: true });
   await page.evaluate(() => {
-    (globalThis as any).__moveForm.canonicalFetch = (amount: bigint) => new Promise((resolve) => {
-      (globalThis as any).__moveForm.resolveCanonicalQuote = () => resolve({ readAt: Date.now(), nativeFee: 10n ** 15n, minimumReceived: amount - 10n ** 16n, estimatedReceived: amount - 123456789012345n });
+    const fixture = (globalThis as any).__moveForm;
+    fixture.attempts = 0;
+    fixture.canonicalFetch = (amount: bigint) => new Promise((resolve, reject) => {
+      fixture.attempts++;
+      fixture.rejectCanonicalQuote = () => reject(new Error('Background read failed'));
+      fixture.resolveCanonicalQuote = () => resolve({ readAt: Date.now(), nativeFee: 10n ** 15n, minimumReceived: amount - 10n ** 16n, estimatedReceived: amount - 123456789012345n });
     });
   });
   await page.getByRole('textbox', { name: 'Amount in fxUSD', exact: true }).fill('100');
@@ -464,25 +496,129 @@ test('Move canonical quote pending-to-ready preserves receive, quote and CTA geo
   await expect(receive.getByRole('status', { name: 'Loading receive amount' })).toHaveCount(1);
   await expect(quote.getByRole('status', { name: 'Loading minimum received' })).toBeVisible();
   await expect(quote.getByRole('status', { name: 'Loading bridge fee' })).toBeVisible();
-  const measure = async () => ({
-    receive: await receive.boundingBox(),
-    quote: await quote.boundingBox(),
-    cta: await cta.boundingBox(),
-  });
-  const pending = await measure();
+  const input = page.getByRole('textbox', { name: 'Amount in fxUSD' });
+  const record = trackFormLandmarks(page, info, { input, receive, recipient: page.getByRole('region', { name: 'Transfer recipient' }), quote, cta });
+  await page.evaluate(() => document.fonts.ready);
+  await record('loading');
   await expect(cta).toBeVisible();
+  await page.evaluate(() => (globalThis as any).__moveForm.rejectCanonicalQuote());
+  await expect(quote.getByRole('status', { name: 'Bridge fee unavailable' })).toBeVisible();
+  await expect(page.locator('[data-move-feedback]')).toHaveCount(0);
+  await record('failed');
+  await expect.poll(() => page.evaluate(() => (globalThis as any).__moveForm.attempts), { timeout: 12_000 }).toBe(2);
   await page.evaluate(() => (globalThis as any).__moveForm.resolveCanonicalQuote());
   await expect(receive.locator('[data-receive-amount]')).toBeVisible();
   await expect(quote.locator('dt').filter({ hasText: /^Minimum received$/ }).locator('xpath=following-sibling::dd')).toContainText('99.99 fxUSD');
   await expect(quote.locator('dt').filter({ hasText: /^Bridge fee$/ }).locator('xpath=following-sibling::dd')).toContainText('0.001 ETH');
-  const ready = await measure();
-  for (const key of ['receive', 'quote', 'cta'] as const) {
-    expect(pending[key] && ready[key]).toBeTruthy();
-    for (const dimension of ['x', 'y', 'width', 'height'] as const) {
-      expect(Math.abs(pending[key]![dimension] - ready[key]![dimension]), `${key} ${dimension} shifted while quote settled`).toBeLessThanOrEqual(1);
-    }
-  }
+  await record('recovered');
+  await expect(input).toHaveValue('100');
+  await expect(cta).toBeEnabled();
 });
+
+for (const width of [320, 393]) test(`Funded Move preserves the quote and action layout through failure and recovery at ${width}px`, async ({ page }, info) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mount(page, width);
+  await page.clock.install();
+  const send = page.getByRole('region', { name: 'Send assets' });
+  const input = send.getByRole('textbox', { name: 'Amount in fxUSD' });
+  const quote = page.getByRole('region', { name: 'Bridge quote', exact: true });
+  const receive = page.getByRole('region', { name: 'Receive assets' });
+  const recipient = page.getByRole('region', { name: 'Transfer recipient' });
+  const submit = page.locator('.reviewTrigger button');
+  const record = trackFormLandmarks(page, info, { send, input, receive, recipient, quote, submit });
+  await input.fill('100');
+  await expect(send).toContainText('1,000');
+  await expect(quote.locator('dd').first()).toContainText('99.99 fxUSD');
+  await expect(submit).toBeEnabled();
+  await record('ready');
+
+  // Expire a real displayed quote. Only the read service and time are controlled.
+  await page.evaluate(() => { (globalThis as any).__moveForm.failQuote = true; });
+  await page.clock.fastForward(30_001);
+  await expect(quote.getByRole('status', { name: 'Bridge fee unavailable' })).toBeVisible();
+  await expect(receive.getByRole('status', { name: 'Receive amount unavailable' })).toBeVisible();
+  await expect(submit).toHaveText('Review bridge');
+  await expect(submit).toBeEnabled();
+  await record('failed');
+
+  await page.evaluate(() => { (globalThis as any).__moveForm.failQuote = false; });
+  await page.clock.fastForward(3_001);
+  await expect(quote.locator('dd').first()).toContainText('99.99 fxUSD');
+  await expect(receive.locator('[data-receive-amount]')).toBeVisible();
+  await expect(input).toHaveValue('100');
+  await expect(submit).toBeEnabled();
+  await noOverflow(page);
+  await record('recovered');
+});
+
+for (const [width, disconnected] of [[320, false], [320, true], [393, false], [1280, false]] as const) {
+  test(`Long Move quote at ${width}px stays anchored with a ${disconnected ? 'disconnected' : 'funded'} wallet`, async ({ page }, info) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mount(page, width, { disconnected });
+    await page.clock.install();
+    await page.evaluate(() => {
+      const fixture = (globalThis as any).__moveForm;
+      fixture.usdBalance = '2000000';
+      fixture.attempts = 0;
+      fixture.canonicalFetch = fixture.fundedFetch = (amount: bigint) => new Promise((resolve, reject) => {
+        fixture.attempts++;
+        fixture.finish = (age: number) => resolve({
+          readAt: Date.now() - age, nativeFee: 498765430000000000n, minimumReceived: amount - 10n ** 16n,
+          estimatedReceived: amount, nativeBalance: 10n ** 18n, sourceGas: 2n * 10n ** 15n,
+        });
+        fixture.fail = () => reject(new Error('Quote unavailable'));
+      });
+    });
+    const input = page.getByRole('textbox', { name: 'Amount in fxUSD' });
+    const quote = page.getByRole('region', { name: 'Bridge quote', exact: true });
+    const minimum = quote.locator('dl > div').first();
+    const fee = quote.locator('dl > div').last();
+    const submit = page.locator('.reviewTrigger button');
+    const record = trackFormLandmarks(page, info, { input, minimum, fee, quote, submit });
+    const readCount = () => page.evaluate(() => (globalThis as any).__moveForm.attempts);
+    await input.fill('1234567.90123456');
+    await expect.poll(readCount).toBe(1);
+    await expect(quote.getByRole('status', { name: 'Loading minimum received' })).toBeVisible();
+    if (!disconnected) await expect(page.getByRole('region', { name: 'Send assets' })).toContainText('2,000,000');
+    await record('loading');
+    // The first response spent 20s of its 30s TTL in transit.
+    await page.evaluate(() => (globalThis as any).__moveForm.finish(20_000));
+    await expect(minimum).toContainText('1,234,567.89123456 fxUSD');
+    await expect(minimum).toContainText('$1,234,567.89');
+    await expect(fee).toContainText('0.49876543 ETH');
+    await expect(fee).toContainText('$1,246.91');
+    await record('ready');
+    await page.clock.fastForward(10_001);
+    await expect(quote.getByText(/Bridge quote expired/)).toBeAttached();
+    await record('stale');
+    await page.clock.fastForward(3_001);
+    await expect.poll(readCount).toBe(2);
+    await page.evaluate(() => (globalThis as any).__moveForm.fail());
+    await expect(quote.getByText(/Bridge quote expired/)).toHaveCount(0);
+    await expect(quote.getByRole('status', { name: 'Bridge fee unavailable' })).toBeVisible();
+    await record('failed');
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect.poll(readCount).toBe(3);
+    await page.evaluate(() => (globalThis as any).__moveForm.finish(0));
+    await expect(minimum).toContainText('1,234,567.89123456 fxUSD');
+    await expect(minimum).toContainText('$1,234,567.89');
+    await expect(submit).toBeEnabled();
+    await noOverflow(page);
+    await record('recovered');
+    const units = minimum.locator('button[data-unit-swap]');
+    const settled = await quote.boundingBox();
+    await units.click();
+    await expect(units).toContainText('1,234,567.89123456 fxUSD');
+    expect((await quote.boundingBox())!.height).toBeCloseTo(settled!.height, 0);
+    if (width === 320 && !disconnected) {
+      await enlargeFormText(page);
+      await noOverflow(page);
+      const columns = await Promise.all([minimum.locator('dt').boundingBox(), minimum.locator('dd').boundingBox()]);
+      const [label, value] = columns;
+      expect(label!.x + label!.width <= value!.x + 1 || label!.y + label!.height <= value!.y + 1).toBe(true);
+    }
+  });
+}
 
 test('Move keeps Connect wallet available throughout a disconnected recipient edit', async ({ page }) => {
   await mount(page, 390, { disconnected: true });
@@ -638,10 +774,10 @@ test('Move reports connected balance reads until a funded balance is available',
   const input = send.getByRole('textbox', { name: 'Amount in fxUSD' });
   const max = send.getByRole('button', { name: 'Use 100% of available balance' });
   const shortcuts = send.getByRole('group', { name: 'Amount shortcuts' });
-  for (const [status, label, amount] of [['loading', 'Loading balance…', '1'], ['unavailable', 'Balance unavailable', '2']]) {
+  for (const [status, label, amount] of [['loading', 'Loading balance', '1'], ['unavailable', 'Balance unavailable', '2']]) {
     await page.evaluate(status => { (globalThis as any).__moveForm.balanceStatus = status; }, status);
     await input.fill(amount);
-    await expect(send.getByRole('status')).toHaveText(label);
+    await expect(send.getByRole('status', { name: label })).toHaveText('');
     await expect(shortcuts.getByRole('button', { disabled: true })).toHaveText(['25%', '50%', '75%', 'Max']);
     await expect(send.getByRole('button', { name: /^Bal:/ })).toHaveCount(0);
     await noOverflow(page);
@@ -701,8 +837,30 @@ for (const width of [320, 390]) test(`Move mobile controls expose the approved v
   }
 
   await page.getByRole('button', { name: 'Set recipient', exact: true }).click();
-  await expectTouchTarget(page.getByRole('button', { name: 'Cancel', exact: true }));
-  await expectTouchTarget(page.getByRole('button', { name: 'Save address', exact: true }));
+  const recipient = page.getByRole('region', { name: 'Transfer recipient' });
+  const field = recipient.getByRole('textbox');
+  const save = recipient.getByRole('button', { name: 'Save address' });
+  const cancel = recipient.getByRole('button', { name: 'Cancel' });
+  await expect(page.getByText('Enter a recipient to preview')).toHaveCount(0);
+  await expect(save).toBeDisabled();
+  const saved = '0x0123456789abcdef0123456789abcdef01234567';
+  await field.fill(saved);
+  expect(await field.evaluate((el: HTMLTextAreaElement) => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth)).toBe(true);
+  for (const button of [save, cancel]) {
+    await expectTouchTarget(button);
+    expect((await button.locator('span').boundingBox())!.height).toBeLessThan((await button.boundingBox())!.height);
+  }
+  await save.click();
+  const edit = recipient.getByRole('button', { name: 'Set recipient' });
+  await edit.click();
+  await field.fill('0xbad');
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  await expect(save).toBeDisabled();
+  await cancel.click();
+  await expect(edit).toBeFocused();
+  await expect(edit).toHaveAccessibleDescription(saved);
+  await edit.click();
+  await expect(field).toHaveValue(saved);
 });
 
 test('fxSAVE dollar entry, the receive button and source balance use the selected units', async ({ page }) => {
@@ -947,7 +1105,6 @@ test('Move matches the approved HTML control geometry and state transitions', as
     const pairs = [
       { approved: ref.locator('.field-card').first(), actual: page.getByRole('region', { name: 'Send assets' }), mobileHeightDelta: 12, mobileTopDelta: 0 },
       { approved: ref.locator('.bridge-flip-btn'), actual: reverse.locator('span'), mobileHeightDelta: 0, mobileTopDelta: 11 },
-      { approved: ref.locator('.field-card').last(), actual: page.getByRole('region', { name: 'Receive assets' }), mobileHeightDelta: 4, mobileTopDelta: 10 },
     ];
     const [refStart, appStart] = await Promise.all([pairs[0].approved.boundingBox(), pairs[0].actual.boundingBox()]);
     for (const { approved, actual, mobileHeightDelta, mobileTopDelta } of pairs) {
@@ -955,6 +1112,10 @@ test('Move matches the approved HTML control geometry and state transitions', as
       expect(b!.height - a!.height, width + 'px ' + actual + ' height').toBeCloseTo(width <= 640 ? mobileHeightDelta : 0, 0);
       expect(b!.y - appStart!.y - (a!.y - refStart!.y), width + 'px ' + actual + ' relative top').toBeCloseTo(width <= 640 ? mobileTopDelta : 0, 0);
     }
+    const receive = (await page.getByRole('region', { name: 'Receive assets' }).boundingBox())!;
+    const referenceReceive = (await ref.locator('.field-card').last().boundingBox())!;
+    expect(receive.height).toBeCloseTo(appStart!.height, 1);
+    expect(receive.y - appStart!.y - (referenceReceive.y - refStart!.y)).toBeCloseTo(width <= 640 ? 10 : 0, 0);
     const cta = await page.locator('.reviewTrigger button').boundingBox();
     const approvedCta = await ref.locator('.cta-pill-button').boundingBox();
     expect(Math.abs(cta!.height - approvedCta!.height)).toBeLessThanOrEqual(1);

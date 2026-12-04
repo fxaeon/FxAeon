@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import {
   ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Check, ChevronDown, ChevronRight, Code, Copy, ExternalLink,
-  CircleAlert, History, Landmark, PiggyBank, RefreshCw, Search, ShieldCheck, TrendingDown, TrendingUp, X, type LucideIcon,
+  History, Landmark, PiggyBank, RefreshCw, Search, ShieldCheck, TrendingDown, TrendingUp, X, type LucideIcon,
 } from 'lucide-react';
 import { formatUnits, type Address, type Hex } from 'viem';
 import { useQuery } from '@tanstack/react-query';
@@ -35,6 +35,8 @@ import { loadActivityReceipt } from '@/lib/activityReceipt';
 import { readableReviewAmount } from './review/reviewHierarchy';
 import { useTransactionEvidence } from './review/TransactionEvidenceContext';
 import { ActivityRowsSkeleton } from './WalletActivitySkeleton';
+import { AccountReadFailure } from './AccountReadFailure';
+import { MissingValue } from './MissingValue';
 import styles from './WalletActivity.module.css';
 import filterStyles from './FilterSelect.module.css';
 
@@ -87,7 +89,8 @@ function byDay(rows: readonly Activity[]): { key: string; label: string; rows: A
 
 function ActivityFeed({ walletAddress, compact, inDialog }: { walletAddress: Address; compact: boolean; inDialog: boolean }) {
   const activity = useWalletActivity(walletAddress);
-  const prices = freshDisplayPrices(useUsdPrices());
+  const priceSnapshot = useUsdPrices();
+  const prices = freshDisplayPrices(priceSnapshot);
   const [search, setSearch] = useState('');
   const [chain, setChain] = useState('all');
   const [filter, setFilter] = useState('all');
@@ -114,9 +117,10 @@ function ActivityFeed({ walletAddress, compact, inDialog }: { walletAddress: Add
   const unavailable = !activity.isPending && rows.length === 0 && data.partial;
   const narrowed = Boolean(query) || filter !== 'all' || chain !== 'all';
   // The wallet dialog keeps its own History row, so it only previews rows that exist.
-  if (inDialog && !activity.isPending && verified.length === 0) return null;
+  if (inDialog && !activity.isPending && !data.partial && verified.length === 0) return null;
   const open = (item: Activity) => (event: React.MouseEvent<HTMLButtonElement>) => { triggerRef.current = event.currentTarget; setSelected(item); setDetailOpen(true); };
-  const retry = () => void activity.refetch();
+  const retry = () => void Promise.allSettled([activity.refetch(), priceSnapshot.refresh()]);
+  const waitingRows = <>{!compact && <span className={`skeleton ${styles.skeletonDay}`} aria-hidden="true" />}<ActivityRowsSkeleton count={compact ? 3 : 5} label="Loading history" /></>;
   const refresh = <button type="button" className={styles.refresh} aria-label="Refresh history" title="Refresh history" disabled={activity.isFetching} onClick={retry}>
     <RefreshCw size={16} className={activity.isFetching ? 'animate-spin' : ''} aria-hidden="true" />
   </button>;
@@ -141,15 +145,8 @@ function ActivityFeed({ walletAddress, compact, inDialog }: { walletAddress: Add
       {drafts.map((draft) => <div key={draft.id}><span>{operationTitle(draft.operation)}</span><small>Unsubmitted</small>
         <Link href={signatureDraftResumePath(draft)}>Continue</Link><button type="button" aria-label="Dismiss" title="Dismiss draft" onClick={() => { cancelSignatureRequiredDraft(draft.id); void activity.refetch(); }}><X size={16} aria-hidden="true" /></button></div>)}
     </details>}
-    {!activity.isPending && rows.length > 0 && data.partial && <p role="status" className={styles.notice}>
-      <span>Some activity could not be loaded.</span>
-      <button type="button" disabled={activity.isFetching} onClick={retry}>Retry</button>
-    </p>}
-    {activity.isPending ? <>{!compact && <span className={`skeleton ${styles.skeletonDay}`} aria-hidden="true" />}<ActivityRowsSkeleton count={compact ? 3 : 5} label="Loading history" /></>
-      : unavailable ? <div role="status" className={styles.unavailable} data-full={!compact || undefined}>
-        {!compact && <CircleAlert size={24} aria-hidden="true" />}
-        <span><strong>Couldn’t load history</strong><small>Your transactions are unaffected. Try loading them again.</small></span>
-        <button type="button" disabled={activity.isFetching} onClick={retry}><RefreshCw size={15} aria-hidden="true" />{activity.isFetching ? 'Loading…' : 'Retry'}</button></div>
+    {activity.isPending && rows.length === 0 ? waitingRows
+      : unavailable ? <AccountReadFailure label="History unavailable" onRetry={retry} retrying={activity.isFetching}>{waitingRows}</AccountReadFailure>
       : verified.length > 0 ? list(visible)
       : rows.length === 0 ? <div className={styles.empty} data-compact={compact || undefined}>
         {!compact && <History size={24} aria-hidden="true" />}
@@ -164,7 +161,9 @@ function ActivityFeed({ walletAddress, compact, inDialog }: { walletAddress: Add
         <strong>{narrowed ? 'Only unverified activity matches' : 'Only unverified tokens so far'}</strong>
         <span>{compact ? 'Tokens FxAeon doesn’t recognize stay in the full history.' : 'Tokens FxAeon doesn’t recognize are kept below and may be spam.'}</span>
       </div>}
-    {!compact && loadMoreFailed && !loadingMore && <p role="status" className={styles.loadMoreError}>Older activity couldn’t load. Nothing above changed.</p>}
+    {rows.length > 0 && data.partial && <AccountReadFailure label="Some history unavailable" onRetry={retry} retrying={activity.isFetching}><ActivityRowsSkeleton count={1} label="History" /></AccountReadFailure>}
+    {!compact && (loadingMore ? <ActivityRowsSkeleton count={1} label="Loading older history" />
+      : loadMoreFailed && <AccountReadFailure label="Older history unavailable"><ActivityRowsSkeleton count={1} label="Older history" /></AccountReadFailure>)}
     {!compact && activity.hasMore && <button type="button" className={styles.more} disabled={loadingMore} onClick={() => {
       setLoadingMore(true); setLoadMoreFailed(false);
       void activity.loadMore().catch(() => setLoadMoreFailed(true)).finally(() => setLoadingMore(false));
@@ -188,23 +187,23 @@ function priceFor(flow: ActivityFlow, prices: UsdPriceMap): number | null {
   return usdValueForUnits(flow.amountRaw, flow.decimals, prices[flow.symbol as FxTokenKey]);
 }
 
-/** A leg's text with an "unverified" marker whenever its symbol is not canonical. */
-function legText(leg: ActivityLeg): string {
-  return leg.flow.verified ? displayLegText(leg) : `${displayLegText(leg)} (unverified)`;
-}
-
 /** Display-only rounding matches review/receipts; original exact values stay available. */
-function displayLegAmount(leg: ActivityLeg): string {
-  if (leg.flow.amount === null) return 'Amount unknown';
+function displayLegAmount(leg: ActivityLeg) {
+  if (leg.flow.amount === null) return <MissingValue width="sm" status="unavailable" label="Token amount unavailable" />;
   const display = readableReviewAmount(leg.flow.exact ?? leg.flow.amount);
   return `${display.shortened ? '≈ ' : ''}${leg.direction === 'in' ? '+' : '−'}${display.value}`;
 }
 
-function displayLegText(leg: ActivityLeg): string {
-  return `${displayLegAmount(leg)} ${flowSymbolText(leg.flow)}`;
+function displayLegText(leg: ActivityLeg) {
+  return <>{displayLegAmount(leg)} {flowSymbolText(leg.flow)}</>;
 }
 
-type Secondary = { text: string; tone?: 'warn' | 'danger'; title?: string };
+function MissingActivityUsd() {
+  const loading = useUsdPrices().status === 'loading';
+  return <MissingValue width="sm" loading={loading} label={loading ? 'Loading current USD value' : 'Current USD value unavailable'} />;
+}
+
+type Secondary = { text: React.ReactNode; tone?: 'warn' | 'danger'; title?: string };
 
 /** Exact signed amount for a title tooltip. */
 const exactLegText = (leg: ActivityLeg) => `${leg.direction === 'in' ? '+' : '−'}${leg.flow.exact ?? leg.flow.amount ?? '?'} ${flowSymbolText(leg.flow)}${leg.flow.verified ? '' : ' (unverified)'}`;
@@ -218,16 +217,16 @@ function rowOutcome(item: Activity, prices: UsdPriceMap): { primary?: ActivityLe
   if (primary && !primary.flow.verified) return { primary, secondary: { text: 'Unverified token', tone: 'warn' } };
   if (item.statusLabel === 'Source confirmed') return { primary, secondary: { text: 'Source confirmed' } };
   if (others.length) {
-    const shown = others.slice(0, 2).map(legText);
     return { primary, secondary: {
-      text: others.length > 2 ? `${shown.join(' · ')} · +${others.length - 2} more` : shown.join(' · '),
+      text: <>{others.slice(0, 2).map((leg, index) => <Fragment key={`${leg.direction}:${leg.flow.token ?? 'native'}`}>
+        {index > 0 && ' · '}{displayLegText(leg)}{!leg.flow.verified && ' (unverified)'}</Fragment>)}{others.length > 2 && ` · +${others.length - 2} more`}</>,
       title: others.map(exactLegText).join(' · '),
     } };
   }
   const usd = primary ? priceFor(primary.flow, prices) : null;
   if (usd !== null) return { primary, secondary: { text: `${formatUsd(usd)} now` } };
   if (classification.approval?.unlimited) return { primary, secondary: { text: 'Unlimited' } };
-  if (primary) return { primary };
+  if (primary) return { primary, secondary: { text: <MissingActivityUsd /> } };
   return { secondary: { text: item.statusLabel || (item.status === 'indexed' ? 'No tokens moved' : 'Confirmed') } };
 }
 
@@ -261,7 +260,7 @@ function ActivityRow({ item, prices, grouped, onOpen }: { item: Activity; prices
     <span className={styles.label}><strong>{item.title}</strong><span title={subtitle}>{subtitle}</span></span>
     <span className={styles.outcome}>
       {primary && <strong className={styles.amount} data-direction={primary.direction} title={exactLegText(primary)}>{displayLegText(primary)}</strong>}
-      {secondary && <span className={styles.secondary} data-tone={secondary.tone} title={secondary.title ?? secondary.text}>{secondary.text}</span>}
+      {secondary && <span className={styles.secondary} data-tone={secondary.tone} title={secondary.title ?? (typeof secondary.text === 'string' ? secondary.text : undefined)}>{secondary.text}</span>}
     </span>
     <ChevronRight size={15} className={styles.chevron} aria-hidden="true" />
   </button>;
@@ -286,7 +285,7 @@ function FlowList({ label, legs, prices }: { label: string; legs: ActivityLeg[];
         <span className={styles.flowAmount}>
           <strong data-direction={leg.direction} title={leg.flow.exact ?? undefined}>{displayLegAmount(leg)} <span className={styles.flowUnit} title={leg.flow.token ?? undefined}>{flowSymbolText(leg.flow)}</span></strong>
           <span className={styles.flowMeta}>
-            {usd !== null && <small>{formatUsd(usd)} at current prices</small>}
+            {leg.flow.verified && <small>{usd !== null ? `${formatUsd(usd)} at current prices` : <MissingActivityUsd />}</small>}
             {!leg.flow.verified && <span className={styles.unverified}>Unverified</span>}
           </span>
         </span>
@@ -323,9 +322,8 @@ function ActivityDetail({ item, open, onClose, triggerRef, prices }: { item: Act
   const received = failed ? [] : all.filter((leg) => leg.direction === 'in');
   const costWei = view?.receiptExecutionCostWei ?? indexedReceipt?.executionCost;
   const cost = costWei !== undefined ? formatActivityAmount(costWei, 18) : null;
-  const status = indexedReceipt ? indexedReceipt.status === 'confirmed' ? 'Confirmed' : 'Failed'
-    : view || item.statusLabel ? item.statusLabel
-      : receipt.isFetching ? 'Checking…' : null;
+  const status = indexedReceipt ? indexedReceipt.status === 'confirmed' ? 'Confirmed' : 'Failed' : item.statusLabel;
+  const receiptState = receipt.isFetching && !view ? 'loading' : 'unavailable';
   const statusTone = indexedReceipt?.status ?? item.status;
   // Only amounts that rounding changed need their exact value spelled out.
   const rounded = [...sent, ...received].filter((leg) => leg.flow.exact !== null && (leg.flow.exact !== leg.flow.amount?.replace(/,/g, '') || readableReviewAmount(leg.flow.exact).shortened));
@@ -350,7 +348,7 @@ function ActivityDetail({ item, open, onClose, triggerRef, prices }: { item: Act
         {received.length > 0 && <FlowList label={item.status === 'pending' ? 'Receiving' : 'You received'} legs={received} prices={prices} />}
         <dl className={styles.facts}>
           {classification.approval && <div><dt>Allowance</dt><dd>{classification.approval.unlimited ? 'Unlimited'
-            : classification.approval.amount !== null ? `${classification.approval.amount} ${classification.approval.verified ? classification.approval.token : 'tokens'}` : 'Not shown'}</dd></div>}
+          : classification.approval.amount !== null ? `${classification.approval.amount} ${classification.approval.verified ? classification.approval.token : 'tokens'}` : <MissingValue status="unavailable" label="Allowance amount unavailable" />}</dd></div>}
           {counterparty && <div><dt>{counterpartyTerm(classification)}</dt><dd className={styles.party}>
             {counterparty.known && <span>{counterparty.label}</span>}
             <ExplorerLink href={`${explorerHost(item.chainId)}/address/${counterparty.address}`} label={`View ${counterparty.known ? counterparty.label : compactAddress(counterparty.address)} on ${item.chainId === 1 ? 'Etherscan' : 'Basescan'}`}>
@@ -358,8 +356,11 @@ function ActivityDetail({ item, open, onClose, triggerRef, prices }: { item: Act
             </ExplorerLink>
           </dd></div>}
           <div><dt>Network</dt><dd><span className={styles.factIcon} aria-hidden="true"><ChainIcon chainId={item.chainId} size={18} /></span>{networkName(item.chainId)}</dd></div>
-          {cost && costWei !== undefined && <div><dt>{item.chainId === 8453 ? 'Execution cost' : 'Network cost'}</dt><dd title={`${formatUnits(costWei, 18)} ETH`}><span>{cost} ETH<AmountUsd amount={formatUnits(costWei, 18)} symbol="ETH" receipt /></span></dd></div>}
-          {status && <div><dt>Status</dt><dd data-status={statusTone}>{status}</dd></div>}
+          {(!view || costWei !== undefined || item.status !== 'pending') && <div><dt>{item.chainId === 8453 ? 'Execution cost' : 'Network cost'}</dt><dd>
+            {cost && costWei !== undefined ? <span title={`${formatUnits(costWei, 18)} ETH`}>{cost} ETH<AmountUsd amount={formatUnits(costWei, 18)} symbol="ETH" receipt /></span>
+              : <MissingValue width="md" status={receiptState} label={`Transaction cost ${receiptState}`} />}
+          </dd></div>}
+          <div><dt>Status</dt><dd data-status={statusTone}>{status || <MissingValue width="md" status={receiptState} label={`Receipt status ${receiptState}`} />}</dd></div>
           <div><dt>Date</dt><dd>{new Date(item.timestamp).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}</dd></div>
           <div><dt>Transaction</dt><dd>{simulation ? <span>Simulated receipt</span> : <ExplorerLink href={explorer} label={`View transaction ${compactAddress(item.hash)} on ${item.chainId === 1 ? 'Etherscan' : 'Basescan'}`}>{compactAddress(item.hash)}</ExplorerLink>}</dd></div>
         </dl>
@@ -380,7 +381,8 @@ function ActivityDetail({ item, open, onClose, triggerRef, prices }: { item: Act
           token={bridge.bridgeToken ?? 'Bridge asset'} amount={formatActivityAmount(BigInt(bridge.amountLD), 18) ?? ''} sourceTxHash={view.record.hash} status="source_confirmed" sourceOftAddress={bridge.sourceOftAddress} destinationOftAddress={bridge.destinationOftAddress}
           recipient={bridge.recipient} sourceSender={view.record.walletAddress} amountLD={BigInt(bridge.amountLD)} minAmountLD={BigInt(bridge.minAmountLD)} destinationBaselineBlock={BigInt(bridge.destinationBaselineBlock)} autoStart />}
       </div>
-      <footer><button type="button" onClick={onClose}>Close</button></footer>
+      <footer>{!view && receipt.isError && <button type="button" disabled={receipt.isFetching} onClick={() => void receipt.refetch()}>Retry receipt</button>}
+        <button type="button" onClick={onClose}>Close</button></footer>
     </div>
   </div>, document.body);
 }

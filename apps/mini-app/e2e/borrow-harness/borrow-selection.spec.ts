@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test, expect, type Locator } from '@playwright/test';
 import { downloadChart } from '../fixtures/chart-download';
-import { enlargeFormText, expectFormMetricRows, expectMetadataRow } from '../harness/form-metric-geometry';
+import { enlargeFormText, expectFormMetricRows, expectMetadataRow, trackFormLandmarks } from '../harness/form-metric-geometry';
 import { positionPoolAddress } from '../../src/lib/fx/policy';
 
 const root = resolve(__dirname, '../../../..');
@@ -39,7 +39,7 @@ const mocks: Record<string, string> = {
   '@/lib/displayPrices': `export const freshDisplayPrices = () => globalThis.__borrowHarness.prices ?? {};`,
   '@/lib/fx/nativeMax': `export const calculateVerifiedNativeMax = (input) => globalThis.__borrowHarness.maxRequests ? new Promise((resolve,reject) => globalThis.__borrowHarness.maxRequests.push({balanceWei:input.balanceWei,resolve:(amountWei)=>resolve({amountWei,validUntil:Date.now()+15000}),reject})) : Promise.resolve({amountWei:1n,validUntil:Date.now()+15000});`,
   '@/lib/fx/gasCost': `export const routeGasCostCache = { getOrRefresh: async () => ({}) };`,
-  '@/lib/fx': `export const estimatePlannedRouteCost = async () => ({}); export async function planDepositAndMint(input){ globalThis.__borrowHarness.lastPlan = input; globalThis.__borrowHarness.plannerCount += 1; return {}; } export async function planRepayAndWithdraw(){ globalThis.__borrowHarness.plannerCount += 1; return {}; } export const signatureDraftIdFromSearch = search => new URLSearchParams(search).get('fxDraft'); export const restoreSignatureRequiredDraftFromSearch = (search, scope) => signatureDraftIdFromSearch(search) === 'restorable' && scope.actionKey === 'borrow:new' ? { draft:{resumePath:'/borrow'}, formState:{mode:'mint', market:'ETH', token:'wstETH', selectedKey:'new', deposit:'3', mint:'77'} } : undefined; export const assertConfiguredPublicClientChain = () => {}; export const assertWalletAddress = () => {}; export const assertPublicClientChain = () => {}; export const getEthereumClient = () => ({}); export const getFxReadFacade = () => ({}); export const fallbackDebtRatioRange = () => ({ min: 25600000000000000n, max: 855000000000000000n, source: 'fallback' }); export const readDebtRatioRange = async () => { if (globalThis.__borrowLimitUnavailable) throw new Error('Pool read unavailable'); if (globalThis.__borrowLimitPending) return new Promise(resolve => { globalThis.__resolveBorrowLimit = resolve; }); return { min: 25600000000000000n, max: globalThis.__borrowLimitInvalid ? 1000000000000000000n : 855000000000000000n, source: 'live' }; };`,
+  '@/lib/fx': `export const estimatePlannedRouteCost = async () => ({}); export async function planDepositAndMint(input){ globalThis.__borrowHarness.lastPlan = input; globalThis.__borrowHarness.plannerCount += 1; return {}; } export async function planRepayAndWithdraw(){ globalThis.__borrowHarness.plannerCount += 1; return {}; } export const signatureDraftIdFromSearch = search => new URLSearchParams(search).get('fxDraft'); export const restoreSignatureRequiredDraftFromSearch = (search, scope) => signatureDraftIdFromSearch(search) === 'restorable' && scope.actionKey === 'borrow:new' ? { draft:{resumePath:'/borrow'}, formState:{mode:'mint', market:'ETH', token:'wstETH', selectedKey:'new', deposit:'3', mint:'77'} } : undefined; export const assertConfiguredPublicClientChain = () => {}; export const assertWalletAddress = () => {}; export const assertPublicClientChain = () => {}; export const getEthereumClient = () => ({}); export const getFxReadFacade = () => ({}); export const fallbackDebtRatioRange = () => ({ min: 25600000000000000n, max: 855000000000000000n, source: 'fallback' }); export const readDebtRatioRange = async () => { if (globalThis.__borrowLimitUnavailable) throw new Error('Pool read unavailable'); if (globalThis.__borrowLimitPending) return new Promise((resolve, reject) => { globalThis.__resolveBorrowLimit = resolve; globalThis.__rejectBorrowLimit = reject; }); return { min: 25600000000000000n, max: globalThis.__borrowLimitInvalid ? 1000000000000000000n : 855000000000000000n, source: 'live' }; };`,
   '@/lib/fx/readFacade': `export const FX_READ_DEADLINE_MS = 1; export const withReadDeadline = (promise) => promise;`,
   '@/lib/fx/policy': `export { positionPoolAddress, FX_MINT_ROUTER_ADDRESS } from ${JSON.stringify(resolve(src, 'lib/fx/policy.ts'))};`,
   '@/components/ActionReview': `import React from 'react'; import { usePrivyWallet } from '@/lib/wallet'; export const ActionReview = ({planBuilder, label, triggerLabel, editor, operationLabel, onStageChange, blocker, decisionBefore}) => { const wallet = usePrivyWallet(); const [reviewing,setReviewing] = React.useState(false); const visibleLabel = !blocker && planBuilder && triggerLabel ? triggerLabel : label; if (reviewing) return <section aria-label="Existing position borrow review"><h2>{operationLabel}</h2><p>ETH long · existing position #17</p><button type="button" onClick={() => onStageChange?.('result')}>Complete borrowing</button><button type="button" onClick={() => { setReviewing(false); onStageChange?.('input'); }}>Edit</button><button type="button">Confirm borrowing</button></section>; return <>{editor}<ul data-decision-before>{(decisionBefore ?? []).map((fact) => <li key={fact.label}>{fact.label}: {fact.value}</li>)}</ul><button type="button" disabled={Boolean(blocker)} aria-label={visibleLabel} data-blocker={blocker ?? undefined} onClick={async () => { globalThis.__borrowHarness.reviewAttemptCount += 1; if (globalThis.__borrowHarness.exerciseReviewStage && label === 'Review borrowing') { setReviewing(true); onStageChange?.('executing'); return; } if (planBuilder) { const route = await planBuilder(); if (route) await wallet.sendTransaction({}); } }}>{visibleLabel}</button></>; };`,
@@ -57,7 +57,7 @@ const mocks: Record<string, string> = {
 mocks['@/lib/fx/borrowFunding'] = `import { positionPoolAddress } from ${JSON.stringify(resolve(src, 'lib/fx/policy.ts'))}; export { borrowFundingDisplay, formatBorrowFundingApr, formatBorrowFundingEightHour, borrowFundingIsFresh, BORROW_FUNDING_MAX_AGE_MS, BORROW_FUNDING_PERIODS_PER_YEAR } from ${JSON.stringify(resolve(src, 'lib/fx/borrowFunding.ts'))}; export async function readBorrowFundingRate(market) { globalThis.__borrowFundingReads = (globalThis.__borrowFundingReads ?? 0) + 1; if (globalThis.__borrowFundingUnavailable) throw new Error('Funding unavailable'); const ratio = globalThis.__borrowFundingRatio ?? 0n; const rate = { market, pool: positionPoolAddress(market, 'long'), ratio, netRatio: ratio, readAt: Date.now() }; if (globalThis.__borrowFundingPending) return new Promise(resolve => { globalThis.__resolveBorrowFunding = () => resolve(rate); }); return rate; }`;
 // History is illustrative and independent of wallet/rate-read availability.
 // This selection fixture must never contact the public funding index.
-mocks['@/lib/fx/borrowFundingHistory'] = `export { averageBorrowFundingRatio } from ${JSON.stringify(resolve(src, 'lib/fx/borrowFundingHistory.ts'))}; export async function readBorrowFundingHistory(market, {range = '1Y'} = {}) { const endAt = Math.floor(Date.now() / 1000); const days = {'1M':30,'3M':90,'6M':180,'1Y':365,All:450}[range]; const startAt = endAt - days * 86400; const averageRatio = range === '1M' ? 35000000000000000n : 52500000000000000n; return { market, startAt, endAt, indexedAt: endAt, averageRatio, snapshots: [{timestamp:startAt,ratio:averageRatio},{timestamp:endAt,ratio:70000000000000000n}] }; }`;
+mocks['@/lib/fx/borrowFundingHistory'] = `export { averageBorrowFundingRatio } from ${JSON.stringify(resolve(src, 'lib/fx/borrowFundingHistory.ts'))}; export async function readBorrowFundingHistory(market, {range = '1Y'} = {}) { if (globalThis.__borrowHistoryUnavailable) throw new Error('History unavailable'); const endAt = Math.floor(Date.now() / 1000); const days = {'1M':30,'3M':90,'6M':180,'1Y':365,All:450}[range]; const startAt = endAt - days * 86400; const averageRatio = range === '1M' ? 35000000000000000n : 52500000000000000n; return { market, startAt, endAt, indexedAt: endAt, averageRatio, snapshots: [{timestamp:startAt,ratio:averageRatio},{timestamp:endAt,ratio:70000000000000000n}] }; }`;
 
 // The real post-confirmation presentation imports receipt proof helpers. Keep
 // their SDK metadata intact, but fail closed if this selection-only fixture
@@ -404,7 +404,7 @@ test('new-position planning remains available while existing-position discovery 
     };
   });
   const workspace = page.getByTestId('borrow-workspace-card');
-  const unavailable = page.getByRole('status').filter({ hasText: 'Couldn’t load positions' });
+  const unavailable = page.getByRole('status', { name: 'Borrowing positions unavailable' });
   await expect(unavailable).toHaveCount(0);
   await workspace.getByLabel('Collateral', { exact: true }).fill('1');
   await workspace.getByLabel('fxUSD to borrow').fill('10');
@@ -415,7 +415,7 @@ test('new-position planning remains available while existing-position discovery 
   });
   expect(counters).toEqual({ planners: 1, walletRequests: 1 });
   await page.getByRole('button', { name: 'Your positions', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Your borrowing positions' }).getByRole('status')).toContainText('Couldn’t load positions');
+  await expect(page.getByRole('region', { name: 'Your borrowing positions' }).getByRole('status', { name: 'Borrowing positions unavailable' })).toHaveAttribute('aria-busy', 'false');
 });
 
 test('mounted Borrow page prevents review planning and wallet requests when selection becomes stale', async ({ page }) => {
@@ -643,6 +643,41 @@ test('disconnected new borrow calculates live capacity and LTV without zero-bala
     .toEqual({ planners: 0, walletRequests: 0 });
 });
 
+for (const width of [320, 393, 1280]) test(`Borrow limit failure and recovery keep the editor anchored at ${width}px`, async ({ page }, info) => {
+  await page.addInitScript(() => Object.assign(window, { __borrowLimitPending: true }));
+  const open = await styledWorkspace(page);
+  await open(width, 900);
+  const form = page.getByTestId('borrow-workspace-card');
+  const collateral = form.getByRole('textbox', { name: 'Collateral in ETH', exact: true });
+  const debt = form.getByRole('textbox', { name: 'fxUSD to borrow in fxUSD', exact: true });
+  const risk = form.getByRole('region', { name: 'Position risk' });
+  const submit = form.getByRole('button', { name: /^(Review borrowing|Borrow [\d,.]+ fxUSD)$/ });
+  await collateral.fill('0.5');
+  await debt.fill('800');
+  const record = trackFormLandmarks(page, info, {
+    collateral, debt, presets: form.getByRole('group', { name: 'Target loan-to-value' }), risk, submit,
+  });
+  await expect(risk.getByRole('status', { name: 'Loading pool limit' })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await record('loading');
+  await page.evaluate(() => (window as unknown as { __rejectBorrowLimit: (error: Error) => void }).__rejectBorrowLimit(new Error('Pool read unavailable')));
+  await expect(risk.getByRole('status', { name: 'Pool limit unavailable' })).toBeVisible();
+  await record('failed');
+  await risk.getByRole('button', { name: 'Retry borrowing limit' }).press('Enter');
+  await expect(risk.getByRole('status', { name: 'Loading pool limit' })).toBeVisible();
+  await record('retry');
+  await page.evaluate(() => {
+    const fixture = window as unknown as { __resolveBorrowLimit: (range: object) => void };
+    fixture.__resolveBorrowLimit({ min: 25600000000000000n, max: 855000000000000000n, source: 'live' });
+  });
+  await expect(risk).toContainText('85.5%');
+  await record('recovered');
+  await expect(collateral).toHaveValue('0.5');
+  await expect(debt).toHaveValue('800');
+  await expect(submit).toBeEnabled();
+  expect(await page.evaluate(() => globalThis.__borrowHarness.plannerCount)).toBe(0);
+});
+
 test('failed pool reads publish no guessed maximum and retry recovers after workspace navigation', async ({ page }) => {
   await mount(page, { limitUnavailable: true });
   await changeSnapshot(page, harness => { harness.prices = { ETH: 2378.088360665706, fxUSD: 1 }; });
@@ -651,8 +686,8 @@ test('failed pool reads publish no guessed maximum and retry recovers after work
   await borrow.fill('1');
   await expect(page.locator('[data-capacity]').getByRole('status', { name: 'Borrow capacity' })).toHaveCount(1);
   const risk = page.getByRole('region', { name: 'Position risk' });
-  await expectRiskFacts(risk, '≤ 0.05%', 'Unavailable');
-  await expect(risk).toContainText('Pool limit unavailable for comparison.');
+  await expectRiskFacts(risk, '≤ 0.05%', '');
+  await expect(risk.getByRole('status', { name: 'Pool limit unavailable' })).toHaveClass(/missing-value-unavailable/);
   await expectDisabledPresets(page.getByRole('group', { name: 'Target loan-to-value' }));
   await expect(page.getByRole('meter')).toHaveCount(0);
   // Manual input can still reach the authoritative SDK review; an old pool
@@ -707,9 +742,8 @@ test('an unavailable limit does not guess withdrawals or block repayment and col
 test('a late pool read cannot publish the previous market limit', async ({ page }) => {
   await mount(page, { limitPending: true });
   await changeSnapshot(page, harness => { harness.prices = { ETH: 2400, WBTC: 100000, fxUSD: 1 }; });
-  const loadingLimit = page.getByRole('status', { name: 'Loading pool maximum LTV' });
-  await expect(loadingLimit).toHaveCount(1);
-  await expect(loadingLimit).toHaveAttribute('aria-label', 'Loading pool maximum LTV');
+  const poolLimit = page.getByRole('region', { name: 'Position risk' }).locator('dl > div').filter({ hasText: 'Pool max' });
+  await expect(poolLimit.getByRole('status', { name: 'Loading pool limit' })).toBeAttached();
   await page.evaluate(() => Object.assign(window, { __borrowLimitPending: false, __borrowLimitUnavailable: true }));
   await page.getByLabel('Collateral asset', { exact: true }).selectOption('WBTC');
   await expect(page.getByRole('button', { name: 'Retry borrowing limit' })).toBeVisible();
@@ -722,22 +756,22 @@ test('a late pool read cannot publish the previous market limit', async ({ page 
   await expectDisabledPresets(page.getByRole('group', { name: 'Target loan-to-value' }));
   await page.getByLabel('fxUSD to borrow', { exact: true }).fill('1000');
   const risk = page.getByRole('region', { name: 'Position risk' });
-  await expectRiskFacts(risk, '1%', 'Unavailable');
+  await expectRiskFacts(risk, '1%', '');
   await expect(page.getByRole('meter')).toHaveCount(0);
 });
 
 test('funding status distinguishes verified zero, positive and tiny positive charges', async ({ page }) => {
   await mount(page);
   const overview = page.getByRole('region', { name: 'fxUSD borrowing overview' });
-  const metric = overview.locator('dl > div').filter({ hasText: 'Borrow Rate (8h)' });
+  const metric = overview.locator('dl > div').filter({ hasText: 'Funding Rate' });
   await expect(metric.locator('small')).toContainText('Net funding OFF');
   await expect(metric.locator('dd')).toHaveText('0%');
   await expect(metric.getByRole('status')).toHaveCount(0);
   await expect(metric).not.toContainText('APR');
   const history = page.getByRole('region', { name: 'ETH borrow funding history', exact: true });
   await expect(history).not.toContainText('Funding status');
-  await expect(history).toContainText('Average gross APR');
-  await expect(metric.getByRole('button', { name: 'About Borrow Rate (8h)', exact: true })).toBeVisible();
+  await expect(history).toContainText('Avg Funding Cost');
+  await expect(metric.getByRole('button', { name: 'About Funding Rate', exact: true })).toBeVisible();
   await page.evaluate(() => { Object.assign(window, { __borrowFundingRatio: 35000000000000000n }); window.dispatchEvent(new Event('online')); });
   await expect(metric.locator('dd')).toHaveText('≈ 0.0031%');
   await expect(metric.locator('small')).toContainText('Net funding ON');
@@ -750,10 +784,10 @@ test('funding status distinguishes verified zero, positive and tiny positive cha
 test('failed and expired funding quotes never retain a zero rate, and foreground recovery rereads', async ({ page }) => {
   await page.clock.install();
   await mount(page, { fundingUnavailable: true });
-  const metric = page.getByRole('region', { name: 'fxUSD borrowing overview' }).locator('dl > div').filter({ hasText: 'Borrow Rate (8h)' });
+  const metric = page.getByRole('region', { name: 'fxUSD borrowing overview' }).locator('dl > div').filter({ hasText: 'Funding Rate' });
   await expect(metric.locator('dd').getByRole('status', { name: 'Funding rate unavailable', exact: true })).toHaveText('');
   await expect(metric.locator('small[role="status"]')).toHaveCount(0);
-  await metric.getByRole('button', { name: 'About Borrow Rate (8h)', exact: true }).click();
+  await metric.getByRole('button', { name: 'About Funding Rate', exact: true }).click();
   const verification = page.getByRole('link', { name: /View funding on f\(x\)/ });
   await expect(verification).toHaveAttribute('href', 'https://fx.aladdin.club/v2/fxmint');
   await expect(verification).toHaveAttribute('rel', 'noopener noreferrer');
@@ -772,7 +806,7 @@ test('failed and expired funding quotes never retain a zero rate, and foreground
 
 test('a late funding response from the previous market cannot replace the current pool quote', async ({ page }) => {
   await mount(page, { fundingPending: true });
-  const metric = page.getByRole('region', { name: 'fxUSD borrowing overview' }).locator('dl > div').filter({ hasText: 'Borrow Rate (8h)' });
+  const metric = page.getByRole('region', { name: 'fxUSD borrowing overview' }).locator('dl > div').filter({ hasText: 'Funding Rate' });
   const loadingRate = metric.getByRole('status', { name: 'Loading funding rate' });
   await expect(loadingRate).toHaveCount(1);
   await expect(loadingRate).toHaveAttribute('aria-label', 'Loading funding rate');
@@ -889,8 +923,8 @@ test('borrowing previews debt separately from net proceeds and clears invalid or
   await expect(outcome).toContainText('800 fxUSD');
   await expect(outcome.getByRole('meter')).toHaveCount(0);
   const risk = page.getByRole('region', { name: 'Position risk' });
-  await expectRiskFacts(risk, '—Awaiting estimate');
-  await expect(risk).toContainText('Collateral valuation unavailable.');
+  await expectRiskFacts(risk, '');
+  await expect(risk.getByRole('status', { name: 'Collateral valuation unavailable' })).toHaveClass(/missing-value-unavailable/);
   await expect(risk.getByRole('meter')).toHaveCount(0);
   await page.getByLabel('fxUSD to borrow', { exact: true }).fill('1.2.3');
   await expect(outcome).toHaveCount(0);
@@ -986,11 +1020,23 @@ test('styled Borrow outcome rows stay compact and wrap at 320px with 200% text',
     const heights = await expectFormMetricRows(rows);
     if (width === 390) expect(heights[0], 'Single-line borrowing terms use the compact rhythm').toBeLessThanOrEqual(36);
     await page.getByRole('button', { name: 'Market', exact: true }).click();
-    const funding = page.getByRole('region', { name: 'fxUSD borrowing overview' }).locator('dl > div').filter({ hasText: 'Borrow Rate (8h)' });
+    const funding = page.getByRole('region', { name: 'fxUSD borrowing overview' }).locator('dl > div').filter({ hasText: 'Funding Rate' });
     await expect(funding.locator('small')).toContainText('Net funding OFF');
     await expect(funding.locator('small span[class*="fundingStatusOff"]')).toHaveCount(1);
     await expect(funding).not.toContainText('APR');
     const overview = page.getByRole('region', { name: 'fxUSD borrowing overview' });
+    await expect(overview.getByText('Avg Funding Cost (1Y)', { exact: true })).toBeVisible();
+    await expect(overview).not.toContainText(/max LTV/i);
+    const collateralRow = page.getByRole('region', { name: 'Borrowing details', exact: true }).locator('dl > div').filter({ has: page.getByText('Collateral', { exact: true }) });
+    await expect(collateralRow.locator('dd')).toHaveText('ETH · WETH · stETH · wstETH');
+    await expectMetadataRow([collateralRow.locator('dt'), collateralRow.locator('dd')]);
+    for (const cell of await collateralRow.locator('dt, dd').all()) {
+      expect(await cell.evaluate(node => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return range.getClientRects().length;
+      })).toBe(1);
+    }
     const positions = page.getByRole('button', { name: 'Your positions', exact: true });
     const network = page.locator('header').filter({ has: positions }).getByText('Ethereum', { exact: true });
     const address = page.getByRole('link', { name: /View ETH borrowing pool contract on Etherscan/ });
@@ -1027,6 +1073,11 @@ test('styled Borrow outcome rows stay compact and wrap at 320px with 200% text',
       await expect(page.getByRole('group', { name: 'Borrow details' }).getByRole('button', { name: 'Market', exact: true })).toHaveAttribute('aria-pressed', 'true');
     }
     await page.screenshot({ path: info.outputPath(`borrow-funding-status-${width}.png`), animations: 'disabled' });
+    // Enlarge while the market details are mounted so the visible asset list is exercised.
+    await collateralRow.locator('dt, dd').evaluateAll(cells => {
+      for (const cell of cells) cell.style.fontSize = `${parseFloat(getComputedStyle(cell).fontSize) * 2}px`;
+    });
+    await expectFormMetricRows(collateralRow, { allowStacked: true });
     await page.getByRole('button', { name: 'Risk', exact: true }).click();
     await enlargeFormText(page);
     await expectFormMetricRows(rows);
@@ -1045,7 +1096,7 @@ test('styled Borrow outcome rows stay compact and wrap at 320px with 200% text',
     const definitions = history.locator('[data-info-help-trigger]');
     await expect(definitions).toHaveCount(1);
     expect(await definitions.evaluateAll(controls => controls.map(control => control.getAttribute('aria-label')))).toEqual([
-      'About Average gross APR',
+      'About Avg Funding Cost (1Y)',
     ]);
     for (const control of await definitions.all()) {
       await control.scrollIntoViewIfNeeded();
@@ -1122,7 +1173,7 @@ test('fxMINT fees follow the selected pool, including verified zero and unavaila
   await expect(row('Opening / Repayment Fee')).not.toContainText('0.5%');
   await expect(costs).not.toContainText('Checking');
   await page.evaluate(() => window.dispatchEvent(new Event('finishBorrowFeeRead')));
-  await expect(row('Opening / Repayment Fee').getByRole('status')).toHaveText('Unavailable');
+  await expect(row('Opening / Repayment Fee').getByRole('status', { name: 'BTC borrowing fees unavailable' })).toHaveText('');
   await page.evaluate(() => { Reflect.deleteProperty(window, '__btcFeeTuple'); });
   await costs.getByRole('button', { name: 'Retry borrowing fees' }).press('Enter');
   await expect(row('Opening / Repayment Fee')).toHaveText('0.125% / 0%');
@@ -1155,7 +1206,7 @@ test('Borrow debt editor groups collateral, borrowing targets and risk with oper
     await expectDisabledPresets(shortcuts);
     await expectDisabledPresets(group);
     await expect(risk).toContainText('85.5%');
-    await expectRiskFacts(risk, '—Awaiting estimate');
+    await expectRiskFacts(risk, '');
     await expect(risk).not.toContainText('Enter both amounts to estimate LTV.');
     await expect(risk.getByRole('meter')).toHaveCount(0);
     const surfaces = editor.locator('.amount-control');
@@ -1169,14 +1220,14 @@ test('Borrow debt editor groups collateral, borrowing targets and risk with oper
     await collateral.fill('0');
     await expectDisabledPresets(group);
     await collateral.fill('0.5');
-    await expectRiskFacts(risk, '—Awaiting estimate');
+    await expectRiskFacts(risk, '');
     await expect(risk.getByRole('meter')).toHaveCount(0);
     await expect(risk).toContainText('Enter a borrow amount to estimate LTV.');
     await debt.fill('0');
     await expectRiskFacts(risk, '0%');
     await expect(risk.getByRole('meter')).toHaveAttribute('aria-valuenow', '0');
     await debt.fill('1.');
-    await expectRiskFacts(risk, '—Awaiting estimate');
+    await expectRiskFacts(risk, '');
     await expect(risk.getByRole('meter')).toHaveCount(0);
     await buttons.first().press('Enter');
     await expect(debt).toHaveValue('600');
@@ -1186,7 +1237,7 @@ test('Borrow debt editor groups collateral, borrowing targets and risk with oper
     await editor.screenshot({ path: info.outputPath(`public-${width}.png`), animations: 'disabled' });
     await collateral.fill('');
     await expectDisabledPresets(group);
-    await expectRiskFacts(risk, '—Awaiting estimate');
+    await expectRiskFacts(risk, '');
     await expect(risk.getByRole('meter')).toHaveCount(0);
     await expect(risk).toContainText('Enter collateral to estimate LTV.');
     await debt.fill('');
@@ -1295,6 +1346,49 @@ test('target LTV fills only guarded, representable amounts and risk navigation p
   expect(await page.evaluate(() => globalThis.__borrowHarness.plannerCount)).toBe(0);
 });
 
+test('Borrow risk, ticket and history retain their geometry through failure and retry', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.addInitScript(() => Object.assign(window, { __borrowLimitPending: true, __borrowFundingUnavailable: true, __borrowHistoryUnavailable: true }));
+  const open = await styledWorkspace(page);
+  for (const width of [320, 393]) {
+    await open(width, 852);
+    const form = page.getByTestId('borrow-workspace-card');
+    const risk = form.getByRole('region', { name: 'Position risk' });
+    const history = page.getByRole('region', { name: 'ETH borrow funding history' });
+    const overview = page.getByRole('region', { name: 'fxUSD borrowing overview' });
+    const regions = [overview, form, risk, history, page.getByRole('region', { name: 'Borrowing cost breakdown' })];
+    const geometry = async () => {
+      const boxes = await Promise.all(regions.map(async region => (await region.boundingBox())!));
+      return boxes.flatMap(box => [box.y - boxes[0].y, box.height]);
+    };
+    await expect(risk.getByRole('status', { name: 'Loading pool limit' })).toBeVisible();
+    const historyFallback = history.getByRole('img', { name: 'Funding history unavailable' });
+    await expect(historyFallback).toHaveCSS('animation-name', 'none');
+    await expect(history.getByRole('slider')).toHaveCount(0);
+    await page.evaluate(() => document.fonts.ready);
+    const before = await geometry();
+    const assertStable = async () => {
+      const after = await geometry();
+      after.forEach((value, index) => expect(Math.abs(value - before[index]), `geometry index ${index} at ${width}px`).toBeLessThanOrEqual(1));
+    };
+    await page.evaluate(() => {
+      const harness = window as unknown as { __resolveBorrowLimit: (value: object) => void };
+      harness.__resolveBorrowLimit({ source: 'fallback' });
+    });
+    const retry = risk.getByRole('button', { name: 'Retry borrowing limit' });
+    await expect(retry).toBeEnabled();
+    await assertStable();
+    await page.evaluate(() => Object.assign(window, { __borrowLimitPending: false, __borrowHistoryUnavailable: false, __borrowFundingUnavailable: false }));
+    await retry.click();
+    await expect(risk).toContainText('85.5%');
+    await history.getByRole('button', { name: 'Retry funding history' }).click();
+    await expect(history.getByRole('slider')).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect(overview).toContainText('Net funding OFF');
+    await assertStable();
+  }
+});
+
 test('393px Borrow market overview fits the reference card dimensions with verified values', async ({ page }, info) => {
   const openWorkspace = await styledWorkspace(page);
   await openWorkspace(393, 852);
@@ -1309,13 +1403,14 @@ test('393px Borrow market overview fits the reference card dimensions with verif
   await expect(ticket.locator('.amount-control label')).toHaveText(['Supply Collateral', 'Borrow fxUSD']);
   await expectRiskFacts(ticket.getByRole('region', { name: 'Position risk' }), '60%');
   await expect(page.getByRole('group', { name: 'Borrow details' }).getByRole('button')).toHaveText(['Market', 'Rates', 'Risk']);
-  await expect(page.getByText('Average gross APR (1Y)', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'ETH borrow funding history' }).getByText('Avg Funding Cost (1Y)', { exact: true })).toBeVisible();
   const breakdown = page.getByRole('region', { name: 'Borrowing cost breakdown' });
   await expect(breakdown.locator('h3')).toHaveText('Rate Breakdown');
+  await expect(breakdown).not.toContainText(/Net funding off/i);
   await expect(breakdown.locator('dt')).toHaveText(['Gross funding (8h)', 'Net funding (8h)', '30D average gross APR', '1Y average gross APR', 'Opening / Repayment Fee']);
   const marketRisk = page.getByRole('region', { name: 'Borrowing details', exact: true });
   await expect(marketRisk.locator('h3')).toHaveText('Market & Risk');
-  await expect(marketRisk.locator('dt')).toHaveText(['Loan Asset', 'Collateral Assets', 'Max Origination LTV', 'Rebalance LTV', 'Oracle Price', 'Pool Utilization']);
+  await expect(marketRisk.locator('dt')).toHaveText(['Loan Asset', 'Collateral', 'Max Origination LTV', 'Rebalance LTV', 'Oracle Price', 'Pool Utilization']);
   const guides = marketRisk.getByRole('navigation', { name: 'Borrowing guides' }).getByRole('link');
   await expect(guides).toHaveText(['Rebalancing guide', 'Borrowing fees']);
   const [rebalanceGuide, feeGuide] = await guides.evaluateAll(links => links.map(link => link.getBoundingClientRect().toJSON()));
@@ -1326,7 +1421,7 @@ test('393px Borrow market overview fits the reference card dimensions with verif
   const historyCard = page.getByRole('region', { name: 'ETH borrow funding history', exact: true });
   const plot = historyCard.getByRole('slider', { name: 'Explore historical gross funding' });
   const header = historyCard.locator('header');
-  const title = header.getByRole('heading', { name: /Average gross APR/ });
+  const title = header.getByRole('heading', { name: /Avg Funding Cost/ });
   const headline = header.locator('b');
   const download = header.getByRole('button', { name: 'Download chart', exact: true });
   const periods = header.getByRole('group', { name: 'Funding history period', exact: true });

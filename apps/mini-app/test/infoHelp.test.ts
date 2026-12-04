@@ -249,13 +249,13 @@ test('native and fallback help stay in the parent dialog DOM tree for its existi
   }
 });
 
-test('settings keep current limits, revert warning, gas units and unavailable-rate message visible', () => {
+test('settings keep current limits, revert warning, gas units and labeled gas placeholders', () => {
   const settings = readFileSync(new URL('../src/components/TransactionSettings.tsx', import.meta.url), 'utf8');
   assert.match(settings, /MetricLabel label="Max slippage" definition="maxSlippage"/);
   assert.match(settings, /MetricLabel label="Network speed" definition="networkSpeed"/);
   assert.match(settings, /Reverts if price moves beyond the displayed slippage limit/);
   assert.match(settings, /Gas prices in gwei/);
-  assert.match(settings, /Live gas rates are unavailable/);
+  assert.match(settings, /<MissingValue[^>]+gas price unavailable/);
   assert.match(settings, /aria-describedby=\{\[.*slippage-help.*slippage-error/);
   assert.match(settings, /aria-errormessage=/);
   assert.match(settings, /definition="maxSlippage" minimalHelp/);

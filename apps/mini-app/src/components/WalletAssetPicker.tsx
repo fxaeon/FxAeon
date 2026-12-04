@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
+import { MissingValue, type MissingValueStatus } from './MissingValue';
 import { AssetNetworkIcon, AssetRowContent, displayAssetSymbol, networkLabel } from '@/components/AssetPresentation';
 import { useOverlayDialog } from '@/lib/useOverlayDialog';
 import { useExitPresence } from '@/lib/useExitPresence';
@@ -15,14 +16,13 @@ import styles from './WalletAssetPicker.module.css';
  * Chooses one wallet holding, by network. The sheet reuses the token picker's
  * surface and the Portfolio row, so a holding reads the same everywhere.
  */
-export function WalletAssetPicker({ assets, value, onChange, label, disabled = false, loading = false, emptyLabel = 'No assets' }: {
+export function WalletAssetPicker({ assets, value, onChange, label, disabled = false, missing }: {
   assets: readonly WalletAsset[];
   value: WalletAsset | undefined;
   onChange: (asset: WalletAsset) => void;
   label: string;
   disabled?: boolean;
-  loading?: boolean;
-  emptyLabel?: string;
+  missing?: MissingValueStatus;
 }) {
   const id = useId();
   const titleId = `${id}-title`;
@@ -57,13 +57,14 @@ export function WalletAssetPicker({ assets, value, onChange, label, disabled = f
       aria-haspopup="dialog"
       aria-expanded={open}
       aria-label={value ? `${label}: ${symbol} on ${networkLabel(value.chainId)}` : label}
+      aria-description={!value && missing ? (missing === 'loading' ? 'Loading assets' : 'Assets unavailable') : undefined}
       disabled={disabled || !assets.length}
       onClick={() => setOpen((current) => !current)}
     >
-      {value ? <AssetNetworkIcon asset={value} size={28} /> : <span className={`${styles.placeholder}${loading ? ' skeleton' : ''}`} aria-hidden="true" />}
+      {value ? <AssetNetworkIcon asset={value} size={28} /> : <span className={`${styles.placeholder}${missing ? ' skeleton' : ''}`} data-state={missing} aria-hidden="true" />}
       <span className={styles.copy}>
-        <strong>{value ? symbol : loading ? 'Loading' : emptyLabel}</strong>
-        {value && <small>{networkLabel(value.chainId)}</small>}
+        <strong>{value ? symbol : missing ? <MissingValue width="xs" status={missing} announce={false} label="Asset symbol" /> : 'No assets'}</strong>
+        {value ? <small>{networkLabel(value.chainId)}</small> : missing && <small><MissingValue width="md" status={missing} announce={false} label="Asset network" /></small>}
       </span>
       <ChevronDown aria-hidden="true" className={styles.chevron} data-open={open || undefined} />
     </button>

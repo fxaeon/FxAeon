@@ -12,7 +12,7 @@ import { freshDisplayPrices } from '@/lib/displayPrices';
 import { collateralUsdEstimate } from '@/lib/tradeOutcome';
 import { formatReviewFactValue } from './reviewFactFormatting';
 import { nativeCostAmount, amountUsdValue } from './transactionAmountPresentation';
-import { MissingValue } from '@/components/MissingValue';
+import { MissingValue, ValueOrSkeleton } from '@/components/MissingValue';
 import styles from './ActionReviewPresentation.module.css';
 
 /** Matching-asset expiry redraws the value even when the provider is quiet. */
@@ -40,7 +40,7 @@ export function AmountUsd({ amount, symbol, fallback }: { amount: string; symbol
   const usd = amountUsdValue(amount, symbol, quote);
   const visibleFallback = fallback && !/^(?:USD value unavailable|Unavailable|Not quoted|—|-)?$/i.test(fallback.trim()) ? fallback : undefined;
   return <span className={styles.amountUsd} data-usd-state={usd === null ? 'unavailable' : 'estimate'}>
-    {usd === null ? visibleFallback ?? <MissingValue width="sm" status="unavailable" announce={false} label="USD value unavailable" /> : usdEstimateText(usd)}
+    {usd === null ? visibleFallback ?? <MissingValue width="sm" loading={quote.status === 'loading'} announce={false} label={quote.status === 'loading' ? 'Loading USD value' : 'USD value unavailable'} /> : usdEstimateText(usd)}
   </span>;
 }
 
@@ -52,7 +52,7 @@ export function useAmountInUnit(amount: string | null | undefined, symbol: strin
   const [unit, toggle] = useAmountUnit();
   const { quote } = useMatchingDisplayQuote(symbol);
   const usd = amount ? amountUsdValue(amount, symbol, quote) : null;
-  return { usd, usdText: usd === null ? null : usdEstimateText(usd), showUsd: unit === 'usd' && usd !== null, toggle };
+  return { usd, usdLoading: quote.status === 'loading', usdText: usd === null ? null : usdEstimateText(usd), showUsd: unit === 'usd' && usd !== null, toggle };
 }
 
 /**
@@ -105,11 +105,11 @@ export function AmountCounterpart({ amount, symbol, token, fallback }: { amount:
  */
 export function InlineAmount({ amount, symbol, token, beside = false }: { amount: string; symbol: string; token: ReactNode; beside?: boolean }) {
   const value = useAmountInUnit(amount, symbol);
-  if (value.usd === null) return <>{token}</>;
   return <>
     <span data-amount-unit={value.showUsd ? 'usd' : 'token'}>{value.showUsd ? value.usdText : token}</span>
-    <small className={beside ? styles.besideCounterpart : styles.inlineCounterpart} data-usd-state="estimate">
-      <UnitSwap toUsd={!value.showUsd} onToggle={value.toggle} className={beside ? styles.unitSwapInline : ''}>{value.showUsd ? token : value.usdText}</UnitSwap>
+    <small className={beside ? styles.besideCounterpart : styles.inlineCounterpart} data-usd-state={value.usd === null ? 'unavailable' : 'estimate'}>
+      {value.usd === null ? <MissingValue width="sm" loading={value.usdLoading} announce={false} label={value.usdLoading ? 'Loading USD value' : 'USD value unavailable'} />
+        : <UnitSwap toUsd={!value.showUsd} onToggle={value.toggle} className={beside ? styles.unitSwapInline : ''}>{value.showUsd ? token : value.usdText}</UnitSwap>}
     </small>
   </>;
 }
@@ -119,7 +119,8 @@ export function CollateralAmount({ collateral }: { collateral: PositionOutcomeFa
   const { quote } = useMatchingDisplayQuote(collateral.symbol);
   const [unit, toggle] = useAmountUnit();
   const usd = collateralUsdEstimate(collateral, freshDisplayPrices(quote));
-  if (usd === null) return <span data-usd-state="unavailable">{collateral.value}</span>;
+  if (usd === null) return <><span data-usd-state="unavailable"><ValueOrSkeleton value={collateral.value} /></span>
+    <small className={styles.inlineCounterpart}><MissingValue width="sm" loading={quote.status === 'loading'} label={quote.status === 'loading' ? 'Loading collateral value' : 'Collateral value unavailable'} announce={false} /></small></>;
   const showUsd = unit === 'usd';
   return <>
     <span data-usd-state="estimate" data-amount-unit={showUsd ? 'usd' : 'token'}>{showUsd ? usd : collateral.value}</span>

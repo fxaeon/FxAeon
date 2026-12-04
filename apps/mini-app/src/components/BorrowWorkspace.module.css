@@ -43,11 +43,17 @@
 .metrics > :first-child dd { font-size: clamp(26px, 8.8cqi, 40px); font-weight: 600; }
 .metrics .fundingValue { font-size: clamp(1.125rem, 5.8cqi, 1.625rem); font-weight: 600; }
 .unavailableMetric { color: var(--mut); font-size: 14px; }
-.metrics small { display: block; align-self: start; margin-block-start: 4px; }
+.metrics small { display: block; align-self: start; min-block-size: 1lh; margin-block-start: 4px; }
+/* The bar occupies the same line box as a verified figure. */
+.metrics :global(.missing-value), .riskFacts dd :global(.missing-value) { height: 1lh; vertical-align: top; }
 .fundingStatusOn { color: var(--danger); }
 .fundingStatusOff { color: var(--success); }
-.retryLimit { display: inline-flex; align-items: center; justify-content: flex-start; gap: 6px; min-width: 44px; min-height: 44px; color: var(--mut); font-size: 12px; }
+.retryLimit { display: inline-grid; place-items: center; width: 44px; height: 44px; color: var(--mut); }
+.poolLimit { position: relative; min-height: 44px; }
+.poolLimit:has(.retryLimit) { padding-inline-start: 44px; }
+.poolLimit .retryLimit { position: absolute; inset-inline-start: 0; top: 50%; transform: translateY(-50%); }
 .retryLimit:hover { color: var(--text); }
+.limitAction { flex: 0 0 44px; height: 44px; }
 .retryLimit:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 6px; }
 .retryLimit:disabled { opacity: .5; cursor: not-allowed; }
 
@@ -193,8 +199,9 @@
 .termsCard { padding: 17px 18px; }
 .detailHeading { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
 .detailHeading h3 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
-.detailHeading small, .detailHeading a { font-size: 12px; color: var(--mut); }
-.detailHeading .normalRate { color: var(--success); }
+.feeHeading { position: relative; padding-inline-end: 44px; }
+.feeHeading .retryLimit { position: absolute; inset-inline-end: 0; top: 50%; transform: translateY(-50%); }
+.detailHeading a { font-size: 12px; color: var(--mut); }
 .detailHeading a, .factRows a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; }
 .factRows { margin: 6px 0 0; }
 .factRows + .factRows { margin-top: 12px; border-block-start: 1px solid var(--line); padding-block-start: 10px; }
@@ -202,7 +209,9 @@
 .factRows dt { color: var(--mut); }
 .factRows dd { display: flex; align-items: center; flex-wrap: wrap; justify-content: end; gap: 4px; margin: 0; min-width: 0; font-weight: 550; text-align: end; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .factRows button { display: inline-grid; place-items: center; min-height: 44px; min-width: 44px; color: var(--mut); }
-.factRows dd span:empty { display: none; }
+.factRows dd > [role='status']:empty { display: none; }
+.factRows > .collateralRow { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 6px; }
+.collateralRow dd { max-width: 100%; margin-inline-start: auto; }
 .termsCard :is(button, a):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 @media (max-width: 360px) {
   .identityRow { column-gap: 4px; }

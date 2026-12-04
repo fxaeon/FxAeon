@@ -139,7 +139,7 @@ test('pending, unavailable and fallback redemption reads never gain a ready acti
   for (const warning of ['claim status', 'redemption status']) {
     const html = summary({ readWarnings: [warning] });
     assert.match(html, /Withdrawal status unavailable/);
-    assert.match(html, /Refresh to check the current withdrawal status/);
+    assert.match(html, /aria-label="Withdrawal status unavailable"/);
     assert.doesNotMatch(html, /class="readyClaim"|>Review claim</);
   }
 });
@@ -305,9 +305,10 @@ test('Earn keeps zero-balance guidance concise and keeps the editor before histo
   assert.doesNotMatch(source('../src/components/ProductSections.tsx'), /YieldFlow/);
 });
 
-test('direct withdrawal omits token-only receive fallback without an estimate', () => {
+test('direct withdrawal reserves its estimate without inventing an amount', () => {
   const html = editor('fxUSDBasePool', false, null);
-  assert.doesNotMatch(html, />Receive<|Estimated fxSP received/);
+  assert.doesNotMatch(html, />Receive<|>0 fxSP</);
+  assert.match(html, /aria-label="Estimated fxSP received unavailable"/);
   assert.match(html, /Settlement<\/span><strong>No cooldown or claim/);
 });
 
@@ -362,8 +363,8 @@ test('large vault totals keep compact USD summary and exact underlying amounts i
   for (const config of [null, { totalAssetsWei }]) {
     assert.match(renderTotal(config, market), /title="\$12,500,000\.00">\$12\.5M<\/h2>/);
     assert.match(renderTotal(config, null, 'loading'), /Loading total deposits in USD/);
-    assert.match(renderTotal(config, { ...market, tvlUsd: undefined }), /Unavailable<\/h2>/);
-    assert.match(renderTotal(config, { ...market, observedAt: 1 }), /Unavailable<\/h2>/);
+    assert.match(renderTotal(config, { ...market, tvlUsd: undefined }), /aria-label="Total deposits in USD unavailable"/);
+    assert.match(renderTotal(config, { ...market, observedAt: 1 }), /aria-label="Total deposits in USD unavailable"/);
     assert.match(renderTotal(config, { ...market, tvlUsd: 0 }), /title="\$0\.00">\$0<\/h2>/);
   }
   const config = { totalAssetsWei, totalSupplyWei: parseUnits('63000000.123456', 18), expenseRatio: 0n, harvesterRatio: 0n, threshold: 0n, instantRedeemFeeRatio: 0n, cooldownPeriodSeconds: 3600n };

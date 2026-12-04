@@ -15,7 +15,7 @@ let lab: PositionBrakeLab;
 
 test.beforeAll(async () => { lab = await buildPositionBrakeLab(); });
 
-type BrakeConfig = { theme?: 'official' | 'dark' | 'light'; scenarios?: string[]; variant?: 'article' | 'link' | 'button'; quotes?: { ETH?: number; BTC?: number }; loading?: boolean; skeleton?: boolean; details?: string; costBasis?: boolean };
+type BrakeConfig = { theme?: 'official' | 'dark' | 'light'; scenarios?: string[]; variant?: 'article' | 'link' | 'button'; quotes?: { ETH?: number; BTC?: number }; loading?: boolean; skeleton?: boolean; details?: string; costBasis?: boolean; notice?: boolean };
 type HarnessWindow = Window & { __brakeHarness: {
   calls: Array<Array<{ functionName: string }>>; refresh(): void; setQuote(market: 'ETH' | 'BTC', price: number): void; setRatio(key: string, ratio: string): void; release(): void; setCardsShown(shown: boolean): void;
   historyCalls: Array<{ key: string; incremental: boolean }>; priceCalls: string[]; moveChain(key: string, collateral: string): void; setIndex(key: string, state: 'chain' | 'fail'): void;
@@ -41,6 +41,12 @@ async function open(page: Page, config: BrakeConfig) {
 
 const card = (page: Page, scenario: string) => page.locator(`section[data-scenario="${scenario}"] [data-position-key]`);
 const line = (cardLocator: Locator) => cardLocator.locator('[data-position-brake]');
+async function expectStaticBar(bar: Locator) {
+  await expect(bar).toBeVisible();
+  await expect(bar).toHaveCSS('animation-name', 'none');
+  await expect(bar).toHaveCSS('background-image', 'none');
+  await expect(bar).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+}
 /** The line as it reads on screen, without its screen-reader-only sentence. */
 const shown = (cardLocator: Locator) => expect.poll(() => line(cardLocator).evaluate((element) => {
   const copy = element.cloneNode(true) as HTMLElement;
@@ -96,14 +102,43 @@ test('Long and Short cards say how far the market can move, with markers at the 
   expect((await barGeometry(rebalance)).state).toBe('rebalance');
   await expect(rebalance.locator('[data-position-price="rebalance"]')).toHaveText('Reached');
 
-  // A failed read omits the line and markers; the split falls back to the valuation.
+  // A failed read keeps the brake line's space and the verified valuation split.
   const failed = card(page, 'failed');
-  await expect(failed.locator('[data-position-price="rebalance"]')).toContainText('Estimated rebalance price unavailable');
+  await expectStaticBar(failed.getByRole('status', { name: 'Estimated rebalance price unavailable' }).locator('.missing-value-bar'));
+  await expectStaticBar(failed.getByRole('status', { name: 'Rebalance point unavailable' }).locator('.skeleton'));
   await expect(failed.locator('[data-position-brake], [data-brake-marker], [aria-label="Loading rebalance point"]')).toHaveCount(0);
   const failedBar = await barGeometry(failed);
   expect(failedBar.state).toBeNull();
   expect(failedBar.fill).toBeCloseTo(14_479.43 / (0.264897 * 81_354.96), 2);
   await expect(page.getByText(/≈ 0%|\b0%/)).toHaveCount(0);
+});
+
+test('passive position notices retain the verified row and a static compact placeholder during retry', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await open(page, { quotes: QUOTES, scenarios: ['long'], notice: true });
+  const label = 'Couldn’t check ETH long. Showing the rest.';
+  const notice = page.getByRole('status', { name: label, exact: true });
+  await expect(notice).toBeVisible();
+  await expect(page.getByText(label, { exact: true })).toHaveCount(0);
+  const bars = notice.locator('.skeleton');
+  await expect(bars).toHaveCount(3);
+  for (const bar of await bars.all()) await expectStaticBar(bar);
+  const height = (await notice.boundingBox())!.height;
+  const retry = page.getByRole('button', { name: 'Retry', exact: true });
+  await retry.focus();
+  await retry.press('Enter');
+  await expect(retry).toBeDisabled();
+  await expect(retry).toHaveAttribute('aria-busy', 'true');
+  const checking = page.getByRole('status', { name: 'Checking positions' });
+  expect((await checking.boundingBox())!.height).toBe(height);
+  await expect(card(page, 'long')).toBeVisible();
+
+  await open(page, { scenarios: [], notice: true });
+  const unavailable = page.getByRole('status', { name: 'Couldn’t load positions. Your funds are unaffected.' });
+  await expectStaticBar(unavailable.locator('.skeleton').first());
+  await expect(unavailable).toHaveText('');
+  await expect(retry).toBeEnabled();
+  expect((await unavailable.boundingBox())!.height).toBe(height);
 });
 
 test('the fill and the line follow the live quote between chain reads', async ({ page }) => {
@@ -191,8 +226,10 @@ test('without live quotes every pool names its own threshold prices per stETH or
     await expect(card(page, scenario).locator('[data-position-price="rebalance"]')).toHaveText(rebalance);
     await expect(card(page, scenario).locator('[data-position-price="liquidation"]')).toHaveText(liquidation);
   }
-  // A failed read still names nothing.
-  await expect(card(page, 'failed').locator('[data-position-price="rebalance"]')).toContainText('Estimated rebalance price unavailable');
+  for (const kind of ['rebalance', 'liquidation']) {
+    const threshold = card(page, 'failed').locator(`[data-position-price="${kind}"]`);
+    await expectStaticBar(threshold.getByRole('status', { name: `Estimated ${kind} price unavailable` }).locator('.missing-value-bar'));
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 

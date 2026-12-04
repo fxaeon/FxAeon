@@ -1,4 +1,5 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
+import { MissingValue } from '@/components/MissingValue';
 import { formatUnits } from 'viem';
 import { MetricLabel } from '@/components/InfoHelp';
 import { borrowLtvCeiling, formatBorrowBasisPoints } from '@/components/review/borrowLimitPresentation';
@@ -48,10 +49,11 @@ type RiskProps = {
   debt: bigint | null;
   poolMaxRatio: bigint | null;
   limitPending: boolean;
+  retryLimit?: ReactNode;
   limitBps: bigint;
 };
 
-export function BorrowRiskSummary({ hasCollateral, collateralUsd, debt, poolMaxRatio, limitPending, limitBps }: RiskProps) {
+export function BorrowRiskSummary({ hasCollateral, collateralUsd, debt, poolMaxRatio, limitPending, limitBps, retryLimit }: RiskProps) {
   const priced = hasCollateral && collateralUsd !== null && collateralUsd > 0n;
   const current = priced && debt !== null ? borrowLtvCeiling(debt, collateralUsd) : null;
   const scale = priced && debt !== null && poolMaxRatio !== null && limitBps > 0n
@@ -60,7 +62,6 @@ export function BorrowRiskSummary({ hasCollateral, collateralUsd, debt, poolMaxR
     if (!hasCollateral) return debt === null ? null : 'Enter collateral to estimate LTV.';
     if (debt === null) return 'Enter a borrow amount to estimate LTV.';
     if (debt === 0n) return 'No debt at this amount.';
-    if (!priced) return 'Collateral valuation unavailable.';
     return null;
   }
   const help = 'Current loan-to-value is the entered debt divided by estimated collateral value. The meter ends at the maximum LTV for opening a loan.'
@@ -69,14 +70,14 @@ export function BorrowRiskSummary({ hasCollateral, collateralUsd, debt, poolMaxR
     <div className={styles.riskBody} data-tone={scale?.tone}>
       <dl className={styles.riskFacts}>
         <div><dt><MetricLabel minimalHelp label="Current LTV" help={help} /></dt>
-          <dd>{current ?? <><span aria-hidden="true">—</span><span className="sr-only">Awaiting estimate</span></>}</dd></div>
-        <div><dt>Pool max<span className="sr-only"> LTV</span></dt><dd>{poolMaxRatio !== null ? formatUnits(poolMaxRatio, 16) + '%' : <small>{limitPending ? 'Loading…' : 'Unavailable'}</small>}</dd></div>
+          <dd>{current ?? <MissingValue width="sm" status="unavailable" label={hasCollateral && debt !== null && !priced ? 'Collateral valuation unavailable' : 'Awaiting LTV estimate'} announce={false} />}</dd></div>
+        <div className={styles.poolLimit}><dt>Pool max<span className="sr-only"> LTV</span></dt>
+          <dd>{poolMaxRatio !== null ? formatUnits(poolMaxRatio, 16) + '%' : <MissingValue width="sm" status={limitPending ? 'loading' : 'unavailable'} label={limitPending ? 'Loading pool limit' : 'Pool limit unavailable'} announce={false} />}{retryLimit}</dd></div>
       </dl>
       {scale && current
         ? <LimitTrack scale={scale} label="Loan-to-value against the pool maximum" current={current} />
         : <div className={styles.awaitingTrack} aria-hidden="true" />}
       <p className={styles.riskCaption}>
-        {current && !scale && (limitPending ? 'Loading pool limit for comparison… ' : 'Pool limit unavailable for comparison. ')}
         {scale?.tone === 'over' && <strong>Above form limit</strong>}
         {caption()}
       </p>

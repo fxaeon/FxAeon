@@ -33,14 +33,14 @@ test('missing value placeholders distinguish unknown reads from verified values'
   assert.doesNotMatch(negative, /missing-value/);
 });
 
-test('unavailable values stay visually blank while retaining an accessible label and reserved width', () => {
+test('unavailable values keep the same skeleton and expose their state without visible copy', () => {
   const unavailable = render(React.createElement(MissingValue, { status: 'unavailable', width: 'sm' }));
   assert.match(unavailable, /missing-value-sm missing-value-unavailable/);
   assert.match(unavailable, /aria-label="Value unavailable"/);
   assert.doesNotMatch(unavailable, /aria-label="Loading value"/);
   assert.match(unavailable, /role="status"/);
   assert.doesNotMatch(unavailable, /title=|lucide-circle-alert|missing-value-icon/);
-  assert.doesNotMatch(unavailable, /missing-value-bar/);
+  assert.match(unavailable, /class="missing-value-bar" aria-hidden="true"/);
   assert.match(unavailable, />\s*<\/span>$/);
 
   const unavailableByLoading = render(React.createElement(MissingValue, { loading: false }));
