@@ -316,7 +316,7 @@
 
   .receiveCard { gap: 12px; padding: 12px !important; }
   .qrTile { padding: 10px; border-radius: 18px; }
-  .qrTile > svg { width: min(176px, 54vw); }
+  .qrTile > svg, .qrPlaceholder { width: min(176px, 54vw); }
   .addressValue { font-size: 13px; }
   .receiveNotice { padding: 10px 12px; font-size: var(--fs-caption); }
 }

@@ -23,7 +23,8 @@ export default function WalletTransferEntry({ mode, ready, authenticated }: {
     <div className={styles.panel}>
       {sending ? <div className={styles.source}>
         <Wallet size={20} aria-hidden="true" />
-        <div><p>Sending wallet</p><strong>{ready ? 'No wallet connected' : <MissingValue width="lg" label="Loading sending wallet" />}</strong></div>
+        <div><p>Sending wallet</p><strong>{ready ? 'No wallet connected' : <MissingValue width="lg"
+          loading={!timedOut} label={timedOut ? 'Sending wallet unavailable' : 'Loading sending wallet'} />}</strong></div>
       </div> : <div className={styles.networks}>
         <p>Supported networks</p>
         <ul>{(['Ethereum', 'Base'] as const).map(network => <li key={network}>

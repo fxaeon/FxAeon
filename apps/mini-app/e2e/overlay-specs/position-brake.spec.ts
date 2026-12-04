@@ -132,6 +132,13 @@ test('passive position notices retain the verified row and a static compact plac
   const checking = page.getByRole('status', { name: 'Checking positions' });
   expect((await checking.boundingBox())!.height).toBe(height);
   await expect(card(page, 'long')).toBeVisible();
+
+  await open(page, { scenarios: [], notice: true });
+  const unavailable = page.getByRole('status', { name: 'Couldn’t load positions. Your funds are unaffected.' });
+  await expectStaticBar(unavailable.locator('.skeleton').first());
+  await expect(unavailable).toHaveText('');
+  await expect(retry).toBeEnabled();
+  expect((await unavailable.boundingBox())!.height).toBe(height);
 });
 
 test('the fill and the line follow the live quote between chain reads', async ({ page }) => {

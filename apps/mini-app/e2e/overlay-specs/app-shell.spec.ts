@@ -425,8 +425,8 @@ test('loading shows placeholders, not a globe or an empty pill, and they settle 
   await expect(placeholder).toHaveText('Loading wallet');
   expect(await placeholder.locator('[aria-hidden="true"]').first().evaluate((element) => getComputedStyle(element).animationName)).not.toBe('none');
 
-  await expect(placeholder).toHaveText('Loading wallet');
   await expect(placeholder).toHaveAttribute('data-settled', 'true');
+  await expect(placeholder).toHaveText('Wallet unavailable');
   expect(await placeholder.locator('[aria-hidden="true"]').first().evaluate((element) => getComputedStyle(element).animationName)).toBe('none');
 
   await setLab(page, { wallet: STATES[1][1] });

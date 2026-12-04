@@ -99,7 +99,7 @@ test('provider and wallet hydration reach the account without a disconnected fra
       await expect(page.locator('[data-portfolio-value], [aria-label="Portfolio views"]')).toHaveCount(0);
     }
     if (stage === 'wallet' || stage === 'hydrating' || stage === 'restoring') {
-      await expect(page.getByText('Loading wallet', { exact: true })).toBeAttached();
+      await expect(page.locator('[data-wallet-startup]').getByRole('status', { name: 'Loading wallet' })).toBeVisible();
     }
   }
   expect(await page.evaluate('window.__disconnectedFrames')).toEqual([]);
@@ -109,14 +109,32 @@ test('provider and wallet hydration reach the account without a disconnected fra
 });
 
 test('unresolved wallet timeout offers recovery and later resolved disconnection remains usable', async ({ page }) => {
-  await open(page, 'timeout');
-  await expect(page.locator('[data-wallet-startup]').getByRole('status', { name: 'Loading wallet' })).toBeVisible();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await open(page, 'wallet');
+  const startup = page.locator('[data-wallet-startup]');
+  const pending = startup.getByRole('status', { name: 'Loading wallet' });
+  await expect(pending).toBeVisible();
+  await expect(startup).toHaveAttribute('aria-busy', 'true');
+  const before = await pending.boundingBox();
+  await page.evaluate(`window.__portfolioStates.transition('timeout')`);
+  const failed = startup.getByRole('status', { name: 'Wallet unavailable' });
+  await expect(failed).toBeVisible();
+  await expect(startup).toHaveAttribute('aria-busy', 'false');
+  await expect(failed.locator('.skeleton')).toHaveCSS('animation-name', 'none');
+  expect(await failed.boundingBox()).toEqual(before);
   await expect(page.getByText('Your wallet didn’t load', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Reload page' })).toBeVisible();
+  const reload = startup.getByRole('button', { name: 'Reload page' });
+  await expect(reload).toBeEnabled();
   await expect(page.locator('[data-portfolio-explore]')).toHaveCount(0);
+  await Promise.all([page.waitForEvent('domcontentloaded'), reload.click()]);
+  await expect(pending).toBeVisible();
+  await expect(reload).toHaveCount(0);
+  await page.evaluate(`window.__portfolioStates.transition('timeout')`);
+  await expect(failed).toBeVisible();
   await page.evaluate(`window.__portfolioStates.transition('disconnected')`);
   await expect(page.locator('[data-portfolio-explore]')).toBeVisible();
+  await expect(startup).toHaveCount(0);
   await expect(page.getByText('Your wallet didn’t load', { exact: true })).toHaveCount(0);
 });
 

@@ -175,6 +175,10 @@
 .quoteSummary dd { display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 2px 6px; margin: 0 0 0 auto; min-width: min-content; max-width: 100%; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .quoteSummary dd > span { display: inline-block; }
 .quoteSummary dd [data-usd-state] { display: inline; margin: 0; font-size: inherit; color: var(--mut); }
+@media (max-width: 359px) {
+  .quoteSummary { margin-inline: 8px; }
+  .quoteSummary dl > div { column-gap: 4px; }
+}
 @container (max-width: 220px) { .quoteSummary dt { flex-basis: 100%; } }
 .feedback {
   display: flex;

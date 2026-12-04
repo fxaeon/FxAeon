@@ -36,6 +36,7 @@ function WalletQr() {
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
   const address = ready && authenticated ? walletState.selectedWallet?.address : undefined;
+  const placeholderStatus = timedOut ? 'unavailable' : 'loading';
 
   if (ready && !address) {
     return <WalletTransferEntry mode="receive" ready={ready} authenticated={authenticated} />;
@@ -58,7 +59,7 @@ function WalletQr() {
     <div className={`${styles.utilityWorkspace} ${styles.qrWorkspace}`}>
       <Card className={styles.receiveCard}>
         <div className={styles.receiveIdentity}>
-          {address ? <WalletAvatar address={address} size={36} /> : <span className={`${styles.avatarPlaceholder} skeleton`} aria-hidden="true" />}
+          {address ? <WalletAvatar address={address} size={36} /> : <span className={`${styles.avatarPlaceholder} skeleton`} data-state={placeholderStatus} aria-hidden="true" />}
           <div className="min-w-0">
             <p className={styles.receiveTitle}>Your wallet address</p>
             <p className={styles.receiveNetworks}>Ethereum and Base</p>
@@ -70,10 +71,12 @@ function WalletQr() {
         </div>
         <div className={styles.qrTile} data-pending={!address || undefined}>
           {address ? <QRCodeSVG value={address} size={208} level="M" marginSize={4} title="Your wallet address for Ethereum or Base" />
-            : <span className={`${styles.qrPlaceholder} skeleton`} role="status" aria-label="Loading wallet QR code" />}
+            : <span className={`${styles.qrPlaceholder} skeleton`} data-state={placeholderStatus} role="status"
+                aria-label={timedOut ? 'Wallet QR code unavailable' : 'Loading wallet QR code'} />}
         </div>
-        <p className={styles.addressValue} title="Select this address to copy it manually">
-          {address ? <GroupedAddress address={address} align="center" /> : <MissingValue width="xl" label="Loading wallet address" />}
+        <p className={styles.addressValue} title={address ? 'Select this address to copy it manually' : undefined}>
+          {address ? <GroupedAddress address={address} align="center" /> : <MissingValue width="xl" status={placeholderStatus}
+            label={timedOut ? 'Wallet address unavailable' : 'Loading wallet address'} />}
         </p>
         <StickyAction className={styles.copyDock}><Button disabled={!address && !timedOut} onClick={timedOut && !address ? () => window.location.reload() : copy} className={styles.copyAction} data-copied={copied || undefined}>
           {!address && timedOut ? <RefreshCw aria-hidden="true" /> : copied && address ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}

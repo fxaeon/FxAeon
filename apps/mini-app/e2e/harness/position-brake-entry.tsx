@@ -194,8 +194,8 @@ function Cards() {
   const detailsId = config.details ? SCENARIOS[config.details].position.info.positionId : null;
   const detailsPosition = live.positions.find((item) => item.info.positionId === detailsId) ?? (config.details ? SCENARIOS[config.details].position : null);
   return <main style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: 16, maxWidth: 680, margin: '0 auto' }}>
-    {config.notice && <ProtocolPositionNotice compact status="partial" failedGroups={[{ market: 'ETH', side: 'long', reason: new Error('offline') }]}
-      hasPositions refreshing={retrying} onRefresh={() => setRetrying(true)} />}
+    {config.notice && <ProtocolPositionNotice compact status={live.positions.length > 0 ? 'partial' : 'unavailable'} failedGroups={[{ market: 'ETH', side: 'long', reason: new Error('offline') }]}
+      hasPositions={live.positions.length > 0} refreshing={retrying} onRefresh={() => setRetrying(true)} />}
     {config.skeleton && <section data-scenario="skeleton"><ProtocolPositionSkeleton /></section>}
     {config.skeleton && <section data-scenario="loading"><PositionBrakeContext.Provider value={loadingStore}><ProtocolPositionCard position={SCENARIOS[scenarioKeys[0]].position} /></PositionBrakeContext.Provider></section>}
     {detailsPosition && <section data-scenario="details"><ProtocolPositionDetails position={detailsPosition} headingId="details-heading" /></section>}
