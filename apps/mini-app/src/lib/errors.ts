@@ -13,6 +13,7 @@ export function userSafeError(cause: unknown, fallback: string): string {
   if (
     !message
     || message.length > 280
+    || /\bNEXT_PUBLIC_[A-Z0-9_]+\b/.test(message)
     || /(?:https?|wss?):\/\//i.test(message)
     || /(?:request body|authorization|api[-_ ]?key|stack trace)/i.test(message)
     // Bare codes such as "network_error" or "ACTION_REJECTED" are diagnostics, not sentences.

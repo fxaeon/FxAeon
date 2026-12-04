@@ -22,4 +22,5 @@ button.account:active { background: var(--surface-3); }
 .loading .skeletonAvatar { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 50%; }
 .loading .skeletonName { width: min(8.5rem, 70%); height: 15px; border-radius: var(--radius-xs); }
 .loading .skeletonAddress { width: min(6rem, 50%); height: 12px; border-radius: var(--radius-xs); }
-@media (max-width: 360px) { .account { padding-inline: 12px; gap: 10px; } .accountIcon { flex-basis: 36px; width: 36px; height: 36px; } }
+.loading[data-stalled] :global(.skeleton) { background: var(--skeleton-tone); animation: none; }
+@media (max-width: 360px) { .account { padding-inline: 12px; gap: 10px; } .accountIcon, .loading .skeletonAvatar { flex-basis: 36px; width: 36px; height: 36px; } }

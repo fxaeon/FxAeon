@@ -1,0 +1,15 @@
+.frame { position: relative; min-width: 0; }
+.placeholder :global(.skeleton) { animation: none; background-image: none; }
+.retry {
+  position: absolute;
+  inset-inline-end: 6px;
+  bottom: 4px;
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--mint-text);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+}

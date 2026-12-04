@@ -85,7 +85,8 @@ for (const market of ['ETH', 'BTC'] as const) for (const side of ['long', 'short
         assert.doesNotMatch(html, /Loading|aria-busy="true"|>0×/);
         if (metric === 2) assert.match(html, /2×/);
         else {
-          assert.match(visibleText(html), /Leverage unavailable/);
+          assert.doesNotMatch(visibleText(html), /Leverage unavailable/);
+          assert.match(html, /aria-label="Leverage unavailable/);
           assert.match(html, /current leverage metric cannot be provided for this position/);
         }
       }

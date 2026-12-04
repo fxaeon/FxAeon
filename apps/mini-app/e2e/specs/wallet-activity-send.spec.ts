@@ -51,7 +51,10 @@ test.beforeAll(async () => {
       build.onLoad({filter:/.*/,namespace:'fixture'},({path})=>({contents:mocks[path],loader:'tsx',resolveDir:app}));
     }}],
   });
-  bundle={js:result.outputFiles.find((f:{path:string})=>f.path.endsWith('.js')).text,css:result.outputFiles.find((f:{path:string})=>f.path.endsWith('.css')).text};
+  // The standalone fixture supplies its own shell. Include the real field and
+  // skeleton styles, omitting the Tailwind build directives.
+  const globals = readFileSync(resolve(src, 'app/globals.css'), 'utf8').replace(/^@(import|source|config)\b[^;]+;/gm, '');
+  bundle={js:result.outputFiles.find((f:{path:string})=>f.path.endsWith('.js')).text,css:globals + result.outputFiles.find((f:{path:string})=>f.path.endsWith('.css')).text};
 });
 async function mount(page: import('@playwright/test').Page) {
   await page.route('**/*', async route => {
@@ -407,19 +410,23 @@ test('send distinguishes loading, failed and verified empty holdings; retry pres
   await page.getByLabel('Recipient address').fill('0x2222222222222222222222222222222222222222');
   for (const status of ['unavailable', 'partial']) {
     await page.evaluate((status) => { const h = (window as unknown as { H: SendHarness }).H; h.assets.status = status; h.render(); }, status);
-    await expect(page.getByText('Couldn’t load balances', { exact: true })).toBeVisible();
+    await expect(page.getByRole('status', { name: 'Balance unavailable' })).toHaveText('');
     await expect(page.getByRole('button', { name: 'Check balances', exact: true })).toBeDisabled();
     await expect(page.getByText('No assets', { exact: true })).toHaveCount(0);
   }
   for (const width of [320, 393, 412, 480]) {
     await page.setViewportSize({ width, height: 818 });
-    const retry = page.getByRole('button', { name: 'Retry', exact: true });
+    const retry = page.getByRole('button', { name: 'Retry balances', exact: true });
     await expect(retry).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: info.outputPath(`send-unavailable-${width}.png`) });
   }
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Checking…', exact: true })).toBeDisabled();
+  const fieldsAndAction = () => page.locator('#send-amount, #send-recipient, .button-primary').evaluateAll(nodes =>
+    nodes.map(node => { const { x, y, width, height } = node.getBoundingClientRect(); return [x, y, width, height]; }));
+  const beforeRetry = await fieldsAndAction();
+  await page.getByRole('button', { name: 'Retry balances', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Retry balances', exact: true })).toBeDisabled();
+  expect(await fieldsAndAction()).toEqual(beforeRetry);
   expect(await page.evaluate(() => (window as unknown as { H: SendHarness }).H.refreshes)).toBe(1);
   await page.evaluate(() => {
     const h = (window as unknown as { H: SendHarness }).H;
@@ -428,7 +435,8 @@ test('send distinguishes loading, failed and verified empty holdings; retry pres
     h.finishRefresh?.();
   });
   await expect(page.getByRole('button', { name: 'No assets to send', exact: true })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Retry balances', exact: true })).toHaveCount(0);
+  expect(await fieldsAndAction()).toEqual(beforeRetry);
   await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('0.25');
   await expect(page.getByLabel('Recipient address')).toHaveValue('0x2222222222222222222222222222222222222222');
 });
@@ -454,7 +462,7 @@ test('send rechecks retained holdings but never turns an unavailable selected ba
     h.assets.data!.assets = [];
     h.render();
   });
-  await expect(page.getByText('Balance unavailable', { exact: true })).toBeVisible();
+  await expect(page.getByRole('status', { name: 'Balance unavailable' })).toHaveText('');
   await expect(page.getByText('Available: 0 ETH')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Check ETH balance', exact: true })).toBeDisabled();
   await page.getByLabel('Amount', { exact: true }).press('Enter');
@@ -465,7 +473,7 @@ test('send rechecks retained holdings but never turns an unavailable selected ba
     h.assets.data!.networks[1].status = 'pending';
     h.render();
   });
-  await expect(page.getByText('Checking balances…', { exact: true })).toBeVisible();
+  await expect(page.getByRole('status', { name: 'Loading balance' })).toHaveText('');
   await expect(page.getByText('Couldn’t refresh balances', { exact: true })).toHaveCount(0);
 });
 test('history filters support keyboard selection, cancellation and resetting at phone width', async ({ page }) => {

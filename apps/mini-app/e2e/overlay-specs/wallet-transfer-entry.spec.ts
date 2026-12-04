@@ -70,6 +70,29 @@ async function open(page: Page, path: string) {
   return page.getByRole('main');
 }
 
+test('Receive reserves the QR and copy action until the selected address is ready', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 320, height: 740 });
+  const main = await open(page, '/qr?loading');
+  const action = main.getByRole('button', { name: 'Copy address', exact: true });
+  const pending = main.getByRole('status', { name: 'Loading wallet QR code' });
+  await expect(action).toBeDisabled();
+  const tile = await pending.boundingBox();
+  const measure = () => action.evaluate(button => {
+    const box = button.getBoundingClientRect();
+    return [button.offsetWidth, button.offsetHeight, box.top - button.closest('.ui-card')!.getBoundingClientRect().top];
+  });
+  const before = await measure();
+  await page.goto(LAB_ORIGIN + '/qr?connected');
+  await expect(action).toBeEnabled();
+  await expect(main.getByText(address, { exact: true })).toBeVisible();
+  const qr = main.locator('svg').filter({ has: page.locator('title', { hasText: 'Your wallet address for Ethereum or Base' }) });
+  const loaded = await qr.boundingBox();
+  expect(loaded!.width).toBeCloseTo(tile!.width, 1);
+  expect(loaded!.height).toBeCloseTo(tile!.height, 1);
+  expect(await measure()).toEqual(before);
+});
+
 for (const route of routes) {
   for (const width of [320, 390, 1440]) {
     test(`${route.title} contextual entry at ${width}px`, async ({ page }, testInfo) => {
@@ -113,7 +136,13 @@ for (const route of routes) {
   test(`${route.title} retains provider recovery and wallet choice`, async ({ page }) => {
     await page.clock.install();
     const main = await open(page, route.path + '?loading');
-    await expect(main.getByRole('status')).toContainText('Loading wallet state');
+    const pending = main.getByRole('status', { name: route.path === '/qr' ? 'Loading wallet QR code' : 'Loading sending wallet' });
+    await expect(pending).toBeVisible();
+    await expect(pending).toHaveText('');
+    if (route.path === '/qr') {
+      await expect(main.getByRole('button', { name: 'Copy address' })).toBeDisabled();
+      await expect(main.getByText(address, { exact: true })).toHaveCount(0);
+    }
     await expect(main.getByRole('button', { name: 'Connect wallet' })).toHaveCount(0);
     await page.clock.fastForward(WALLET_READY_TIMEOUT_MS + 1);
     await expect(main.getByRole('button', { name: 'Reload page' })).toBeVisible();

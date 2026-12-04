@@ -10,8 +10,8 @@ function valid(point: SharePricePoint): boolean {
   return Number.isSafeInteger(point.timestamp) && point.timestamp > 0 && Number.isFinite(point.price) && point.price > 0;
 }
 
-/** Never annualize a shorter substitute. A block just before the target is
- * allowed; its actual elapsed time, including those extra seconds, is used. */
+/** Historical APY (%) compounds the observed NAV ratio over a 365-day year.
+ * Use the actual elapsed block time and require the complete trailing window. */
 export function annualizedNavReturn(start: SharePricePoint, end: SharePricePoint): number | null {
   const elapsed = end.timestamp - start.timestamp;
   if (!valid(start) || !valid(end) || elapsed < RETURN_WINDOW_MS || elapsed > RETURN_WINDOW_MS + HISTORY_TARGET_TOLERANCE_MS) return null;

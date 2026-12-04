@@ -37,23 +37,50 @@
 @container vault-meta (max-width: 300px) {
   .vaultOrigin img { display: none; }
 }
-/* Financial figures sit directly on the canvas; only the action owns a card. */
-.overview { grid-area: summary; display: flex; min-width: 0; flex-direction: column; padding: 0; border-bottom: 0; }
-.balanceTop { display: flex; flex-wrap: wrap; min-width: 0; align-items: start; gap: 12px; padding-block: 2px 4px; }
-/* Let the figures decide when to stack. Labels and supply captions can wrap
-   within their column without pushing a neighboring value to another row. */
-.balanceTop > .rate, .balanceTop > .balanceCopy { flex: 1 1 max-content; min-width: 0; max-width: 100%; }
-.rate > small, .balanceCopy > p, .balanceCopy > small { contain: inline-size; }
-.balanceCopy > small { contain-intrinsic-inline-size: 9rem; }
-.balanceCopy > h2 { min-inline-size: 8ch; }
-.balanceCopy { min-width: 0; flex: 1; text-align: end; }
+.overview {
+  --rate-size: clamp(32px, 8vw, 44px);
+  --deposit-size: clamp(24px, 5.8vw, 32px);
+  min-width: 0;
+  padding: 0 clamp(12px, 3vw, 20px);
+  background: var(--bg-raised, var(--surface));
+  border-radius: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.balanceTop { display: flex; flex-wrap: wrap; gap: 6px 12px; padding-block: 0 10px; }
+/* Intrinsic figure widths keep each amount together when text is enlarged. */
+.rate, .balanceCopy { flex: 1 1 max-content; min-width: 0; max-width: 100%; }
+.balanceCopy { text-align: end; }
+.rate > small:first-child, .balanceCopy > p {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+  color: var(--mut);
+  font-size: var(--fs-small);
+  font-weight: 500;
+}
 .balanceCopy > p { justify-content: flex-end; }
-.balanceCopy > p { min-height: 0; margin: 0 0 2px; color: var(--mut); font-size: 14px; font-weight: 400; }
-.balanceCopy h2 { max-width: 100%; margin: 0; color: var(--text); font: 500 clamp(24px, 5vw, 30px)/1.3 var(--font-sans), sans-serif; letter-spacing: var(--tracking-figure); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.balanceCopy small { display: block; max-width: 100%; overflow-wrap: anywhere; color: var(--mut); font-size: var(--fs-caption); line-height: 1.5; }
-.rate { min-width: 0; padding: 0; border: 0; background: transparent; }
-.rate > strong { display: block; max-width: 100%; font-size: clamp(34px, 8vw, 44px); line-height: 1; letter-spacing: var(--tracking-figure); color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.rate > small { display: block; min-height: 0; margin-bottom: 2px; color: var(--mut); font-size: 14px; font-weight: 400; }
+.rate > strong, .balanceCopy h2 { display: block; margin: 0; line-height: 1.1; letter-spacing: var(--tracking-figure); overflow-wrap: anywhere; }
+.rate > strong { color: var(--text); font-size: var(--rate-size); font-weight: 650; }
+.balanceCopy h2 { padding-top: calc((var(--rate-size) - var(--deposit-size)) * .82); font-size: var(--deposit-size); font-weight: 550; }
+.rate button[aria-controls] { min-width: 44px; min-height: 44px; text-align: start; }
+.rate button:hover { color: var(--text); text-decoration: underline; }
+.rate > strong, .balanceCopy h2 { min-height: 1.1em; }
+.rate > strong :global(.missing-value), .balanceCopy h2 :global(.missing-value) { vertical-align: top; }
+.supplyRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin: 0;
+  padding-block: 8px;
+  border-top: 1px solid var(--line);
+  color: var(--mut);
+  font-size: var(--fs-caption);
+  line-height: 1.4;
+}
+.supplyRow dd { min-width: 0; margin: 0 0 0 auto; text-align: end; overflow-wrap: anywhere; }
 .estimateRow :global([data-info-help-trigger]) { width: 24px; min-width: 24px; height: 24px; min-height: 24px; }
 .estimateRow > div > span > :global(span) { display: flex; flex-wrap: wrap; align-items: center; }
 .vaultInfo { grid-area: information; min-width: 0; }
@@ -105,11 +132,8 @@
 .riskSummary nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 4px; }
 .riskSummary a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; color: var(--mut); text-decoration: underline; text-underline-offset: 3px; }
 .riskSummary a:hover { color: var(--text); }
-.retryButton { display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; border-radius: var(--radius-sm); color: var(--warn); background: color-mix(in srgb, var(--warn-dim) 68%, var(--surface)); }
-.retryButton:hover { background: var(--warn-dim); }
-.retryButton:disabled { cursor: not-allowed; opacity: .55; }
 .withdrawOptions { position: relative; }
-.withdrawOptions:has(> .refresh) legend { display: flex; align-items: center; min-height: 44px; padding-inline-end: 48px; }
+.withdrawOptions legend { display: flex; align-items: center; min-height: 44px; padding-inline-end: 48px; }
 .withdrawOptions > .refresh { position: absolute; inset-block-start: 0; inset-inline-end: 0; }
 .withdrawOptions :global(fieldset) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
 .withdrawOptions :global(legend) { margin-bottom: 8px; font-size: 13px; font-weight: 600; }
@@ -166,7 +190,6 @@
 @media (max-width: 640px) {
   .workspace { gap: 8px; }
   .vaultLayout { row-gap: 10px; }
-  .rate > small, .balanceCopy > p { font-size: 12px; }
 }
 .outcome { container-type: inline-size; }
 @container (max-width: 220px) {
@@ -178,17 +201,12 @@
 .addressChip { min-height: 44px; }
 .addressChip:hover, .sheetTrigger:hover, .cardTitle a:hover { color: var(--text); }
 .addressChip span:empty { display: none; }
-.rate > small:first-child, .balanceCopy > p { display: flex; align-items: center; min-height: 44px; }
-.rate button[aria-controls] { min-width: 44px; min-height: 44px; text-align: left; }
-.rate button:hover { color: var(--text); text-decoration: underline; }
-.rate > small:last-child, .balanceCopy small { margin-top: 4px; color: var(--mut); font-size: 12px; }
 .workspace .outcome { min-height: 41px; align-content: center; gap: 7px; padding: 8px 15px; border-radius: 16px; }
 .estimateRow > div > span { display: inline-flex; align-items: center; gap: 5px; }
 .editor[data-mode='deposit'] > .fundingGuide { margin: 0; padding: 0 14px 6px; }
 .outcomeRow > span { display: inline-flex; align-items: center; gap: 6px; }
 .workspace .panel .actionTabs {gap: 6px; margin-bottom: 7px;}
 .workspace .panel .actionTabs :global(.segmented) { min-height: 38px; border-radius: 12px; padding: 3px; }
-.workspace .panel :global(.amount-control:focus-within) { box-shadow: inset 0 0 0 1px var(--focus-ring); }
 .termsCard, .activityCard, .breakdown { border-radius: 16px; background: var(--surface); padding: 18px 20px; min-width: 0; }
 .breakdown { margin-top: 12px; }
 .quotedApy { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-block: 8px; border-bottom: 1px solid var(--line); padding-bottom: 8px; font-size: 14px; font-weight: 550; }
@@ -225,14 +243,13 @@
 .termsCard dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: baseline; gap: 12px; min-height: 30px; padding-block: 4px; font-size: 13px; line-height: 1.45; }
 .termsCard dl dt { color: var(--mut); }
 .termsCard dl dd { margin: 0; font-weight: 550; text-align: right; font-variant-numeric: tabular-nums; }
-.pager { display: flex; align-items: center; flex-wrap: wrap; }
 .activityCard .sheetTrigger, .cardTitle a { min-height: 44px; color: var(--mut); }
 .activityCard .sheetTrigger { flex: 0 0 auto; max-width: 55%; text-align: end; justify-content: end; }
 .activityCard .sheetTrigger svg { flex-shrink: 0; }
 .eventList { container-type: inline-size; }
 .eventFilters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; margin: 4px 0 10px; padding: 3px; border-radius: 10px; background: var(--bg); }
-.eventFilters button, .pager button { min-height: 44px; min-width: 44px; border-radius: 7px; color: var(--mut); font-size: 12px; }
-.eventFilters button:hover, .pager button:enabled:hover { color: var(--text); background: var(--surface-2); }
+.eventFilters button { min-height: 44px; min-width: 44px; border-radius: 7px; color: var(--mut); font-size: 12px; }
+.eventFilters button:hover { color: var(--text); background: var(--surface-2); }
 .eventFilters button[aria-pressed=true] { color: var(--text); background: var(--surface-2); font-weight: 600; }
 .eventList :is(button, a):focus-visible, .eventStatus button:focus-visible, .breakdown > button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .sheet p { margin: 8px 0; color: var(--mut); font-size: 13px; line-height: 1.5; }
@@ -240,7 +257,7 @@
 .sheet { width: min(100%, 480px); max-height: min(85dvh, 680px); overflow: auto; overscroll-behavior: contain; padding: 18px 20px; border-radius: 20px; background: var(--surface); color: var(--text); }
 .sheet header { margin-bottom: 12px; }
 .sheet header h2 { font-size: 19px; font-weight: 600; }
-.sheet header button, .pager button { width: 44px; height: 44px; display: grid; place-items: center; background: var(--surface-2); }
+.sheet header button { width: 44px; height: 44px; display: grid; place-items: center; background: var(--surface-2); }
 .sheet header button { border-radius: 50%; }
 .sheet h3 { margin-top: 15px; }
 .sheet a { min-height: 44px; color: var(--mint-text); }
@@ -276,12 +293,21 @@
   .events :is(th, td):nth-child(3) { width: 44px; text-align: center; }
   .events a span { display: none; }
 }
+.activityPlaceholder { position: relative; }
+.activityPlaceholder [role='status'] > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; min-height: 58px; border-top: 1px solid var(--line); }
+.activityPlaceholder [role='status'] > div > :not(:first-child) { justify-self: end; }
+.activityPlaceholder button { position: absolute; inset: 50% auto auto 50%; transform: translate(-50%, -50%); min-width: 60px; min-height: 44px; border-radius: 8px; background: var(--surface-2); color: var(--mint-text); }
 .eventStatus { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; margin: 4px 0 0; padding: 8px 10px; background: var(--surface-2); border-radius: 10px; color: var(--mut); font-size: 13px; }
 .eventStatus button, .breakdown > button { min-height: 44px; min-width: 44px; color: var(--mint-text); font-size: 13px; }
 .eventStatus button:disabled, .breakdown > button:disabled { opacity: .65; cursor: wait; }
-.pager { justify-content: end; gap: 10px; border-top: 1px solid var(--line); padding-top: 8px; color: var(--mut); font-size: 12px; font-variant-numeric: tabular-nums; }
-.pager .olderButton { width: auto; padding-inline: 10px; display: inline-flex; align-items: center; gap: 5px; }
-.pager button[aria-disabled='true'] { opacity: .45; cursor: default; }
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.pageRange { flex: 1 1 7ch; color: var(--mut); font-size: var(--fs-caption); line-height: 1.45; font-variant-numeric: tabular-nums; }
+.pageRange small { display: block; font: inherit; }
+.pageControls { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; max-width: 100%; margin-inline-start: auto; }
+.pageControls button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 44px; min-height: 44px; padding: 4px 9px; border-radius: 9px; background: var(--surface-2); color: var(--text); font-size: var(--fs-caption); font-weight: 550; }
+.pageControls svg { flex: none; }
+.pageControls button[aria-disabled='true'] { color: var(--mut); background: transparent; cursor: default; }
+.pageControls button[aria-disabled='false']:hover { background: var(--surface-3); }
 @media (forced-colors: active) {
   .eventFilters button[aria-pressed=true], .withdrawOptions :global(label[data-selected='true']) { outline: 2px solid Highlight; outline-offset: -3px; }
   .eventFilters button:focus-visible, .withdrawOptions :global(label:focus-within) { outline: 2px dotted ButtonText; outline-offset: 1px; }

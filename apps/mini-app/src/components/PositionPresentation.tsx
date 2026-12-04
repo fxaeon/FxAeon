@@ -1,9 +1,11 @@
 import { positionLeveragePresentation, positionTokenPresentation } from '@/lib/positionPresentation';
+import { MissingValue } from './MissingValue';
 
 /** A completed position read never becomes a loading indicator for a missing metric. */
 export function PositionLeverage({ position }: { position: Parameters<typeof positionLeveragePresentation>[0] }) {
   const presentation = positionLeveragePresentation(position);
   if (presentation.state === 'available') return <>{presentation.text}</>;
+  if (presentation.state === 'unavailable') return <span data-position-leverage="unavailable"><MissingValue status="unavailable" width="xs" label={`${presentation.text}. ${presentation.explanation}`} /></span>;
   return <span data-position-leverage={presentation.state}>{presentation.text}<span className="sr-only">. {presentation.explanation}</span></span>;
 }
 

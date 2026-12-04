@@ -3,6 +3,7 @@
 .trigger {
   display: inline-flex;
   min-width: 0;
+  width: 8rem;
   max-width: 100%;
   min-height: 48px;
   flex: 0 1 auto;

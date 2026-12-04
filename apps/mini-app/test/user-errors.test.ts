@@ -18,6 +18,7 @@ test('leverage errors explain the required edit without exposing SDK product nam
 test('provider diagnostics remain hidden even when they contain a leverage error', () => {
   assert.equal(userSafeError(new Error('Your xPOSITION leverage is higher than the maximum leverage allowed, please lower your leverage level. https://rpc.example/private'), 'Retry'), 'Retry');
   assert.equal(userSafeError(new Error('Request body: api_key=private'), 'Retry'), 'Retry');
+  assert.equal(userSafeError(new Error('NEXT_PUBLIC_ALCHEMY_ETHEREUM_RPC_URL is required for browser blockchain operations'), 'Balance unavailable'), 'Balance unavailable');
   assert.equal(userSafeError(new Error('Quote expired. Review again.'), 'Retry'), 'Quote expired. Review again.');
 });
 

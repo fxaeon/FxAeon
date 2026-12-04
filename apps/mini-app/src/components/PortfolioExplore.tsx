@@ -1,16 +1,16 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { readDebtRatioRange, withReadDeadline } from '@/lib/fx';
 import { fetchFxSaveApy } from '@/lib/fxSaveApy';
 import { FX_SAVE_APY_MAX_AGE_MS } from '@/lib/fxSaveApyCache';
 import { MarketMiniCard } from './MarketChart';
+import { MissingValue } from './MissingValue';
 import { PortfolioExploreView } from './PortfolioExploreView';
 
 /** Public discovery stays available while wallet restoration completes. */
 export default function PortfolioExplore() {
   const [apy, setApy] = useState<string>();
-  const [maxLtv, setMaxLtv] = useState<string>();
+  const [loading, setLoading] = useState(true);
   useEffect(() => {
     let active: AbortController | undefined;
     let timer = 0;
@@ -18,19 +18,15 @@ export default function PortfolioExplore() {
       active?.abort();
       window.clearTimeout(timer);
       setApy(undefined);
-      setMaxLtv(undefined);
       if (document.hidden) return;
+      setLoading(true);
       const controller = new AbortController();
       active = controller;
       void fetchFxSaveApy(controller.signal).then(value => {
         if (!controller.signal.aborted) setApy(`${value.apy.toFixed(2)}% APY`);
-      }).catch(() => {});
-      void (async () => {
-        const range = await withReadDeadline(readDebtRatioRange('ETH', 'long'));
-        if (!controller.signal.aborted && range.source === 'live' && range.min >= 0n && range.max > range.min && range.max < 10n ** 18n) {
-          setMaxLtv(`${(Number(range.max / 10n ** 15n) / 10).toFixed(1)}% ETH max LTV`);
-        }
-      })().catch(() => {});
+      }).catch(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
       timer = window.setTimeout(refresh, FX_SAVE_APY_MAX_AGE_MS);
     }
     refresh();
@@ -41,7 +37,8 @@ export default function PortfolioExplore() {
       document.removeEventListener('visibilitychange', refresh);
     };
   }, []);
-  return <PortfolioExploreView apy={apy} maxLtv={maxLtv}
+  return <PortfolioExploreView apy={apy ?? <MissingValue width="md" loading={loading} announce={false}
+    label={loading ? 'Loading vault APY' : 'Vault APY unavailable'} />}
     markets={<><MarketMiniCard market="ETH" /><MarketMiniCard market="BTC" /></>}
   />;
 }

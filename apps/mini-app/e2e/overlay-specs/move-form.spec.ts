@@ -136,7 +136,7 @@ for (const width of [320, 393, 768, 1440]) test(`Move form keeps amount, quote p
   const [sendBox, receiveBox] = await Promise.all([source.boundingBox(), received.boundingBox()]);
   const mobile = width <= 640;
   expect(sendBox!.height).toBeCloseTo(mobile ? 122 : 110, 0);
-  expect(receiveBox!.height).toBeCloseTo(mobile ? 97 : 93, 0);
+  expect(receiveBox!.height).toBeCloseTo(sendBox!.height, 1);
   await expect(source).toHaveCSS('border-radius', '16px');
   await expect(received).toHaveCSS('border-radius', '16px');
   const gap = receiveBox!.y - (sendBox!.y + sendBox!.height);
@@ -172,6 +172,8 @@ for (const width of [320, 393, 768, 1440]) test(`Move form keeps amount, quote p
   const figure = exactEstimate;
   await expect(figure).toHaveText('100');
   await expect(figure).toHaveAccessibleName(/Estimated amount you receive: 99\.999876543210987655 fxUSD/);
+  await expect(received).not.toContainText('est.');
+  expect((await received.boundingBox())!.height).toBeCloseTo((await source.boundingBox())!.height, 1);
   await expect(page.locator('[data-flow-stage]')).not.toContainText('≈');
   expect(await figure.evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(28);
   expect(await figure.evaluate(element => element.getBoundingClientRect().width <= element.parentElement!.getBoundingClientRect().width + 1)).toBe(true);
@@ -185,6 +187,8 @@ for (const width of [320, 393, 768, 1440]) test(`Move form keeps amount, quote p
   if (width === 320) {
     await page.getByRole('textbox', { name: 'Amount in fxUSD', exact: true }).fill('123456789012345678901234567890');
     await expect(exactEstimate).toBeVisible();
+    await expect(source.getByRole('alert')).toContainText('Amount exceeds');
+    expect((await received.boundingBox())!.height).toBeCloseTo((await source.boundingBox())!.height, 1);
     await expect(received.locator('details')).toHaveCount(0);
     await expect(received).not.toContainText('123456789012345678901234567889.999876543210987655 fxUSD');
     expect(await figure.evaluate(element => element.getBoundingClientRect().width <= element.parentElement!.getBoundingClientRect().width + 1)).toBe(true);
@@ -200,6 +204,28 @@ for (const width of [320, 393, 768, 1440]) test(`Move form keeps amount, quote p
   await source.getByRole('button', { name: 'Use 100% of available balance' }).click();
   await expect(source.getByRole('textbox')).toHaveValue('0.0125');
   await noOverflow(page);
+});
+
+test('Move shows one keyboard focus indicator on the rounded amount card, including in forced colors', async ({ page }) => {
+  await mount(page, 390);
+  const send = page.getByRole('region', { name: 'Send assets' });
+  const amount = send.getByRole('textbox');
+  const max = send.getByRole('button', { name: 'Use 100% of available balance' });
+  const asset = send.getByRole('combobox');
+  for (const forcedColors of ['none', 'active'] as const) {
+    await page.emulateMedia({ forcedColors });
+    await max.focus();
+    await page.keyboard.press('Tab');
+    await expect(amount).toBeFocused();
+    await expect(amount).toHaveCSS('outline-style', 'none');
+    await expect(amount).toHaveCSS('box-shadow', 'none');
+    await expect(send).toHaveAttribute('data-focus-field');
+    await expect(send).toHaveCSS('outline-style', 'solid');
+    await page.keyboard.press('Tab');
+    await expect(asset).toBeFocused();
+    await expect(asset).toHaveCSS('outline-style', 'solid');
+    await expect(send).toHaveCSS('outline-style', 'none');
+  }
 });
 
 for (const reducedMotion of ['no-preference', 'reduce'] as const) {
@@ -324,8 +350,7 @@ test('Move keeps failed quotes and invalid recipients clear with enlarged text',
   await expect(page.getByRole('status', { name: 'Receive amount unavailable', exact: true })).toHaveText('');
   const receive = page.getByRole('region', { name: 'Receive assets' });
   const notice = page.locator('[data-move-feedback]');
-  await expect(notice.getByRole('status')).toContainText('Bridge quote unavailable');
-  await expect(notice).toHaveCSS('position', 'fixed');
+  await expect(notice).toHaveCount(0);
   await expect(receive).not.toContainText('quote unavailable', { ignoreCase: true });
   const card = page.locator('[data-flow-stage]');
   // Measure the form's layout independently of the entrance transform.
@@ -338,6 +363,7 @@ test('Move keeps failed quotes and invalid recipients clear with enlarged text',
     fixture.setQuote((quote: object) => ({ ...quote }));
   }, message);
   await setReviewError(reviewError);
+  await expect(notice).toHaveCSS('position', 'fixed');
   await expect(notice.getByRole('status')).toHaveText(reviewError);
   await expect(page.getByText('Bridge quote unavailable.', { exact: false })).toHaveCount(0);
   await expect(page.getByRole('textbox', { name: 'Amount in fxUSD' })).toBeFocused();
@@ -451,8 +477,12 @@ test('a valid positive Move amount places both quote facts between Recipient and
 test('Move canonical quote pending-to-ready preserves receive, quote and CTA geometry', async ({ page }) => {
   await mount(page, 390, { disconnected: true });
   await page.evaluate(() => {
-    (globalThis as any).__moveForm.canonicalFetch = (amount: bigint) => new Promise((resolve) => {
-      (globalThis as any).__moveForm.resolveCanonicalQuote = () => resolve({ readAt: Date.now(), nativeFee: 10n ** 15n, minimumReceived: amount - 10n ** 16n, estimatedReceived: amount - 123456789012345n });
+    const fixture = (globalThis as any).__moveForm;
+    fixture.attempts = 0;
+    fixture.canonicalFetch = (amount: bigint) => new Promise((resolve, reject) => {
+      fixture.attempts++;
+      fixture.rejectCanonicalQuote = () => reject(new Error('Background read failed'));
+      fixture.resolveCanonicalQuote = () => resolve({ readAt: Date.now(), nativeFee: 10n ** 15n, minimumReceived: amount - 10n ** 16n, estimatedReceived: amount - 123456789012345n });
     });
   });
   await page.getByRole('textbox', { name: 'Amount in fxUSD', exact: true }).fill('100');
@@ -465,18 +495,24 @@ test('Move canonical quote pending-to-ready preserves receive, quote and CTA geo
   await expect(quote.getByRole('status', { name: 'Loading minimum received' })).toBeVisible();
   await expect(quote.getByRole('status', { name: 'Loading bridge fee' })).toBeVisible();
   const measure = async () => ({
+    input: await page.getByRole('textbox', { name: 'Amount in fxUSD' }).boundingBox(),
     receive: await receive.boundingBox(),
     quote: await quote.boundingBox(),
     cta: await cta.boundingBox(),
   });
   const pending = await measure();
   await expect(cta).toBeVisible();
+  await page.evaluate(() => (globalThis as any).__moveForm.rejectCanonicalQuote());
+  await expect(quote.getByRole('status', { name: 'Bridge fee unavailable' })).toBeVisible();
+  await expect(page.locator('[data-move-feedback]')).toHaveCount(0);
+  expect(await measure()).toEqual(pending);
+  await expect.poll(() => page.evaluate(() => (globalThis as any).__moveForm.attempts), { timeout: 12_000 }).toBe(2);
   await page.evaluate(() => (globalThis as any).__moveForm.resolveCanonicalQuote());
   await expect(receive.locator('[data-receive-amount]')).toBeVisible();
   await expect(quote.locator('dt').filter({ hasText: /^Minimum received$/ }).locator('xpath=following-sibling::dd')).toContainText('99.99 fxUSD');
   await expect(quote.locator('dt').filter({ hasText: /^Bridge fee$/ }).locator('xpath=following-sibling::dd')).toContainText('0.001 ETH');
   const ready = await measure();
-  for (const key of ['receive', 'quote', 'cta'] as const) {
+  for (const key of ['input', 'receive', 'quote', 'cta'] as const) {
     expect(pending[key] && ready[key]).toBeTruthy();
     for (const dimension of ['x', 'y', 'width', 'height'] as const) {
       expect(Math.abs(pending[key]![dimension] - ready[key]![dimension]), `${key} ${dimension} shifted while quote settled`).toBeLessThanOrEqual(1);
@@ -638,10 +674,10 @@ test('Move reports connected balance reads until a funded balance is available',
   const input = send.getByRole('textbox', { name: 'Amount in fxUSD' });
   const max = send.getByRole('button', { name: 'Use 100% of available balance' });
   const shortcuts = send.getByRole('group', { name: 'Amount shortcuts' });
-  for (const [status, label, amount] of [['loading', 'Loading balance…', '1'], ['unavailable', 'Balance unavailable', '2']]) {
+  for (const [status, label, amount] of [['loading', 'Loading balance', '1'], ['unavailable', 'Balance unavailable', '2']]) {
     await page.evaluate(status => { (globalThis as any).__moveForm.balanceStatus = status; }, status);
     await input.fill(amount);
-    await expect(send.getByRole('status')).toHaveText(label);
+    await expect(send.getByRole('status', { name: label })).toHaveText('');
     await expect(shortcuts.getByRole('button', { disabled: true })).toHaveText(['25%', '50%', '75%', 'Max']);
     await expect(send.getByRole('button', { name: /^Bal:/ })).toHaveCount(0);
     await noOverflow(page);
@@ -701,8 +737,30 @@ for (const width of [320, 390]) test(`Move mobile controls expose the approved v
   }
 
   await page.getByRole('button', { name: 'Set recipient', exact: true }).click();
-  await expectTouchTarget(page.getByRole('button', { name: 'Cancel', exact: true }));
-  await expectTouchTarget(page.getByRole('button', { name: 'Save address', exact: true }));
+  const recipient = page.getByRole('region', { name: 'Transfer recipient' });
+  const field = recipient.getByRole('textbox');
+  const save = recipient.getByRole('button', { name: 'Save address' });
+  const cancel = recipient.getByRole('button', { name: 'Cancel' });
+  await expect(page.getByText('Enter a recipient to preview')).toHaveCount(0);
+  await expect(save).toBeDisabled();
+  const saved = '0x0123456789abcdef0123456789abcdef01234567';
+  await field.fill(saved);
+  expect(await field.evaluate((el: HTMLTextAreaElement) => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth)).toBe(true);
+  for (const button of [save, cancel]) {
+    await expectTouchTarget(button);
+    expect((await button.locator('span').boundingBox())!.height).toBeLessThan((await button.boundingBox())!.height);
+  }
+  await save.click();
+  const edit = recipient.getByRole('button', { name: 'Set recipient' });
+  await edit.click();
+  await field.fill('0xbad');
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  await expect(save).toBeDisabled();
+  await cancel.click();
+  await expect(edit).toBeFocused();
+  await expect(edit).toHaveAccessibleDescription(saved);
+  await edit.click();
+  await expect(field).toHaveValue(saved);
 });
 
 test('fxSAVE dollar entry, the receive button and source balance use the selected units', async ({ page }) => {
@@ -947,7 +1005,6 @@ test('Move matches the approved HTML control geometry and state transitions', as
     const pairs = [
       { approved: ref.locator('.field-card').first(), actual: page.getByRole('region', { name: 'Send assets' }), mobileHeightDelta: 12, mobileTopDelta: 0 },
       { approved: ref.locator('.bridge-flip-btn'), actual: reverse.locator('span'), mobileHeightDelta: 0, mobileTopDelta: 11 },
-      { approved: ref.locator('.field-card').last(), actual: page.getByRole('region', { name: 'Receive assets' }), mobileHeightDelta: 4, mobileTopDelta: 10 },
     ];
     const [refStart, appStart] = await Promise.all([pairs[0].approved.boundingBox(), pairs[0].actual.boundingBox()]);
     for (const { approved, actual, mobileHeightDelta, mobileTopDelta } of pairs) {
@@ -955,6 +1012,10 @@ test('Move matches the approved HTML control geometry and state transitions', as
       expect(b!.height - a!.height, width + 'px ' + actual + ' height').toBeCloseTo(width <= 640 ? mobileHeightDelta : 0, 0);
       expect(b!.y - appStart!.y - (a!.y - refStart!.y), width + 'px ' + actual + ' relative top').toBeCloseTo(width <= 640 ? mobileTopDelta : 0, 0);
     }
+    const receive = (await page.getByRole('region', { name: 'Receive assets' }).boundingBox())!;
+    const referenceReceive = (await ref.locator('.field-card').last().boundingBox())!;
+    expect(receive.height).toBeCloseTo(appStart!.height, 1);
+    expect(receive.y - appStart!.y - (referenceReceive.y - refStart!.y)).toBeCloseTo(width <= 640 ? 10 : 0, 0);
     const cta = await page.locator('.reviewTrigger button').boundingBox();
     const approvedCta = await ref.locator('.cta-pill-button').boundingBox();
     expect(Math.abs(cta!.height - approvedCta!.height)).toBeLessThanOrEqual(1);

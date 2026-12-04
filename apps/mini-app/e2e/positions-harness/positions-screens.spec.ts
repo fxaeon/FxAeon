@@ -361,7 +361,11 @@ test('position discovery and receipt syncing preserve honest states with visible
     } };
     h.rerender?.();
   });
-  await expect(page.getByText('Couldn’t load positions', { exact: true })).toBeVisible();
+  const failed = page.getByRole('status', { name: 'Positions unavailable', exact: true });
+  const failedBar = failed.locator('.skeleton').first();
+  await expect(failedBar).toBeVisible();
+  await expect(failedBar).toHaveCSS('animation-name', 'none');
+  const failedHeight = (await failed.boundingBox())!.height;
   if (screenshotDir) {
     mkdirSync(screenshotDir, { recursive: true });
     await page.screenshot({ path: resolve(screenshotDir, 'positions-unavailable-mobile.png'), animations: 'disabled' });
@@ -371,6 +375,7 @@ test('position discovery and receipt syncing preserve honest states with visible
   }
   await page.getByRole('button', { name: 'Reload positions', exact: true }).click();
   await expect(page.getByRole('list', { name: 'Loading positions', exact: true })).toBeVisible();
+  expect((await page.getByRole('list', { name: 'Loading positions', exact: true }).boundingBox())!.height).toBe(failedHeight);
   if (screenshotDir) await page.screenshot({ path: resolve(screenshotDir, 'positions-loading-mobile.png'), animations: 'disabled' });
   await expect(page.getByText('No open positions', { exact: true })).toHaveCount(0);
   await page.evaluate(() => {

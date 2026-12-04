@@ -7,6 +7,7 @@ import { ChainIcon } from '@/components/TokenIcon';
 import { SettingsPopover } from '@/components/SettingsPopover';
 import { DecimalInput } from '@/components/DecimalInput';
 import { MetricLabel } from '@/components/InfoHelp';
+import { MissingValue } from '@/components/MissingValue';
 import { fetchGasTierQuotes, type GasTierQuotes } from '@/lib/fx/gasFeePolicy';
 import { usePrivyWallet } from '@/lib/wallet';
 import { useWalletProviderMode } from '@/lib/wallet/providerMode';
@@ -252,10 +253,9 @@ function TransactionSettingsPanel({ slippage, percent, tier, walletSetsFees, con
         {GAS_TIERS.map((value, index) => <button key={value} type="button" role="radio" aria-checked={tier === value} onClick={() => chooseTier(value)}
           tabIndex={tier === value ? 0 : -1} onKeyDown={event => navigateRadios(event, index, GAS_TIERS.length, next => chooseTier(GAS_TIERS[next]))}>
           <span>{SPEED_LABELS[value]}</span>
-          <small>{currentGas ? formatGwei(currentGas.tiers[value].gasPriceWei) : gasStatus === 'loading' ? <span className={`${styles.rateSkeleton} skeleton`} aria-label="Loading fee" /> : '—'}</small>
+          <small>{currentGas ? formatGwei(currentGas.tiers[value].gasPriceWei) : <MissingValue width="md" loading={gasStatus === 'loading'} announce={false} label={gasStatus === 'loading' ? `Loading ${value} gas price` : `${value} gas price unavailable`} />}</small>
         </button>)}
       </div>
-      {(gasStatus === 'unavailable' || gasStatus === 'ready' && !currentGas) && <p className={styles.help} role="status">Live gas rates are unavailable. The fee will be checked again at review.</p>}
     </section>}
     {saveError && <p className={styles.error} role="alert">{saveError}</p>}
     {(slippage || !walletSetsFees) && <div className={styles.preferenceFooter}>

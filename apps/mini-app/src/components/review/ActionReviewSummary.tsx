@@ -1,7 +1,6 @@
 import { ReviewFactValue } from './ReviewFactValue';
 import { MetricLabel } from '../InfoHelp';
 import { reviewHelpDefinition } from './reviewHelp';
-import { formatReviewFactValue } from './reviewFactFormatting';
 import { AmountUsd, FeeUsd } from './AmountUsd';
 import { reviewFactLabel } from './reviewHierarchy';
 import type { ChangedReviewFact, PairedPositionFact } from './actionReviewModel';
@@ -34,7 +33,7 @@ export function CompactQuoteMetrics({ facts, gasStatus }: {
   return <div className={presentationStyles.quoteMetrics} aria-label="Current quote estimates">
     {metrics.map((fact) => <div className={presentationStyles.quoteMetric} key={fact.label}>
       <span className={presentationStyles.quoteMetricLabel}>{fact.label}</span>
-      <span className={presentationStyles.quoteMetricValue}>{fact.label === 'Gas tier' ? fact.value : fact.value !== '—' ? <ReviewFactValue fact={fact} /> : <ValueOrSkeleton value={fact.value} width="sm" status={gasStatus === 'refreshing' ? 'loading' : 'unavailable'} label={fact.label} />}{['Gas fee', 'Network fee max'].includes(fact.label) && <FeeUsd fact={fact} />}</span>
+      <span className={presentationStyles.quoteMetricValue}>{fact.value !== '—' ? <ReviewFactValue fact={fact} /> : <ValueOrSkeleton value={fact.value} width="sm" status={gasStatus === 'refreshing' ? 'loading' : 'unavailable'} label={fact.label} />}{['Gas fee', 'Network fee max'].includes(fact.label) && <FeeUsd fact={fact} />}</span>
     </div>)}
   </div>;
 }
@@ -79,14 +78,13 @@ export function ActionConsequenceSummary({ facts }: { facts: readonly ReviewFact
 
 export function PositionOutcomeSummary({ facts, newPosition = false }: { facts: readonly PairedPositionFact[]; newPosition?: boolean }) {
   if (!facts.length) return null;
-  const display = (value: string) => formatReviewFactValue({ label: 'Position value', value }).display;
   return (
     <section className={presentationStyles.positionOutcome} data-new-position={newPosition || undefined} aria-label={newPosition ? 'Estimated position' : 'Current and expected position values'}>
       {!newPosition && <div className={presentationStyles.positionOutcomeHeading}><span>Current → estimated</span></div>}
       <dl>{facts.map((fact) => <div key={fact.label}>
         <dt><MetricLabel minimalHelp label={fact.label === 'Debt' ? 'Total debt' : fact.label === 'Loan-to-value' ? 'LTV' : fact.label} definition={reviewHelpDefinition(fact.label)} /></dt>
         <dd><span className={presentationStyles.positionPair}>
-          {!newPosition && <><span>{display(fact.before)}</span><span aria-hidden="true">→</span></>}<strong>{display(fact.after)}</strong>
+          {!newPosition && <><ReviewFactValue fact={{ label: fact.label, value: fact.before }} /><span aria-hidden="true">→</span></>}<strong><ReviewFactValue fact={{ label: fact.label, value: fact.after }} /></strong>
         </span></dd>
       </div>)}</dl>
     </section>

@@ -19,7 +19,7 @@
 .statusCopy { margin: 0; border-top: 1px solid var(--line); padding: 8px 12px; color: var(--mut); font-size: 10.5px; }
 .errorCopy { margin: 0; border-top: 1px solid var(--line); padding: 10px 12px; color: var(--warn); font-size: 11.5px; line-height: 1.5; }
 .retry { display: flex; min-height: 44px; align-items: center; gap: 7px; margin: 0 10px 10px; }
-.loading { min-height: 88px; }
+.pendingButton { display: inline-flex; align-items: center; justify-content: center; }
 .panel :where(button):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 @media (max-width: 380px) {
   .actionRow { grid-template-columns: 32px minmax(0, 1fr); gap: 8px; padding: 12px; }

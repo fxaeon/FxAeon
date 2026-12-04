@@ -8,8 +8,9 @@
 .conditions > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; min-width: 0; }
 .conditions dt { color: var(--mut); font-size: 13px; }
 .conditions dd { margin-left: auto; max-width: 100%; text-align: right; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
-.conditions dd :global(.missing-value-unavailable) { justify-content: flex-end; color: var(--mut); }
-.conditions dd :global(.missing-value-unavailable)::after { content: '—'; }
+.funding { color: var(--mut); font-variant-numeric: tabular-nums; }
+.funding[data-funding-state='Off'] { color: var(--success); }
+.funding[data-funding-state='On'] { color: var(--danger); }
 .conditions dt :global([data-info-help-trigger]) { width: 24px; min-width: 24px; height: 24px; min-height: 24px; }
 .conditions > div { min-height: 24px; }
 .context .note { color: var(--mut); font-size: 13px; line-height: 1.5; }

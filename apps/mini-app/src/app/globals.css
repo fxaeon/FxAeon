@@ -504,9 +504,9 @@ summary:focus-visible {
    focus indicators without also outlining the surrounding field. */
 [data-focus-field]:has(input:not([type='range']):focus-visible, textarea:focus-visible) {
   outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
-[data-focus-field] :is(input, textarea):focus-visible { outline: none; box-shadow: none; }
+[data-focus-field] :is(input:not([type='range']), textarea):focus-visible { outline: none; box-shadow: none; }
 
 /* Every unit switch follows the same stored preference, including review rows. */
 button[data-unit-swap] > svg { color: var(--mut-2); }
@@ -1825,10 +1825,12 @@ select.field-control option {
   border-radius: var(--radius-full);
 }
 
-/* An unavailable value stays visually blank while retaining its accessible
-   label and reserved width, so rows do not jump when reads settle. */
-.missing-value-unavailable {
-  flex: 0 0 auto;
+/* A settled read retains the same shape as its pending value, without motion. */
+.skeleton[data-state='unavailable'],
+.market-chart-skeleton[data-state='unavailable'],
+.missing-value-unavailable .missing-value-bar {
+  background: var(--skeleton-tone);
+  animation: none;
 }
 
 /* Range controls share the leverage slider's quiet resting edge. */
@@ -2162,6 +2164,9 @@ input[type='range'].lever:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3p
 }
 
 @media (forced-colors: active) {
+  .missing-value-bar,
+  .skeleton,
+  .market-chart-skeleton { --skeleton-tone: GrayText; animation: none; background: GrayText; forced-color-adjust: none; }
   .glass,
   .button,
   .tabbar { border: 1px solid CanvasText; }

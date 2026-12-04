@@ -6,6 +6,7 @@ import type { TransactionExecutionResult } from '@/lib/fx';
 import type { ReceiptPresentation } from '@/lib/receiptPresentation';
 import { useUsdPrices } from '@/components/PriceProvider';
 import { MetricLabel } from '@/components/InfoHelp';
+import { MissingValue } from '@/components/MissingValue';
 import { USD_PRICE_MAX_AGE_MS } from '@/lib/prices';
 import { priceDemandRegistry } from '@/lib/priceDemand';
 import { useTransactionEvidence } from './TransactionEvidenceContext';
@@ -53,8 +54,10 @@ export function CompactTransactionFooter({ result, receipts, destinationReceipt,
     <dl className={styles.row}>
       <dt><MetricLabel label={model.gasLabel === 'Source gas fee' ? 'Source network fee' : 'Network fee'} minimalHelp help={model.feeDescription} /></dt>
       <dd className={styles.fee} data-fee-state={model.feeState} title={model.feeDescription} aria-label={model.feeDescription} tabIndex={0}>
-        <span>{model.feeValue}</span>
-        {model.feeNote && <small className={styles.note}>{model.feeNote}</small>}
+        {model.feeState === 'incomplete' ? <MissingValue width="md" status="unavailable" label="Fee data incomplete" /> : <>
+          <span>{model.feeValue}</span>
+          {model.feeNote && <MissingValue width="xs" loading={quote.status === 'loading'} announce={false} label={quote.status === 'loading' ? 'Loading fee value in USD' : 'Fee value in USD unavailable'} />}
+        </>}
       </dd>
     </dl>
     {embedded && model.explorerUrl && <div className={styles.row}><span className={styles.receiptLabel}>Transaction</span>{links}</div>}

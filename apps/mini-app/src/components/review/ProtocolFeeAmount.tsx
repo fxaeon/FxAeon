@@ -40,7 +40,7 @@ export function ProtocolFeeAmount({ fact, className }: { fact: ReviewFact; class
   }, [expiresAt]);
   const usd = protocolFeeUsdValue(fact, quote);
   const display = usd === null
-    ? <MissingValue width="sm" status="unavailable" announce={false} label={`USD value for ${fact.label.toLowerCase()} unavailable`} />
+    ? <MissingValue width="sm" loading={quote.status === 'loading'} announce={false} label={quote.status === 'loading' ? 'Loading fee value' : `USD value for ${fact.label.toLowerCase()} unavailable`} />
     : `${usd > 0 && usd < .01 || usd === 0 ? '' : '≈ '}${formatUsd(usd)}`;
   return <ReviewFactValue className={className} fact={fact} display={<span data-usd-state={usd === null ? 'unavailable' : 'estimate'}>{display}</span>} />;
 }

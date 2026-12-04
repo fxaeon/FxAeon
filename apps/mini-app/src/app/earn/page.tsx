@@ -136,6 +136,7 @@ export default function EarnPage() {
   const [error, setError] = useState('');
   const [config, setConfig] = useState<SaveConfig | null>(null);
   const [publicDepositEstimate, setPublicDepositEstimate] = useState<{ key: string; shares: bigint; readAt: number } | null>(null);
+  const [failedEstimateKey, setFailedEstimateKey] = useState('');
   const [estimateRefreshEpoch, setEstimateRefreshEpoch] = useState(0);
   const publicEstimateGuard = useRef(createEarnEstimateGuard());
   const [data, setData] = useState<SaveData | null>(null);
@@ -209,6 +210,7 @@ export default function EarnPage() {
       && document.visibilityState === 'visible' && navigator.onLine) {
       const load = () => {
         if (!guard.current(request) || document.visibilityState !== 'visible' || !navigator.onLine) return;
+        setFailedEstimateKey('');
         void quotePublicFxSaveDeposit(token, depositWei).then((sharesOut) => {
           if (!guard.current(request)) return;
           setPublicDepositEstimate({ key: publicEstimateKey, shares: sharesOut, readAt: Date.now() });
@@ -220,6 +222,7 @@ export default function EarnPage() {
         }).catch(() => {
           if (!guard.current(request)) return;
           setPublicDepositEstimate(null);
+          setFailedEstimateKey(publicEstimateKey);
           if (document.visibilityState === 'visible' && navigator.onLine) retryTimer = window.setTimeout(load, 15_000);
         });
       };
@@ -588,6 +591,7 @@ export default function EarnPage() {
   const warningTitle = activeReadWarnings.includes('balance') ? 'fxSAVE balance unavailable'
     : activeReadWarnings.includes('claim status') || activeReadWarnings.includes('redemption status') ? 'Withdrawal status unavailable'
       : 'Vault data unavailable';
+  const readFailure = activeReadWarnings.length > 0 || Boolean(error) || fxSaveApyStatus === 'unavailable';
   const inputStage = isReviewInputStage(reviewStage);
   useEffect(() => {
     if (!viewEarningsRequested || !inputStage) return;
@@ -603,9 +607,9 @@ export default function EarnPage() {
 
   // Editing an amount or switching the form should not rebuild the history plot.
   const historyChart = useMemo(() => <FxSaveHistory currentApy={<div className={presentation.quotedApy}>
-    <MetricLabel minimalHelp label="APY" definition="fxSaveApy" />
+    <MetricLabel minimalHelp label="Current APY" definition="fxSaveApy" />
     {fxSaveApy && fxSaveApyStatus === 'ready' ? <strong>{fxSaveApy.apy.toFixed(2)}%</strong>
-      : fxSaveApyStatus === 'loading' ? <MissingValue width="sm" label="Loading current vault APY" /> : <span>Unavailable</span>}
+      : <strong><MissingValue width="sm" status={fxSaveApyStatus === 'loading' ? 'loading' : 'unavailable'} label={fxSaveApyStatus === 'loading' ? 'Loading current vault APY' : 'Current vault APY unavailable'} /></strong>}
   </div>} />, [fxSaveApy, fxSaveApyStatus]);
 
   return (
@@ -619,9 +623,9 @@ export default function EarnPage() {
             <h2>fxSAVE</h2>
             <span className={presentation.vaultStandard}>ERC-4626 Vault</span>
             <div className={presentation.vaultTools}>
-            {wallet.address && <button type="button" disabled={loading || refreshAction.refreshing} onClick={() => void refreshEarn()} aria-label="Refresh fxSAVE state" className={presentation.refresh}>
+            <button type="button" disabled={loading || refreshAction.refreshing} onClick={() => void refreshEarn()} aria-label={readFailure ? 'Retry fxSAVE data' : 'Refresh fxSAVE state'} title={readFailure ? 'Retry fxSAVE data' : 'Refresh fxSAVE state'} className={presentation.refresh}>
               <RefreshCw size={16} aria-hidden="true" className={loading || refreshAction.refreshing ? 'animate-spin' : ''} />
-            </button>}
+            </button>
             {mode !== 'claim' && <TransactionSettings scope="fxSAVE" slippage={token !== 'fxUSDBasePool' && (mode === 'deposit' || instant)} slippagePercent={slippage} onSlippageChange={setSlippage} />}
             </div>
           </div>
@@ -638,7 +642,7 @@ export default function EarnPage() {
           </div>
         </header>}
         {(inputStage || mode === 'claim') && <div ref={vaultOverviewRef} tabIndex={-1} role="region" aria-label="fxSAVE vault overview" className={presentation.summarySlot} data-claim-background={mode === 'claim'}>
-          <SavingsSummary readWarnings={activeReadWarnings}
+          <SavingsSummary configLoading={readPending.config} readWarnings={activeReadWarnings}
             config={config} fxSaveApy={fxSaveApy} fxSaveApyStatus={fxSaveApyStatus} onHistory={openHistory} />
         </div>}
         <div className={presentation.actionColumn}>
@@ -672,18 +676,15 @@ export default function EarnPage() {
                 <button type="button" onClick={() => changeMode('withdraw')} className={presentation.back}><ArrowLeft size={17} aria-hidden="true" />Back to fxSAVE</button>
                 <h2>Withdrawal details</h2>
               </div>}
-              {wallet.address && (activeReadWarnings.length > 0 || error) && <StatusNotice tone="warning" title={warningTitle}
-                action={<button type="button" aria-label="Retry fxSAVE data" title="Retry fxSAVE data" className={presentation.retryButton}
-                  disabled={loading || refreshAction.refreshing} onClick={() => void refreshEarn()}><RefreshCw size={16} aria-hidden="true" /></button>}>
-                {error || (missingActionReads ? 'Vault data required for review is unavailable.' : null)}
-              </StatusNotice>}
-              {loading && !walletData && wallet.address && <span role="status" className="sr-only">Reading fxSAVE data</span>}
+              <span role="status" className="sr-only">{wallet.address && (error || (activeReadWarnings.length ? warningTitle : loading ? 'Reading fxSAVE data' : ''))}</span>
               <EarnActionEditor mode={mode} token={token} onTokenChange={changeToken} amount={amount} onAmountChange={(value) => { setPublicDepositEstimate(null); setAmount(value); }}
                 shares={shares} onSharesChange={setShares} instant={instant} onWithdrawalMethodChange={(method) => { setInstant(method === 'instant'); setToken(method === 'direct' ? 'fxUSDBasePool' : token === 'fxUSDBasePool' ? 'fxUSD' : token); }}
                 config={activeReadWarnings.includes('vault configuration') ? null : config} walletData={walletData}
                 estimateConfig={activeReadWarnings.includes('vault configuration') ? null : config}
                 publicDepositEstimate={publicDepositEstimate?.key === publicEstimateKey && Date.now() - publicDepositEstimate.readAt < 30_000
                   ? publicDepositEstimate.shares : null}
+                estimateLoading={token === 'fxUSDBasePool' ? readPending.config : failedEstimateKey !== publicEstimateKey && Boolean(parseAmount(amount, token === 'usdc' ? 'USDC' : 'fxUSD'))}
+                claimLoading={claimableQuery.status === 'loading'} onRetryClaim={() => void refreshClaimable()}
                 configLoading={readPending.config} onRetryConfig={() => void load(true)}
                 onDeposit={() => changeMode('deposit')}
                 balances={saveBalances} balanceStatus={saveBalanceStatus} balanceUnavailable={readWarnings.includes('balance')} />
@@ -705,7 +706,7 @@ export default function EarnPage() {
             </div>
             {(detail === 'Overview' || detail === 'Configuration') &&
             <div className={presentation.termsCard}>
-              <VaultDetails config={readWarnings.includes('vault configuration') ? null : config}
+              <VaultDetails loading={readPending.config} config={readWarnings.includes('vault configuration') ? null : config}
                 retry={!readPending.config && (mode !== 'withdraw' || detail === 'Configuration') ? () => void load(true) : undefined} />
             </div>}
             {(detail === 'Overview' || detail === 'Activity') && <FxSaveActivity />}
@@ -739,8 +740,8 @@ type SaveData = {
   claimable: Awaited<ReturnType<ReturnType<typeof getFxReadFacade>['getFxSaveClaimable']>> | null;
 };
 
-function SavingsSummary({ readWarnings, config, fxSaveApy, fxSaveApyStatus, onHistory }: {
-  readWarnings: readonly string[];
+function SavingsSummary({ configLoading, readWarnings, config, fxSaveApy, fxSaveApyStatus, onHistory }: {
+  configLoading: boolean; readWarnings: readonly string[];
   config: SaveConfig | null;
   fxSaveApy: FxSaveApyResponse | null; fxSaveApyStatus: 'loading' | 'ready' | 'unavailable'; onHistory: () => void;
 }) {
@@ -754,17 +755,19 @@ function SavingsSummary({ readWarnings, config, fxSaveApy, fxSaveApyStatus, onHi
         <strong>{currentApy
           ? <ValueOrSkeleton value={`${currentApy.apy.toFixed(2)}%`} width="sm" label="fxSAVE APY" />
           : <MissingValue width="sm" status={fxSaveApyStatus === 'loading' ? 'loading' : 'unavailable'} label={fxSaveApyStatus === 'loading' ? 'Loading fxSAVE APY' : 'fxSAVE APY unavailable'} />}</strong>
-        {!currentApy && <small>{fxSaveApyStatus === 'loading' ? 'Reading rate…' : 'Rate unavailable'}</small>}
       </div>
       <div className={presentation.balanceCopy}>
         <p><MetricLabel minimalHelp label="Total Deposits" definition="vaultHoldings" /></p>
         <h2 title={tvlUsd !== null ? formatUsd(tvlUsd) : undefined}>{tvlUsd !== null
           ? formatVaultUsd(tvlUsd)
-          : fxSaveApyStatus === 'loading' ? <MissingValue width="md" label="Loading total deposits in USD" /> : 'Unavailable'}</h2>
-        <small>{!readWarnings.includes('vault configuration') && config?.totalSupplyWei !== undefined
-          ? `${formatDisplayAmount(config.totalSupplyWei, 18, 0)} fxSAVE total supply` : 'Supply unavailable'}</small>
+          : <MissingValue width="md" status={fxSaveApyStatus === 'loading' ? 'loading' : 'unavailable'} label={fxSaveApyStatus === 'loading' ? 'Loading total deposits in USD' : 'Total deposits in USD unavailable'} />}</h2>
       </div>
     </div>
+    <dl className={presentation.supplyRow}>
+      <dt>Total supply</dt>
+      <dd>{!readWarnings.includes('vault configuration') && config?.totalSupplyWei !== undefined
+        ? `${formatDisplayAmount(config.totalSupplyWei, 18, 0)} fxSAVE` : <MissingValue width="xl" status={configLoading ? 'loading' : 'unavailable'} label={configLoading ? 'Loading total supply' : 'Total supply unavailable'} />}</dd>
+    </dl>
   </div>;
 }
 
@@ -783,9 +786,9 @@ function WithdrawalStatus({ data, claimBackground, readWarnings, onClaim, claimT
     <div className={presentation.pendingTask}>
       {!claimUnavailable && claim.status === 'ready'
         ? <ReadyClaimBanner onClaim={onClaim} claimTriggerRef={claimTriggerRef} />
-        : <StatusNotice title={claimUnavailable ? 'Withdrawal status unavailable' : withdrawalTask?.title ?? 'Withdrawal pending'}
+        : <StatusNotice title={withdrawalTask?.title ?? 'Withdrawal pending'}
           tone="neutral" action={<button ref={claimTriggerRef} type="button" onClick={onClaim}>View</button>}>
-          {claimUnavailable ? 'Refresh to check the current withdrawal status.' : withdrawalTask?.detail ?? (redemption?.redeemableAt ? `Available ${formatTimestamp(redemption.redeemableAt)}` : 'Waiting for the configured cooldown.')}
+          {claimUnavailable ? <MissingValue width="lg" status="unavailable" label="Withdrawal status unavailable" /> : withdrawalTask?.detail ?? (redemption?.redeemableAt ? `Available ${formatTimestamp(redemption.redeemableAt)}` : 'Waiting for the configured cooldown.')}
         </StatusNotice>}
     </div>
   </div>;
@@ -809,11 +812,12 @@ function VaultTermsRetry({ label, onRetry }: { label: string; onRetry: () => voi
 }
 
 function EarnActionEditor({ mode, token, onTokenChange, amount, onAmountChange, shares, onSharesChange, instant, onWithdrawalMethodChange,
-  config, estimateConfig, publicDepositEstimate, configLoading, onRetryConfig, onDeposit, walletData, balances, balanceStatus, balanceUnavailable,
+  config, estimateConfig, publicDepositEstimate, estimateLoading, claimLoading, onRetryClaim, configLoading, onRetryConfig, onDeposit, walletData, balances, balanceStatus, balanceUnavailable,
 }: {
   mode: EarnMode; token: SaveToken; onTokenChange: (value: SaveToken) => void; amount: string; onAmountChange: (value: string) => void;
   shares: string; onSharesChange: (value: string) => void; instant: boolean; onWithdrawalMethodChange: (value: 'cooldown' | 'instant' | 'direct') => void;
   config: SaveConfig | null; estimateConfig: SaveConfig | null; publicDepositEstimate: bigint | null; onDeposit: () => void; walletData?: SaveData | null;
+  estimateLoading: boolean; claimLoading: boolean; onRetryClaim: () => void;
   configLoading: boolean; onRetryConfig: () => void;
   balances?: TokenBalanceMap; balanceStatus?: 'loading' | 'ready' | 'unavailable' | 'disconnected'; balanceUnavailable: boolean;
 }) {
@@ -844,7 +848,7 @@ function EarnActionEditor({ mode, token, onTokenChange, amount, onAmountChange, 
         <EstimateRow label="Estimated fxSAVE received" amount={depositEstimate} symbol="fxSAVE"
           note={token === 'fxUSDBasePool' ? 'Based on current vault assets and share supply.' : undefined} />
         : <div className={presentation.outcomeRow}><span><TokenIcon symbol="fxSAVE" size={15} />Estimated fxSAVE received</span>
-          <strong>{amount ? <span><span aria-hidden="true">—</span><span className="sr-only">No current quote</span></span> : '0 fxSAVE'}</strong></div>}
+          <strong>{amount ? <MissingValue width="lg" status={estimateLoading ? 'loading' : 'unavailable'} label={estimateLoading ? 'Loading deposit estimate' : 'Deposit estimate unavailable'} /> : '0 fxSAVE'}</strong></div>}
       </section>
     </>}
     {mode === 'withdraw' && <>
@@ -855,14 +859,14 @@ function EarnActionEditor({ mode, token, onTokenChange, amount, onAmountChange, 
         <div className={presentation.withdrawOptions}>
           <ChoiceCards value={direct ? 'direct' : instant ? 'instant' : 'cooldown'}
             onChange={(value) => onWithdrawalMethodChange(value as 'cooldown' | 'instant' | 'direct')} label="Withdrawal method" options={[
-              { value: 'cooldown', label: 'After cooldown', description: config ? formatCooldown(config.cooldownPeriodSeconds) : undefined },
-              { value: 'instant', label: 'Instant', description: config ? `${formatRatio(config.instantRedeemFeeRatio)} fee` : undefined },
+              { value: 'cooldown', label: 'After cooldown', description: config ? formatCooldown(config.cooldownPeriodSeconds) : <MissingValue width="xs" status={configLoading ? 'loading' : 'unavailable'} label={configLoading ? 'Loading cooldown' : 'Cooldown unavailable'} /> },
+              { value: 'instant', label: 'Instant', description: config ? `${formatRatio(config.instantRedeemFeeRatio)} fee` : <MissingValue width="sm" status={configLoading ? 'loading' : 'unavailable'} label={configLoading ? 'Loading instant fee' : 'Instant fee unavailable'} /> },
               { value: 'direct', label: 'fxSP', description: 'Direct' },
             ]} />
           {!config && !configLoading && <VaultTermsRetry label="Retry vault terms" onRetry={onRetryConfig} />}
         </div>
         <div className={presentation.withdrawResult}>
-          {direct ? directEstimate != null && <EstimateRow label="Estimated fxSP received" amount={directEstimate} symbol="fxSP" note="Based on current vault assets and share supply." />
+          {direct ? <EstimateRow label="Estimated fxSP received" amount={directEstimate} symbol="fxSP" loading={configLoading} note="Based on current vault assets and share supply." />
             : instant ? <>
               <div className={presentation.receiveRow}><span>Receive asset</span>{picker}</div>
               <div className={presentation.outcomeRow}><span>Estimated payout</span><strong>{shares ? 'Quoted at review' : `0 ${labelToken(token)}`}</strong></div>
@@ -871,7 +875,7 @@ function EarnActionEditor({ mode, token, onTokenChange, amount, onAmountChange, 
         </div>
       </section>
     </>}
-    {mode === 'claim' && (walletData ? <ClaimState data={walletData} /> : <p className={presentation.helper}>Connect the requesting wallet to view its withdrawal.</p>)}
+    {mode === 'claim' && (walletData ? <ClaimState data={walletData} loading={claimLoading} retry={onRetryClaim} /> : <p className={presentation.helper}>Connect the requesting wallet to view its withdrawal.</p>)}
   </div>;
 }
 
@@ -912,16 +916,17 @@ function VaultAmount({ value, symbol, decimals = 18 }: { value: bigint; symbol: 
   </>;
 }
 
-function EstimateRow({ label, amount, symbol, note }: { label: string; amount: bigint; symbol: 'fxSP' | 'fxSAVE'; note?: string }) {
+function EstimateRow({ label, amount, symbol, note, loading }: { label: string; amount?: bigint; loading?: boolean; symbol: 'fxSP' | 'fxSAVE'; note?: string }) {
   return <div className={presentation.estimateRow}>
     <div><span><TokenIcon symbol={symbol} size={15} /><MetricLabel minimalHelp label={label} help={note} /></span>
-      <strong><VaultAmount value={amount} symbol={symbol} /></strong></div>
+      <strong>{amount !== undefined ? <VaultAmount value={amount} symbol={symbol} /> : <MissingValue width="lg" status={loading ? 'loading' : 'unavailable'} label={label + (loading ? ' loading' : ' unavailable')} />}</strong></div>
   </div>;
 }
 
-function ClaimState({ data }: { data: SaveData }) {
+function ClaimState({ data, loading, retry }: { data: SaveData; loading: boolean; retry: () => void }) {
   const state = claimAvailability(data.claimable);
-  if (state.status === 'unavailable') return <StatusNotice tone="warning" title="Claim status unavailable">{state.message}</StatusNotice>;
+  if (state.status === 'unavailable') return <section className={presentation.claimState} aria-label="Withdrawal details"><div className={presentation.cardTitle}><h3>Claim status</h3>
+    {!loading && <VaultTermsRetry label="Retry claim status" onRetry={retry} />}</div><MissingValue width="lg" status={loading ? 'loading' : 'unavailable'} label={loading ? 'Loading claim status' : 'Claim status unavailable'} /></section>;
   if (state.status === 'empty') return <StatusNotice tone="neutral" title="No withdrawal queued">{state.message}</StatusNotice>;
   // Only the wallet-scoped, fresh claimable read can supply this card. A
   // redeem-status fallback must not imply the claim is ready or expose a
@@ -959,7 +964,8 @@ function ClaimState({ data }: { data: SaveData }) {
   </section>;
 }
 
-function VaultDetails({ config, retry }: { config: SaveConfig | null; retry?: () => void }) {
+function VaultDetails({ config, loading, retry }: { config: SaveConfig | null; loading: boolean; retry?: () => void }) {
+  const missing = (label: string, width: 'sm' | 'md' | 'lg' | 'xl') => <MissingValue width={width} status={loading ? 'loading' : 'unavailable'} label={label + (loading ? ' loading' : ' unavailable')} />;
   const rate = config && config.totalSupplyWei > 0n
     ? formatDisplayAmount(config.totalAssetsWei * 10n ** 18n / config.totalSupplyWei, 18, 5) : null;
   return <section aria-label="Vault details & transparency">
@@ -972,18 +978,18 @@ function VaultDetails({ config, retry }: { config: SaveConfig | null; retry?: ()
     </header>
     <MetricRows label="Vault Configuration" rows={[
       { label: 'Vault Contract', value: <VaultAddress /> },
-      { label: 'Exchange Rate', value: rate ? `1 fxSAVE ≈ ${rate} fxSP` : '—' },
-      { label: 'Total vault assets', value: config ? <span title={`${formatUnits(config.totalAssetsWei, 18)} fxSP`}>≈ {formatDisplayAmount(config.totalAssetsWei, 18, 0)} fxSP</span> : '—' },
-      { label: 'Total Supply', value: config ? <span title={`${formatUnits(config.totalSupplyWei, 18)} fxSAVE`}>≈ {formatDisplayAmount(config.totalSupplyWei, 18, 0)} fxSAVE</span> : '—' },
+      { label: 'Exchange Rate', value: rate ? `1 fxSAVE ≈ ${rate} fxSP` : missing('Exchange Rate', 'xl') },
+      { label: 'Total vault assets', value: config ? <span title={`${formatUnits(config.totalAssetsWei, 18)} fxSP`}>≈ {formatDisplayAmount(config.totalAssetsWei, 18, 0)} fxSP</span> : missing('Total vault assets', 'lg') },
+      { label: 'Total Supply', value: config ? <span title={`${formatUnits(config.totalSupplyWei, 18)} fxSAVE`}>≈ {formatDisplayAmount(config.totalSupplyWei, 18, 0)} fxSAVE</span> : missing('Total Supply', 'lg') },
     ]} />
     <MetricRows label="Vault parameters" rows={[
-      { label: 'Batch Deposit Threshold', value: config ? `${formatDisplayAmount(config.threshold)} fxSP` : '—' },
-      { label: 'Performance fee', value: config ? formatVaultRatio(config.expenseRatio) : '—' },
-      { label: 'Harvester bounty', value: config ? formatVaultRatio(config.harvesterRatio) : '—' },
+      { label: 'Batch Deposit Threshold', value: config ? `${formatDisplayAmount(config.threshold)} fxSP` : missing('Batch Deposit Threshold', 'lg') },
+      { label: 'Performance fee', value: config ? formatVaultRatio(config.expenseRatio) : missing('Performance fee', 'sm') },
+      { label: 'Harvester bounty', value: config ? formatVaultRatio(config.harvesterRatio) : missing('Harvester bounty', 'sm') },
     ]} />
     <MetricRows label="Withdrawal terms" rows={[
-      { label: 'Queued Withdrawal Cooldown', value: config ? formatCooldown(config.cooldownPeriodSeconds) : '—' },
-      { label: 'Instant Withdrawal Fee', value: config ? formatRatio(config.instantRedeemFeeRatio) : '—' },
+      { label: 'Queued Withdrawal Cooldown', value: config ? formatCooldown(config.cooldownPeriodSeconds) : missing('Queued Withdrawal Cooldown', 'sm') },
+      { label: 'Instant Withdrawal Fee', value: config ? formatRatio(config.instantRedeemFeeRatio) : missing('Instant Withdrawal Fee', 'sm') },
     ]} />
     <VaultRiskNotice />
   </section>;

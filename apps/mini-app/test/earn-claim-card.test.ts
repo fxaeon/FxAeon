@@ -4,7 +4,8 @@ import { after, test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Check, Info } from 'lucide-react';
+import { MissingValue } from '../src/components/MissingValue';
+import { Check, Info, RefreshCw } from 'lucide-react';
 import ts from 'typescript';
 import { formatUnits } from 'viem';
 import TokenIcon, { ChainIcon } from '../src/components/TokenIcon';
@@ -30,13 +31,13 @@ function declaration(file: ts.SourceFile, name: string) {
 const css = readFileSync(new URL('../src/components/SavingsWorkspace.module.css', import.meta.url), 'utf8');
 const presentation = Object.fromEntries([...css.matchAll(/\.([_a-zA-Z][\w-]*)/g)].map(match => [match[1], match[1]]));
 const functions = [
-  declaration(page, 'VaultAmount'), declaration(page, 'ClaimState'), declaration(page, 'formatDisplayAmount'), declaration(page, 'formatTimestamp'),
+  declaration(page, 'VaultTermsRetry'), declaration(page, 'VaultAmount'), declaration(page, 'ClaimState'), declaration(page, 'formatDisplayAmount'), declaration(page, 'formatTimestamp'),
   declaration(source('../src/app/trade/fxUi.ts'), 'formatAmount'),
   declaration(source('../src/components/ProductUI.tsx'), 'StatusNotice'),
 ].join('\n');
 function evaluate<T>(code: string, bindings: object): T {
   const js = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS } }).outputText;
-  return runInNewContext(js, { React, Check, Info, TokenIcon, ChainIcon, claimAvailability, formatUnits, presentation, styles: {}, useAmountInUnit: () => ({ usd: null }), ...bindings }) as T;
+  return runInNewContext(js, { React, Check, Info, RefreshCw, MissingValue, TokenIcon, ChainIcon, claimAvailability, formatUnits, presentation, styles: {}, useAmountInUnit: () => ({ usd: null }), ...bindings }) as T;
 }
 
 type ClaimRead = ClaimableLike & { previewReceive?: { amountYieldOutWei: bigint; amountStableOutWei: bigint } };
@@ -49,7 +50,8 @@ function render(claimable: ClaimRead | null, redeemStatus: ClaimableLike | null 
   const before = structuredClone(data);
   const result = renderToStaticMarkup(evaluate<React.ReactNode>(`${functions}\nClaimState({ data });`, { data }));
   assert.deepEqual(data, before, 'a display card must not change claim data');
-  assert.doesNotMatch(result, /<button|<a\b|View transaction|Original request|Gas fee|Transaction confirmed/,
+  if (claimable) assert.doesNotMatch(result, /<button/);
+  assert.doesNotMatch(result, /<a\b|View transaction|Original request|Gas fee|Transaction confirmed/,
     'the editor reuses the existing review action and has no invented receipt evidence');
   return result;
 }
@@ -117,7 +119,7 @@ test('missing amounts and unknown unlock time remain unknown, not zero or ready'
 test('unavailable or empty authoritative reads never expose fallback pending amounts or payout previews', () => {
   const unavailable = render(null, { ...pending, isCooldownComplete: true });
   assert.match(unavailable, /Claim status unavailable/);
-  assert.match(unavailable, /Refresh to try again/);
+  assert.match(unavailable, /aria-label="Retry claim status"/);
   assert.doesNotMatch(unavailable, /Withdrawal ready|Withdrawal queued|fxSP|fxUSD|USDC|<dl/);
   for (const empty of [{ ...pending, hasPendingRedeem: false }, { ...pending, pendingSharesWei: 0n }]) {
     const html = render({ ...empty, previewReceive: { amountYieldOutWei: 9n, amountStableOutWei: 1n } });

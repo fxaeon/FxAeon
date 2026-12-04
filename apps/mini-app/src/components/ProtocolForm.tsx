@@ -8,7 +8,7 @@ import { ChevronDown, Info, Search } from 'lucide-react';
 import TokenIcon from '@/components/TokenIcon';
 import { useUsdPrices } from '@/components/PriceProvider';
 import { useWalletBalances } from '@/components/WalletDataProvider';
-import { ValueOrSkeleton } from '@/components/MissingValue';
+import { MissingValue, ValueOrSkeleton } from '@/components/MissingValue';
 import { LeverageSplitRange } from '@/components/LeverageSplit';
 import { DecimalInput } from '@/components/DecimalInput';
 import type { LeverageSide } from '@/lib/leverageShare';
@@ -723,12 +723,11 @@ function optionBalanceLabel(balance: TokenBalanceView | undefined, symbol: strin
 
 function optionBalanceUsdContent(balance: TokenBalanceView | undefined, symbol: string, prices: UsdPriceMap, labelEstimate = false): ReactNode {
   if (balance?.status === 'disconnected') return 'Connect wallet to see balances';
-  if (balance?.status === 'loading') return <span className="skeleton inline-block h-3 w-20 align-middle" aria-label="Loading value" />;
   const cents = usdCentsForTokenBalance(balance, symbol, prices);
-  if (balance?.status === 'ready' && cents === null) {
-    return <span className="text-warn" aria-label="Price unavailable">Price unavailable</span>;
+  if (cents === null) {
+    const loading = balance?.status === 'loading';
+    return <MissingValue width="sm" loading={loading} label={loading ? 'Loading value' : 'Price unavailable'} />;
   }
-  if (cents === null) return null;
   if (labelEstimate && /[1-9]/.test(balance?.amount ?? '')) {
     return <span title="Estimated USD value"><span className="sr-only">Estimated USD value </span>{cents === 0n ? '<$0.01' : formatUsdCents(cents)}</span>;
   }

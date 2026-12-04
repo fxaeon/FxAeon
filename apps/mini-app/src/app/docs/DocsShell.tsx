@@ -5,21 +5,14 @@ import Link from 'next/link';
 import DocsIcon, { type DocsIconName } from './DocsIcon';
 import { ExternalLink } from './ExternalLink';
 import FxLogo from '@/components/FxLogo';
-import { searchDocs, searchExcerpt, type DocsEntry } from './docsSearch';
+import { MissingValue } from '@/components/MissingValue';
+import { fetchDocsSearchIndex, searchDocs, searchExcerpt, type DocsEntry } from './docsSearch';
 import styles from './Docs.module.css';
 import { productHref, productNavigation } from './productNavigation';
 import { sdkHref, sdkNavigation } from './sdkNavigation';
 
 type Page = 'Product guide' | 'SDK reference';
 const PAGE_ICONS: Record<string, DocsIconName> = { overview: 'Globe', 'getting-started': 'Rocket', access: 'MessageCircle', wallets: 'Wallet', trade: 'CandlestickChart', positions: 'List', earn: 'Sprout', borrow: 'Landmark', move: 'ArrowLeftRight', fees: 'Settings2', history: 'History', privacy: 'ShieldCheck', troubleshooting: 'CircleHelp' };
-
-let searchIndex: Promise<DocsEntry[]> | undefined;
-function fetchSearchIndex() {
-  return searchIndex ??= fetch('/docs/search-index.json').then(async response => {
-    if (!response.ok) throw new Error('Search index unavailable');
-    return await response.json() as DocsEntry[];
-  }).catch(error => { searchIndex = undefined; throw error; });
-}
 
 export default function DocsShell({ page, children, home = false, articleId }: { page: Page; children: ReactNode; home?: boolean; articleId?: string }) {
   const [query, setQuery] = useState('');
@@ -42,6 +35,8 @@ export default function DocsShell({ page, children, home = false, articleId }: {
   const mobileOptionsRef = useRef<HTMLButtonElement>(null);
   const results = useMemo(() => searchDocs(searchEntries ?? [], query), [searchEntries, query]);
   const searching = query.trim().length > 0;
+  const waitingForIndex = searching && !searchEntries;
+  const placeholderStatus = searchError ? 'unavailable' : 'loading';
   const navigation = page === 'Product guide' ? productNavigation : sdkNavigation;
   const article = navigation.find(item => item.id === articleId);
   const articleHref = page === 'Product guide' ? productHref : sdkHref;
@@ -96,7 +91,7 @@ export default function DocsShell({ page, children, home = false, articleId }: {
   function prepareSearch() {
     if (searchEntries) return;
     setSearchError(false);
-    void fetchSearchIndex().then(setSearchEntries).catch(() => setSearchError(true));
+    void fetchDocsSearchIndex().then(setSearchEntries).catch(() => setSearchError(true));
   }
 
   useEffect(() => {
@@ -224,7 +219,8 @@ export default function DocsShell({ page, children, home = false, articleId }: {
             <details className={styles.contentsDisclosure} open={contentsOpen} onToggle={(event) => setContentsOpen(event.currentTarget.open)}>
               <summary className={styles.contentsSummary}>
                 <span>Contents</span>
-                <span aria-live="polite">{count ? `${count} ${searching ? (count === 1 ? 'result' : 'results') : 'sections'}` : 'No matches'}</span>
+                <span>{waitingForIndex ? <span aria-hidden="true"><MissingValue status={placeholderStatus} width="sm" announce={false} /></span> :
+                  count ? `${count} ${searching ? (count === 1 ? 'result' : 'results') : 'sections'}` : 'No matches'}</span>
                 <DocsIcon name="ChevronDown" size={16} />
               </summary>
               <div ref={pagesRef} className={styles.navLinks} id="docs-contents" onClick={event => {
@@ -239,7 +235,17 @@ export default function DocsShell({ page, children, home = false, articleId }: {
                     <span className={styles.resultPage}>{entry.page}</span>
                     <span className={styles.resultExcerpt}>{searchExcerpt(entry.text, query)}</span>
                   </Link>)}
-                  {!searchEntries ? <p className={styles.emptySearch}>{searchError ? <>Search could not load. <button type="button" onClick={prepareSearch}>Try again</button></> : 'Loading search…'}</p> : !results.length && <p className={styles.emptySearch}>Nothing found for “{query}”. Try wallet, cooldown, bridge, or a method name.</p>}
+                  {waitingForIndex ? <div className={styles.searchPlaceholder}>
+                    {[0, 1].map(row => <div key={row} className={styles.searchResult} aria-hidden="true">
+                      <span className={styles.resultTitle}><MissingValue width="xl" status={placeholderStatus} /></span>
+                      <span className={styles.resultPage}><MissingValue width="md" status={placeholderStatus} /></span>
+                      <span className={styles.resultExcerpt}><MissingValue width="xl" status={placeholderStatus} /></span>
+                    </div>)}
+                    {searchError && <button type="button" onClick={() => {
+                      prepareSearch();
+                      inputRef.current?.focus({ preventScroll: true });
+                    }}>Try again</button>}
+                  </div> : !results.length && <p className={styles.emptySearch}>Nothing found for “{query}”. Try wallet, cooldown, bridge, or a method name.</p>}
                 </> : <>
                   {groups.map((group) => <div key={group.label} className={styles.navGroup}>
                     <p className={styles.navGroupLabel}>{group.label}</p>

@@ -107,11 +107,11 @@ test('all networks waits for the complete first scope while a ready network rema
 test('a failed network exposes Retry and invokes the supplied refresh callback', async ({ page }) => {
   await mount(page);
   await page.getByRole('button', { name: 'Base unavailable', exact: true }).click();
-  await expect(page.getByText('Couldn’t load balances', { exact: true })).toBeVisible();
+  await expect(page.getByRole('status', { name: 'Token balances unavailable' }).locator('.skeleton').first()).toBeVisible();
   const retry = page.getByRole('button', { name: 'Try again', exact: true });
   await retry.click();
   await expect(page.getByTestId('retry-count')).toHaveText('1');
-  const pending = page.getByRole('button', { name: 'Refreshing…', exact: true });
+  const pending = retry;
   await expect(pending).toBeDisabled();
   await expect(pending).toHaveAttribute('aria-busy', 'true');
   await page.getByRole('button', { name: 'Resolve asset refresh', exact: true }).click();

@@ -3,14 +3,15 @@
 import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { History, SlidersHorizontal } from 'lucide-react';
-import { AppShell, Skeleton } from '@/components/ui';
+import { AppShell } from '@/components/ui';
+import { WalletOptionsSkeleton } from '@/components/WalletOptionsSkeleton';
 import { AccountSummary, SessionControl } from '@/components/AccountControls';
 import { ActionRow, Disclosure, PageHeading } from '@/components/ProductUI';
 import { usePrivyWallet } from '@/lib/wallet';
 import styles from '@/components/SettingsWorkspace.module.css';
 import { AccountWorkspace } from '@/components/ProductLayout';
 
-const WalletSection = dynamic(() => import('@/components/WalletSection'), { ssr: false, loading: () => <Skeleton className="h-24" /> });
+const WalletSection = dynamic(() => import('@/components/WalletSection'), { ssr: false, loading: () => <WalletOptionsSkeleton /> });
 
 /** Wallet management lives here; transaction preferences open directly from each action form and More. */
 export default function SettingsPage() {
@@ -23,7 +24,7 @@ export default function SettingsPage() {
       <PageHeading title="Wallet & account" backHref="/more" visible />
       <section className={styles.section} aria-label="Wallet">
         <AccountSummary />
-        {(!wallet.ready || wallet.authenticated) && <div className={styles.walletManagement}>
+        {(!wallet.ready || wallet.restoring || wallet.authenticated) && <div className={styles.walletManagement}>
           <Disclosure title={wallet.selectionRequired ? 'Choose wallet' : 'Change wallet'} defaultOpen={walletChoicesExpanded}>
             <WalletSection />
           </Disclosure>

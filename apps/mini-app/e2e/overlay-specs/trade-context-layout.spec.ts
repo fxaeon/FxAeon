@@ -12,7 +12,10 @@ const tailwind = req('@tailwindcss/postcss');
 const mocks: Record<string, string> = {
   'next/link': `export default ({href,children,...props})=><a href={href} {...props}>{children}</a>;`,
   '@/components/PriceProvider': `export const useUsdPrices=()=>({status:'ready',prices:{ETH:2400,fxUSD:1},updatedAt:Date.now()});`,
-  '@/lib/fx/useTradeFundingRate': `export const useTradeFundingRate=()=>({rate:null,status:'unavailable'});`,
+  '@/lib/fx/useTradeFundingRate': `export const useTradeFundingRate=()=>{
+    const ratio=globalThis.__fundingRatio;
+    return ratio == null ? {rate:null,status:'unavailable'} : {rate:{ratio:BigInt(ratio)},status:'ready'};
+  };`,
   '@/lib/fx/usePoolCapacity': `export const usePoolCapacity=()=>({value:null,status:'unavailable'});`,
   '@/lib/fx/useOracleObservation': `export const useOracleObservation=()=>({value:null,status:'unavailable'});`,
   '@/lib/fx/useOracleMarketDifference': `export const useOracleMarketDifference=()=>null;`,
@@ -20,6 +23,7 @@ const mocks: Record<string, string> = {
 };
 let bundle: { script: string; css: string };
 test.beforeAll(async () => {
+  test.setTimeout(120_000);
   const result = await esbuild.build({
     stdin: { contents: `import React from 'react';import{createRoot}from'react-dom/client';import{TradeContext}from './src/components/TradeContext';createRoot(document.getElementById('root')).render(<TradeContext market="ETH" side="long" openPositions={globalThis.__positions ?? 0} positionsStatus={globalThis.__tradeDisconnected?'disconnected':'ready'}/>);`, loader: 'tsx', resolveDir: app },
     bundle: true, write: false, outdir: 'trade-context-fixture', format: 'iife', platform: 'browser', target: 'es2022', jsx: 'automatic', loader: { '.module.css': 'local-css' },
@@ -44,7 +48,7 @@ for (const width of [320, 390, 1280]) test(`Trade supporting facts remain usable
   await page.setContent('<html data-theme="dark"><body><div id="root"></div></body></html>');
   await page.addStyleTag({ content: bundle.css });
   await page.addScriptTag({ content: bundle.script });
-  const conditions = page.getByRole('region', { name: 'Protocol conditions' });
+  const conditions = page.getByRole('region', { name: 'Market conditions' });
   const exposure = page.getByRole('region', { name: 'Your existing exposure' });
   await expect(page.getByRole('slider', { name: 'Market change' })).toHaveCount(0);
   await expect(conditions).not.toContainText('Collateral room');
@@ -88,9 +92,35 @@ test('supporting facts do not depend on the exposure section being present', asy
   await page.addStyleTag({ content: bundle.css });
   await page.evaluate(() => { (globalThis as typeof globalThis & { __tradeDisconnected: boolean }).__tradeDisconnected = true; });
   await page.addScriptTag({ content: bundle.script });
-  const facts = page.getByRole('region', { name: 'Protocol conditions' });
+  const facts = page.getByRole('region', { name: 'Market conditions' });
   await expect(facts).toBeVisible();
   await expect(page.getByRole('region', { name: 'Your existing exposure' })).toHaveCount(0);
   await expect(facts).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(facts.locator('dl > div')).toHaveCount(5);
+});
+
+for (const { ratio, value, color } of [
+  { ratio: null, value: '', color: '--mut' },
+  { ratio: '0', value: 'Off · 0% / 8h', color: '--success' },
+  { ratio: '1', value: 'On · <0.0001% / 8h', color: '--danger' },
+]) test(`Trade funding displays the gross charge for ratio ${ratio}`, async ({ page }) => {
+  await page.setContent('<div id="root"></div>');
+  await page.addStyleTag({ content: bundle.css });
+  await page.evaluate(ratio => { Object.assign(globalThis, { __fundingRatio: ratio }); }, ratio);
+  await page.addScriptTag({ content: bundle.script });
+  const facts = page.getByRole('region', { name: 'Market conditions' });
+  const funding = facts.getByRole('definition').first();
+  await expect(funding).toHaveText(value);
+  const rgb = await facts.evaluate((node, token) => {
+    const probe = document.createElement('span');
+    probe.style.color = `var(${token})`;
+    node.append(probe);
+    const resolved = getComputedStyle(probe).color;
+    probe.remove();
+    return resolved;
+  }, color);
+  await expect(funding).toHaveCSS('color', rgb);
+  if (ratio === null) await expect(funding.getByRole('status')).toHaveAccessibleName('Long pool gross funding charge unavailable');
+  await facts.getByRole('button', { name: 'About Funding Rate' }).focus();
+  await expect(page.getByText(/earnings offset is unverified/i)).toBeVisible();
 });

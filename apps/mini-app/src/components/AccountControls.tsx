@@ -29,11 +29,10 @@ export function AccountSummary() {
   const activeAddress = ready && wallet.authenticated ? wallet.address : undefined;
   const name = useVerifiedWalletName(activeAddress);
   const timedOut = useWalletReadyTimeout(ready);
-  if (!ready) return timedOut ? <div className={styles.account} role="status">
-    <span>Still loading wallet…</span><button className={styles.iconButton} type="button" aria-label="Reload page" onClick={() => window.location.reload()}><RefreshCw size={18} aria-hidden="true" /></button>
-  </div> : <div className={`${styles.account} ${styles.loading}`} role="status" aria-label="Loading account">
-    {/* The connected card's shape: a round avatar beside a name and an address. */}
-    <span className={`skeleton ${styles.skeletonAvatar}`} /><span className={styles.copy}><span className={`skeleton ${styles.skeletonName}`} /><span className={`skeleton ${styles.skeletonAddress}`} /></span>
+  if (!ready) return <div className={`${styles.account} ${styles.loading}`} role="status"
+    aria-label={timedOut ? 'Wallet connection is taking longer than expected.' : 'Loading account'} data-stalled={timedOut || undefined}>
+    <span className={`skeleton ${styles.skeletonAvatar}`} aria-hidden="true" /><span className={styles.copy} aria-hidden="true"><span className={`skeleton ${styles.skeletonName}`} /><span className={`skeleton ${styles.skeletonAddress}`} /></span>
+    {timedOut && <button className={styles.iconButton} type="button" aria-label="Reload page" title="Reload page" onClick={() => window.location.reload()}><RefreshCw size={18} aria-hidden="true" /></button>}
   </div>;
   if (!activeAddress) return <div className={styles.account}>
     <span className={styles.accountIcon}><Wallet size={22} aria-hidden="true" /></span>
@@ -52,7 +51,7 @@ export function SessionControl({ onDisconnected }: { onDisconnected?: () => void
   const wallet = usePrivyWallet();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  if (!wallet.ready || !wallet.authenticated) return null;
+  if (!wallet.ready || wallet.restoring || !wallet.authenticated) return null;
   const disconnect = async () => {
     if (busy) return;
     setBusy(true); setError('');

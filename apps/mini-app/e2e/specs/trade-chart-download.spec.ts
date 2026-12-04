@@ -38,7 +38,13 @@ test('Trade downloads the selected line or candles directly with just the market
     expect(labels.filter(label => label === text)).toHaveLength(2);
   }
   expect(labels.join(' ')).not.toMatch(/coinbase|closing price/i);
+  const beforeFailure = await region.locator('.market-chart-footer').boundingBox();
   await region.getByRole('radio', { name: '7D' }).click();
-  await expect(region.getByText('Chart couldn’t load')).toBeVisible();
+  const missing = region.getByRole('status', { name: 'Market chart unavailable' });
+  await expect(missing).toBeVisible();
+  await expect(missing).toHaveCSS('animation-name', 'none');
+  await expect(region.getByRole('button', { name: 'Retry market chart' })).toBeEnabled();
+  const afterFailure = await region.locator('.market-chart-footer').boundingBox();
+  expect(Math.abs(afterFailure!.y - beforeFailure!.y)).toBeLessThanOrEqual(1);
   await expect(trigger).toBeDisabled();
 });

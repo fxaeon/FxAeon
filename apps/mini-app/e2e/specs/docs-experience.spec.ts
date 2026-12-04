@@ -395,9 +395,11 @@ test.describe('documentation experience', () => {
 
   test('search recovers when the static index request fails once', async ({ page }) => {
     let requests = 0;
+    let failIndex!: () => void;
+    const pending = new Promise<void>(resolve => { failIndex = resolve; });
     await page.route('**/docs/search-index.json', async (route) => {
       requests += 1;
-      if (requests === 1) await route.abort();
+      if (requests === 1) { await pending; await route.abort(); }
       else await route.continue();
     });
     await page.goto('/docs/guide');
@@ -408,8 +410,18 @@ test.describe('documentation experience', () => {
     const search = page.getByRole('searchbox', { name: 'Search docs' });
     await expect(search).toBeFocused();
     await search.fill('getFxSaveBalance');
+    await expect(nav.locator('p[role="status"]')).toHaveText('Loading documentation search');
+    await expect(nav.getByText('No matches', { exact: true })).toHaveCount(0);
+    const count = nav.locator('#docs-contents .missing-value-bar');
+    await expect(count.first()).toBeVisible();
+    const pendingBox = await count.first().boundingBox();
+    failIndex();
+    await expect(nav.locator('p[role="status"]')).toHaveText('Documentation search unavailable');
     await expect(nav.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
+    expect(await count.first().boundingBox()).toEqual(pendingBox);
+    await expect(count.first()).toHaveCSS('animation-name', 'none');
     await nav.getByRole('button', { name: 'Try again', exact: true }).click();
+    await expect(search).toBeFocused();
     await expect(nav.locator('p[role="status"]')).toHaveText(/^\d+ documentation results? found$/);
     await expect(page.locator('#docs-contents a[href="/docs/sdk/earn#getFxSaveBalance"]')).toBeVisible();
     expect(requests).toBe(2);

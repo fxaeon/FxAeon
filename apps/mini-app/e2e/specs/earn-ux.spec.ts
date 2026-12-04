@@ -1,8 +1,49 @@
 import { test, expect, assertNoBackendRequests } from '../fixtures/test';
+import { earnGalleryMarketResponse } from '../fixtures/earn-market';
 import { FX_SAVE_APY_ENDPOINT, FX_SAVE_TOKEN_ADDRESS } from '../../src/lib/fxSaveApy';
 
 test.describe('Earn entry and honest unavailable state', () => {
   test.use({ telegram: false });
+
+  for (const width of [320, 393, 1280]) {
+    test(`APY HTTP failure and retry keep Earn controls anchored at ${width}px`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: 900 });
+      const pending: import('@playwright/test').Route[] = [];
+      await page.route(FX_SAVE_APY_ENDPOINT, route => { pending.push(route); });
+      await page.goto('/earn', { waitUntil: 'domcontentloaded' });
+      const overview = page.getByRole('region', { name: 'fxSAVE vault overview' });
+      const amount = page.getByRole('textbox', { name: 'Amount in fxUSD' });
+      const submit = page.locator('[data-result-container]').getByRole('button', { name: 'Connect wallet' });
+      const chart = page.getByRole('region', { name: 'fxSAVE performance' });
+      const anchors = [amount, submit, chart.locator('header'), chart.getByRole('group', { name: 'Performance metric' }), chart.getByRole('group', { name: 'Performance range' })];
+      const tops = () => Promise.all(anchors.map(item => item.evaluate(node => node.getBoundingClientRect().top + scrollY)));
+      await expect.poll(() => pending.length).toBe(1);
+      await amount.fill('12.50');
+      await page.evaluate(() => document.fonts.ready);
+      await expect(overview.getByRole('status', { name: 'Loading fxSAVE APY' }).locator('.missing-value-bar')).toBeVisible();
+      const initial = await tops();
+      const geometry: Record<string, number[]> = { loading: initial };
+      const check = async (phase: string) => {
+        geometry[phase] = await tops();
+        geometry[phase].forEach((y, i) => expect(Math.abs(y - initial[i]), phase + ' anchor ' + i).toBeLessThanOrEqual(1));
+        await expect(amount).toHaveValue('12.50');
+        await expect(submit).toBeEnabled();
+      };
+      await pending[0].fulfill({ status: 503, json: { code: 503, data: null } });
+      await expect(overview.getByRole('status', { name: 'fxSAVE APY unavailable' }).locator('.missing-value-bar')).toBeVisible();
+      await expect(overview).not.toContainText(/reading|loading|unavailable/i);
+      await check('failed');
+      await page.getByRole('button', { name: 'Retry fxSAVE data' }).press('Enter');
+      await expect.poll(() => pending.length).toBe(2);
+      await expect(overview.getByRole('status', { name: 'Loading fxSAVE APY' })).toBeVisible();
+      await check('retry');
+      await pending[1].fulfill({ json: earnGalleryMarketResponse() });
+      await expect(overview.getByText('8.40%', { exact: true })).toBeVisible();
+      await expect(overview.getByText('$12.5M', { exact: true })).toBeVisible();
+      await check('recovered');
+      await info.attach('Earn document y positions', { body: JSON.stringify(geometry), contentType: 'application/json' });
+    });
+  }
 
   test('keeps performance ahead of the editor and makes the amount immediately reachable on a normal phone', async ({ page }) => {
     await page.setViewportSize({ width: 393, height: 852 });
@@ -50,7 +91,7 @@ test.describe('Earn entry and honest unavailable state', () => {
     await amount.fill('112');
     await expect(amount).toHaveValue('112');
     await expect(page.getByRole('button', { name: 'Connect wallet', exact: true }).last()).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Retry fxSAVE data', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Earn review' })).toHaveCount(0);
     await expect(page.getByText('fxSAVE balance unavailable', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('radio', { name: 'Claim', exact: true })).toHaveCount(0);
     await expect(page.getByText(/claim success|claimed successfully/i)).toHaveCount(0);
@@ -112,7 +153,7 @@ test.describe('connected Earn summary at normal phone width', () => {
     await expect(page.getByRole('button', { name: 'Open wallet profile', exact: true })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(/^(?:Your fxSAVE value|Last verified fxSAVE value)$/)).toHaveCount(0);
     await expect(page.getByText('Last verified position value', { exact: true })).toHaveCount(0);
-    await expect(page.getByText('fxSAVE balance unavailable', { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('button', { name: 'Retry fxSAVE data' })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('region', { name: 'fxSAVE vault overview' }).getByRole('button', { name: 'View yield history' })).toBeVisible();
     // MetricLabel nests the label with its help trigger. The nearest div is
     // the complete rate group, including the independently rendered value.

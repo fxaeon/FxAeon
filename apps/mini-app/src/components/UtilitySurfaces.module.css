@@ -271,7 +271,13 @@
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3);
 }
 .qrTile > svg { display: block; width: min(208px, 56vw); height: auto; }
+.qrTile[data-pending] { background: var(--surface-2); }
+.qrPlaceholder { width: min(208px, 56vw); aspect-ratio: 1; border-radius: 10px; }
+.avatarPlaceholder { flex: none; width: 36px; height: 36px; border-radius: 50%; }
 .addressValue {
+  display: grid;
+  min-height: 3.2em;
+  place-items: center;
   font-size: 15px;
   text-align: center;
   user-select: all;

@@ -14,7 +14,8 @@ export type MissingValueProps = {
 
 /**
  * A stable inline placeholder for values that have not been verified yet.
- * Pending reads shimmer; unavailable values reserve space without a visible marker.
+ * The same bar reserves space while loading and after a failed read.
+ * Only pending reads animate.
  */
 export function MissingValue({
   width = 'md',
@@ -33,7 +34,7 @@ export function MissingValue({
       aria-label={accessibleLabel}
       className={`missing-value missing-value-${width}${unavailable ? ' missing-value-unavailable' : ''} ${className}`.trim()}
     >
-      {!unavailable && <span className="missing-value-bar" aria-hidden="true" />}
+      <span className="missing-value-bar" aria-hidden="true" />
     </span>
   );
 }

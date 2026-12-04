@@ -23,11 +23,10 @@ const valueOrAbsent = (value?: string) => value && !/^(?:Unavailable|Not quoted|
  * simulates and validates the route before anything is signed. `route` is
  * null while the warm-up runs: the same rows hold their place with placeholders.
  */
-export function TradeOutcomePreview({ route, facts: publicFacts }: { market: 'ETH' | 'BTC'; side: 'long' | 'short'; route: PlannedRoute | null; facts?: PositionOutcomeFacts }) {
+export function TradeOutcomePreview({ route, facts: publicFacts, unavailable = false }: { market: 'ETH' | 'BTC'; side: 'long' | 'short'; route: PlannedRoute | null; facts?: PositionOutcomeFacts; unavailable?: boolean }) {
   const risk = useRouteRiskQuote(route);
   const facts = publicFacts ?? (risk.route ? positionOutcomeFacts(risk.route) : null);
-  // A route the review cannot describe either has nothing to preview.
-  if (route && !facts) return null;
+  const missingStatus = unavailable || route ? 'unavailable' : 'loading';
   const threshold = (label: string, fact: PositionOutcomeFacts['rebalancePrice']): Row => ({
     label, value: fact ? valueOrAbsent(approximately(fact.value)) : undefined, status: risk.loading ? 'loading' : 'unavailable', title: fact?.title,
   });
@@ -36,12 +35,12 @@ export function TradeOutcomePreview({ route, facts: publicFacts }: { market: 'ET
     threshold('Rebalance price', facts.rebalancePrice),
     { label: facts.fee?.label ?? 'f(x) fee', value: valueOrAbsent(facts.fee?.value), status: 'unavailable', title: facts.fee?.title, feeAmounts: facts.fee?.feeAmounts },
   ] : [
-    { label: 'Execution price', status: 'loading' },
-    { label: 'Rebalance price', status: 'loading' },
-    { label: 'f(x) fee', status: 'loading' },
+    { label: 'Execution price', status: missingStatus },
+    { label: 'Rebalance price', status: missingStatus },
+    { label: 'f(x) fee', status: missingStatus },
   ];
   return (
-    <div className={styles.outcome} role="group" aria-label="Position preview" aria-busy={!facts || undefined} data-trade-outcome={facts ? 'ready' : 'pending'}>
+    <div className={styles.outcome} role="group" aria-label="Position preview" aria-busy={!facts && missingStatus === 'loading' || undefined} data-trade-outcome={facts ? 'ready' : missingStatus === 'loading' ? 'pending' : 'unavailable'}>
       <dl className={styles.facts}>
         {rows.map((row) => <div key={row.label} className={styles.row} data-outcome-fact={row.label}>
           <dt><MetricLabel minimalHelp label={row.label} definition={reviewHelpDefinition(row.label)} /></dt>

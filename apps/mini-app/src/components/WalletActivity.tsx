@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import {
   ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Check, ChevronDown, ChevronRight, Code, Copy, ExternalLink,
-  CircleAlert, History, Landmark, PiggyBank, RefreshCw, Search, ShieldCheck, TrendingDown, TrendingUp, X, type LucideIcon,
+  History, Landmark, PiggyBank, RefreshCw, Search, ShieldCheck, TrendingDown, TrendingUp, X, type LucideIcon,
 } from 'lucide-react';
 import { formatUnits, type Address, type Hex } from 'viem';
 import { useQuery } from '@tanstack/react-query';
@@ -35,6 +35,8 @@ import { loadActivityReceipt } from '@/lib/activityReceipt';
 import { readableReviewAmount } from './review/reviewHierarchy';
 import { useTransactionEvidence } from './review/TransactionEvidenceContext';
 import { ActivityRowsSkeleton } from './WalletActivitySkeleton';
+import { AccountReadFailure } from './AccountReadFailure';
+import { MissingValue } from './MissingValue';
 import styles from './WalletActivity.module.css';
 import filterStyles from './FilterSelect.module.css';
 
@@ -114,9 +116,10 @@ function ActivityFeed({ walletAddress, compact, inDialog }: { walletAddress: Add
   const unavailable = !activity.isPending && rows.length === 0 && data.partial;
   const narrowed = Boolean(query) || filter !== 'all' || chain !== 'all';
   // The wallet dialog keeps its own History row, so it only previews rows that exist.
-  if (inDialog && !activity.isPending && verified.length === 0) return null;
+  if (inDialog && !activity.isPending && !data.partial && verified.length === 0) return null;
   const open = (item: Activity) => (event: React.MouseEvent<HTMLButtonElement>) => { triggerRef.current = event.currentTarget; setSelected(item); setDetailOpen(true); };
   const retry = () => void activity.refetch();
+  const waitingRows = <>{!compact && <span className={`skeleton ${styles.skeletonDay}`} aria-hidden="true" />}<ActivityRowsSkeleton count={compact ? 3 : 5} label="Loading history" /></>;
   const refresh = <button type="button" className={styles.refresh} aria-label="Refresh history" title="Refresh history" disabled={activity.isFetching} onClick={retry}>
     <RefreshCw size={16} className={activity.isFetching ? 'animate-spin' : ''} aria-hidden="true" />
   </button>;
@@ -141,15 +144,8 @@ function ActivityFeed({ walletAddress, compact, inDialog }: { walletAddress: Add
       {drafts.map((draft) => <div key={draft.id}><span>{operationTitle(draft.operation)}</span><small>Unsubmitted</small>
         <Link href={signatureDraftResumePath(draft)}>Continue</Link><button type="button" aria-label="Dismiss" title="Dismiss draft" onClick={() => { cancelSignatureRequiredDraft(draft.id); void activity.refetch(); }}><X size={16} aria-hidden="true" /></button></div>)}
     </details>}
-    {!activity.isPending && rows.length > 0 && data.partial && <p role="status" className={styles.notice}>
-      <span>Some activity could not be loaded.</span>
-      <button type="button" disabled={activity.isFetching} onClick={retry}>Retry</button>
-    </p>}
-    {activity.isPending ? <>{!compact && <span className={`skeleton ${styles.skeletonDay}`} aria-hidden="true" />}<ActivityRowsSkeleton count={compact ? 3 : 5} label="Loading history" /></>
-      : unavailable ? <div role="status" className={styles.unavailable} data-full={!compact || undefined}>
-        {!compact && <CircleAlert size={24} aria-hidden="true" />}
-        <span><strong>Couldn’t load history</strong><small>Your transactions are unaffected. Try loading them again.</small></span>
-        <button type="button" disabled={activity.isFetching} onClick={retry}><RefreshCw size={15} aria-hidden="true" />{activity.isFetching ? 'Loading…' : 'Retry'}</button></div>
+    {activity.isPending && rows.length === 0 ? waitingRows
+      : unavailable ? <AccountReadFailure label="History unavailable" onRetry={retry} retrying={activity.isFetching}>{waitingRows}</AccountReadFailure>
       : verified.length > 0 ? list(visible)
       : rows.length === 0 ? <div className={styles.empty} data-compact={compact || undefined}>
         {!compact && <History size={24} aria-hidden="true" />}
@@ -164,7 +160,8 @@ function ActivityFeed({ walletAddress, compact, inDialog }: { walletAddress: Add
         <strong>{narrowed ? 'Only unverified activity matches' : 'Only unverified tokens so far'}</strong>
         <span>{compact ? 'Tokens FxAeon doesn’t recognize stay in the full history.' : 'Tokens FxAeon doesn’t recognize are kept below and may be spam.'}</span>
       </div>}
-    {!compact && loadMoreFailed && !loadingMore && <p role="status" className={styles.loadMoreError}>Older activity couldn’t load. Nothing above changed.</p>}
+    {rows.length > 0 && data.partial && <AccountReadFailure label="Some history unavailable" onRetry={retry} retrying={activity.isFetching}><ActivityRowsSkeleton count={1} label="History" /></AccountReadFailure>}
+    {!compact && loadMoreFailed && !loadingMore && <AccountReadFailure label="Older history unavailable"><ActivityRowsSkeleton count={1} label="Older history" /></AccountReadFailure>}
     {!compact && activity.hasMore && <button type="button" className={styles.more} disabled={loadingMore} onClick={() => {
       setLoadingMore(true); setLoadMoreFailed(false);
       void activity.loadMore().catch(() => setLoadMoreFailed(true)).finally(() => setLoadingMore(false));
@@ -350,7 +347,7 @@ function ActivityDetail({ item, open, onClose, triggerRef, prices }: { item: Act
         {received.length > 0 && <FlowList label={item.status === 'pending' ? 'Receiving' : 'You received'} legs={received} prices={prices} />}
         <dl className={styles.facts}>
           {classification.approval && <div><dt>Allowance</dt><dd>{classification.approval.unlimited ? 'Unlimited'
-            : classification.approval.amount !== null ? `${classification.approval.amount} ${classification.approval.verified ? classification.approval.token : 'tokens'}` : 'Not shown'}</dd></div>}
+          : classification.approval.amount !== null ? `${classification.approval.amount} ${classification.approval.verified ? classification.approval.token : 'tokens'}` : <MissingValue status="unavailable" label="Allowance amount unavailable" />}</dd></div>}
           {counterparty && <div><dt>{counterpartyTerm(classification)}</dt><dd className={styles.party}>
             {counterparty.known && <span>{counterparty.label}</span>}
             <ExplorerLink href={`${explorerHost(item.chainId)}/address/${counterparty.address}`} label={`View ${counterparty.known ? counterparty.label : compactAddress(counterparty.address)} on ${item.chainId === 1 ? 'Etherscan' : 'Basescan'}`}>

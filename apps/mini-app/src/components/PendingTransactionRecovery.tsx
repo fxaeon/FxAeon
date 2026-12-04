@@ -1,6 +1,7 @@
 'use client';
 
 import { AmountUsd } from '@/components/review/AmountUsd';
+import { MissingValue } from '@/components/MissingValue';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -207,7 +208,7 @@ function RecoveryItem({ view, trackBridge, autoTrackBridge, task, positionHint, 
                       : <p>Token movements could not be established from the verified receipt.</p>}
                   {receiptFacts.nativeValue && <p>Native value sent: {receiptFacts.nativeValue}<AmountUsd amount={receiptFacts.exactNativeValue ?? ''} symbol="ETH" receipt /></p>}
                   {receiptFacts.executionFee ? <p>{receiptFacts.feeLabel}: {receiptFacts.executionFee}<AmountUsd amount={receiptFacts.exactFees?.execution ?? ''} symbol="ETH" receipt />{receiptFacts.feeCaveat ? ` · ${receiptFacts.feeCaveat}` : ''}</p>
-                    : <p>Actual transaction fee is unavailable from this RPC response.</p>}
+                    : <p>Transaction fee: <MissingValue width="sm" status="unavailable" label="Actual transaction fee unavailable" /></p>}
                   {receiptFacts.technicalMovements.length > 0 && <section className="pt-1" aria-label="Technical token movements">
                     {receiptFacts.technicalMovements.map((movement) => <p key={movement} className="break-all">{movement}</p>)}
                   </section>}

@@ -19,7 +19,6 @@
 .docsBrand { display: inline-flex; align-items: center; gap: 10px; width: fit-content; min-height: 44px; font-size: 17px; font-weight: 600; color: var(--text); text-decoration: none; white-space: nowrap; }
 .docsBrand svg { flex: 0 0 auto; }
 .searchRow { position: relative; display: flex; align-items: center; min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); transition: border-color var(--dur-fast); }
-.searchRow:focus-within { border-color: var(--focus-ring); box-shadow: 0 0 0 1px var(--focus-ring); }
 .searchIcon { position: absolute; left: 14px; width: 17px; height: 17px; color: var(--mut-2); pointer-events: none; }
 .searchInput { width: 100%; min-width: 0; min-height: 44px; padding: 10px 72px 10px 40px; border: 0; border-radius: inherit; outline: none; background: transparent; color: var(--text); font: inherit; font-size: 14px; }
 .searchInput:focus { box-shadow: none; }
@@ -54,7 +53,8 @@
 .resultPage { color: var(--mint-text); font-size: 12px; }
 .resultExcerpt { color: var(--mut); font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
 .emptySearch { margin: 16px 12px; color: var(--mut); font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; }
-.emptySearch button { min-height: 44px; color: var(--mint-text); text-decoration: underline; }
+.searchPlaceholder { position: relative; }
+.searchPlaceholder button { position: absolute; right: 8px; bottom: 0; min-height: 44px; padding-inline: 6px; color: var(--mint-text); border-radius: 6px; }
 .docsContent { min-width: 0; width: 100%; max-width: 760px; padding-bottom: 24px; overflow-wrap: break-word; }
 .readingArticle { min-width: 0; }
 .docsIntro { margin-bottom: 24px; }

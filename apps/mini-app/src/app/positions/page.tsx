@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal, flushSync } from 'react-dom';
-import { ArrowLeft, ChevronRight, CircleAlert, Layers2, RefreshCw, WalletCards, X } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Layers2, RefreshCw, WalletCards, X } from 'lucide-react';
+import { AccountReadFailure } from '@/components/AccountReadFailure';
 import { PositionsPageHeader } from '@/components/PositionsPageHeader';
 import Link from 'next/link';
 import { AppShell, Card, EmptyState } from '@/components/ui';
@@ -623,6 +624,8 @@ export default function PositionsPage() {
   const inputStage = isReviewInputStage(reviewStage);
   const needsWallet = !wallet.address && !preserveActionReview;
   const emptyList = !!wallet.address && positionState.status === 'ready' && !positions.length && !positionState.pendingPositions.length && inputStage;
+  const awaitingList = !!wallet.address && !positions.length && !positionState.pendingPositions.length && inputStage && !emptyList;
+  const positionPlaceholders = <ProtocolPositionList label="Loading positions" className={positionStyles.positionList}><ProtocolPositionSkeleton /><ProtocolPositionSkeleton /></ProtocolPositionList>;
 
   const positionView = phoneLayout ? 'list' : !inputStage ? 'review' : positionViewOpen && selected ? 'position' : 'list';
 
@@ -642,6 +645,7 @@ export default function PositionsPage() {
           </div>
         ) : positions.length > 0 || positionState.pendingPositions.length > 0 ? (
           inputStage ? <ProtocolPositionNotice
+            placeholder={<ProtocolPositionSkeleton />}
             status={positionState.status}
             failedGroups={positionState.failedGroups}
             hasPositions={positions.length + positionState.pendingPositions.length > 0}
@@ -650,18 +654,10 @@ export default function PositionsPage() {
           /> : null
         ) : null}
         {inputStage && <ConfirmedPositionCards />}
-        {wallet.address && positionState.status === 'loading' && !positions.length && !positionState.pendingPositions.length && inputStage ? (
-          <ProtocolPositionList label="Loading positions" className={positionStyles.positionList}><ProtocolPositionSkeleton /><ProtocolPositionSkeleton /></ProtocolPositionList>
-        ) : wallet.address && positionState.status === 'unavailable' && !positions.length && !positionState.pendingPositions.length && inputStage ? (
-          <div role="status" aria-live="polite" className={positionStyles.blankState}>
-            <EmptyState icon={CircleAlert} title="Couldn’t load positions"
-              action={<button type="button" aria-label="Reload positions" disabled={positionState.refreshing} onClick={() => void positionState.refresh()} className={`button button-primary ${positionStyles.retry}`}><RefreshCw size={16} className={positionState.refreshing ? 'animate-spin' : ''} aria-hidden="true" />{positionState.refreshing ? 'Loading positions…' : 'Reload positions'}</button>} />
-          </div>
-        ) : wallet.address && positionState.status === 'partial' && !positions.length && !positionState.pendingPositions.length && inputStage ? (
-          <div role="status" aria-live="polite" className={positionStyles.blankState}>
-            <EmptyState icon={CircleAlert} title="Couldn’t load all positions"
-              action={<button type="button" aria-label="Reload positions" disabled={positionState.refreshing} onClick={() => void positionState.refresh()} className={`button button-primary ${positionStyles.retry}`}><RefreshCw size={16} className={positionState.refreshing ? 'animate-spin' : ''} aria-hidden="true" />{positionState.refreshing ? 'Loading positions…' : 'Reload positions'}</button>} />
-          </div>
+        {awaitingList ? (
+          positionState.status === 'unavailable' || positionState.status === 'partial'
+            ? <AccountReadFailure label={positionState.status === 'partial' ? 'Some positions unavailable' : 'Positions unavailable'} onRetry={() => void positionState.refresh()} retrying={positionState.refreshing} retryLabel="Reload positions">{positionPlaceholders}</AccountReadFailure>
+            : positionPlaceholders
         ) : emptyList ? (
           <div className={positionStyles.blankState}>
             <EmptyState icon={Layers2} title="No open positions" action={<Link href="/trade" className={`button button-primary ${positionStyles.retry}`}>New position</Link>} />

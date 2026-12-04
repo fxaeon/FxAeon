@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { after, test } from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { PriceContext } from '../src/components/PriceContext';
 const globalReact = globalThis as typeof globalThis & { React?: typeof React };
 const previousReact = globalReact.React;
 globalReact.React = React;
@@ -17,13 +18,16 @@ after(() => {
   if (previousCss) require.extensions['.css'] = previousCss; else delete require.extensions['.css'];
   if (previousReact) globalReact.React = previousReact; else Reflect.deleteProperty(globalThis, 'React');
 });
-test('standalone fee conversion leaves a missing USD equivalent blank and accessible', async () => {
+test('standalone fee conversion reserves a labeled USD value through loading and failure', async () => {
   const { AmountUsd, FeeUsd } = await import('../src/components/review/AmountUsd');
   for (const component of [React.createElement(AmountUsd, { amount: '0.00024', symbol: 'ETH', receipt: true }), React.createElement(FeeUsd, { fact: { value: 'Unavailable' } }), React.createElement(AmountUsd, { amount: '0', symbol: 'ETH' })]) {
-    const html = renderToStaticMarkup(component);
-    assert.match(html, /aria-label="USD value unavailable"/);
-    assert.match(html, /data-usd-state="unavailable"/);
-    assert.doesNotMatch(html, />USD value unavailable|>Unavailable</);
-    assert.doesNotMatch(html, /\$0\.00/);
+    for (const status of ['loading', 'unavailable'] as const) {
+      const html = renderToStaticMarkup(React.createElement(PriceContext.Provider, {
+        value: { status, prices: {}, updatedAt: null, refreshing: false, refresh: async () => {} },
+      }, component));
+      assert.match(html, status === 'loading' ? /aria-label="Loading USD value"/ : /aria-label="USD value unavailable"/);
+      assert.match(html, /missing-value-bar/);
+      assert.doesNotMatch(html, />USD value unavailable|>Loading USD value|>Unavailable<|\$0\.00/);
+    }
   }
 });

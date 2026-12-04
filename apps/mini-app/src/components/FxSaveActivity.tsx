@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, ExternalLink } from 'lucide-react';
 import { erc20Abi, formatUnits, zeroAddress, type PublicClient } from 'viem';
@@ -8,6 +8,7 @@ import { getEthereumClient } from '@/lib/fx/clients';
 import { FX_SAVE_TOKEN_ADDRESS } from '@/lib/fxSaveApy';
 import { formatSignificantDecimal } from '@/lib/amount';
 import { VaultSheet } from '@/app/earn/VaultControls';
+import { MissingValue } from './MissingValue';
 import styles from './SavingsWorkspace.module.css';
 
 const transfer = erc20Abi.find(event => event.type === 'event' && event.name === 'Transfer')!;
@@ -73,29 +74,41 @@ function BlockTime({ event }: { event: VaultTransaction }) {
 }
 
 function TransferList({ batches, hasOlder, loadingOlder, olderFailed, loadOlder }: {
-  batches: { transactions: VaultTransaction[] }[]; hasOlder: boolean; loadingOlder: boolean; olderFailed: boolean; loadOlder: () => void;
+  batches: { transactions: VaultTransaction[] }[]; hasOlder: boolean; loadingOlder: boolean; olderFailed: boolean; loadOlder: () => Promise<VaultTransaction[]>;
 }) {
+  const rangeId = useId();
   const [filter, setFilter] = useState<typeof filters[number]>('All');
-  const [starts, setStarts] = useState([0]);
+  const [navigation, setNavigation] = useState({ starts: [0], index: 0 });
   const matches = useMemo(() => batches.flatMap(batch => batch.transactions.filter(tx =>
     filter === 'All' || tx.events.some(event => event.kind === filter)
   )), [batches, filter]);
-  // A new offset only becomes active once matching rows arrive. An empty or
-  // failed scan keeps the current rows visible; Back returns to their exact offset.
-  const availableStarts = starts.filter(start => start < matches.length);
-  const start = availableStarts.at(-1) ?? 0;
-  const visible = matches.slice(start, start + pageSize);
-  const next = start + visible.length;
+  // Keep both edges of a visited page. A later scan may follow a partial page.
+  const starts = navigation.starts.filter(offset => offset < matches.length);
+  const index = Math.max(0, Math.min(navigation.index, starts.length - 1));
+  const start = starts[index] ?? 0;
+  const next = starts[index + 1] ?? Math.min(start + pageSize, matches.length);
+  const visible = matches.slice(start, next);
   const cachedNext = next < matches.length;
   const canAdvance = cachedNext || (hasOlder && !loadingOlder);
-  const advance = () => {
+  const advance = async () => {
     if (!canAdvance) return;
-    if (next > start) setStarts([...availableStarts, next]);
-    if (!cachedNext) loadOlder();
+    if (!cachedNext) {
+      const older = await loadOlder();
+      if (!older.some(tx => filter === 'All' || tx.events.some(event => event.kind === filter))) return;
+    }
+    if (next === start) return;
+    // A filter change or a Back press during the read owns the new position.
+    setNavigation(current => current !== navigation ? current : {
+      starts: starts[index + 1] === next ? starts : [...starts, next], index: index + 1,
+    });
   };
+  const [forwardText, forwardLabel] = cachedNext ? ['Next', 'Next page']
+    : loadingOlder ? ['Older', 'Reading older transactions']
+    : olderFailed ? ['Retry', 'Retry older transactions']
+    : hasOlder ? ['Older', 'Load older transactions'] : ['End', 'End of history'];
   return <div className={styles.eventList}>
     <div role="group" aria-label="Transactions containing event type" className={styles.eventFilters}>{filters.map(kind =>
-      <button key={kind} type="button" aria-pressed={filter === kind} onClick={() => { setFilter(kind); setStarts([0]); }}>{kind}</button>)}</div>
+      <button key={kind} type="button" aria-pressed={filter === kind} onClick={() => { setFilter(kind); setNavigation({ starts: [0], index: 0 }); }}>{kind}</button>)}</div>
     {visible.length > 0 && <table className={styles.events}>
       <thead><tr><th scope="col">Event</th><th scope="col">Amount <span>(fxSAVE)</span></th>
         <th scope="col"><span className="sr-only">Transaction</span><span aria-hidden="true">Tx</span></th></tr></thead>
@@ -106,15 +119,23 @@ function TransferList({ batches, hasOlder, loadingOlder, olderFailed, loadOlder 
       </tr>)}</tbody>)}
     </table>}
     {!visible.length && <p className={styles.eventStatus} role="status">{filter === 'All' ? 'No share events in the scanned blocks.' : `No ${filter.toLowerCase()} transactions in the scanned blocks.`}</p>}
-    {!cachedNext && olderFailed && <span role="status">Older transactions unavailable.</span>}
-    <div className={styles.pager}>
-      <button type="button" aria-disabled={availableStarts.length <= 1} aria-label="Previous page" onClick={() => {
-        if (availableStarts.length > 1) setStarts(availableStarts.slice(0, -1));
-      }}><ArrowLeft size={15} /></button>
-      <span aria-live="polite">{visible.length ? `Transactions ${start + 1}–${next} of ${matches.length} loaded` : ''}</span>
-      <button type="button" className={styles.olderButton} aria-disabled={!canAdvance} onClick={advance}>
-        {cachedNext ? <>Next page <ArrowRight size={15} /></> : loadingOlder ? 'Reading older transactions…' : olderFailed ? 'Retry older transactions' : hasOlder ? 'Load older transactions' : 'End of history'}
-      </button>
+    <div className={styles.pager} role="group" aria-label="Vault activity pages">
+      <div id={rangeId} className={styles.pageRange} aria-live="polite" aria-atomic="true">
+        <span className="sr-only">Transactions </span>
+        {visible.length > 0 && <>{start + 1}–{next} of </>}
+        {matches.length} loaded
+        {!cachedNext && olderFailed && <span className="sr-only" role="status">Older transactions unavailable.</span>}
+        {!cachedNext && !hasOlder && <small>End of history</small>}
+      </div>
+      <div className={styles.pageControls}>
+        <button type="button" aria-disabled={index === 0} aria-label="Previous page" aria-describedby={rangeId}
+          onClick={() => { if (index > 0) setNavigation({ starts, index: index - 1 }); }}>
+          <ArrowLeft size={15} aria-hidden="true" /> Prev
+        </button>
+        <button type="button" aria-disabled={!canAdvance} aria-label={forwardLabel} aria-describedby={rangeId} onClick={advance}>
+          {forwardText} <ArrowRight size={15} aria-hidden="true" />
+        </button>
+      </div>
     </div>
   </div>;
 }
@@ -130,9 +151,18 @@ export function FxSaveActivity() {
   });
   const list = query.data ? <TransferList batches={query.data.pages}
     hasOlder={query.hasNextPage} loadingOlder={query.isFetchingNextPage} olderFailed={query.isFetchNextPageError}
-    loadOlder={() => void query.fetchNextPage({ cancelRefetch: false })} />
-    : query.isError ? <div className={styles.eventStatus} role="status">Activity unavailable <button type="button" aria-label="Retry vault activity" onClick={() => void query.refetch()} disabled={query.isFetching}>{query.isFetching ? 'Retrying…' : 'Retry'}</button></div>
-    : <p className={styles.eventStatus} role="status">Reading share events…</p>;
+    loadOlder={async () => {
+      const result = await query.fetchNextPage({ cancelRefetch: false });
+      return result.isSuccess ? result.data.pages.at(-1)?.transactions ?? [] : [];
+    }} />
+    : <div className={styles.activityPlaceholder}>
+      <div role="status" aria-label={query.isFetching ? 'Reading share events' : 'Vault activity unavailable'}>
+        {[0, 1, 2].map(row => <div key={row} aria-hidden="true">
+          {(['md', 'lg', 'sm'] as const).map(width => <MissingValue key={width} width={width} announce={false} status={query.isFetching ? 'loading' : 'unavailable'} />)}
+        </div>)}
+      </div>
+      {query.isError && !query.isFetching && <button type="button" aria-label="Retry vault activity" onClick={() => void query.refetch()}>Retry</button>}
+    </div>;
   return <section className={styles.activityCard} aria-label="Vault share activity" aria-description={scanContext}>
     <header><h3>Recent Vault Activity</h3>
       <VaultSheet label="Transaction history" title="Transaction history">

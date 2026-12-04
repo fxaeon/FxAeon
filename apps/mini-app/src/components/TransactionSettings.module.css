@@ -65,7 +65,6 @@
 .speeds button:active { transform: scale(0.95); transition-duration: var(--dur-press); }
 .choices button:focus-visible,
 .speeds button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
-.rateSkeleton { display: inline-block; width: 44px; height: 10px; border-radius: 4px; }
 
 .custom {
   display: flex;

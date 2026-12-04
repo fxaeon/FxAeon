@@ -8,6 +8,25 @@ export interface DocsEntry {
   text: string;
 }
 
+let searchIndex: Promise<DocsEntry[]> | undefined;
+
+/** Coalesce focus and retry requests. Only a usable index stays cached. */
+export function fetchDocsSearchIndex(): Promise<DocsEntry[]> {
+  if (searchIndex) return searchIndex;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12_000);
+  searchIndex = fetch('/docs/search-index.json', { signal: controller.signal }).then(async response => {
+    if (!response.ok) throw new Error('Search index unavailable');
+    const entries: unknown = await response.json();
+    if (!Array.isArray(entries) || !entries.length || !entries.every(entry =>
+      entry && typeof entry.id === 'string' && typeof entry.title === 'string' && typeof entry.text === 'string' &&
+      typeof entry.href === 'string' && entry.href.startsWith('/docs/') &&
+      (entry.page === 'Product guide' || entry.page === 'SDK reference'))) throw new Error('Invalid documentation index');
+    return entries as DocsEntry[];
+  }).catch(error => { searchIndex = undefined; throw error; }).finally(() => clearTimeout(timeout));
+  return searchIndex;
+}
+
 /** Derive the small, local index from the same content readers see. No service,
  * telemetry, credentials, or separately maintained keyword list is involved. */
 export function textFromContent(node: ReactNode): string {

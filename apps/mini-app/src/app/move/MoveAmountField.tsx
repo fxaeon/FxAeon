@@ -126,8 +126,8 @@ export function MoveAmountField({ amount, onChange, symbol, balance, network, as
       {available != null ? <button className={styles.balanceButton} type="button" disabled={!spendable}
         onClick={() => applyPreset(presets[3])} title={`${available} ${symbol} · Use maximum`}>
         Bal: {formatBalanceDecimal(available)} {symbol}
-      </button> : showBalance && <span className={styles.balanceButton} role="status" title={balance?.reason}>
-        {balance?.status === 'loading' ? 'Loading balance…' : 'Balance unavailable'}
+      </button> : showBalance && <span className={styles.balanceButton}>
+        <MissingValue width="lg" loading={balance?.status === 'loading'} label={balance?.status === 'loading' ? 'Loading balance' : 'Balance unavailable'} />
       </span>}
     </div>
     {issue && <p role="alert" id={`${id}-error`} className={styles.fieldError}>{issue}</p>}

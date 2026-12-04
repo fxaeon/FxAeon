@@ -91,8 +91,9 @@ test('quiet provider expiry drops USD, while unavailable facts and mismatched re
   await expect(row(page, 'Collateral').getByLabel('Collateral unavailable')).toBeVisible();
   await expect(row(page, 'Collateral').locator('button')).toHaveCount(0);
   await mount(page, 'unit=usd&mismatch=1');
-  await expect(readback(page)).toHaveCount(0);
-  await expect(page.getByText('Position values unavailable')).toBeVisible();
+  await expect(readback(page)).toHaveAttribute('data-position-readback', 'unavailable');
+  await expect(readback(page).getByRole('status', { name: 'Position values unavailable' })).toHaveText('');
+  await expect(row(page, 'Collateral').getByLabel('Collateral unavailable')).toBeVisible();
 });
 
 for (const width of [320, 390]) for (const amounts of ['normal', 'long', 'tiny']) test(`${width}×568 ${amounts} readback keeps fee and action visible in either unit`, async ({ page }) => {

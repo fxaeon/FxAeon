@@ -16,7 +16,7 @@ const globalReact = globalThis as typeof globalThis & { React?: typeof React };
 const previousReact = globalReact.React;
 globalReact.React = React;
 const testRequire = createRequire(import.meta.url);
-const cardStylesPaths = new Set(['ProtocolPositionCard.module.css', 'InfoHelp.module.css', 'PositionShare.module.css']
+const cardStylesPaths = new Set(['ProtocolPositionCard.module.css', 'InfoHelp.module.css', 'PositionShare.module.css', 'AccountReadFailure.module.css']
   .map((path) => fileURLToPath(new URL(`../src/components/${path}`, import.meta.url)).toLowerCase()));
 
 /** Render with the real card module, exposing its CSS module class names under SSR. */

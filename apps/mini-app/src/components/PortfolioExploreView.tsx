@@ -6,9 +6,9 @@ import { useEffect, useRef, type PointerEvent, type ReactNode } from 'react';
 import TokenIcon, { ChainIcon } from './TokenIcon';
 import styles from './PortfolioExplore.module.css';
 
-type Props = { markets: ReactNode; apy?: string; maxLtv?: string };
+type Props = { markets: ReactNode; apy?: ReactNode };
 
-export function PortfolioExploreView({ markets, apy, maxLtv }: Props) {
+export function PortfolioExploreView({ markets, apy }: Props) {
   const touch = useRef<{ link: HTMLAnchorElement; x: number; y: number; timer: number } | null>(null);
 
   function clearTouch() {
@@ -34,7 +34,7 @@ export function PortfolioExploreView({ markets, apy, maxLtv }: Props) {
   }
   const products = [
     { href: '/earn', label: 'Earn', detail: 'fxSAVE vault', metric: apy, icon: <TokenIcon symbol="fxSAVE" size={32} /> },
-    { href: '/borrow', label: 'Borrow', detail: 'fxMINT · Mint fxUSD', metric: maxLtv, icon: <TokenIcon symbol="fxUSD" size={32} /> },
+    { href: '/borrow', label: 'Borrow', detail: 'Borrow fxUSD at 0% interest', icon: <TokenIcon symbol="fxUSD" size={32} /> },
     { href: '/move', label: 'Move', detail: 'Ethereum ↔ Base', icon: <span className={styles.networkPair}><ChainIcon chainId={1} size={22} /><ChainIcon chainId={8453} size={22} /></span> },
   ];
   return <div id="overview" data-portfolio-explore className={styles.explore}

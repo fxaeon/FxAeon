@@ -7,6 +7,7 @@ import { usePathname } from 'next/navigation';
 import type { Address } from 'viem';
 import { ArrowDownToLine, ArrowUpRight, Coins, ChevronRight, History, Layers2, ExternalLink, LogOut, RefreshCw, Settings, Wallet, X } from 'lucide-react';
 import { AssetListSkeleton, AssetRowContent, networkLabel } from '@/components/AssetPresentation';
+import { AccountReadFailure } from './AccountReadFailure';
 import { ActionRow } from '@/components/ProductUI';
 import presentation from '@/components/WalletProfile.module.css';
 import balancePresentation from '@/components/BalanceSummary.module.css';
@@ -202,10 +203,7 @@ export default function WalletProfile() {
               <strong className={`${presentation.total} ${balancePresentation.value}`}>{walletSnapshotValuation.totalUsd !== null
                 ? <SplitFigure value={formatUsd(walletSnapshotValuation.totalUsd)} fractionClassName={balancePresentation.fraction} />
                 : walletValueLoading ? <MissingValue width="xl" status="loading" label="Loading wallet value" />
-                  : <span className={presentation.totalUnavailable}>
-                    <MissingValue width="xl" status="unavailable" label="Wallet value unavailable" />
-                    <button type="button" onClick={refreshAll} disabled={manualRefresh.refreshing} aria-busy={manualRefresh.refreshing}>{manualRefresh.refreshing ? 'Trying…' : 'Try again'}</button>
-                  </span>}</strong>
+                  : <MissingValue width="xl" status="unavailable" label="Wallet value unavailable" />}</strong>
               <div className={presentation.actions}>
                 <Link href="/qr" className={presentation.primaryAction}><ArrowDownToLine size={18} aria-hidden="true" />Receive</Link>
                 <Link href="/send" className={presentation.primaryAction}><ArrowUpRight size={18} aria-hidden="true" />Send</Link>
@@ -220,12 +218,7 @@ export default function WalletProfile() {
                 <ChevronRight size={16} aria-hidden="true" />
               </summary>
               {loading && nonZero.length === 0 && <AssetListSkeleton compact />}
-              {!loading && nonZero.length === 0 && !walletSnapshotValuation.complete && <div className={presentation.assetRetry}>
-                <span role="status">Couldn’t load token balances.</span>
-                <button type="button" onClick={refreshAll} disabled={manualRefresh.refreshing} aria-busy={manualRefresh.refreshing}>
-                  <RefreshCw size={16} className={manualRefresh.refreshing ? 'animate-spin' : ''} aria-hidden="true" />Retry
-                </button>
-              </div>}
+              {!loading && nonZero.length === 0 && !walletSnapshotValuation.complete && <AccountReadFailure label="Token balances unavailable" onRetry={refreshAll} retrying={manualRefresh.refreshing}><AssetListSkeleton compact /></AccountReadFailure>}
               {!loading && displayAssets && walletSnapshotValuation.complete && nonZero.length === 0 && <p className={presentation.helper}>No supported token balances on Ethereum or Base.</p>}
               <ul className={presentation.assetList}>{visibleAssets.map((asset) => <li key={asset.id}>
                 <button type="button" className={presentation.assetDetails} aria-label={`View ${tokenSymbol(asset.symbol)} details on ${networkLabel(asset.chainId)}`} onClick={() => setSelectedAssetId(asset.id)}>

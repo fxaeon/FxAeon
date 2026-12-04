@@ -242,14 +242,15 @@ test.describe('the ticket’s outcome preview', () => {
     await expect(outcome(page)).toHaveCount(0);
   });
 
-  test('a failed warm-up leaves no preview and no error behind, and review still plans afresh', async ({ page }) => {
+  test('a failed warm-up retains silent preview rows, and review still plans afresh', async ({ page }) => {
     let failing = false;
     await mount(page, { failCalls: () => failing });
     failing = true;
     await page.getByRole('textbox', { name: 'Amount in ETH' }).fill('0.0003');
     await slider(page).fill('2.8');
     await expect.poll(() => page.evaluate(() => (globalThis as Harness).__longReview.events.some((event) => event.name === 'planIncreasePosition' && event.purpose === 'ticket' && event.error))).toBe(true);
-    await expect(outcome(page)).toHaveCount(0);
+    await expect(outcome(page)).toHaveAttribute('data-trade-outcome', 'unavailable');
+    await expect(outcome(page).locator('.missing-value-unavailable')).toHaveCount(3);
     await expect(page.locator('[data-trade-ticket] [role="alert"]')).toHaveCount(0);
     failing = false;
     const plansBeforeReview = await planCount(page);
@@ -683,7 +684,8 @@ test('disconnected preview refresh retains valid exact-ticket facts but never di
   await expect(outcome(page)).toHaveAttribute('data-trade-outcome', 'ready');
   await expect(displayedFact(page, 'Execution price')).toHaveText(execution);
   await page.clock.fastForward(15_001);
-  await expect(outcome(page)).toHaveCount(0);
+  await expect(outcome(page)).toHaveAttribute('data-trade-outcome', 'unavailable');
+  await expect(fact(page, 'Execution price')).not.toContainText(execution);
 });
 
 test('short input selector offers only native SDK conversion paths and safely switches away from stETH', async ({page}) => {

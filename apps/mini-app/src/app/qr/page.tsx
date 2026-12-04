@@ -2,13 +2,14 @@
 
 import { useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { AlertTriangle, Check, Copy } from 'lucide-react';
+import { AlertTriangle, Check, Copy, RefreshCw } from 'lucide-react';
 import { AppShell, Button, Card, copyText } from '@/components/ui';
 import { GroupedAddress } from '@/components/GroupedAddress';
+import { MissingValue } from '@/components/MissingValue';
 import { ChainIcon } from '@/components/TokenIcon';
 import { WalletAvatar } from '@/components/WalletAvatar';
 import { haptic } from '@/lib/telegram';
-import { usePrivyWallet } from '@/lib/wallet';
+import { usePrivyWallet, useWalletReadyTimeout } from '@/lib/wallet';
 import styles from '@/components/UtilitySurfaces.module.css';
 import WalletTransferEntry from '@/components/WalletTransferEntry';
 import { StickyAction } from '@/components/StickyAction';
@@ -31,16 +32,17 @@ function WalletQr() {
   const walletState = usePrivyWallet();
   const { authenticated } = walletState;
   const ready = walletState.ready && !walletState.restoring;
+  const timedOut = useWalletReadyTimeout(ready);
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
-  const wallet = walletState.selectedWallet;
+  const address = ready && authenticated ? walletState.selectedWallet?.address : undefined;
 
-  if (!ready || !authenticated || !wallet) {
+  if (ready && !address) {
     return <WalletTransferEntry mode="receive" ready={ready} authenticated={authenticated} />;
   }
 
-  const address = wallet.address;
   const copy = async () => {
+    if (!address) return;
     setCopyFailed(false);
     if (await copyText(address)) {
       haptic('success');
@@ -56,7 +58,7 @@ function WalletQr() {
     <div className={`${styles.utilityWorkspace} ${styles.qrWorkspace}`}>
       <Card className={styles.receiveCard}>
         <div className={styles.receiveIdentity}>
-          <WalletAvatar address={address} size={36} />
+          {address ? <WalletAvatar address={address} size={36} /> : <span className={`${styles.avatarPlaceholder} skeleton`} aria-hidden="true" />}
           <div className="min-w-0">
             <p className={styles.receiveTitle}>Your wallet address</p>
             <p className={styles.receiveNetworks}>Ethereum and Base</p>
@@ -66,15 +68,16 @@ function WalletQr() {
             <ChainIcon chainId={8453} size={24} />
           </span>
         </div>
-        <div className={styles.qrTile}>
-          <QRCodeSVG value={address} size={208} level="M" marginSize={4} title="Your wallet address for Ethereum or Base" />
+        <div className={styles.qrTile} data-pending={!address || undefined}>
+          {address ? <QRCodeSVG value={address} size={208} level="M" marginSize={4} title="Your wallet address for Ethereum or Base" />
+            : <span className={`${styles.qrPlaceholder} skeleton`} role="status" aria-label="Loading wallet QR code" />}
         </div>
         <p className={styles.addressValue} title="Select this address to copy it manually">
-          <GroupedAddress address={address} align="center" />
+          {address ? <GroupedAddress address={address} align="center" /> : <MissingValue width="xl" label="Loading wallet address" />}
         </p>
-        <StickyAction className={styles.copyDock}><Button onClick={copy} className={styles.copyAction} data-copied={copied || undefined}>
-          {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-          <span>{copied ? 'Copied' : 'Copy address'}</span>
+        <StickyAction className={styles.copyDock}><Button disabled={!address && !timedOut} onClick={timedOut && !address ? () => window.location.reload() : copy} className={styles.copyAction} data-copied={copied || undefined}>
+          {!address && timedOut ? <RefreshCw aria-hidden="true" /> : copied && address ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+          <span>{!address && timedOut ? 'Reload page' : copied && address ? 'Copied' : 'Copy address'}</span>
         </Button></StickyAction>
         <p className={copyFailed ? styles.copyStatus : 'sr-only'} aria-live="polite">
           {copyFailed ? 'Copy was blocked. Press and hold the address to copy it.' : copied ? 'Address copied to clipboard.' : ''}

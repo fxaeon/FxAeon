@@ -408,7 +408,7 @@ test('pending status and explorer announce only the available step evidence', as
 test('unresolved receipt movement without detail retains the explorer without an empty disclosure', async () => {
  const html = await renderResult({ result: result('confirmed', { receipt: true }), receipts: [{ ...receipts[0], movements: ['Token movement could not be resolved'], exactMovements: [], technicalMovements: [] }] });
  assert.match(html, /Additional movements/);
- assert.match(html, /Details unavailable · view receipt/);
+ assert.match(html, /aria-label="Additional movement details unavailable"/);
  assert.doesNotMatch(html, /<details|See receipt details/);
  assert.match(html, new RegExp(`https://etherscan.io/tx/${HASH}`));
 });

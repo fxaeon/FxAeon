@@ -93,7 +93,7 @@ test('Earn downloads the selected metric and range as a PNG', async ({ page }) =
   await open(page, 'earn-gap');
   const region = page.getByRole('region', { name: 'fxSAVE performance' });
   const apy = await downloadChart(region);
-  expect(apy.name).toMatch(/^fxaeon-earn-fxsave-annualized-return-30d-.*\.png$/);
+  expect(apy.name).toMatch(/^fxaeon-earn-fxsave-historical-apy-30d-.*\.png$/);
   await region.getByRole('button', { name: 'Share value', exact: true }).click();
   await region.getByRole('button', { name: '90D', exact: true }).click();
   const share = await downloadChart(region);
@@ -339,13 +339,13 @@ for (const chart of ['earn', 'borrow']) {
           return { left, right, top, bottom };
         }));
       const valueLabels = await boxes(scale.locator('span:visible'));
-      expect(valueLabels).toHaveLength(chart === 'earn' ? 2 : 3);
+      expect(valueLabels).toHaveLength(3);
       for (const [i, label] of valueLabels.entries()) {
-        expect(label.left).toBeGreaterThanOrEqual(chart === 'earn' ? bounds.x + bounds.width / 2 : bounds.x + bounds.width);
-        expect(label.right).toBeLessThanOrEqual(chart === 'earn' ? bounds.x + bounds.width : regionBox.x + regionBox.width);
+        expect(label.left).toBeGreaterThanOrEqual(bounds.x + bounds.width);
+        expect(label.right).toBeLessThanOrEqual(regionBox.x + regionBox.width);
         expect(label.top).toBeGreaterThanOrEqual(bounds.y);
         expect(label.bottom).toBeLessThanOrEqual(bounds.y + bounds.height);
-        expect(Math.abs((label.top + label.bottom) / 2 - (bounds.y + 14 + (chart === 'earn' ? 112 : 56) * i))).toBeLessThan(3);
+        expect(Math.abs((label.top + label.bottom) / 2 - (bounds.y + 14 + 56 * i))).toBeLessThan(3);
       }
       const dateLabels = await boxes(dates.locator('span:visible'));
       expect(dateLabels.length).toBeGreaterThanOrEqual(2);
@@ -379,7 +379,7 @@ test('Borrow scales the guides and time-weighted average in the selected unit an
   const average = history.locator('b');
   // 4.531857606…% applies for 70% of the covered time. The rest has a verified zero rate.
   await expect(average).toHaveText('≈ 3.1723%');
-  await expect(history.getByRole('button', { name: 'About Average gross APR' })).toBeVisible();
+  await expect(history.getByRole('button', { name: 'About Avg Funding Cost (1Y)' })).toBeVisible();
   await slider.focus();
   await slider.press('Home');
   await slider.press('ArrowRight');
@@ -404,7 +404,7 @@ test('Borrow scales the guides and time-weighted average in the selected unit an
   await history.getByRole('button', { name: '8h', exact: true }).click();
   await expect(ticks).toHaveText(['0.005%', '0.0025%', '0%']);
   await expect(average).toHaveText('≈ 0.0028%');
-  await expect(history.getByRole('button', { name: 'About Average gross funding / 8h' })).toBeVisible();
+  await expect(history.getByRole('button', { name: 'About Avg Funding Cost / 8h (1Y)' })).toBeVisible();
   await slider.focus();
   await slider.press('Home');
   await slider.press('ArrowRight');
