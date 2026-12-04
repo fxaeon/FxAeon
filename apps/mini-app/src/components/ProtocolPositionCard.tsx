@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { AlertTriangle, ArrowUpRight, ChevronDown, ChevronRight, RefreshCw } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, ChevronDown, ChevronRight } from 'lucide-react';
 import React from 'react';
 import {
   positionKey,
@@ -389,14 +389,12 @@ export function ProtocolPositionNotice({
       ? `Couldn’t refresh ${groups || 'positions'}. Showing the last verified details.`
       : 'Couldn’t load positions. Your funds are unaffected.';
 
-  if (placeholder) return <AccountReadFailure label={label} onRetry={onRefresh} retrying={refreshing}>{placeholder}</AccountReadFailure>;
-  return <div role="status" aria-label={refreshing ? 'Checking positions' : label} className={styles.notice} data-compact={compact || undefined}>
-    <AlertTriangle aria-hidden="true" />
-    <span>{refreshing ? 'Checking positions…' : label}</span>
-    {onRefresh && <button type="button" onClick={onRefresh} disabled={refreshing} aria-busy={refreshing}>
-      <RefreshCw className={refreshing ? 'animate-spin' : ''} aria-hidden="true" />Retry
-    </button>}
-  </div>;
+  return <AccountReadFailure label={refreshing ? 'Checking positions' : label} onRetry={onRefresh} retrying={refreshing}>
+    {placeholder ?? <div className={styles.notice} data-compact={compact || undefined}>
+      <Skeleton className={styles.skeletonToken} />
+      <span className={styles.noticeLines}><Skeleton className={styles.skeletonMarket} /><Skeleton className={styles.skeletonMeta} /></span>
+    </div>}
+  </AccountReadFailure>;
 }
 
 export { ProtocolPositionSkeleton } from './ProtocolPositionSkeleton';

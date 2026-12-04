@@ -5,7 +5,8 @@ import { expect, type Locator, type Page, type TestInfo } from '@playwright/test
 export function trackFormLandmarks(page: Page, info: TestInfo, landmarks: Record<string, Locator>) {
   type Box = { x: number; y: number; width: number; height: number };
   const phases: Record<string, Record<string, Box>> = {};
-  return async (phase: 'loading' | 'failed' | 'retry' | 'recovered') => {
+  let baseline: Record<string, Box> | undefined;
+  return async (phase: 'ready' | 'loading' | 'failed' | 'retry' | 'recovered') => {
     const boxes: Record<string, Box> = {};
     for (const [name, locator] of Object.entries(landmarks)) {
       boxes[name] = await locator.evaluate(node => {
@@ -20,13 +21,14 @@ export function trackFormLandmarks(page: Page, info: TestInfo, landmarks: Record
       });
     }
     phases[phase] = boxes;
+    baseline ??= boxes;
     await page.screenshot({ path: info.outputPath(phase + '.png'), animations: 'disabled' });
     await writeFile(info.outputPath('landmarks.json'), JSON.stringify(phases, null, 2));
     for (const [name, box] of Object.entries(boxes)) {
       expect(box.width, name).toBeGreaterThan(0);
       expect(box.height, name).toBeGreaterThan(0);
       for (const dimension of ['x', 'y', 'width', 'height'] as const) {
-        expect.soft(Math.abs(box[dimension] - phases.loading[name][dimension]), phase + ' ' + name + ' ' + dimension).toBeLessThanOrEqual(1);
+        expect.soft(Math.abs(box[dimension] - baseline[name][dimension]), phase + ' ' + name + ' ' + dimension).toBeLessThanOrEqual(1);
       }
     }
   };

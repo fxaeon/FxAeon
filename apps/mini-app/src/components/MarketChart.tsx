@@ -216,16 +216,14 @@ export function TradeMarketChart({ market, onMarketChange }: { market: MarketSym
             value={formatUsdPrice(price) === '—' ? '—' : <RollingFigure value={formatUsdPrice(price)} />}
             width="lg" status={priceValueStatus} label={priceValueStatus === 'loading' ? 'Market price loading' : 'Market price unavailable'} />}
         </p>
-        {scrub ? <p className={`mt-1 text-[11px] font-semibold ${scrub.changePercent === null ? 'text-mut' : scrubRising ? 'text-success' : 'text-danger'}`} data-scrub-time>
+        {scrub ? <p className={`${styles.quoteDetail} mt-1 text-[11px] font-semibold ${scrub.changePercent === null ? 'text-mut' : scrubRising ? 'text-success' : 'text-danger'}`} data-scrub-time>
           {scrub.changePercent !== null && <><span aria-hidden="true">{scrubRising ? '↗ ' : '↘ '}</span>{scrubRising ? '+' : ''}{scrub.changePercent.toFixed(2)}% · </>}
           <time className="text-mut" dateTime={new Date(scrub.unixSeconds * 1_000).toISOString()}>{formatScrubTime(scrub.unixSeconds, range, 'en-GB', 'UTC')} UTC</time>
-        </p> : <>
-          {showingLastClose && <p className={styles.quoteNote}>Last close</p>}
-          <p className={`mt-1 inline-flex items-center gap-1 text-[11px] font-semibold ${change === undefined ? 'text-mut' : positive ? 'text-success' : 'text-danger'}`}>
+        </p> : <p className={`${styles.quoteDetail} mt-1 text-[11px] font-semibold ${change === undefined ? 'text-mut' : positive ? 'text-success' : 'text-danger'}`}>
+            {showingLastClose && <span className={styles.quoteNote}>Last close</span>}
             <ValueOrSkeleton value={change === undefined ? '—' : <><span aria-hidden="true">{positive ? '↗' : '↘'}</span>{positive ? '+' : ''}{change.toFixed(2)}% {statsPeriod}</>}
               width="md" status={changeStatus} label={`${statsPeriodLabel} change ${changeStatus === 'loading' ? 'loading' : 'unavailable'}`} />
-          </p>
-        </>}
+        </p>}
       </div>
     </header>
     <div className="sr-only">

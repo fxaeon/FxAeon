@@ -245,17 +245,19 @@ test('both metrics plot the observed arithmetic mean and stop the fill at each m
       });
       await expect(chart.getByText('Avg ' + formatted, { exact: true })).toBeVisible();
       await expect(chart.getByText(`${values.length} of ${days + 1} daily observations`)).toBeVisible();
-      const fills = slider.locator(':scope > polygon');
-      await expect(fills).toHaveCount(2);
-      const trace = await slider.locator('path').getAttribute('d');
-      const segments = trace!.split('M').slice(1).map(run => run.trim().split(' L'));
-      const fillRuns = await fills.evaluateAll(nodes => nodes.map(node =>
-        node.getAttribute('points')!.split(' ').slice(1, -1)));
+      // A resize can reproject every x coordinate between Playwright calls.
+      const geometry = await slider.evaluate(svg => ({
+        trace: svg.querySelector(':scope > path')!.getAttribute('d')!,
+        fills: Array.from(svg.querySelectorAll(':scope > polygon'), fill => fill.getAttribute('points')!),
+        meanY: svg.querySelector<SVGLineElement>(':scope > line')!.y1.baseVal.value,
+      }));
+      const segments = geometry.trace.split('M').slice(1).map(run => run.trim().split(' L'));
+      expect(segments.map(run => run.length)).toEqual([missing - 30, 30 + days - missing]);
+      const fillRuns = geometry.fills.map(points => points.split(' ').slice(1, -1));
       expect(fillRuns).toEqual(segments);
       const ordinates = segments.flat().map(pair => Number(pair.split(',')[1]));
       const meanY = ordinates.reduce((sum, value) => sum + value, 0) / ordinates.length;
-      const lineY = await slider.locator(':scope > line').last().getAttribute('y1');
-      expect(Number(lineY)).toBeCloseTo(meanY, 2);
+      expect(geometry.meanY).toBeCloseTo(meanY, 2);
     }
   }
 });

@@ -39,7 +39,26 @@ const entry = `import React from 'react'; import {createRoot} from 'react-dom/cl
 const address='0x1111111111111111111111111111111111111111', other='0x2222222222222222222222222222222222222222';
 const hash='0x'+'a'.repeat(64);
 window.H={prepares:0,sends:[],records:[],mode:'history',activity:{isPending:false,isFetching:false,hasMore:false,data:{views:[],protocol:{items:[]},drafts:[],partial:false,transfers:[{id:'incoming',chainId:1,hash,timestamp:1791000000000,from:other,to:address,amountRaw:123000000000000000n,symbol:'ETH',decimals:18,tokenAddress:null}]}},wallet:{address,ready:true,authenticated:true,connectionVersion:1,isEmbedded:true,sendTransaction:async(req)=>{window.H.sends.push(req);await new Promise(r=>setTimeout(r,100));return {hash};}},assets:{status:'ready',refresh:async()=>{},data:{assets:[{id:'eth',chainId:1,tokenAddress:null,symbol:'ETH',decimals:18,balanceWei:1000000000000000000n,balance:'1'}]}}};
-function App(){const[,update]=React.useReducer(x=>x+1,0);window.H.render=update;React.useLayoutEffect(()=>{if(!window.H.confirmDuringCommit)return;window.H.confirmDuringCommit=false;[...document.querySelectorAll('button')].find(button=>button.textContent?.trim()==='Confirm')?.click();});return <div style={{maxWidth:900,margin:'auto',padding:16}}><button onClick={()=>{window.H.mode='send';update();}}>Test send</button>{window.H.mode==='history'?<PriceContext.Provider value={{prices:{ETH:2000},updatedAt:Date.now(),status:'ready',refreshing:false,refresh:async()=>{}}}><Activity walletAddress={window.H.wallet.address}/></PriceContext.Provider>:<Send/>}</div>}; createRoot(document.getElementById('root')).render(<App/>);`;
+function App() {
+  const [, update] = React.useReducer(x => x + 1, 0);
+  window.H.render = update;
+  React.useLayoutEffect(() => {
+    if (!window.H.confirmDuringCommit) return;
+    window.H.confirmDuringCommit = false;
+    [...document.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Confirm')?.click();
+  });
+  const history = window.H.mode === 'history';
+  const quote = history
+    ? { prices: window.H.prices ?? { ETH: 2000 }, updatedAt: Date.now(), status: 'ready' }
+    : { prices: {}, updatedAt: null, status: window.H.sendPriceStatus ?? 'loading' };
+  return <div style={{maxWidth:900,margin:'auto',padding:16}}>
+    <button onClick={() => { window.H.mode = 'send'; update(); }}>Test send</button>
+    <PriceContext.Provider value={{...quote, refreshing:false, refresh:async()=>{}}}>
+      {history ? <Activity walletAddress={window.H.wallet.address}/> : <Send/>}
+    </PriceContext.Provider>
+  </div>;
+}
+createRoot(document.getElementById('root')).render(<App/>);`;
 let bundle: { js: string; css: string };
 test.beforeAll(async () => {
   const result = await esbuild.build({ stdin: { contents: entry, resolveDir: app, loader: 'tsx' }, bundle: true, write: false, outdir: 'harness', format:'iife', jsx:'automatic', platform:'browser', target:'es2020', loader:{'.module.css':'local-css'},
@@ -98,6 +117,7 @@ type SendHarness = {
   sends: unknown[];
   records: unknown[];
   fee?: bigint;
+  sendPriceStatus?: 'loading' | 'unavailable';
   requiredNative?: bigint;
   maxFee?: bigint;
   priorityFee?: bigint;
@@ -492,6 +512,15 @@ test('partial history keeps the verified transfer and recovers its missing row o
   const row = page.getByRole('button').filter({ hasText: 'Received' });
   await expect(row).toContainText('+0.123 ETH');
   await expect(row).toContainText('$246.00 now');
+  await page.evaluate(() => {
+    const { H } = window as unknown as { H: { prices: object; render(): void } };
+    H.prices = {};
+    H.render();
+  });
+  const priceBar = row.getByRole('status', { name: 'Current USD value unavailable' }).locator('.missing-value-bar');
+  await expect(priceBar).toBeVisible();
+  await expect(priceBar).toHaveCSS('animation-name', 'none');
+  await expect(row).toContainText('+0.123 ETH');
   const failed = page.getByRole('status', { name: 'Some history unavailable' });
   const bars = failed.locator('.skeleton');
   await expect(bars).toHaveCount(5);
@@ -633,7 +662,18 @@ test('send reviews the exact amount it signs, rounds its cost up, and opens on E
   const networkCost = page.getByTitle('0.000252000000000001 ETH', { exact: true });
   await expect(networkCost).toBeVisible();
   expect(await networkCost.evaluate((element) => [...element.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent).join('').trim())).toBe('≈ 0.000253 ETH');
-  const unavailableUsd = networkCost.locator('[data-usd-state="unavailable"]');
-  await expect(unavailableUsd).toBeEmpty();
-  await expect(unavailableUsd.getByRole('status', { name: 'USD value unavailable' })).toHaveCount(1);
+  const loadingUsd = networkCost.getByRole('status', { name: 'Loading USD value', exact: true });
+  await expect(loadingUsd).toBeVisible();
+  const pendingBox = await loadingUsd.boundingBox();
+  await page.evaluate(() => {
+    const { H } = window as unknown as { H: SendHarness };
+    H.sendPriceStatus = 'unavailable';
+    H.render();
+  });
+  const unavailableUsd = networkCost.getByRole('status', { name: 'USD value unavailable', exact: true });
+  const bar = unavailableUsd.locator('.missing-value-bar');
+  await expect(bar).toBeVisible();
+  await expect(bar).toHaveCSS('animation-name', 'none');
+  expect(await unavailableUsd.boundingBox()).toEqual(pendingBox);
+  await expect(networkCost).toHaveText('≈ 0.000253 ETH');
 });

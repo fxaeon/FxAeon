@@ -15,7 +15,7 @@ let lab: PositionBrakeLab;
 
 test.beforeAll(async () => { lab = await buildPositionBrakeLab(); });
 
-type BrakeConfig = { theme?: 'official' | 'dark' | 'light'; scenarios?: string[]; variant?: 'article' | 'link' | 'button'; quotes?: { ETH?: number; BTC?: number }; loading?: boolean; skeleton?: boolean; details?: string; costBasis?: boolean };
+type BrakeConfig = { theme?: 'official' | 'dark' | 'light'; scenarios?: string[]; variant?: 'article' | 'link' | 'button'; quotes?: { ETH?: number; BTC?: number }; loading?: boolean; skeleton?: boolean; details?: string; costBasis?: boolean; notice?: boolean };
 type HarnessWindow = Window & { __brakeHarness: {
   calls: Array<Array<{ functionName: string }>>; refresh(): void; setQuote(market: 'ETH' | 'BTC', price: number): void; setRatio(key: string, ratio: string): void; release(): void; setCardsShown(shown: boolean): void;
   historyCalls: Array<{ key: string; incremental: boolean }>; priceCalls: string[]; moveChain(key: string, collateral: string): void; setIndex(key: string, state: 'chain' | 'fail'): void;
@@ -111,6 +111,27 @@ test('Long and Short cards say how far the market can move, with markers at the 
   expect(failedBar.state).toBeNull();
   expect(failedBar.fill).toBeCloseTo(14_479.43 / (0.264897 * 81_354.96), 2);
   await expect(page.getByText(/≈ 0%|\b0%/)).toHaveCount(0);
+});
+
+test('passive position notices retain the verified row and a static compact placeholder during retry', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await open(page, { quotes: QUOTES, scenarios: ['long'], notice: true });
+  const label = 'Couldn’t check ETH long. Showing the rest.';
+  const notice = page.getByRole('status', { name: label, exact: true });
+  await expect(notice).toBeVisible();
+  await expect(page.getByText(label, { exact: true })).toHaveCount(0);
+  const bars = notice.locator('.skeleton');
+  await expect(bars).toHaveCount(3);
+  for (const bar of await bars.all()) await expectStaticBar(bar);
+  const height = (await notice.boundingBox())!.height;
+  const retry = page.getByRole('button', { name: 'Retry', exact: true });
+  await retry.focus();
+  await retry.press('Enter');
+  await expect(retry).toBeDisabled();
+  await expect(retry).toHaveAttribute('aria-busy', 'true');
+  const checking = page.getByRole('status', { name: 'Checking positions' });
+  expect((await checking.boundingBox())!.height).toBe(height);
+  await expect(card(page, 'long')).toBeVisible();
 });
 
 test('the fill and the line follow the live quote between chain reads', async ({ page }) => {

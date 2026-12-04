@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test, expect, type Locator } from '@playwright/test';
 import { downloadChart } from '../fixtures/chart-download';
-import { enlargeFormText, expectFormMetricRows, expectMetadataRow } from '../harness/form-metric-geometry';
+import { enlargeFormText, expectFormMetricRows, expectMetadataRow, trackFormLandmarks } from '../harness/form-metric-geometry';
 import { positionPoolAddress } from '../../src/lib/fx/policy';
 
 const root = resolve(__dirname, '../../../..');
@@ -39,7 +39,7 @@ const mocks: Record<string, string> = {
   '@/lib/displayPrices': `export const freshDisplayPrices = () => globalThis.__borrowHarness.prices ?? {};`,
   '@/lib/fx/nativeMax': `export const calculateVerifiedNativeMax = (input) => globalThis.__borrowHarness.maxRequests ? new Promise((resolve,reject) => globalThis.__borrowHarness.maxRequests.push({balanceWei:input.balanceWei,resolve:(amountWei)=>resolve({amountWei,validUntil:Date.now()+15000}),reject})) : Promise.resolve({amountWei:1n,validUntil:Date.now()+15000});`,
   '@/lib/fx/gasCost': `export const routeGasCostCache = { getOrRefresh: async () => ({}) };`,
-  '@/lib/fx': `export const estimatePlannedRouteCost = async () => ({}); export async function planDepositAndMint(input){ globalThis.__borrowHarness.lastPlan = input; globalThis.__borrowHarness.plannerCount += 1; return {}; } export async function planRepayAndWithdraw(){ globalThis.__borrowHarness.plannerCount += 1; return {}; } export const signatureDraftIdFromSearch = search => new URLSearchParams(search).get('fxDraft'); export const restoreSignatureRequiredDraftFromSearch = (search, scope) => signatureDraftIdFromSearch(search) === 'restorable' && scope.actionKey === 'borrow:new' ? { draft:{resumePath:'/borrow'}, formState:{mode:'mint', market:'ETH', token:'wstETH', selectedKey:'new', deposit:'3', mint:'77'} } : undefined; export const assertConfiguredPublicClientChain = () => {}; export const assertWalletAddress = () => {}; export const assertPublicClientChain = () => {}; export const getEthereumClient = () => ({}); export const getFxReadFacade = () => ({}); export const fallbackDebtRatioRange = () => ({ min: 25600000000000000n, max: 855000000000000000n, source: 'fallback' }); export const readDebtRatioRange = async () => { if (globalThis.__borrowLimitUnavailable) throw new Error('Pool read unavailable'); if (globalThis.__borrowLimitPending) return new Promise(resolve => { globalThis.__resolveBorrowLimit = resolve; }); return { min: 25600000000000000n, max: globalThis.__borrowLimitInvalid ? 1000000000000000000n : 855000000000000000n, source: 'live' }; };`,
+  '@/lib/fx': `export const estimatePlannedRouteCost = async () => ({}); export async function planDepositAndMint(input){ globalThis.__borrowHarness.lastPlan = input; globalThis.__borrowHarness.plannerCount += 1; return {}; } export async function planRepayAndWithdraw(){ globalThis.__borrowHarness.plannerCount += 1; return {}; } export const signatureDraftIdFromSearch = search => new URLSearchParams(search).get('fxDraft'); export const restoreSignatureRequiredDraftFromSearch = (search, scope) => signatureDraftIdFromSearch(search) === 'restorable' && scope.actionKey === 'borrow:new' ? { draft:{resumePath:'/borrow'}, formState:{mode:'mint', market:'ETH', token:'wstETH', selectedKey:'new', deposit:'3', mint:'77'} } : undefined; export const assertConfiguredPublicClientChain = () => {}; export const assertWalletAddress = () => {}; export const assertPublicClientChain = () => {}; export const getEthereumClient = () => ({}); export const getFxReadFacade = () => ({}); export const fallbackDebtRatioRange = () => ({ min: 25600000000000000n, max: 855000000000000000n, source: 'fallback' }); export const readDebtRatioRange = async () => { if (globalThis.__borrowLimitUnavailable) throw new Error('Pool read unavailable'); if (globalThis.__borrowLimitPending) return new Promise((resolve, reject) => { globalThis.__resolveBorrowLimit = resolve; globalThis.__rejectBorrowLimit = reject; }); return { min: 25600000000000000n, max: globalThis.__borrowLimitInvalid ? 1000000000000000000n : 855000000000000000n, source: 'live' }; };`,
   '@/lib/fx/readFacade': `export const FX_READ_DEADLINE_MS = 1; export const withReadDeadline = (promise) => promise;`,
   '@/lib/fx/policy': `export { positionPoolAddress, FX_MINT_ROUTER_ADDRESS } from ${JSON.stringify(resolve(src, 'lib/fx/policy.ts'))};`,
   '@/components/ActionReview': `import React from 'react'; import { usePrivyWallet } from '@/lib/wallet'; export const ActionReview = ({planBuilder, label, triggerLabel, editor, operationLabel, onStageChange, blocker, decisionBefore}) => { const wallet = usePrivyWallet(); const [reviewing,setReviewing] = React.useState(false); const visibleLabel = !blocker && planBuilder && triggerLabel ? triggerLabel : label; if (reviewing) return <section aria-label="Existing position borrow review"><h2>{operationLabel}</h2><p>ETH long · existing position #17</p><button type="button" onClick={() => onStageChange?.('result')}>Complete borrowing</button><button type="button" onClick={() => { setReviewing(false); onStageChange?.('input'); }}>Edit</button><button type="button">Confirm borrowing</button></section>; return <>{editor}<ul data-decision-before>{(decisionBefore ?? []).map((fact) => <li key={fact.label}>{fact.label}: {fact.value}</li>)}</ul><button type="button" disabled={Boolean(blocker)} aria-label={visibleLabel} data-blocker={blocker ?? undefined} onClick={async () => { globalThis.__borrowHarness.reviewAttemptCount += 1; if (globalThis.__borrowHarness.exerciseReviewStage && label === 'Review borrowing') { setReviewing(true); onStageChange?.('executing'); return; } if (planBuilder) { const route = await planBuilder(); if (route) await wallet.sendTransaction({}); } }}>{visibleLabel}</button></>; };`,
@@ -641,6 +641,41 @@ test('disconnected new borrow calculates live capacity and LTV without zero-bala
   await expect(page.getByRole('alert')).toHaveCount(0);
   expect(await page.evaluate(() => ({ planners: globalThis.__borrowHarness.plannerCount, walletRequests: globalThis.__borrowHarness.walletRequestCount })))
     .toEqual({ planners: 0, walletRequests: 0 });
+});
+
+for (const width of [320, 393, 1280]) test(`Borrow limit failure and recovery keep the editor anchored at ${width}px`, async ({ page }, info) => {
+  await page.addInitScript(() => Object.assign(window, { __borrowLimitPending: true }));
+  const open = await styledWorkspace(page);
+  await open(width, 900);
+  const form = page.getByTestId('borrow-workspace-card');
+  const collateral = form.getByRole('textbox', { name: 'Collateral in ETH', exact: true });
+  const debt = form.getByRole('textbox', { name: 'fxUSD to borrow in fxUSD', exact: true });
+  const risk = form.getByRole('region', { name: 'Position risk' });
+  const submit = form.getByRole('button', { name: /^(Review borrowing|Borrow [\d,.]+ fxUSD)$/ });
+  await collateral.fill('0.5');
+  await debt.fill('800');
+  const record = trackFormLandmarks(page, info, {
+    collateral, debt, presets: form.getByRole('group', { name: 'Target loan-to-value' }), risk, submit,
+  });
+  await expect(risk.getByRole('status', { name: 'Loading pool limit' })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await record('loading');
+  await page.evaluate(() => (window as unknown as { __rejectBorrowLimit: (error: Error) => void }).__rejectBorrowLimit(new Error('Pool read unavailable')));
+  await expect(risk.getByRole('status', { name: 'Pool limit unavailable' })).toBeVisible();
+  await record('failed');
+  await risk.getByRole('button', { name: 'Retry borrowing limit' }).press('Enter');
+  await expect(risk.getByRole('status', { name: 'Loading pool limit' })).toBeVisible();
+  await record('retry');
+  await page.evaluate(() => {
+    const fixture = window as unknown as { __resolveBorrowLimit: (range: object) => void };
+    fixture.__resolveBorrowLimit({ min: 25600000000000000n, max: 855000000000000000n, source: 'live' });
+  });
+  await expect(risk).toContainText('85.5%');
+  await record('recovered');
+  await expect(collateral).toHaveValue('0.5');
+  await expect(debt).toHaveValue('800');
+  await expect(submit).toBeEnabled();
+  expect(await page.evaluate(() => globalThis.__borrowHarness.plannerCount)).toBe(0);
 });
 
 test('failed pool reads publish no guessed maximum and retry recovers after workspace navigation', async ({ page }) => {

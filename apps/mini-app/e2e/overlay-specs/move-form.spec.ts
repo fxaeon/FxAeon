@@ -3,7 +3,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { enlargeFormText } from '../harness/form-metric-geometry';
+import { enlargeFormText, trackFormLandmarks } from '../harness/form-metric-geometry';
 
 const app = resolve(__dirname, '../..');
 const req = createRequire(resolve(app, 'package.json'));
@@ -474,10 +474,10 @@ test('a valid positive Move amount places both quote facts between Recipient and
   await expect(quote).toHaveCount(0);
 });
 
-test('Move canonical quote pending-to-ready preserves receive, quote and CTA geometry', async ({ page }) => {
+for (const width of [320, 393, 1280]) test(`Bridge quote failure and recovery keep the editor anchored at ${width}px`, async ({ page }, info) => {
   // Compare quote states at the card's resting position.
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await mount(page, 390, { disconnected: true });
+  await mount(page, width, { disconnected: true });
   await page.evaluate(() => {
     const fixture = (globalThis as any).__moveForm;
     fixture.attempts = 0;
@@ -496,30 +496,59 @@ test('Move canonical quote pending-to-ready preserves receive, quote and CTA geo
   await expect(receive.getByRole('status', { name: 'Loading receive amount' })).toHaveCount(1);
   await expect(quote.getByRole('status', { name: 'Loading minimum received' })).toBeVisible();
   await expect(quote.getByRole('status', { name: 'Loading bridge fee' })).toBeVisible();
-  const measure = async () => ({
-    input: await page.getByRole('textbox', { name: 'Amount in fxUSD' }).boundingBox(),
-    receive: await receive.boundingBox(),
-    quote: await quote.boundingBox(),
-    cta: await cta.boundingBox(),
-  });
-  const pending = await measure();
+  const input = page.getByRole('textbox', { name: 'Amount in fxUSD' });
+  const record = trackFormLandmarks(page, info, { input, receive, recipient: page.getByRole('region', { name: 'Transfer recipient' }), quote, cta });
+  await page.evaluate(() => document.fonts.ready);
+  await record('loading');
   await expect(cta).toBeVisible();
   await page.evaluate(() => (globalThis as any).__moveForm.rejectCanonicalQuote());
   await expect(quote.getByRole('status', { name: 'Bridge fee unavailable' })).toBeVisible();
   await expect(page.locator('[data-move-feedback]')).toHaveCount(0);
-  expect(await measure()).toEqual(pending);
+  await record('failed');
   await expect.poll(() => page.evaluate(() => (globalThis as any).__moveForm.attempts), { timeout: 12_000 }).toBe(2);
   await page.evaluate(() => (globalThis as any).__moveForm.resolveCanonicalQuote());
   await expect(receive.locator('[data-receive-amount]')).toBeVisible();
   await expect(quote.locator('dt').filter({ hasText: /^Minimum received$/ }).locator('xpath=following-sibling::dd')).toContainText('99.99 fxUSD');
   await expect(quote.locator('dt').filter({ hasText: /^Bridge fee$/ }).locator('xpath=following-sibling::dd')).toContainText('0.001 ETH');
-  const ready = await measure();
-  for (const key of ['input', 'receive', 'quote', 'cta'] as const) {
-    expect(pending[key] && ready[key]).toBeTruthy();
-    for (const dimension of ['x', 'y', 'width', 'height'] as const) {
-      expect(Math.abs(pending[key]![dimension] - ready[key]![dimension]), `${key} ${dimension} shifted while quote settled`).toBeLessThanOrEqual(1);
-    }
-  }
+  await record('recovered');
+  await expect(input).toHaveValue('100');
+  await expect(cta).toBeEnabled();
+});
+
+for (const width of [320, 393]) test(`Funded Move preserves the quote and action layout through failure and recovery at ${width}px`, async ({ page }, info) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mount(page, width);
+  await page.clock.install();
+  const send = page.getByRole('region', { name: 'Send assets' });
+  const input = send.getByRole('textbox', { name: 'Amount in fxUSD' });
+  const quote = page.getByRole('region', { name: 'Bridge quote', exact: true });
+  const receive = page.getByRole('region', { name: 'Receive assets' });
+  const recipient = page.getByRole('region', { name: 'Transfer recipient' });
+  const submit = page.locator('.reviewTrigger button');
+  const record = trackFormLandmarks(page, info, { send, input, receive, recipient, quote, submit });
+  await input.fill('100');
+  await expect(send).toContainText('1,000');
+  await expect(quote.locator('dd').first()).toContainText('99.99 fxUSD');
+  await expect(submit).toBeEnabled();
+  await record('ready');
+
+  // Expire a real displayed quote. Only the read service and time are controlled.
+  await page.evaluate(() => { (globalThis as any).__moveForm.failQuote = true; });
+  await page.clock.fastForward(30_001);
+  await expect(quote.getByRole('status', { name: 'Bridge fee unavailable' })).toBeVisible();
+  await expect(receive.getByRole('status', { name: 'Receive amount unavailable' })).toBeVisible();
+  await expect(submit).toHaveText('Review bridge');
+  await expect(submit).toBeEnabled();
+  await record('failed');
+
+  await page.evaluate(() => { (globalThis as any).__moveForm.failQuote = false; });
+  await page.clock.fastForward(3_001);
+  await expect(quote.locator('dd').first()).toContainText('99.99 fxUSD');
+  await expect(receive.locator('[data-receive-amount]')).toBeVisible();
+  await expect(input).toHaveValue('100');
+  await expect(submit).toBeEnabled();
+  await noOverflow(page);
+  await record('recovered');
 });
 
 test('Move keeps Connect wallet available throughout a disconnected recipient edit', async ({ page }) => {

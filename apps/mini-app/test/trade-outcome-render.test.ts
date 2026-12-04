@@ -170,7 +170,7 @@ test('expired or missing thresholds refresh, while malformed or mismatched fresh
   assert.match(html, /aria-label="Rebalance price unavailable"/);
 });
 
-test('a route without review facts reserves three unavailable outcome values', async () => {
+test('a route without review facts or a reviewed action produces no preview', async () => {
   const { TradeOutcomePreview } = await import('../src/components/TradeOutcomePreview');
   const route = opened('ETH', 'long', {});
   assert.equal(renderToStaticMarkup(React.createElement(TradeOutcomePreview, { market: 'ETH', side: 'long', route })), '');

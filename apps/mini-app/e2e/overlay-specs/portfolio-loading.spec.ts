@@ -13,9 +13,9 @@ import { USD_PRICE_MAX_AGE_MS } from '../../src/lib/prices';
 const publicRoot = resolve(__dirname, '../../public');
 let lab: PortfolioStatesLab;
 
-test.beforeAll(async () => {
+test.beforeAll(async ({}, info) => {
   // Bundling the real portfolio graph can exceed the per-interaction deadline.
-  test.setTimeout(120_000);
+  test.setTimeout(Math.max(info.project.timeout, 120_000));
   lab = await buildPortfolioStatesLab();
 });
 

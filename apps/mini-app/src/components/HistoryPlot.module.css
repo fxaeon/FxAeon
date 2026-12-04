@@ -17,7 +17,7 @@
 }
 .observation { grid-area: reading; min-width: 0; }
 .fundingHeadline { display: block; font-size: clamp(23px, 5vw, 30px); font-weight: 550; overflow-wrap: anywhere; }
-.fundingHeadline :global(.missing-value) { height: .8em; vertical-align: middle; }
+.fundingHeadline :global(.missing-value) { height: 1lh; vertical-align: top; }
 .fundingWell { border-radius: 10px; }
 .fundingWell .track { border-radius: 8px; background: var(--surface-2); }
 .fundingFooter { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; }

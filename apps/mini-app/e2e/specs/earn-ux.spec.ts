@@ -1,5 +1,6 @@
 import { test, expect, assertNoBackendRequests } from '../fixtures/test';
 import { earnGalleryMarketResponse } from '../fixtures/earn-market';
+import { trackFormLandmarks } from '../harness/form-metric-geometry';
 import { FX_SAVE_APY_ENDPOINT, FX_SAVE_TOKEN_ADDRESS } from '../../src/lib/fxSaveApy';
 
 test.describe('Earn entry and honest unavailable state', () => {
@@ -15,17 +16,18 @@ test.describe('Earn entry and honest unavailable state', () => {
       const amount = page.getByRole('textbox', { name: 'Amount in fxUSD' });
       const submit = page.locator('[data-result-container]').getByRole('button', { name: 'Connect wallet' });
       const chart = page.getByRole('region', { name: 'fxSAVE performance' });
-      const anchors = [amount, submit, chart.locator('header'), chart.getByRole('group', { name: 'Performance metric' }), chart.getByRole('group', { name: 'Performance range' })];
-      const tops = () => Promise.all(anchors.map(item => item.evaluate(node => node.getBoundingClientRect().top + scrollY)));
+      const record = trackFormLandmarks(page, info, {
+        amount, submit, chartHeader: chart.locator('header'),
+        metric: chart.getByRole('group', { name: 'Performance metric' }),
+        range: chart.getByRole('group', { name: 'Performance range' }),
+      });
       await expect.poll(() => pending.length).toBe(1);
       await amount.fill('12.50');
       await page.evaluate(() => document.fonts.ready);
       await expect(overview.getByRole('status', { name: 'Loading fxSAVE APY' }).locator('.missing-value-bar')).toBeVisible();
-      const initial = await tops();
-      const geometry: Record<string, number[]> = { loading: initial };
-      const check = async (phase: string) => {
-        geometry[phase] = await tops();
-        geometry[phase].forEach((y, i) => expect(Math.abs(y - initial[i]), phase + ' anchor ' + i).toBeLessThanOrEqual(1));
+      await record('loading');
+      const check = async (phase: 'failed' | 'retry' | 'recovered') => {
+        await record(phase);
         await expect(amount).toHaveValue('12.50');
         await expect(submit).toBeEnabled();
       };
@@ -41,7 +43,6 @@ test.describe('Earn entry and honest unavailable state', () => {
       await expect(overview.getByText('8.40%', { exact: true })).toBeVisible();
       await expect(overview.getByText('$12.5M', { exact: true })).toBeVisible();
       await check('recovered');
-      await info.attach('Earn document y positions', { body: JSON.stringify(geometry), contentType: 'application/json' });
     });
   }
 

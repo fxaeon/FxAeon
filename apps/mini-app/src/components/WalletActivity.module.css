@@ -10,12 +10,6 @@
 .section[data-full-history] .filters { margin-bottom: 20px; }
 .section[data-full-history] .empty { padding-block: 40px; gap: 8px; }
 .section[data-full-history] .empty > svg { box-sizing: content-box; margin-bottom: 8px; padding: 14px; border-radius: 16px; background: var(--surface-2); }
-.section[data-full-history] .unavailable[data-full] { display: grid; justify-items: center; gap: 16px; padding: 32px 16px; background: transparent; text-align: center; }
-.unavailable > span > strong { display: block; color: var(--text); font-size: 16px; font-weight: 600; }
-.unavailable > span > small { display: block; margin-top: 7px; font-size: 13px; color: var(--mut); line-height: 1.5; }
-.unavailable[data-full] > svg { box-sizing: content-box; padding: 14px; border-radius: 16px; background: var(--surface-2); color: var(--mut); }
-.section .unavailable[data-full] > button { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: 8px; padding-inline: 24px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: var(--text); }
-.unavailable > button { display: inline-flex; align-items: center; gap: 6px; }
 @media (min-width: 700px) { .section[data-full-history] { padding: 20px; } }
 @media (max-width: 360px) { .section[data-full-history] { padding: 12px; } }
 .toolbar { display: flex; align-items: center; gap: 4px; }
@@ -95,11 +89,6 @@
 .empty[data-compact] { justify-items: start; padding: 4px 0 6px; text-align: left; }
 .more { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; width: 100%; margin-top: 8px; border-radius: 999px; color: var(--mint-text); font-size: var(--fs-small); font-weight: 600; transition: background-color var(--dur-fast) ease; }
 .more:hover:not(:disabled) { background: var(--surface-2); }
-.loadMoreError { margin: 8px 0 0; color: var(--mut); font-size: var(--fs-caption); line-height: 1.45; text-align: center; }
-.notice { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 0 4px 0 14px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--mut); font-size: var(--fs-caption); line-height: 1.4; }
-.notice span { flex: 1; min-width: 0; }
-.notice button, .unavailable button { min-height: 44px; padding: 0 14px; border-radius: 999px; color: var(--mint-text); font-weight: 600; transition: background-color var(--dur-fast) ease; }
-.notice button:hover:not(:disabled), .unavailable button:hover:not(:disabled) { background: var(--mint-dim); }
 .unverifiedToggle { display: flex; width: 100%; min-height: 44px; align-items: center; justify-content: center; gap: 6px; margin-top: 8px; border-radius: 999px; color: var(--mut); font-size: var(--fs-small); font-weight: 600; transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease; }
 .unverifiedToggle:hover { background: var(--surface-2); color: var(--text); }
 .unverifiedToggle svg { transition: transform var(--dur-base) var(--ease-out); }
@@ -113,8 +102,6 @@
 .drafts > div > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .drafts small { color: var(--warn); font-size: var(--fs-caption); font-weight: 600; }
 .drafts a { display: inline-flex; min-height: 44px; align-items: center; padding: 0 6px; color: var(--mint-text); font-weight: 600; }
-.unavailable { display: flex; align-items: center; gap: 12px; margin-top: 4px; padding: 12px 6px 12px 14px; border-radius: var(--radius-md); background: var(--surface-2); font-size: var(--fs-caption); color: var(--mut); line-height: 1.45; }
-.unavailable span { flex: 1; min-width: 0; }
 
 /* Detail: a centred card on wide screens, a bottom sheet on phones. */
 .backdrop { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 20px; background: var(--scrim); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: scrim-in var(--dur-base) var(--ease-out) both; }

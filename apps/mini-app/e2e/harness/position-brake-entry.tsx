@@ -1,7 +1,7 @@
 import React, { useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { UiPosition } from '../../src/app/trade/fxUi';
-import { ProtocolPositionCard, ProtocolPositionDetails, ProtocolPositionList, ProtocolPositionSkeleton } from '../../src/components/ProtocolPositionCard';
+import { ProtocolPositionCard, ProtocolPositionDetails, ProtocolPositionList, ProtocolPositionNotice, ProtocolPositionSkeleton } from '../../src/components/ProtocolPositionCard';
 import { PositionBrakeContext, type PositionBrakeStore } from '../../src/components/PositionBrakeContext';
 import PositionBrakeProvider from '../../src/components/PositionBrakeProvider';
 import PositionCostBasisProvider from '../../src/components/PositionCostBasisProvider';
@@ -16,7 +16,7 @@ import type { IndexedOrder } from '../../src/lib/positionCostBasis';
  * position's read revert. Values come from mainnet at block 26,149,707.
  */
 type Variant = 'article' | 'link' | 'button';
-type Config = { theme?: 'official' | 'dark' | 'light'; scenarios?: string[]; variant?: Variant; quotes?: { ETH?: number; BTC?: number }; loading?: boolean; skeleton?: boolean; details?: string; costBasis?: boolean };
+type Config = { theme?: 'official' | 'dark' | 'light'; scenarios?: string[]; variant?: Variant; quotes?: { ETH?: number; BTC?: number }; loading?: boolean; skeleton?: boolean; details?: string; costBasis?: boolean; notice?: boolean };
 type Call = { address: string; functionName: string; args?: readonly unknown[] };
 
 const config = ((globalThis as { __brakeConfig?: Config }).__brakeConfig ?? {}) as Config;
@@ -186,6 +186,7 @@ for (const [market, price] of Object.entries(config.quotes ?? {}) as Array<['ETH
 const loadingStore: PositionBrakeStore = { entries: new Map(), register: () => () => undefined };
 
 function Cards() {
+  const [retrying, setRetrying] = React.useState(false);
   const shown = useSyncExternalStore(harness.subscribe, () => showCards, () => showCards);
   const live = useSyncExternalStore(harness.subscribe, harness.snapshot, harness.snapshot);
   const variant = config.variant ?? 'article';
@@ -193,6 +194,8 @@ function Cards() {
   const detailsId = config.details ? SCENARIOS[config.details].position.info.positionId : null;
   const detailsPosition = live.positions.find((item) => item.info.positionId === detailsId) ?? (config.details ? SCENARIOS[config.details].position : null);
   return <main style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: 16, maxWidth: 680, margin: '0 auto' }}>
+    {config.notice && <ProtocolPositionNotice compact status="partial" failedGroups={[{ market: 'ETH', side: 'long', reason: new Error('offline') }]}
+      hasPositions refreshing={retrying} onRefresh={() => setRetrying(true)} />}
     {config.skeleton && <section data-scenario="skeleton"><ProtocolPositionSkeleton /></section>}
     {config.skeleton && <section data-scenario="loading"><PositionBrakeContext.Provider value={loadingStore}><ProtocolPositionCard position={SCENARIOS[scenarioKeys[0]].position} /></PositionBrakeContext.Provider></section>}
     {detailsPosition && <section data-scenario="details"><ProtocolPositionDetails position={detailsPosition} headingId="details-heading" /></section>}
