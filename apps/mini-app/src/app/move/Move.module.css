@@ -179,6 +179,20 @@
   .quoteSummary { margin-inline: 8px; }
   .quoteSummary dl > div { column-gap: 4px; }
 }
+/* Use the entered amount to reserve space before the first quote arrives.
+   A wrapped minimum needs one text line, the 2px gap and the 24px unit switch. */
+@container (max-width: 400px) {
+  .quoteSummary[data-long-amount] dl > div:first-child {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    min-height: calc(1lh + 26px);
+  }
+  .quoteSummary[data-long-amount] dt > span { flex-wrap: nowrap; }
+}
+@container (max-width: 320px) {
+  .quoteSummary dl > div:first-child { min-height: calc(1lh + 26px); }
+  .quoteSummary dl > div:last-child { min-height: calc(2lh + 2px); }
+}
 @container (max-width: 220px) { .quoteSummary dt { flex-basis: 100%; } }
 .feedback {
   display: flex;

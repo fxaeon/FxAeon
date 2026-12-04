@@ -25,7 +25,7 @@ const mocks: Record<string, string> = {
       const status = globalThis.__moveForm.balanceStatus;
       if (status) return {status, refresh};
       return {status:'ready', data:{balances:{
-        fxUSD:{status:'ready',amount:chainId===1?'1000':'3.5'},
+        fxUSD:{status:'ready',amount:chainId===1?(globalThis.__moveForm.usdBalance??'1000'):'3.5'},
         fxSAVE:{status:'ready',amount:chainId===1?(globalThis.__moveForm.shareBalance??'200'):'0.0125'},
       }}, refresh};
     }
@@ -44,7 +44,7 @@ const mocks: Record<string, string> = {
       </button></div></>;
     }`,
   '@/lib/fx': `export const asFxSdkRpcTransport=v=>v;export const assertAddress=v=>v;export const assertBridgeActionTarget=()=>{};export const advancedBridgePolicy=()=>({});export const assertChecksummedAddress=v=>v;export const assertPublicClientChain=()=>{};export const bridgeDeliveryLowerBound=()=>0n;export const getBridgeApprovalAllowance=async()=>0n;export const getFxReadFacade=()=>({});export const withReadDeadline=v=>v;export const getPublicClient=()=>({readContract:async()=>0n});export const planBridgeRoute=async()=>({});export const resolveBridgeApprovalTokenAddress=()=> '0x0000000000000000000000000000000000000001';export const resolveBridgeTokenAddress=resolveBridgeApprovalTokenAddress;export const requireRpcUrl=()=> 'http://localhost';export const restoreSignatureRequiredDraftFromSearch=()=>undefined;export const validateAdvancedBridgeContracts=async()=>({});`,
-  '@/lib/fx/bridgePreview': `export const BRIDGE_PREVIEW_TTL=30000;export const fetchBridgePreview=async({amount,token,sourceChainId})=>{(globalThis.__moveForm.quotes??=[]).push({amount:String(amount),token,sourceChainId});if(globalThis.__moveForm.failQuote)throw new Error('Quote unavailable');return {readAt:Date.now(),nativeFee:1234567890123456n,minimumReceived:amount-10000000000000000n,estimatedReceived:amount-123456789012345n,nativeBalance:10n**18n,sourceGas:2n*10n**15n};};export const fetchCanonicalBridgeEstimate=async({amount})=>{if(globalThis.__moveForm.canonicalFetch)return globalThis.__moveForm.canonicalFetch(amount);if(globalThis.__moveForm.failQuote)throw new Error('Quote unavailable');return {readAt:Date.now(),nativeFee:1234567890123456n,minimumReceived:amount-10000000000000000n,estimatedReceived:amount-123456789012345n};};export const isFreshBridgePreview=(p)=>Boolean(p&&Date.now()-p.readAt<30000);export const readBridgeReceiptEstimate=async()=>undefined;`,
+  '@/lib/fx/bridgePreview': `export const BRIDGE_PREVIEW_TTL=30000;export const fetchBridgePreview=async({amount,token,sourceChainId})=>{(globalThis.__moveForm.quotes??=[]).push({amount:String(amount),token,sourceChainId});if(globalThis.__moveForm.fundedFetch)return globalThis.__moveForm.fundedFetch(amount);if(globalThis.__moveForm.failQuote)throw new Error('Quote unavailable');return {readAt:Date.now(),nativeFee:1234567890123456n,minimumReceived:amount-10000000000000000n,estimatedReceived:amount-123456789012345n,nativeBalance:10n**18n,sourceGas:2n*10n**15n};};export const fetchCanonicalBridgeEstimate=async({amount})=>{if(globalThis.__moveForm.canonicalFetch)return globalThis.__moveForm.canonicalFetch(amount);if(globalThis.__moveForm.failQuote)throw new Error('Quote unavailable');return {readAt:Date.now(),nativeFee:1234567890123456n,minimumReceived:amount-10000000000000000n,estimatedReceived:amount-123456789012345n};};export const isFreshBridgePreview=(p)=>Boolean(p&&Date.now()-p.readAt<30000);export const readBridgeReceiptEstimate=async()=>undefined;`,
 };
 let bundle: { script: string; css: string };
 test.beforeAll(async () => {
@@ -550,6 +550,61 @@ for (const width of [320, 393]) test(`Funded Move preserves the quote and action
   await noOverflow(page);
   await record('recovered');
 });
+
+for (const [width, disconnected] of [[320, false], [320, true], [393, false], [1280, false]] as const) {
+  test(`Long Move quote at ${width}px stays anchored with a ${disconnected ? 'disconnected' : 'funded'} wallet`, async ({ page }, info) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mount(page, width, { disconnected });
+    await page.clock.install();
+    await page.evaluate(() => {
+      const fixture = (globalThis as any).__moveForm;
+      fixture.usdBalance = '2000000';
+      fixture.attempts = 0;
+      fixture.canonicalFetch = fixture.fundedFetch = (amount: bigint) => new Promise((resolve, reject) => {
+        fixture.attempts++;
+        fixture.finish = (age: number) => resolve({
+          readAt: Date.now() - age, nativeFee: 1234567890123456n, minimumReceived: amount - 10n ** 16n,
+          estimatedReceived: amount, nativeBalance: 10n ** 18n, sourceGas: 2n * 10n ** 15n,
+        });
+        fixture.fail = () => reject(new Error('Quote unavailable'));
+      });
+    });
+    const input = page.getByRole('textbox', { name: 'Amount in fxUSD' });
+    const quote = page.getByRole('region', { name: 'Bridge quote', exact: true });
+    const minimum = quote.locator('dl > div').first();
+    const fee = quote.locator('dl > div').last();
+    const submit = page.locator('.reviewTrigger button');
+    const record = trackFormLandmarks(page, info, { input, minimum, fee, quote, submit });
+    const readCount = () => page.evaluate(() => (globalThis as any).__moveForm.attempts);
+    await input.fill('1234567.90123456');
+    await expect.poll(readCount).toBe(1);
+    await expect(quote.getByRole('status', { name: 'Loading minimum received' })).toBeVisible();
+    if (!disconnected) await expect(page.getByRole('region', { name: 'Send assets' })).toContainText('2,000,000');
+    await record('loading');
+    // The first response spent 20s of its 30s TTL in transit.
+    await page.evaluate(() => (globalThis as any).__moveForm.finish(20_000));
+    await expect(minimum).toContainText('1,234,567.89123456 fxUSD');
+    await expect(minimum).toContainText('$1,234,567.89');
+    await record('ready');
+    await page.clock.fastForward(10_001);
+    await expect(quote.getByText(/Bridge quote expired/)).toBeAttached();
+    await record('stale');
+    await page.clock.fastForward(3_001);
+    await expect.poll(readCount).toBe(2);
+    await page.evaluate(() => (globalThis as any).__moveForm.fail());
+    await expect(quote.getByText(/Bridge quote expired/)).toHaveCount(0);
+    await expect(quote.getByRole('status', { name: 'Bridge fee unavailable' })).toBeVisible();
+    await record('failed');
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect.poll(readCount).toBe(3);
+    await page.evaluate(() => (globalThis as any).__moveForm.finish(0));
+    await expect(minimum).toContainText('1,234,567.89123456 fxUSD');
+    await expect(minimum).toContainText('$1,234,567.89');
+    await expect(submit).toBeEnabled();
+    await noOverflow(page);
+    await record('recovered');
+  });
+}
 
 test('Move keeps Connect wallet available throughout a disconnected recipient edit', async ({ page }) => {
   await mount(page, 390, { disconnected: true });

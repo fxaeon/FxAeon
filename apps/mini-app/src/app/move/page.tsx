@@ -761,7 +761,8 @@ export default function MovePage() {
             <MoveRecipient walletAddress={wallet.address} savedAddress={savedRecipient}
               draft={recipientDraft} error={recipientError} destinationChainId={destinationChainId} destinationName={destinationName}
               onEdit={setRecipientDraft} onSelect={selectRecipient} />
-            {amountWei !== null && <section className={moveStyles.quoteSummary} aria-label="Bridge quote">
+            {amountWei !== null && <section className={moveStyles.quoteSummary} aria-label="Bridge quote"
+              data-long-amount={formatBalanceDecimal(formatUnits(amountWei, 18)).length > 5 || undefined}>
               {previewStatus === 'expired' && <span className="sr-only" role="status">Bridge quote expired. A fresh quote is required at review.</span>}
               <dl>
                 <QuoteRow label="Minimum received" amount={preview?.minimumReceived} symbol={token} pending={quotePending} deferred={advanced} />

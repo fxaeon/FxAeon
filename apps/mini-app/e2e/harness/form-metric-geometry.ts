@@ -6,7 +6,7 @@ export function trackFormLandmarks(page: Page, info: TestInfo, landmarks: Record
   type Box = { x: number; y: number; width: number; height: number };
   const phases: Record<string, Record<string, Box>> = {};
   let baseline: Record<string, Box> | undefined;
-  return async (phase: 'ready' | 'loading' | 'failed' | 'retry' | 'recovered') => {
+  return async (phase: 'ready' | 'loading' | 'stale' | 'failed' | 'retry' | 'recovered') => {
     const boxes: Record<string, Box> = {};
     for (const [name, locator] of Object.entries(landmarks)) {
       boxes[name] = await locator.evaluate(node => {
