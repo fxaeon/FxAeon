@@ -170,9 +170,18 @@ test('expired or missing thresholds refresh, while malformed or mismatched fresh
   assert.match(html, /aria-label="Rebalance price unavailable"/);
 });
 
-test('a route the review could not describe shows nothing at all', async () => {
+test('a route without review facts reserves three unavailable outcome values', async () => {
   const { TradeOutcomePreview } = await import('../src/components/TradeOutcomePreview');
-  assert.equal(renderToStaticMarkup(React.createElement(TradeOutcomePreview, { market: 'ETH', side: 'long', route: opened('ETH', 'long', {}) })), '');
+  const route = opened('ETH', 'long', {});
+  assert.equal(renderToStaticMarkup(React.createElement(TradeOutcomePreview, { market: 'ETH', side: 'long', route })), '');
+  assert.equal(renderToStaticMarkup(React.createElement(TradeOutcomePreview, { market: 'ETH', side: 'long', route: { ...route, policy: undefined } })), '');
+});
+
+test('a failed quote read keeps the three unavailable rows for the requested position', async () => {
+  const { TradeOutcomePreview } = await import('../src/components/TradeOutcomePreview');
+  const html = renderToStaticMarkup(React.createElement(TradeOutcomePreview, { market: 'ETH', side: 'long', route: null, unavailable: true }));
+  assert.match(html, /data-trade-outcome="unavailable"/);
+  assert.equal((html.match(/missing-value-unavailable/g) ?? []).length, 3);
 });
 
 test('facts-only public outcomes render the same figures without a route or another risk read', async () => {

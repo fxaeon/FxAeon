@@ -541,6 +541,43 @@ test('a retained portfolio total is labeled after a price becomes unavailable', 
   await expect(balance.locator('[data-portfolio-value]')).toHaveText('$9,900.00');
 });
 
+test('wallet drawer preserves balance geometry through failure and retains verified holdings through a price loss', async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await open(page, 'reads');
+  await page.getByRole('button', { name: 'Open wallet profile' }).click();
+  const drawer = page.getByRole('dialog');
+  const holdings = drawer.locator('details').filter({ has: page.getByRole('heading', { name: 'Tokens', exact: true }) });
+  await holdings.locator('summary').click();
+  const headline = drawer.locator('[aria-labelledby="wallet-value-heading"] strong');
+  const bar = headline.locator('.missing-value-bar');
+  const size = (element: Locator) => element.evaluate(node => [node.getBoundingClientRect().width, node.getBoundingClientRect().height]);
+  await expect(bar).toBeVisible();
+  const headlineSize = await size(bar);
+  const rowsSize = await size(holdings.getByRole('status', { name: 'Loading assets' }));
+  await page.evaluate("window.__portfolioStates.transition('unavailable')");
+  await expectStaticPlaceholder(headline.getByRole('status', { name: 'Wallet value unavailable' }));
+  const failed = holdings.getByRole('status', { name: 'Token balances unavailable' });
+  await expectStaticPlaceholder(failed);
+  expect(await size(bar)).toEqual(headlineSize);
+  expect(await size(failed)).toEqual(rowsSize);
+  await expect(drawer.getByRole('button', { name: 'Refresh balances and positions' })).toBeEnabled();
+  await holdings.getByRole('button', { name: 'Retry', exact: true }).click();
+  await drawer.screenshot({ path: info.outputPath('wallet-failed.png'), animations: 'disabled' });
+  await page.evaluate("window.__portfolioStates.transition('loaded')");
+  await expect(headline).toHaveText('$9,900.00');
+  await page.evaluate("window.__portfolioStates.transition('partial')");
+  await expect(headline).toHaveText('$9,900.00');
+  await expect(drawer.locator('#wallet-value-heading')).toContainText('Last verified');
+  const fxUsd = holdings.getByRole('button', { name: 'View fxUSD details on Ethereum' });
+  await expectStaticPlaceholder(fxUsd.getByRole('status', { name: 'Holding value unavailable' }));
+  await expect(fxUsd).toContainText('fxUSD');
+  await page.evaluate("window.__portfolioStates.transition('empty')");
+  await expect(headline).toHaveText('$0.00');
+  await expect(holdings).toContainText('No supported token balances on Ethereum or Base.');
+  await expect(holdings.locator('.missing-value-bar, .skeleton')).toHaveCount(0);
+});
+
 test('partial prices stay attached to the affected token and do not obscure the balance headline', async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 1200 });
   await open(page, 'partial');

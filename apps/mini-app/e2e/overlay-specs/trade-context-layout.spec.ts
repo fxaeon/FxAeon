@@ -120,7 +120,13 @@ for (const { ratio, value, color } of [
     return resolved;
   }, color);
   await expect(funding).toHaveCSS('color', rgb);
-  if (ratio === null) await expect(funding.getByRole('status')).toHaveAccessibleName('Long pool gross funding charge unavailable');
+  if (ratio === null) {
+    const placeholder = funding.getByRole('status');
+    await expect(placeholder).toHaveAccessibleName('Long pool gross funding charge unavailable');
+    expect(await placeholder.evaluate(node => getComputedStyle(node, '::after').content)).toBe('none');
+    await expect(placeholder.locator('.missing-value-bar')).toBeVisible();
+    await expect(placeholder.locator('.missing-value-bar')).toHaveCSS('animation-name', 'none');
+  }
   await facts.getByRole('button', { name: 'About Funding Rate' }).focus();
   await expect(page.getByText(/earnings offset is unverified/i)).toBeVisible();
 });

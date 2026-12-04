@@ -301,16 +301,17 @@ test('without a live quote the thresholds name the pool’s own price per stETH 
       assert.match(html, /data-position-price="liquidation">≈\u00a0\$1,459 \/ stETH</);
       assert.doesNotMatch(html, /aria-hidden="true">—</);
     }
-    // Without either price the dash stays, with its words for screen readers.
+    // A settled missing price has a visible static bar and an accessible label.
     const unknown = renderToStaticMarkup(React.createElement(PositionBrakeContext.Provider, { value: brakeStore({ 'ETH:long:42': readyEntry(ethLong, 66n * E18 / 100n, undefined, null) }) },
       React.createElement(ProtocolPositionCard, { position: ethLong })));
-    assert.match(unknown, /<span aria-hidden="true">—<\/span><span class="sr-only">Estimated rebalance price unavailable<\/span>/);
+    assert.match(unknown, /aria-label="Estimated rebalance price unavailable"[^>]*missing-value-unavailable[^>]*><span class="missing-value-bar"/);
   });
 });
 
-const PRICE = { priceWad: 2_600n * E18, rateWad: 12n * E18 / 10n, readAt: Date.now() };
-function costBasisStore(entries: Record<string, PositionCostBasisEntry>, prices: PositionCostBasisStore['prices'] = { ETH: { price: PRICE, pending: false, failures: 0, readAt: PRICE.readAt } }): PositionCostBasisStore {
-  return { entries: new Map(Object.entries(entries)), prices, register: () => () => undefined };
+const PRICE = { priceWad: 2_600n * E18, rateWad: 12n * E18 / 10n };
+function costBasisStore(entries: Record<string, PositionCostBasisEntry>, prices?: PositionCostBasisStore['prices']): PositionCostBasisStore {
+  const readAt = Date.now();
+  return { entries: new Map(Object.entries(entries)), prices: prices ?? { ETH: { price: { ...PRICE, readAt }, pending: false, failures: 0, readAt } }, register: () => () => undefined };
 }
 /** An index record of ethLong at its on-chain amounts, with an entry of 2,500 per stETH. */
 function costBasisEntry(position: UiPosition, overrides: Partial<PositionCostBasisEntry> = {}, colls = position.info.rawColls): PositionCostBasisEntry {

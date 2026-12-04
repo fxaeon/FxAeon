@@ -12,9 +12,9 @@ export function PositionLeverage({ position }: { position: Parameters<typeof pos
 /** Exact accessible text accompanies compact copy; managers show the full value visibly. */
 export function PositionTokenAmount({ raw, decimals, symbol, compact = false, smallUnit = false, unitClassName }: { raw: bigint; decimals: number; symbol: string; compact?: boolean; smallUnit?: boolean; unitClassName?: string }) {
   const presentation = positionTokenPresentation(raw, decimals, compact);
-  const exposeExact = compact && presentation.exact !== null;
+  if (presentation.exact === null) return <span><MissingValue width="sm" status="unavailable" label={`${symbol} amount unavailable`} /> {symbol}</span>;
   return <span>
-    <span aria-hidden={exposeExact || undefined}>{presentation.text} {smallUnit ? <small>{symbol}</small> : unitClassName ? <span className={unitClassName}>{symbol}</span> : symbol}</span>
-    {exposeExact && <span className="sr-only">Exact amount: {presentation.exact} {symbol}</span>}
+    <span aria-hidden={compact || undefined}>{presentation.text} {smallUnit ? <small>{symbol}</small> : unitClassName ? <span className={unitClassName}>{symbol}</span> : symbol}</span>
+    {compact && <span className="sr-only">Exact amount: {presentation.exact} {symbol}</span>}
   </span>;
 }

@@ -33,7 +33,9 @@ const mocks: Record<string, string> = {
   '@/components/WalletRouteProviders': `export default ({children})=>children`,
   '@/lib/wallet': `
     import {useEffect,useState} from 'react';import {FxWalletContext,usePrivyWallet} from '@/lib/wallet/context';
-    export {usePrivyWallet};export const isWalletConnectCancellation=()=>false;
+    export {usePrivyWallet};
+    export { useWalletReadyTimeout } from '@/lib/wallet/useWalletReadyTimeout';
+    export const isWalletConnectCancellation=()=>false;
     export function HarnessWallet({children,kind}) {
       const [connected,setConnected]=useState(kind==='passkey');
       useEffect(()=>{const h=globalThis.__boundary;h[kind+'Mounts']++;return()=>{h[kind+'Unmounts']++;};},[]);

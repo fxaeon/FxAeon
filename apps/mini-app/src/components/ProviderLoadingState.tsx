@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, type CSSProperties } from 'react';
+import { useLayoutEffect, type CSSProperties, type ReactElement } from 'react';
 import { usePathname } from 'next/navigation';
 import {
   ChevronDown,
@@ -15,6 +15,10 @@ import styles from './ProviderLoadingState.module.css';
 import control from './HeaderWalletControl.module.css';
 import navigation from './ShellNavigation.module.css';
 import { WalletStartupState } from './WalletStartupState';
+import {
+  BorrowSilhouette, EarnSilhouette, MoreSilhouette, MoveSilhouette, PositionsSilhouette,
+  SettingsSilhouette, StandaloneSilhouette, TradeSilhouette, TransferSilhouette,
+} from './ProviderRouteSilhouettes';
 import activity from './WalletActivity.module.css';
 import account from '@/app/AccountWorkspace.module.css';
 import history from '@/app/history/History.module.css';
@@ -24,14 +28,21 @@ import { isTabActive, MORE_TAB, TABS } from './WorkspaceNavigation';
 
 /*
  * The first paint, before the wallet providers load. It draws the app shell
- * (top bar and dock) and a neutral Portfolio placeholder while the account is
- * unknown. Nothing here can be focused or read out; the live page replaces
- * it in place.
+ * and the route's initial workspace while the account is unknown. Only the
+ * outer loading status is announced; the live page takes over interaction.
  *
  * Presentation only: wallet initialization must not be needed to paint it, so
  * it imports styles and icons, never the page or its data modules.
  */
-const UTILITY_ROUTES = ['/more', '/settings', '/history', '/qr', '/send'];
+const utilities = new Map<string, ReactElement>([
+  ['/more', <MoreSilhouette />], ['/settings', <SettingsSilhouette />], ['/history', <HistorySilhouette />],
+  ['/qr', <TransferSilhouette receive />], ['/send', <TransferSilhouette receive={false} />],
+]);
+const products = new Map<string, ReactElement>([
+  ['/', <WalletStartupState />], ['/portfolio', <WalletStartupState />], ['/trade', <TradeSilhouette />],
+  ['/earn', <EarnSilhouette />], ['/borrow', <BorrowSilhouette />],
+  ['/move', <MoveSilhouette />], ['/positions', <PositionsSilhouette />],
+]);
 
 let fallbackOnScreen = false;
 /**
@@ -44,27 +55,22 @@ export function providerFallbackOnScreen(): boolean {
 }
 
 export function ProviderLoadingState() {
-  const pathname = (usePathname() ?? '/').replace(/(.)\/$/, '$1');
+  const route = (usePathname() ?? '/').replace(/(.)\/$/, '$1');
+  const pathname = route === '/activity' ? '/history' : route;
   const portfolioRoute = pathname === '/' || pathname === '/portfolio';
   useLayoutEffect(() => {
     fallbackOnScreen = true;
     return () => { fallbackOnScreen = false; };
   }, []);
+  const utility = utilities.get(pathname);
+  const silhouette = utility ?? products.get(pathname);
+  if (!silhouette) return <StandaloneSilhouette pathname={pathname} />;
   return <div data-product-ui="v2" data-portfolio-state={portfolioRoute ? 'unknown' : undefined} className="app-shell app-shell-tabs" role="status" aria-label="Loading FxAeon" aria-busy="true">
     <span className="sr-only">Loading FxAeon</span>
     <DesktopSidebar pathname={pathname} loading />
     <div className="app-workspace" data-route={pathname} aria-hidden="true" inert>
       <ShellTopBar pathname={pathname} />
-      {/* Shares .app-content's geometry but not the live page's scroll or card class names, which tests and scripts look up. */}
-      <div className={`app-content ${styles.content} ${UTILITY_ROUTES.includes(pathname) ? 'utility-content' : ''}`}>
-        {portfolioRoute ? <WalletStartupState /> : pathname === '/history' ? <HistorySilhouette /> : <>
-          <div className={`skeleton ${styles.heading}`} />
-          <div className={styles.workspace}>
-            <div className={styles.overview}><span className="skeleton" /><span className="skeleton" /><span className="skeleton" /></div>
-            <div className={styles.form}><span className="skeleton" /><div className="skeleton" /><div className="skeleton" /><span className="skeleton" /></div>
-          </div>
-        </>}
-      </div>
+      <div className={`app-content ${styles.content} ${utility ? 'utility-content' : ''}`}>{silhouette}</div>
     </div>
     <ShellDock pathname={pathname} />
   </div>;

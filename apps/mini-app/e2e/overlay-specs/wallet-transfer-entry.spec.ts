@@ -80,7 +80,7 @@ test('Receive reserves the QR and copy action until the selected address is read
   const tile = await pending.boundingBox();
   const measure = () => action.evaluate(button => {
     const box = button.getBoundingClientRect();
-    return [button.offsetWidth, button.offsetHeight, box.top - button.closest('.ui-card')!.getBoundingClientRect().top];
+    return [box.width, box.height, box.top - button.closest('.ui-card')!.getBoundingClientRect().top];
   });
   const before = await measure();
   await page.goto(LAB_ORIGIN + '/qr?connected');

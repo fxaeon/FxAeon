@@ -70,7 +70,7 @@ export function BorrowRiskSummary({ hasCollateral, collateralUsd, debt, poolMaxR
     <div className={styles.riskBody} data-tone={scale?.tone}>
       <dl className={styles.riskFacts}>
         <div><dt><MetricLabel minimalHelp label="Current LTV" help={help} /></dt>
-          <dd>{current ?? <MissingValue width="sm" status="unavailable" label="Awaiting LTV estimate" announce={false} />}</dd></div>
+          <dd>{current ?? <MissingValue width="sm" status="unavailable" label={hasCollateral && debt !== null && !priced ? 'Collateral valuation unavailable' : 'Awaiting LTV estimate'} announce={false} />}</dd></div>
         <div className={styles.poolLimit}><dt>Pool max<span className="sr-only"> LTV</span></dt>
           <dd>{poolMaxRatio !== null ? formatUnits(poolMaxRatio, 16) + '%' : <MissingValue width="sm" status={limitPending ? 'loading' : 'unavailable'} label={limitPending ? 'Loading pool limit' : 'Pool limit unavailable'} announce={false} />}{retryLimit}</dd></div>
       </dl>

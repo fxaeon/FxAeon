@@ -74,7 +74,7 @@ function chartOptions(theme: ChartTheme, module: ChartModule): DeepPartial<TimeC
     grid: { vertLines: { visible: false }, horzLines: { color: theme.grid, style: module.LineStyle.Dotted } },
     // The bottom margin keeps the line clear of the attribution mark; the fill fades beneath it.
     rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.14, bottom: 0.24 } },
-    timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false, rightOffset: 2, fixLeftEdge: true, lockVisibleTimeRangeOnResize: true },
+    timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false, fixLeftEdge: true, fixRightEdge: true, lockVisibleTimeRangeOnResize: true },
     crosshair: {
       mode: module.CrosshairMode.Magnet,
       vertLine: { color: theme.axis, width: 1, style: module.LineStyle.Dashed, labelBackgroundColor: theme.label },

@@ -41,6 +41,12 @@ async function open(page: Page, config: BrakeConfig) {
 
 const card = (page: Page, scenario: string) => page.locator(`section[data-scenario="${scenario}"] [data-position-key]`);
 const line = (cardLocator: Locator) => cardLocator.locator('[data-position-brake]');
+async function expectStaticBar(bar: Locator) {
+  await expect(bar).toBeVisible();
+  await expect(bar).toHaveCSS('animation-name', 'none');
+  await expect(bar).toHaveCSS('background-image', 'none');
+  await expect(bar).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+}
 /** The line as it reads on screen, without its screen-reader-only sentence. */
 const shown = (cardLocator: Locator) => expect.poll(() => line(cardLocator).evaluate((element) => {
   const copy = element.cloneNode(true) as HTMLElement;
@@ -96,9 +102,10 @@ test('Long and Short cards say how far the market can move, with markers at the 
   expect((await barGeometry(rebalance)).state).toBe('rebalance');
   await expect(rebalance.locator('[data-position-price="rebalance"]')).toHaveText('Reached');
 
-  // A failed read omits the line and markers; the split falls back to the valuation.
+  // A failed read keeps the brake line's space and the verified valuation split.
   const failed = card(page, 'failed');
-  await expect(failed.locator('[data-position-price="rebalance"]')).toContainText('Estimated rebalance price unavailable');
+  await expectStaticBar(failed.getByRole('status', { name: 'Estimated rebalance price unavailable' }).locator('.missing-value-bar'));
+  await expectStaticBar(failed.getByRole('status', { name: 'Rebalance point unavailable' }).locator('.skeleton'));
   await expect(failed.locator('[data-position-brake], [data-brake-marker], [aria-label="Loading rebalance point"]')).toHaveCount(0);
   const failedBar = await barGeometry(failed);
   expect(failedBar.state).toBeNull();
@@ -191,8 +198,10 @@ test('without live quotes every pool names its own threshold prices per stETH or
     await expect(card(page, scenario).locator('[data-position-price="rebalance"]')).toHaveText(rebalance);
     await expect(card(page, scenario).locator('[data-position-price="liquidation"]')).toHaveText(liquidation);
   }
-  // A failed read still names nothing.
-  await expect(card(page, 'failed').locator('[data-position-price="rebalance"]')).toContainText('Estimated rebalance price unavailable');
+  for (const kind of ['rebalance', 'liquidation']) {
+    const threshold = card(page, 'failed').locator(`[data-position-price="${kind}"]`);
+    await expectStaticBar(threshold.getByRole('status', { name: `Estimated ${kind} price unavailable` }).locator('.missing-value-bar'));
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 

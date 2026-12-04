@@ -5,9 +5,10 @@ test('Trade downloads the selected line or candles directly with just the market
   await page.setViewportSize({ width: 320, height: 844 });
   const start = Math.floor(Date.now() / 1800000) * 1800 - 10800;
   const candles = [[start, 91, 110, 99, 103], [start + 300, 90, 115, 103, 111], [start + 3600, 88, 112, 111, 95]];
+  let recovered = false;
   await page.route('https://api.exchange.coinbase.com/products/*/candles?**', route => {
     const daily = new URL(route.request().url()).searchParams.get('granularity') === '300';
-    return route.fulfill({ json: daily ? candles : [], status: daily ? 200 : 503 });
+    return daily || recovered ? route.fulfill({ json: candles }) : route.fulfill({ json: [], status: 503 });
   });
   await page.goto('/trade', { waitUntil: 'domcontentloaded' });
   const region = page.getByRole('region', { name: 'ETH market chart' });
@@ -47,4 +48,10 @@ test('Trade downloads the selected line or candles directly with just the market
   const afterFailure = await region.locator('.market-chart-footer').boundingBox();
   expect(Math.abs(afterFailure!.y - beforeFailure!.y)).toBeLessThanOrEqual(1);
   await expect(trigger).toBeDisabled();
+  recovered = true;
+  await region.getByRole('button', { name: 'Retry market chart' }).click();
+  await expect(region.getByRole('slider', { name: 'ETH 7D USD price chart' })).toBeVisible();
+  await expect(trigger).toBeEnabled();
+  const afterRetry = await region.locator('.market-chart-footer').boundingBox();
+  expect(Math.abs(afterRetry!.y - beforeFailure!.y)).toBeLessThanOrEqual(1);
 });

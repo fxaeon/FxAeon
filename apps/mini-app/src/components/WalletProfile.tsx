@@ -26,7 +26,7 @@ import { tokenSymbol } from '@/lib/fx/tokenPresentation';
 import { haptic, isTelegramLaunchContext, openExternalLink } from '@/lib/telegram';
 import { usePrivyWallet } from '@/lib/wallet/context';
 import { activeWalletAddress } from '@/lib/wallet/activeWalletAddress';
-import { canonicalWalletBalancesSnapshot, mergeFreshCanonicalWalletBalances } from '@/lib/portfolioValuation';
+import { canonicalWalletBalancesSnapshot, mergeFreshCanonicalWalletBalances, portfolioHeadlineTotal, type VerifiedPortfolioTotal } from '@/lib/portfolioValuation';
 import { walletAssetValuation } from '@/lib/walletAssets';
 import { useOverlayDialog } from '@/lib/useOverlayDialog';
 import { useExitPresence } from '@/lib/useExitPresence';
@@ -92,6 +92,10 @@ export default function WalletProfile() {
         walletAssets.status === 'unavailable' ? 'unavailable' : 'pending', valuationNow)
       : null;
   const walletSnapshotValuation = walletAssetValuation(displayAssets);
+  const verifiedValue = useRef<VerifiedPortfolioTotal | null>(null);
+  const headline = portfolioHeadlineTotal(walletSnapshotValuation.totalUsd, verifiedValue.current, walletIdentity, valuationNow);
+  verifiedValue.current = headline.verified;
+  const retainedValue = headline.displayTotalUsd !== null && walletSnapshotValuation.totalUsd === null;
   const walletValueLoading = loading || walletBalances.status === 'idle' || walletBalances.status === 'loading' || priceSnapshot.status === 'loading';
   const currentClaimable = claimSnapshot.status === 'ready' ? claimSnapshot.data : null;
   const pendingPositionCount = positionState.pendingPositions.length;
@@ -194,14 +198,14 @@ export default function WalletProfile() {
           </header>
           <div className={presentation.body}>
             <section className={`${presentation.summary} ${balancePresentation.hero}`} aria-labelledby="wallet-value-heading">
-              <div className={presentation.valueTop}><span id="wallet-value-heading">Wallet token value</span><div>
+              <div className={presentation.valueTop}><span id="wallet-value-heading">Wallet token value{retainedValue && ' · Last verified'}</span><div>
                 <button type="button" disabled={manualRefresh.refreshing} aria-busy={manualRefresh.refreshing} aria-label="Refresh balances and positions" title="Refresh balances and positions"
                   className={presentation.iconButton} onClick={refreshAll}>
                   <RefreshCw size={18} className={manualRefresh.refreshing ? 'animate-spin' : ''} aria-hidden="true" />
                 </button>
               </div></div>
-              <strong className={`${presentation.total} ${balancePresentation.value}`}>{walletSnapshotValuation.totalUsd !== null
-                ? <SplitFigure value={formatUsd(walletSnapshotValuation.totalUsd)} fractionClassName={balancePresentation.fraction} />
+              <strong className={`${presentation.total} ${balancePresentation.value}`}>{headline.displayTotalUsd !== null
+                ? <SplitFigure value={formatUsd(headline.displayTotalUsd)} fractionClassName={balancePresentation.fraction} />
                 : walletValueLoading ? <MissingValue width="xl" status="loading" label="Loading wallet value" />
                   : <MissingValue width="xl" status="unavailable" label="Wallet value unavailable" />}</strong>
               <div className={presentation.actions}>
@@ -214,7 +218,9 @@ export default function WalletProfile() {
               <summary className={presentation.sectionHeading}>
                 <span className={presentation.tokenMark}><Coins size={18} aria-hidden="true" /></span>
                 <div className={presentation.tokenLabel}><h3 id="wallet-profile-balances-title">Tokens</h3><small>Ethereum and Base</small></div>
-                {(holdingsComplete || nonZero.length > 0) && <span className={presentation.count}>{nonZero.length}{!holdingsComplete && '+'}<span className="sr-only"> holdings</span></span>}
+                <span className={presentation.count}>{holdingsComplete || nonZero.length > 0
+                  ? <>{nonZero.length}{!holdingsComplete && '+'}<span className="sr-only"> holdings</span></>
+                  : <MissingValue width="xs" loading={loading} label={loading ? 'Loading holding count' : 'Holding count unavailable'} />}</span>
                 <ChevronRight size={16} aria-hidden="true" />
               </summary>
               {loading && nonZero.length === 0 && <AssetListSkeleton compact />}
@@ -225,6 +231,8 @@ export default function WalletProfile() {
                   <AssetRowContent asset={asset} loading={walletValueLoading} />
                 </button>
               </li>)}</ul>
+              {!loading && nonZero.length > 0 && displayAssets && Object.values(displayAssets.networks).some(network => network.status === 'unavailable' || network.status === 'partial') &&
+                <AccountReadFailure label="Some token balances unavailable" onRetry={refreshAll} retrying={manualRefresh.refreshing}><AssetListSkeleton compact count={1} /></AccountReadFailure>}
               {nonZero.length > WALLET_SHEET_ASSET_LIMIT && <button type="button" className={presentation.moreAssets} aria-expanded={assetsExpanded} onClick={() => setAssetsExpanded((value) => !value)}>
                 {assetsExpanded ? 'Show fewer assets' : `View all ${nonZero.length} assets`}
               </button>}

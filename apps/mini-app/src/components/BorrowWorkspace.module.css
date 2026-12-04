@@ -44,6 +44,8 @@
 .metrics .fundingValue { font-size: clamp(1.125rem, 5.8cqi, 1.625rem); font-weight: 600; }
 .unavailableMetric { color: var(--mut); font-size: 14px; }
 .metrics small { display: block; align-self: start; min-block-size: 1lh; margin-block-start: 4px; }
+/* Keep the bar inside the figure's text line when the rate settles. */
+.metrics :global(.missing-value) { height: .8em; vertical-align: middle; }
 .fundingStatusOn { color: var(--danger); }
 .fundingStatusOff { color: var(--success); }
 .retryLimit { display: inline-grid; place-items: center; width: 44px; height: 44px; color: var(--mut); }

@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
+import { PriceContext } from '../src/components/PriceContext';
 
 (globalThis as typeof globalThis & { React: typeof React }).React = React;
 const require = createRequire(import.meta.url);
@@ -75,17 +76,22 @@ test('simulation has distinct disclosure and no fake on-chain links', () => {
 });
 
 test('fxSAVE outcomes show static readable small and large amounts without fake prices', () => {
-  for (const amount of ['0.000000000000000001', '1234567890123456789.123456789012345678']) {
-    const html = render({ state: 'destination_verified', token: 'fxSAVE', sourceAmount: amount, receivedAmount: amount });
-    assert.match(html, /fxSAVE/);
-    if (amount.startsWith('0.')) assert.match(visible(html), /0\.000000000000000001 fxSAVE/);
-    else {
-      assert.match(visible(html), /≈ 1,234,567,890,123,456,789\.12 fxSAVE/);
-      assert.doesNotMatch(html, /1234567890123456789\.123456789012345678/);
+  for (const status of ['loading', 'unavailable'] as const) {
+    for (const amount of ['0.000000000000000001', '1234567890123456789.123456789012345678']) {
+      const card = React.createElement(BridgeResultCard, { ...base, state: 'destination_verified', token: 'fxSAVE', sourceAmount: amount, receivedAmount: amount });
+      const html = renderToStaticMarkup(React.createElement(PriceContext.Provider, {
+        value: { status, prices: {}, updatedAt: null, refreshing: status === 'loading', refresh: async () => {} },
+      }, card));
+      const text = visible(html);
+      if (amount.startsWith('0.')) assert.match(text, /0\.000000000000000001 fxSAVE/);
+      else {
+        assert.match(text, /≈ 1,234,567,890,123,456,789\.12 fxSAVE/);
+        assert.doesNotMatch(html, /1234567890123456789\.123456789012345678/);
+      }
+      assert.match(html, status === 'loading' ? /aria-label="Loading USD value"/ : /aria-label="USD value unavailable"/);
+      assert.doesNotMatch(text, /\$|NaN|Infinity|USD value unavailable|Loading USD value/);
+      assert.equal((html.match(/<details\b/g) ?? []).length, 0);
     }
-    assert.match(html, /USD value unavailable/);
-    assert.equal((html.match(/<details\b/g) ?? []).length, 0);
-    assert.doesNotMatch(html, /\$1|NaN|Infinity/);
   }
   const css = readFileSync(new URL('../src/components/review/TransactionHero.module.css', import.meta.url), 'utf8');
   assert.match(css, /\.meta > \[aria-hidden='true'\]:has\(\+ :global\(\[data-usd-state='unavailable'\]\)\) \{ display: none; \}/,

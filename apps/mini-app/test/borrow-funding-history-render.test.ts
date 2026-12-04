@@ -128,7 +128,7 @@ test('no-cache offline history is explicit, then foreground connectivity enables
         },
       };
       if (name === '@tanstack/react-query') return { useQueryClient: () => queryClient, useQuery: (options: Record<string, unknown>) => { queryOptions = options; return { data: undefined, isError: false, isFetching: false, refetch: async () => undefined }; } };
-      if (name === 'lucide-react') return { ExternalLink: () => null };
+      if (name === 'lucide-react') return { ExternalLink: () => null, RefreshCw: () => null };
       if (name === './InfoHelp') return { MetricLabel: ({ label }: { label: string }) => React.createElement('span', null, label) };
       if (name === './MissingValue') return { MissingValue: () => null };
       if (name === './ChartExport') return { ChartExport: () => null };
@@ -150,7 +150,8 @@ test('no-cache offline history is explicit, then foreground connectivity enables
   };
   render();
   const offline = render();
-  assert.match(offline, /Offline · funding history unavailable/);
+  assert.match(offline, /class="skeleton [^"]*" data-state="unavailable" role="img" aria-label="Offline · funding history unavailable"/);
+  assert.match(offline, /<button[^>]*aria-label="Retry funding history"[^>]*disabled/);
   assert.doesNotMatch(offline, /Loading funding history/);
   assert.equal(queryOptions.enabled, false);
   assert.equal(queryOptions.refetchInterval, false);

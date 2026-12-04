@@ -475,6 +475,8 @@ test('a valid positive Move amount places both quote facts between Recipient and
 });
 
 test('Move canonical quote pending-to-ready preserves receive, quote and CTA geometry', async ({ page }) => {
+  // Compare quote states at the card's resting position.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await mount(page, 390, { disconnected: true });
   await page.evaluate(() => {
     const fixture = (globalThis as any).__moveForm;

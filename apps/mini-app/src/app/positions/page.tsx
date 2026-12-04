@@ -687,7 +687,8 @@ export default function PositionsPage() {
               {inputStage && selected && <ProtocolPositionDetails compact hideIdentity={phoneLayout} position={selected} headingId="manage-position-heading" className={styles.positionFocus}>
                 {selected.side === 'long' && <Link href={`/borrow?market=${selected.market}&position=${selected.info.positionId}`} className={`${styles.borrowAgainst} glass-press`}>Borrow against this position<ChevronRight aria-hidden="true" /></Link>}
               </ProtocolPositionDetails>}
-              {inputStage && selectedStale && <span role="status" aria-label="Refreshing selected position" className="skeleton block h-8 rounded-xl" />}
+              {inputStage && selectedStale && <span role="status" aria-label={positionState.refreshing ? 'Refreshing selected position' : 'Selected position update unavailable'}
+                data-state={positionState.refreshing ? undefined : 'unavailable'} className="skeleton block h-8 rounded-xl" />}
 
               <Card data-position-action-card className={`${styles.actionPanel} ${styles.positionActionCard} ${inputStage ? '' : styles.positionActionCardReview}`}>
                 {inputStage && <fieldset disabled={reviewStage === 'planning'} className={`${styles.positionActions} ${positionStyles.actionSelection}`}><Segmented value={action} onChange={changeAction} ariaLabel="Position action" options={[{ value: 'increase', label: 'Add' }, { value: 'reduce', label: 'Reduce' }, { value: 'leverage', label: 'Leverage' }, { value: 'close', label: 'Close' }]} /></fieldset>}

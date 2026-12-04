@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { buildLabGlobalCss } from '../harness/portfolio-states-build';
-import { enlargeFormText, expectMetadataRow } from '../harness/form-metric-geometry';
+import { enlargeFormText, expectMetadataRow, trackFormLandmarks } from '../harness/form-metric-geometry';
 import type { FxSdk, FxSdkConfig } from '@aladdindao/fx-sdk';
 import { custom, decodeFunctionData, encodeFunctionResult, formatUnits, parseAbi, type Hex } from 'viem';
 
@@ -198,11 +198,12 @@ test('disconnected Earn keeps share-denominated vault assets in details, not the
 for (const mode of ['deposit', 'withdraw'] as const) {
   test(`Pending and failed vault reads keep ${mode} controls anchored and block planning`, async ({ page }, info) => {
     await page.setViewportSize({ width: 393, height: 900 });
+    const globalCss = await buildLabGlobalCss();
     await page.addInitScript(() => { (window as any).__earnRpc = true; });
     const calls: import('@playwright/test').Route[] = [];
     await page.route('**/fixture-rpc', route => { calls.push(route); });
     await mount(page, false);
-    const globals = await page.addStyleTag({ content: await buildLabGlobalCss() });
+    const globals = await page.addStyleTag({ content: globalCss });
     await globals.evaluate(node => document.head.prepend(node));
     if (mode === 'withdraw') await page.getByRole('button', { name: 'Withdraw', exact: true }).click();
     const input = page.getByRole('textbox', { name: /^Amount in / });
@@ -215,13 +216,14 @@ for (const mode of ['deposit', 'withdraw'] as const) {
     await expect(submit).toBeDisabled();
     if (mode === 'deposit') await expect(page.getByRole('region', { name: 'Deposit outcome' })).toContainText('24 fxSAVE');
     await page.evaluate(() => document.fonts.ready);
-    const anchors = [input, submit, chart.locator('header'), chart.getByRole('group', { name: 'Performance metric' }), chart.getByRole('group', { name: 'Performance range' })];
-    const tops = () => Promise.all(anchors.map(item => item.evaluate(node => node.getBoundingClientRect().top + scrollY)));
-    const initial = await tops();
-    const geometry: Record<string, number[]> = { loading: initial };
-    const check = async (phase: string) => {
-      geometry[phase] = await tops();
-      geometry[phase].forEach((y, i) => expect(Math.abs(y - initial[i]), phase + ' anchor ' + i).toBeLessThanOrEqual(1));
+    const record = trackFormLandmarks(page, info, {
+      input, submit, chartHeader: chart.locator('header'),
+      metric: chart.getByRole('group', { name: 'Performance metric' }),
+      range: chart.getByRole('group', { name: 'Performance range' }),
+    });
+    await record('loading');
+    const check = async (phase: 'failed' | 'retry' | 'recovered') => {
+      await record(phase);
       await expect(input).toHaveValue('12');
       expect(await page.evaluate(() => (window as any).__earnHarness.plans.length)).toBe(0);
     };
@@ -243,7 +245,6 @@ for (const mode of ['deposit', 'withdraw'] as const) {
     await expect(overview.getByRole('definition')).toHaveText('1,234 fxSAVE');
     await expect(submit).toBeEnabled();
     await check('recovered');
-    await info.attach('Earn document y positions', { body: JSON.stringify(geometry), contentType: 'application/json' });
   });
 }
 

@@ -7,12 +7,18 @@ const requireApp = createRequire(resolve(app, 'package.json'));
 const esbuild = createRequire(requireApp.resolve('tsx/package.json'))('esbuild');
 const src = resolve(app, 'src');
 const mocks: Record<string, string> = {
-  '@tanstack/react-query': `export const useQuery=()=>({});`,
+  '@tanstack/react-query': `export const useQuery=()=>({...window.H.receipt,refetch:async()=>{
+    window.H.receipt={data:{status:'confirmed',executionCost:21000000000000n}};
+    window.H.render();
+  }});`,
   '@/lib/activityReceipt': `export const loadActivityReceipt=async()=>({});`,
   'next/link': `import React from 'react'; export default function Link(props) { return <a {...props}/>; }`,
   'next/navigation': `export const useRouter=()=>({push(){},replace(){},back(){}});`,
   '@/components/ui': `import React from 'react'; export const SectionTitle=({children,right})=><header style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}><h2>{children}</h2>{right}</header>; export const AppShell=({children,title})=><main><h1>{title}</h1>{children}</main>;`,
-  '@/lib/useWalletActivity': `export const useWalletActivity=()=>({...window.H.activity,refetch:async()=>{},loadMore:async()=>{}});`,
+  '@/lib/useWalletActivity': `export const useWalletActivity=()=>({...window.H.activity,refetch:async()=>{
+    window.H.activity.data.partial=false;
+    window.H.render();
+  },loadMore:async()=>{}});`,
   '@/lib/fx/drafts': `export const cancelSignatureRequiredDraft=()=>{}; export const signatureDraftResumePath=()=>'/trade';`,
   '@/components/BridgeTracker': `export const BridgeTracker=()=>null;`,
   '@/lib/wallet': `export const usePrivyWallet=()=>window.H.wallet;`,
@@ -476,6 +482,60 @@ test('send rechecks retained holdings but never turns an unavailable selected ba
   await expect(page.getByRole('status', { name: 'Loading balance' })).toHaveText('');
   await expect(page.getByText('Couldn’t refresh balances', { exact: true })).toHaveCount(0);
 });
+test('partial history keeps the verified transfer and recovers its missing row on retry', async ({ page }) => {
+  await mount(page);
+  await page.evaluate(() => {
+    const { H } = window as unknown as { H: { activity: { data: { partial: boolean } }; render(): void } };
+    H.activity.data.partial = true;
+    H.render();
+  });
+  const row = page.getByRole('button').filter({ hasText: 'Received' });
+  await expect(row).toContainText('+0.123 ETH');
+  await expect(row).toContainText('$246.00 now');
+  const failed = page.getByRole('status', { name: 'Some history unavailable' });
+  const bars = failed.locator('.skeleton');
+  await expect(bars).toHaveCount(5);
+  for (const bar of await bars.all()) {
+    await expect(bar).toBeVisible();
+    await expect(bar).toHaveCSS('animation-name', 'none');
+    await expect(bar).toHaveCSS('background-image', 'none');
+    await expect(bar).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  }
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(failed).toHaveCount(0);
+  await expect(row).toContainText('+0.123 ETH');
+});
+
+test('receipt failure reserves status and cost in the detail sheet and Retry resolves both', async ({ page }, info) => {
+  await mount(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  type ReceiptFixture = { H: { receipt: { isFetching?: boolean; isError?: boolean }; render(): void } };
+  await page.evaluate(() => { (window as unknown as ReceiptFixture).H.receipt = { isFetching: true }; });
+  await page.getByRole('button').filter({ hasText: 'Received' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Transaction details' });
+  const footer = dialog.locator('footer');
+  const facts = dialog.locator('dl').first();
+  const height = (element: import('@playwright/test').Locator) => element.evaluate(node => node.getBoundingClientRect().height);
+  await expect(dialog.getByRole('status', { name: 'Transaction cost loading' })).toBeVisible();
+  await expect(dialog.getByRole('status', { name: 'Receipt status loading' })).toBeVisible();
+  const pending = [await height(facts), await height(footer)];
+  await page.evaluate(() => { const { H } = window as unknown as ReceiptFixture; H.receipt = { isError: true }; H.render(); });
+  for (const name of ['Transaction cost unavailable', 'Receipt status unavailable']) {
+    const bar = dialog.getByRole('status', { name }).locator('.missing-value-bar');
+    await expect(bar).toBeVisible();
+    await expect(bar).toHaveCSS('animation-name', 'none');
+    await expect(bar).toHaveCSS('background-image', 'none');
+    await expect(bar).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  }
+  expect([await height(facts), await height(footer)]).toEqual(pending);
+  await dialog.screenshot({ path: info.outputPath('receipt-failed.png'), animations: 'disabled' });
+  await dialog.getByRole('button', { name: 'Retry receipt' }).click();
+  await expect(facts).toContainText('Confirmed');
+  await expect(facts).toContainText('0.000021 ETH');
+  await expect(dialog.getByRole('region', { name: 'You received' })).toContainText('+0.123 ETH');
+  await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toBeInViewport();
+});
+
 test('history filters support keyboard selection, cancellation and resetting at phone width', async ({ page }) => {
   await mount(page);
   await page.setViewportSize({ width: 320, height: 568 });
