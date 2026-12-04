@@ -184,10 +184,10 @@
 @container (max-width: 400px) {
   .quoteSummary[data-long-amount] dl > div:first-child {
     display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-columns: minmax(min-content, 1fr) minmax(0, 2fr);
     min-height: calc(1lh + 26px);
   }
-  .quoteSummary[data-long-amount] dt > span { flex-wrap: nowrap; }
+  .quoteSummary[data-long-amount] dl > div:first-child dt > span { flex-wrap: nowrap; }
 }
 @container (max-width: 320px) {
   .quoteSummary dl > div:first-child { min-height: calc(1lh + 26px); }

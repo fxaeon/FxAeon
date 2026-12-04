@@ -563,7 +563,7 @@ for (const [width, disconnected] of [[320, false], [320, true], [393, false], [1
       fixture.canonicalFetch = fixture.fundedFetch = (amount: bigint) => new Promise((resolve, reject) => {
         fixture.attempts++;
         fixture.finish = (age: number) => resolve({
-          readAt: Date.now() - age, nativeFee: 1234567890123456n, minimumReceived: amount - 10n ** 16n,
+          readAt: Date.now() - age, nativeFee: 498765430000000000n, minimumReceived: amount - 10n ** 16n,
           estimatedReceived: amount, nativeBalance: 10n ** 18n, sourceGas: 2n * 10n ** 15n,
         });
         fixture.fail = () => reject(new Error('Quote unavailable'));
@@ -585,6 +585,8 @@ for (const [width, disconnected] of [[320, false], [320, true], [393, false], [1
     await page.evaluate(() => (globalThis as any).__moveForm.finish(20_000));
     await expect(minimum).toContainText('1,234,567.89123456 fxUSD');
     await expect(minimum).toContainText('$1,234,567.89');
+    await expect(fee).toContainText('0.49876543 ETH');
+    await expect(fee).toContainText('$1,246.91');
     await record('ready');
     await page.clock.fastForward(10_001);
     await expect(quote.getByText(/Bridge quote expired/)).toBeAttached();
@@ -603,6 +605,18 @@ for (const [width, disconnected] of [[320, false], [320, true], [393, false], [1
     await expect(submit).toBeEnabled();
     await noOverflow(page);
     await record('recovered');
+    const units = minimum.locator('button[data-unit-swap]');
+    const settled = await quote.boundingBox();
+    await units.click();
+    await expect(units).toContainText('1,234,567.89123456 fxUSD');
+    expect((await quote.boundingBox())!.height).toBeCloseTo(settled!.height, 0);
+    if (width === 320 && !disconnected) {
+      await enlargeFormText(page);
+      await noOverflow(page);
+      const columns = await Promise.all([minimum.locator('dt').boundingBox(), minimum.locator('dd').boundingBox()]);
+      const [label, value] = columns;
+      expect(label!.x + label!.width <= value!.x + 1 || label!.y + label!.height <= value!.y + 1).toBe(true);
+    }
   });
 }
 
