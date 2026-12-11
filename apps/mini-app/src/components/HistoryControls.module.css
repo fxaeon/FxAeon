@@ -72,8 +72,9 @@ section.card {
   .choices button[aria-pressed='true']::before { inset-block: 6px; }
 }
 @container history-card (max-width: 320px) {
-  .funding[data-overview] .header { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
+  .funding[data-overview] .header { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
   .funding[data-overview] h3 > span { display: inline-flex; }
+  .funding[data-overview] h3 button { margin-block: 0; }
 }
 @media (max-width: 600px) { section.card { padding: 16px 15px 14px; } }
 @media (forced-colors: active) {

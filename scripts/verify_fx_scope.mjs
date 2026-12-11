@@ -227,6 +227,10 @@ for (const file of functionFiles) {
     if (source.trim() !== "export { serveFxSaveApy as onRequest } from '../../server/fxsave-apy';") {
       fail('the public APY Pages Function must use its fixed read-only handler');
     }
+  } else if (file === join(functionsDirectory, 'api', 'borrow-funding-history.ts')) {
+    if (source.trim() !== "export { serveBorrowFundingHistory as onRequest } from '../../server/borrow-funding-history';") {
+      fail('the public Borrow history Pages Function must use its fixed read-only handler');
+    }
   } else if (file === admissionFunction) {
     if (signingAuthority.test(source)) fail(`function signing authority remains in ${relative(root, file)}`);
     if (/\bfetch\s*\(/.test(source)) fail(`the admission Pages Function must not make outbound requests: ${relative(root, file)}`);

@@ -1,12 +1,73 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { averageBorrowFundingRatio, BORROW_FUNDING_HISTORY_URL, readBorrowFundingHistory } from '../src/lib/fx/borrowFundingHistory';
+import { averageBorrowFundingRatio, BORROW_FUNDING_HISTORY_URL, readBorrowFundingHistory, warmBorrowFundingHistory } from '../src/lib/fx/borrowFundingHistory';
 
 const now = 1_792_852_224_000;
 const start = now / 1000 - 365 * 86_400;
 const row = (timestamp: number, ratio: string, type = 'wstETH') => ({ timestamp: String(timestamp), fundingRate: ratio, fundingId: { type } });
 const result = (snapshots: unknown[] = [row(start + 1000, '45318576060452136')], previous: unknown[] = [row(start - 100, '0')]) => ({ data: { _meta: { block: { number: 26263102, timestamp: now / 1000 - 60 }, hasIndexingErrors: false }, previous, snapshots } });
 const fetcher = (reply: unknown) => (async () => Response.json(reply)) as typeof fetch;
+
+test('startup hands the matching public index request to the chart and respects cancellation', async t => {
+  const document = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+  const browser = new EventTarget();
+  const navigator = { onLine: true };
+  for (const [key, value] of Object.entries({ document, window: browser, navigator })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { configurable: true, value });
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, key, previous);
+      else Reflect.deleteProperty(globalThis, key);
+    });
+  }
+  const calls: AbortSignal[] = [];
+  let finish!: () => void;
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    const signal = init.signal!;
+    calls.push(signal);
+    const query = JSON.parse(String(init.body)).query;
+    const type = query.includes('"WBTC"') ? 'WBTC' : 'wstETH';
+    if (type === 'WBTC') await new Promise<void>((resolve, reject) => {
+      finish = resolve;
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+    });
+    const timestamp = Math.floor(Date.now() / 1000) - 60;
+    return Response.json({ data: { _meta: { block: { number: 100, timestamp }, hasIndexingErrors: false },
+      previous: [], snapshots: [row(timestamp, '123456789012345678', type)] } });
+  });
+  warmBorrowFundingHistory('?fxDraft=1');
+  warmBorrowFundingHistory('?position=2');
+  document.visibilityState = 'hidden';
+  warmBorrowFundingHistory('');
+  document.visibilityState = 'visible';
+  navigator.onLine = false;
+  warmBorrowFundingHistory('');
+  navigator.onLine = true;
+  assert.equal(calls.length, 0);
+
+  const query = '?collateral=WBTC';
+  warmBorrowFundingHistory(query);
+  warmBorrowFundingHistory(query);
+  assert.equal(calls.length, 1);
+  assert.equal((await readBorrowFundingHistory('ETH')).market, 'ETH');
+  const chart = readBorrowFundingHistory('BTC', { range: '1Y' });
+  finish();
+  assert.deepEqual((await chart).snapshots[0].ratio, 123456789012345678n);
+  assert.equal(calls.length, 2);
+
+  warmBorrowFundingHistory(query);
+  document.visibilityState = 'hidden';
+  document.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(calls[2].aborted, true);
+  document.visibilityState = 'visible';
+  warmBorrowFundingHistory(query);
+  const caller = new AbortController();
+  const cancelled = readBorrowFundingHistory('BTC', { signal: caller.signal });
+  caller.abort();
+  await assert.rejects(cancelled, { name: 'AbortError' });
+  assert.equal(calls.length, 4);
+  assert.equal(calls[3].aborted, true);
+});
 
 test('history uses the official source and exact market-specific snapshots', async () => {
   for (const market of ['ETH', 'BTC'] as const) {

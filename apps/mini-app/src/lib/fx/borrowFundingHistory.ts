@@ -1,5 +1,6 @@
 import type { FxSdkMarket } from './tokens';
 import { isLocalForkMode } from './config';
+import { BORROW_HISTORY_API, BORROW_HISTORY_PAGES_HOST, borrowEntryCollateral } from './borrowHistoryEntry';
 
 /** Public funding index used by https://fx.aladdin.club/v2/fxmint Advanced.
  * Verified against its deployed fxmint-da8f9e44ac276187.js bundle (2026-10-24).
@@ -76,7 +77,12 @@ export function readBorrowFundingSnapshot(market: FxSdkMarket, range: BorrowFund
   if (typeof window === 'undefined' || isLocalForkMode()) return;
   if ((market !== 'ETH' && market !== 'BTC') || (range !== 'All' && !Object.hasOwn(BORROW_FUNDING_HISTORY_RANGE_SECONDS, range))) return;
   try {
-    const raw = window.localStorage.getItem(snapshotKey(market, range));
+    return parseFundingSnapshot(window.localStorage.getItem(snapshotKey(market, range)), market, range, now);
+  } catch { return; }
+}
+
+function parseFundingSnapshot(raw: string | null, market: FxSdkMarket, range: BorrowFundingHistoryRange, now: number) {
+  try {
     if (!raw || raw.length > maxStoredLength) return;
     const saved = record(JSON.parse(raw));
     if (!saved || saved.market !== market || saved.range !== range) return;
@@ -101,13 +107,17 @@ export function readBorrowFundingSnapshot(market: FxSdkMarket, range: BorrowFund
   } catch { return; }
 }
 
+function encodeFundingSnapshot(market: FxSdkMarket, range: BorrowFundingHistoryRange, readAt: number, indexedAt: number, snapshots: BorrowFundingSnapshot[]) {
+  const rows = snapshots.map(({ timestamp, ratio }) => [timestamp, ratio.toString()]);
+  return JSON.stringify({ market, range, readAt, indexedAt, rows });
+}
+
 function saveFundingSnapshot(market: FxSdkMarket, range: BorrowFundingHistoryRange, readAt: number, indexedAt: number, snapshots: BorrowFundingSnapshot[]) {
   if (typeof window === 'undefined' || isLocalForkMode()) return;
   try {
     const previous = readBorrowFundingSnapshot(market, range);
     if (previous && (previous.history.indexedAt > indexedAt || (previous.history.indexedAt === indexedAt && previous.readAt > readAt))) return;
-    const rows = snapshots.map(({ timestamp, ratio }) => [timestamp, ratio.toString()]);
-    window.localStorage.setItem(snapshotKey(market, range), JSON.stringify({ market, range, readAt, indexedAt, rows }));
+    window.localStorage.setItem(snapshotKey(market, range), encodeFundingSnapshot(market, range, readAt, indexedAt, snapshots));
   } catch { /* Storage is optional. Return the verified network result. */ }
 }
 
@@ -118,16 +128,20 @@ let startup: { market: FxSdkMarket; controller: AbortController; result: Promise
  * the wallet mounts. Position and draft links need the live market selection. */
 export function warmBorrowFundingHistory(search: string) {
   if (isLocalForkMode() || document.visibilityState !== 'visible' || !navigator.onLine) return;
-  const params = new URLSearchParams(search);
-  if (params.has('position') || params.has('fxDraft')) return;
-  const market = params.getAll('collateral').length === 1 && params.get('collateral') === 'WBTC' ? 'BTC' : 'ETH';
+  const asset = borrowEntryCollateral(search);
+  if (!asset) return;
+  const market = asset === 'WBTC' ? 'BTC' : 'ETH';
+  // The document already owns this preload. Let the first query consume it;
+  // starting another JS warmup could race a mounted observer.
+  if (typeof location !== 'undefined' && BORROW_HISTORY_PAGES_HOST.test(location.hostname)
+    && document.head.querySelector(`link[rel="preload"][as="fetch"][href="${BORROW_HISTORY_API}?market=${market}"]`)) return;
   const started = Date.now();
   const saved = readBorrowFundingSnapshot(market, '1Y', started);
   if (saved && started - saved.readAt < 300_000) return;
   if (startup?.market === market && started - startup.started < 12_000 && !startup.controller.signal.aborted) return;
   startup?.controller.abort();
   const controller = new AbortController();
-  const result = fetchHistory(market, { range: '1Y', signal: controller.signal });
+  const result = loadHistory(market, { range: '1Y', signal: controller.signal });
   startup = { market, controller, result, started };
   const suspend = () => {
     if (document.visibilityState !== 'visible' || !navigator.onLine) controller.abort();
@@ -146,7 +160,7 @@ export async function readBorrowFundingHistory(market: FxSdkMarket, options: Rea
   const warm = startup;
   if (!warm || warm.market !== market || (options.range ?? '1Y') !== '1Y' || options.fetch || options.now !== undefined
     || options.deadlineMs !== undefined || warm.controller.signal.aborted || Date.now() - warm.started >= 12_000) {
-    return fetchHistory(market, options);
+    return loadHistory(market, options);
   }
   options.signal?.throwIfAborted();
   startup = undefined;
@@ -156,9 +170,44 @@ export async function readBorrowFundingHistory(market: FxSdkMarket, options: Rea
   finally { options.signal?.removeEventListener('abort', cancel); }
 }
 
+export const BORROW_HISTORY_EDGE_TTL_MS = 5 * 60_000;
+
+async function loadHistory(market: FxSdkMarket, options: ReadOptions): Promise<BorrowFundingHistory> {
+  if ((options.range ?? '1Y') !== '1Y' || options.fetch || options.now !== undefined || options.deadlineMs !== undefined
+    || isLocalForkMode() || typeof location === 'undefined' || !BORROW_HISTORY_PAGES_HOST.test(location.hostname)) {
+    return fetchHistory(market, options);
+  }
+  const deadline = AbortSignal.timeout(12_000);
+  const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
+  try {
+    const response = await fetch(`${BORROW_HISTORY_API}?market=${market}`, {
+      mode: 'cors', credentials: 'same-origin', signal: AbortSignal.any([signal, AbortSignal.timeout(6_000)]),
+    });
+    if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw new Error('Funding history is unavailable');
+    const raw = await response.text();
+    const now = Date.now();
+    const saved = parseFundingSnapshot(raw, market, '1Y', now);
+    if (!saved || now - saved.readAt >= BORROW_HISTORY_EDGE_TTL_MS) throw new Error('Funding history index is not current');
+    signal.throwIfAborted();
+    saveFundingSnapshot(market, '1Y', saved.readAt, saved.history.indexedAt, saved.history.snapshots);
+    return saved.history;
+  } catch {
+    signal.throwIfAborted();
+    // Pages might be unreachable or still serving an older deployment. The
+    // official index fallback shares the original 12s budget and cancellation.
+    return fetchHistory(market, { ...options, signal }, true);
+  }
+}
+
+/** Pages calls the index with no browser state or request-specific inputs. */
+export async function readAnnualBorrowIndex(market: FxSdkMarket, readAt: number) {
+  const result = await fetchHistory(market, { now: readAt, range: '1Y', fetch, deadlineMs: 4_500 }, true);
+  return { body: encodeFundingSnapshot(market, '1Y', readAt, result.indexedAt, result.snapshots), indexedAt: result.indexedAt };
+}
+
 /** Bounded, cancellable, read-only history with exact market identities and
  * pagination pinned to one index block, so concurrent updates cannot drop rows. */
-async function fetchHistory(market: FxSdkMarket, options: ReadOptions): Promise<BorrowFundingHistory> {
+async function fetchHistory(market: FxSdkMarket, options: ReadOptions, batchRemaining = false): Promise<BorrowFundingHistory> {
   if (market !== 'ETH' && market !== 'BTC') throw new Error('Funding history market unavailable');
   const readAt = options.now ?? Date.now();
   const now = Math.floor(readAt / 1000);
@@ -176,10 +225,11 @@ async function fetchHistory(market: FxSdkMarket, options: ReadOptions): Promise<
   try {
     const request = async (query: string) => {
       const response = await (options.fetch ?? fetch)(BORROW_FUNDING_HISTORY_URL, {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query }), signal: controller.signal,
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query }), signal: controller.signal, redirect: 'error',
       });
       if (!response.ok) throw new Error('Funding history is unavailable');
       const result = record(await response.json());
+      controller.signal.throwIfAborted();
       const data = record(result?.data);
       if (result?.errors || !data) throw new Error('Funding history is unavailable');
       return data;
@@ -200,6 +250,8 @@ async function fetchHistory(market: FxSdkMarket, options: ReadOptions): Promise<
     const rows: BorrowFundingSnapshot[] = previous.map(value => parseSnapshot(value, type, endAt));
     if (rows.some(row => row.timestamp >= startAt)) throw new Error('Funding history baseline is invalid');
     let page = initial.snapshots;
+    let pinnedPages: Record<string, unknown> | undefined;
+    const pageField = (index: number) => `snapshots(first: ${PAGE_SIZE}, skip: ${index * PAGE_SIZE}, block: {number: ${blockNumber}}, orderBy: timestamp, orderDirection: asc, where: {timestamp_gte: "${startAt}", fundingId_: {type: "${type}"}}) { ${fields} }`;
     for (let index = 0; index < MAX_PAGES; index += 1) {
       if (page.length > PAGE_SIZE) throw new Error('Funding history is incomplete');
       for (const value of page) {
@@ -214,9 +266,16 @@ async function fetchHistory(market: FxSdkMarket, options: ReadOptions): Promise<
         return { market, snapshots: rows, startAt: coveredStart, endAt, indexedAt, averageRatio: averageBorrowFundingRatio(rows, coveredStart, endAt) };
       }
       if (index === MAX_PAGES - 1) throw new Error('Funding history exceeds the supported window');
-      const next = await request(`{ snapshots(first: ${PAGE_SIZE}, skip: ${(index + 1) * PAGE_SIZE}, block: {number: ${blockNumber}}, orderBy: timestamp, orderDirection: asc, where: {timestamp_gte: "${startAt}", fundingId_: {type: "${type}"}}) { ${fields} } }`);
-      if (!Array.isArray(next.snapshots)) throw new Error('Funding history is incomplete');
-      page = next.snapshots;
+      let next: unknown;
+      if (batchRemaining) {
+        // Once the index block is known, the remaining offsets are independent.
+        pinnedPages ??= await request(`{ ${Array.from({ length: MAX_PAGES - 1 }, (_, n) => `p${n + 1}: ${pageField(n + 1)}`).join(' ')} }`);
+        next = pinnedPages[`p${index + 1}`];
+      } else {
+        next = (await request(`{ ${pageField(index + 1)} }`)).snapshots;
+      }
+      if (!Array.isArray(next)) throw new Error('Funding history is incomplete');
+      page = next;
     }
     throw new Error('Funding history is incomplete');
   } finally {

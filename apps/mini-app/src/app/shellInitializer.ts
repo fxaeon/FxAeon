@@ -1,3 +1,6 @@
+import { BORROW_HISTORY_API, BORROW_HISTORY_PAGES_HOST } from '../lib/fx/borrowHistoryEntry';
+import { isLocalForkMode } from '../lib/fx/config';
+
 /**
  * Runs in <head> before the first paint and before React hydrates, so what it
  * decides is right on the first frame. The build hashes it into the
@@ -16,4 +19,13 @@ const HEADING = `try{if(sessionStorage.getItem('${HEADING_LIT_KEY}'))r.dataset.h
   + "document.addEventListener('animationend',function l(e){if(e.animationName!=='heading-light')return;r.dataset.headingLit='';document.removeEventListener('animationend',l);"
   + `try{sessionStorage.setItem('${HEADING_LIT_KEY}','1');}catch{}});`;
 
-export const SHELL_INITIALIZER = `(()=>{const r=document.documentElement;${THEME}${HEADING}})();`;
+// Static HTML serves both market links. Select the matching public GET while
+// parsing the head, before wallet hydration, without waiting for its response.
+const BORROW_HISTORY = isLocalForkMode() ? '' : `if(typeof location!=='undefined'&&/^\\/borrow\\/?$/.test(location.pathname)&&${BORROW_HISTORY_PAGES_HOST}.test(location.hostname)&&document.visibilityState==='visible'&&navigator.onLine){
+const p=new URLSearchParams(location.search);
+if(!p.has('fxDraft')&&!p.has('position')){
+const l=document.createElement('link');l.rel='preload';l.as='fetch';l.crossOrigin='anonymous';
+l.href='${BORROW_HISTORY_API}?market='+(p.getAll('collateral').length===1&&p.get('collateral')==='WBTC'?'BTC':'ETH');document.head.appendChild(l);
+}}`;
+
+export const SHELL_INITIALIZER = `(()=>{const r=document.documentElement;${THEME}${HEADING}${BORROW_HISTORY}})();`;
