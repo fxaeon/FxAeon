@@ -2,6 +2,7 @@ import { formatUnits, type PublicClient } from 'viem';
 import { getEthereumClient } from './fx/clients';
 import { FX_SAVE_TOKEN_ADDRESS } from './fxSaveApy';
 import { HISTORY_DAY_MS, HISTORY_TARGET_TOLERANCE_MS, RETURN_WINDOW_MS, type NavHistoryPoint, type SharePricePoint } from './fxSavePerformance';
+import { readDeploymentNavSeed } from './fxSaveNavSeed';
 export { HISTORY_DAY_MS, type SharePricePoint } from './fxSavePerformance';
 
 export const FX_SAVE_SHARE_HISTORY_SOURCE = `https://etherscan.io/address/${FX_SAVE_TOKEN_ADDRESS}#readContract`;
@@ -26,7 +27,7 @@ export function parseNavSample(value: unknown, now: number): SharePricePoint {
   return { timestamp, price };
 }
 
-function protocolReader(): NavHistoryReader {
+export function protocolReader(): NavHistoryReader {
   const client = getEthereumClient() as unknown as Pick<PublicClient, 'getBlock' | 'multicall'>;
   let reader = readers.get(client);
   if (!reader) {
@@ -59,6 +60,22 @@ export async function fetchFxSaveShareHistory(signal?: AbortSignal, days: 30 | 9
   const check = () => controller.signal.throwIfAborted();
   const now = () => options.now ?? Date.now();
   try {
+    // Custom readers have an isolated archive (fixtures, forks, and the seed generator).
+    const seed = options.reader ? undefined : await readDeploymentNavSeed();
+    check();
+    const seededTargets = new Map<number, SharePricePoint>();
+    if (seed) {
+      const boundary = Math.floor(seed.finalized.timestamp / HISTORY_DAY_MS) * HISTORY_DAY_MS;
+      if (boundary === Math.floor(now() / HISTORY_DAY_MS) * HISTORY_DAY_MS) {
+        return seed.points.slice(-(days + 31)).map(({ timestamp, price, windowStart }, i) =>
+          i < 30 ? { timestamp, price } : { timestamp, price, windowStart: { ...windowStart! } });
+      }
+      // On subsequent UTC days resolve only the missing targets against today's finalized head.
+      for (const [i, p] of seed.points.entries()) {
+        seededTargets.set(boundary - (120 - i) * HISTORY_DAY_MS, { timestamp: p.timestamp, price: p.price });
+        if (p.windowStart) seededTargets.set(p.timestamp - RETURN_WINDOW_MS, p.windowStart);
+      }
+    }
     const reader = options.reader ?? protocolReader();
     const cache: HistoryCache = caches.get(reader) ?? { targets: new Map(), stamps: new Map(), samples: new Map() };
     caches.set(reader, cache);
@@ -87,6 +104,8 @@ export async function fetchFxSaveShareHistory(signal?: AbortSignal, days: 30 | 9
       if (now() - latest.timestamp > 30 * 60_000) throw new Error('NAV history head is stale');
       const resolve = async (target: number): Promise<SharePricePoint> => {
         check();
+        const seeded = seededTargets.get(target);
+        if (seeded && seeded.timestamp <= latest.timestamp) return seeded;
         if (target === latest.timestamp) return sample(head);
         const cached = cache.targets.get(target);
         if (cached !== undefined) return sample(cached);
