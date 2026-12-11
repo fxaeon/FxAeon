@@ -9,3 +9,10 @@
 
 /_next/static/*
   Cache-Control: public, max-age=31536000, immutable
+
+# Discover the fixed public quote before the wallet providers hydrate.
+/earn
+  Link: </api/fxsave-apy>; rel=preload; as=fetch; crossorigin=anonymous
+
+/borrow
+  Link: <https://api.goldsky.com>; rel=preconnect; crossorigin=anonymous

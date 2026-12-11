@@ -351,7 +351,7 @@ test('optional help does not introduce signing authority, price-oracle derivatio
   assert.doesNotMatch(pageText, /label="Value per fxSAVE"/);
   assert.doesNotMatch(declaration(page, 'VaultDetails'), /InfoHelp|MetricLabel/, 'no help buried inside vault details');
   assert.match(pageText, /config=\{activeReadWarnings.includes\('vault configuration'\) \? null : displayConfig\}/, 'failed live terms cannot appear current in choices');
-  assert.match(pageText, /estimateConfig=\{activeReadWarnings.includes\('vault configuration'\) \? null : config\}/, 'estimates require live config');
+  assert.match(pageText, /estimateConfig=\{readPending.config \|\| activeReadWarnings.includes\('vault configuration'\) \? null : config\}/, 'estimates require live config');
 });
 
 test('large vault totals keep compact USD summary and exact underlying amounts in vault details', () => {

@@ -62,6 +62,22 @@ export async function fetchFxSaveApy(signal?: AbortSignal): Promise<FxSaveApyRes
   const timer = globalThis.setTimeout(() => controller.abort(), FX_SAVE_APY_DEADLINE_MS);
 
   try {
+    // Plain static mirrors still read the official feed directly. Pages
+    // serves a bounded shared copy of the same public display observation.
+    const host = typeof location === 'undefined' ? '' : location.hostname;
+    if (host === 'fxaeon.com' || host === 'fxaeon.pages.dev' || host.endsWith('.fxaeon.pages.dev')) {
+      try {
+        const edge = await fetch('/api/fxsave-apy', { cache: 'no-store', signal: controller.signal });
+        if (edge.ok) {
+          const quote: unknown = await edge.json();
+          if (isRecord(quote) && validFxSaveApy(quote.apy) && typeof quote.observedAt === 'number'
+            && Number.isSafeInteger(quote.observedAt) && Date.now() >= quote.observedAt && Date.now() - quote.observedAt < 60_000
+            && (quote.tvlUsd === undefined || validFxSaveTvl(quote.tvlUsd))) {
+            return { apy: quote.apy, observedAt: quote.observedAt, ...(validFxSaveTvl(quote.tvlUsd) && { tvlUsd: quote.tvlUsd }) };
+          }
+        }
+      } catch { controller.signal.throwIfAborted(); }
+    }
     const response = await fetch(FX_SAVE_APY_ENDPOINT, {
       headers: { Accept: 'application/json' },
       cache: 'no-store',

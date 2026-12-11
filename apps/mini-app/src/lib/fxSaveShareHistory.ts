@@ -53,7 +53,9 @@ export async function fetchFxSaveShareHistory(signal?: AbortSignal, days: 30 | 9
   const controller = new AbortController();
   const abort = () => controller.abort(signal?.reason);
   signal?.addEventListener('abort', abort, { once: true });
-  const timer = setTimeout(() => controller.abort(new Error('NAV history timed out')), options.deadlineMs ?? 30_000);
+  const timeout = new Error('NAV history timed out');
+  const timer = setTimeout(() => controller.abort(timeout), options.deadlineMs ?? 30_000);
+  const points: NavHistoryPoint[] = [];
   const check = () => controller.signal.throwIfAborted();
   const now = () => options.now ?? Date.now();
   try {
@@ -115,12 +117,16 @@ export async function fetchFxSaveShareHistory(signal?: AbortSignal, days: 30 | 9
       };
       const dayBoundary = Math.floor(latest.timestamp / HISTORY_DAY_MS) * HISTORY_DAY_MS;
       // Metadata belongs to this result, never to shared cached observations.
-      const points: NavHistoryPoint[] = [];
+      // Alternate the newest dates with their 30-day anchors so a slow
+      // provider can still prove recent returns before the batch deadline.
+      const order: number[] = [];
+      for (let day = 0; day < 30; day++) order.push(day, day + 30);
+      for (let day = 60; day <= days + 30; day++) order.push(day);
       let cursor = 0;
       await Promise.all(Array.from({ length: 6 }, async () => {
         while (!controller.signal.aborted) {
-          const day = cursor++;
-          if (day > days + 30) return;
+          const day = order[cursor++];
+          if (day === undefined) return;
           try { points.push({ ...await resolve(dayBoundary - day * HISTORY_DAY_MS) }); }
           catch { /* Missing archive state stays a gap. */ }
         }
@@ -149,5 +155,11 @@ export async function fetchFxSaveShareHistory(signal?: AbortSignal, days: 30 | 9
       if (controller.signal.aborted) reject(controller.signal.reason);
       else controller.signal.addEventListener('abort', () => reject(controller.signal.reason), { once: true });
     })]);
+  } catch (error) {
+    signal?.throwIfAborted();
+    if (error !== timeout || points.length < 2) throw error;
+    // Workers can still be unwinding. Publish a detached, ordered snapshot
+    // containing only verified UTC samples and completed window anchors.
+    return points.map(point => ({ ...point })).sort((a, b) => a.timestamp - b.timestamp);
   } finally { clearTimeout(timer); signal?.removeEventListener('abort', abort); }
 }

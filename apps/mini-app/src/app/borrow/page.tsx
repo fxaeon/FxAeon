@@ -277,20 +277,21 @@ export default function BorrowPage() {
   const poolCopyResult = poolCopy?.address === poolAddress ? poolCopy : null;
   const PoolCopyIcon = poolCopyResult ? (poolCopyResult.copied ? Check : X) : Copy;
   const [limitRevision, setLimitRevision] = useState(0);
-  const [poolLimit, setPoolLimit] = useState<{ market: UiMarket; range: DebtRatioRange | null; pending: boolean }>({ market: 'ETH', range: null, pending: true });
+  const limitScope = `${limitMarket}:${wallet.chainId ?? 'disconnected'}`;
+  const [poolLimit, setPoolLimit] = useState<{ scope: string; range: DebtRatioRange | null; pending: boolean }>({ scope: limitScope, range: null, pending: true });
   // Never carry one pool's verified range into a newly selected market, even
   // during the render before its effect starts the replacement read.
-  const debtRange = poolLimit.market === limitMarket ? poolLimit.range : null;
-  const limitPending = poolLimit.market !== limitMarket || poolLimit.pending;
+  const debtRange = poolLimit.scope === limitScope ? poolLimit.range : null;
+  const limitPending = poolLimit.scope !== limitScope || poolLimit.pending;
   useEffect(() => {
     let active = true;
-    setPoolLimit({ market: limitMarket, range: null, pending: true });
+    setPoolLimit({ scope: limitScope, range: null, pending: true });
     void withReadDeadline(readDebtRatioRange(limitMarket, 'long')).then((range) => {
       if (range.source !== 'live' || range.min < 0n || range.max <= range.min || range.max >= 10n ** 18n) throw new Error('Invalid live borrowing limit');
-      if (active) setPoolLimit({ market: limitMarket, range, pending: false });
-    }).catch(() => { if (active) setPoolLimit({ market: limitMarket, range: null, pending: false }); });
+      if (active) setPoolLimit({ scope: limitScope, range, pending: false });
+    }).catch(() => { if (active) setPoolLimit({ scope: limitScope, range: null, pending: false }); });
     return () => { active = false; };
-  }, [limitMarket, limitRevision]);
+  }, [limitMarket, limitScope, limitRevision]);
   const retryLimit = !debtRange && !limitPending ? <button type="button" className={presentation.retryLimit} aria-label="Retry borrowing limit" title="Retry borrowing limit" onClick={() => setLimitRevision(revision => revision + 1)}><RefreshCw size={16} aria-hidden="true" /></button> : null;
   const limitPrices = freshDisplayPrices(useUsdPrices());
   const limitPrice = (symbol: string): number | undefined => {

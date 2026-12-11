@@ -36,7 +36,7 @@ function harness() {
       useEffect: (callback: () => () => void) => { effect = callback; },
     } : name === './borrowFunding' ? {
       BORROW_FUNDING_MAX_AGE_MS, borrowFundingIsFresh: (rate: BorrowFundingRate, market: 'ETH' | 'BTC') => borrowFundingIsFresh(rate, market, now),
-      readBorrowFundingRate: () => new Promise<BorrowFundingRate>((resolve, reject) => requests.push({ resolve, reject })),
+      readPublicBorrowFundingRate: () => new Promise<BorrowFundingRate>((resolve, reject) => requests.push({ resolve, reject })),
     } : {},
   });
   function render(market: 'ETH' | 'BTC' = 'ETH', reactivate = false) {
@@ -90,5 +90,23 @@ test('offline and market changes discard funding and late old reads cannot resto
   assert.equal(h.render('BTC').rate, null);
   const btc = h.rate('BTC'); h.requests[4].resolve(btc); await h.flush();
   assert.equal(h.render('BTC').rate, btc);
+  h.close();
+});
+
+test('returning to a market reuses its original verified zero while a fresh read is pending', async () => {
+  const h = harness();
+  h.render();
+  const eth = { ...h.rate(), ratio: 0n, netRatio: 0n };
+  h.requests[0].resolve(eth); await h.flush();
+  assert.equal(h.render('BTC').rate, null);
+  const btc = h.rate('BTC');
+  h.requests[1].resolve(btc); await h.flush();
+  h.advance(12_000);
+  assert.equal(h.render('ETH').rate, eth);
+  assert.equal(h.render('BTC').rate, btc);
+  h.requests[2].resolve(h.rate()); await h.flush();
+  assert.equal(h.render('ETH').rate, eth);
+  h.advance(BORROW_FUNDING_MAX_AGE_MS - 12_000);
+  assert.equal(h.render().rate, null);
   h.close();
 });

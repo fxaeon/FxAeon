@@ -37,7 +37,7 @@ import { resetTransactionAmounts } from '@/lib/transactionState';
 import { claimAvailability, cooldownRefreshDelayMs, createEarnReadGuard, earnCheckFailure, earnSlippageBlocker } from '@/lib/earnState';
 import { selectWalletTasks } from '@/lib/taskState';
 import { fetchFxSaveApy, type FxSaveApyResponse } from '@/lib/fxSaveApy';
-import { FX_SAVE_APY_MAX_AGE_MS, fxSaveApyObservationIsCurrent, shouldRefreshFxSaveApy } from '@/lib/fxSaveApyCache';
+import { FX_SAVE_APY_MAX_AGE_MS, fxSaveApyObservationIsCurrent, fxSaveObservationIsCurrent, shouldRefreshFxSaveApy } from '@/lib/fxSaveApyCache';
 import { FX_SAVE_CONFIG_MAX_AGE_MS, readFxSaveConfig, readFxSaveMarket, saveFxSaveConfig, saveFxSaveMarket, type FxSaveConfigSnapshot } from '@/lib/fxSavePublicCache';
 import { formatAmount, parseAmount, type SaveToken } from '@/app/trade/fxUi';
 import { tokenSymbol } from '@/lib/fx/tokenPresentation';
@@ -541,8 +541,8 @@ export default function EarnPage() {
     const timer = window.setTimeout(expire, Math.max(0, displaySnapshot.observedAt + FX_SAVE_CONFIG_MAX_AGE_MS - Date.now()));
     return () => window.clearTimeout(timer);
   }, [displaySnapshot, load]);
-  const displayConfig = displaySnapshot && Date.now() >= displaySnapshot.observedAt
-    && Date.now() - displaySnapshot.observedAt < FX_SAVE_CONFIG_MAX_AGE_MS ? displaySnapshot.config : null;
+  const displayConfig = displaySnapshot && fxSaveObservationIsCurrent(displaySnapshot.observedAt, Date.now(), FX_SAVE_CONFIG_MAX_AGE_MS)
+    ? displaySnapshot.config : null;
 
   const walletDataBase = data?.walletAddress.toLowerCase() === wallet.address?.toLowerCase() ? data : null;
   const walletData = useMemo(() => walletDataBase
@@ -577,7 +577,7 @@ export default function EarnPage() {
     ? earnSlippageBlocker(Number(slippage), mode === 'deposit', MAX_FX_SLIPPAGE_PERCENT) : null;
   const planBuilder = useMemo(() => {
     if (!wallet.address || !walletData) return null;
-    if (readPending.config || readWarnings.includes('vault configuration') || slippageIssue) return null;
+    if (!config || readPending.config || readWarnings.includes('vault configuration') || slippageIssue) return null;
     if (mode === 'claim') {
       if (claimableQuery.status !== 'ready' || !claimAvailability(walletData?.claimable).canReview) return null;
       return () => planClaimWithPreview(
@@ -610,7 +610,7 @@ export default function EarnPage() {
       instant: token === 'fxUSDBasePool' ? false : instant,
       slippage: instant && token !== 'fxUSDBasePool' ? slippageValue : undefined,
     });
-  }, [amount, claimableQuery.status, instant, mode, readPending, readWarnings, shares, slippage, slippageIssue, token, wallet.address, walletData]);
+  }, [amount, claimableQuery.status, config, instant, mode, readPending, readWarnings, shares, slippage, slippageIssue, token, wallet.address, walletData]);
 
   const claimState = claimAvailability(walletData?.claimable);
   const refreshEarn = useCallback(() => runRefreshAction([
@@ -717,7 +717,7 @@ export default function EarnPage() {
               <EarnActionEditor mode={mode} token={token} onTokenChange={changeToken} amount={amount} onAmountChange={(value) => { setPublicDepositEstimate(null); setAmount(value); }}
                 shares={shares} onSharesChange={setShares} instant={instant} onWithdrawalMethodChange={(method) => { setInstant(method === 'instant'); setToken(method === 'direct' ? 'fxUSDBasePool' : token === 'fxUSDBasePool' ? 'fxUSD' : token); }}
                 config={activeReadWarnings.includes('vault configuration') ? null : displayConfig} walletData={walletData}
-                estimateConfig={activeReadWarnings.includes('vault configuration') ? null : config}
+                estimateConfig={readPending.config || activeReadWarnings.includes('vault configuration') ? null : config}
                 publicDepositEstimate={publicDepositEstimate?.key === publicEstimateKey && Date.now() - publicDepositEstimate.readAt < 30_000
                   ? publicDepositEstimate.shares : null}
                 estimateLoading={token === 'fxUSDBasePool' ? readPending.config : failedEstimateKey !== publicEstimateKey && Boolean(parseAmount(amount, token === 'usdc' ? 'USDC' : 'fxUSD'))}

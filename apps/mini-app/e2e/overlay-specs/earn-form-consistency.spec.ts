@@ -70,20 +70,28 @@ const mocks: Record<string, string> = {
           for (let id=3;id<=18;id++) add(id,olderOffset+(id-3)*12,'Mint',BigInt(id)*10n**18n,0);
           return logs.filter(log => log.blockNumber>=fromBlock && log.blockNumber<=toBlock).reverse();
         }
-        return Array.from({length:28}, (_,i) => {
+        const standardLogs = Array.from({length:28}, (_,i) => {
           const hash = '0x'+String(i+1).padStart(64,'0');
           return {transactionHash:hash,blockHash:hash,logIndex:i,blockNumber:head-BigInt(i*320),removed:i===27,
             args:{from:i%3 === 0 ? zeroAddress : address,to:i%3 === 2 ? zeroAddress : address,value:BigInt(i+1)*10n**18n}};
-        }).filter(log => log.blockNumber >= fromBlock && log.blockNumber <= toBlock).reverse();
+        });
+        if (globalThis.__newestActivity) {
+          const hash = '0x' + 'fe'.repeat(32);
+          standardLogs.push({...standardLogs[0], transactionHash:hash, blockHash:'0x'+'30'.padStart(64,'0'), blockNumber:head+1n});
+        }
+        return standardLogs.filter(log => log.blockNumber >= fromBlock && log.blockNumber <= toBlock).reverse();
       },
     });`,
   '@/components/TokenIcon': `export { default, ChainIcon } from 'real:components/TokenIcon';`,
   '@/components/PriceProvider': `export const useUsdPrices = () => ({status:'ready',updatedAt:globalThis.__earnFreshPrices ? Date.now() : undefined,prices:{fxSAVE:1,fxUSDBasePool:1,fxUSD:1},refresh:async () => {}});`,
   '@/lib/displayPrices': `export const freshDisplayPrices = snapshot => snapshot.prices;`,
-  '@/lib/fxSaveApy': `export const FX_SAVE_TOKEN_ADDRESS = ${JSON.stringify(FX_SAVE_TOKEN_ADDRESS)}; export const fetchFxSaveApy = async () => ({apy:6.25,tvlUsd:12500000,...globalThis.__overviewFixture,observedAt:Date.now()});`,
+  '@/lib/fxSaveApy': `export const FX_SAVE_TOKEN_ADDRESS = ${JSON.stringify(FX_SAVE_TOKEN_ADDRESS)}; export const fetchFxSaveApy = async () => {
+    await globalThis.__earnMarketGate;
+    return {apy:6.25,tvlUsd:12500000,...globalThis.__overviewFixture,observedAt:Date.now()};
+  };`,
   '@/lib/telegram': `export const haptic = () => {}; export const openExternalLink = () => false;`,
   '@/lib/fx/gasFeePolicy': `export const fetchGasTierQuotes = async (chainId) => { globalThis.__settingsGasReads = (globalThis.__settingsGasReads ?? 0) + 1; if (globalThis.__settingsGasFailure) throw new Error('Fixture gas rates unavailable'); const price = globalThis.__settingsGasPriceWei ?? 1n; return {chainId,fetchedAt:Date.now(),validUntil:Date.now()+30000,tiers:{standard:{gasPriceWei:price},fast:{gasPriceWei:price*2n},rapid:{gasPriceWei:price*3n}}}; };`,
-  '@/lib/wallet': `import React from 'react'; export const usePrivyWallet = () => { const [connected,setConnected] = React.useState(globalThis.__earnWalletConnected !== false); React.useEffect(() => { const update = () => setConnected(globalThis.__earnWalletConnected !== false); window.addEventListener('earn-wallet-change',update); return () => window.removeEventListener('earn-wallet-change',update); },[]); return {address:connected ? '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' : undefined,chainId:connected ? 1 : undefined,isEmbedded:true}; };`,
+  '@/lib/wallet': `import React from 'react'; export const usePrivyWallet = () => { const [connected,setConnected] = React.useState(globalThis.__earnWalletConnected !== false); React.useEffect(() => { const update = () => setConnected(globalThis.__earnWalletConnected !== false); window.addEventListener('earn-wallet-change',update); return () => window.removeEventListener('earn-wallet-change',update); },[]); return {address:connected ? (globalThis.__earnWalletAddress ?? '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa') : undefined,chainId:connected ? 1 : undefined,isEmbedded:true}; };`,
   '@/lib/earnPublicEstimate': `export const createEarnEstimateGuard = () => {let generation=0;return {next:() => ++generation,current:(request) => request === generation,invalidate:() => {generation++;}};};export const quotePublicFxSaveDeposit = async (_token, amount) => {globalThis.__earnQuoteCalls=(globalThis.__earnQuoteCalls ?? 0)+1;await globalThis.__earnQuoteGate;if(globalThis.__earnQuoteFailOnce && globalThis.__earnQuoteCalls===1)throw new Error('Fixture public read unavailable');return amount * 2n;};`,
   '@/components/WalletDataProvider': `const refresh = async () => {}; export const useFxSaveClaimable = () => ({status:'ready',data:{hasPendingRedeem:false},refresh});`,
   '@/components/ProtocolForm': `export { AmountField } from 'real:components/AmountField'; export const TokenSelect = ({value,onChange,options}) => <select aria-label="Earn asset" value={value} onChange={event => onChange(event.target.value)}>{options.map(token => <option key={token} value={token}>{token}</option>)}</select>; export const Segmented = ({options,onChange}) => <div className="segmented">{options.map(option => <button className="segmented-option" key={option.value} onClick={() => onChange(option.value)}>{option.label}</button>)}</div>; const refresh = async () => {}; const balancesFor = () => {const zero = new URLSearchParams(location.search).has('fixtureNoExternal'); const amount = zero ? '0' : '1000'; return {fxUSD:{status:'ready',amount},usdc:{status:'ready',amount},fxUSDBasePool:{status:'ready',amount}};}; export const useWalletTokenBalances = () => ({status:'ready',balances:balancesFor(),refresh});`,
@@ -107,7 +115,11 @@ const mocks: Record<string, string> = {
       if (new URLSearchParams(location.search).has('fixtureConfigFailure') && ++configReads === 1) throw new Error('Fixture vault read unavailable');
       const totalSupplyWei = globalThis.__earnRpc ? await createPublicClient({transport:http(location.origin + '/fixture-rpc',{retryCount:0})}).readContract({address:'${FX_SAVE_TOKEN_ADDRESS}',abi:erc20Abi,functionName:'totalSupply'}) : (globalThis.__overviewFixture?.supply ?? 1000n)*10n**18n;
       return {cooldownPeriodSeconds:3600n,instantRedeemFeeRatio:10000000000000000n,expenseRatio:0n,harvesterRatio:100000n,threshold:100n*10n**18n,totalAssetsWei:1000n*10n**18n,totalSupplyWei,...globalThis.__vaultConfigFixture};
-    },getFxSaveBalance:async () => ({balanceWei:BigInt(new URLSearchParams(location.search).get('fixtureShares') ?? 600n*10n**18n),assetsWei:62045n*10n**16n}),getFxSaveRedeemStatus:async () => ({hasPendingRedeem:false})});
+    },getFxSaveBalance:async ({userAddress}) => {
+      await globalThis.__earnBalanceGate;
+      const balanceWei = userAddress === '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' ? 2n*10n**18n : BigInt(new URLSearchParams(location.search).get('fixtureShares') ?? 600n*10n**18n);
+      return {balanceWei,assetsWei:62045n*10n**16n};
+    },getFxSaveRedeemStatus:async () => ({hasPendingRedeem:false})});
     export const signatureDraftIdFromSearch = search => new URLSearchParams(search).get('fxDraft');
     export const restoreSignatureRequiredDraftFromSearch = (search,scope) => new URLSearchParams(search).has('fxDraft') && scope.actionKey === (new URLSearchParams(search).get('fixtureMode') === 'deposit' ? 'earn:deposit' : 'earn:withdraw') ? ({draft:{resumePath:'/earn'},formState:{mode:new URLSearchParams(search).get('fixtureMode') === 'deposit' ? 'deposit' : 'withdraw',token:new URLSearchParams(search).get('fixtureToken') ?? 'fxUSD',amount:'10',shares:'10',instant:new URLSearchParams(search).get('fixtureInstant') !== 'false',slippage:new URLSearchParams(search).get('fixtureSlippage') ?? '2'}}) : undefined;
     export const planDepositFxSave = async input => {globalThis.__earnHarness.plans.push(input);return globalThis.__quoteDepositFixture && input.tokenIn ? globalThis.__quoteDepositFixture({tokenIn:input.tokenIn,amount:String(input.amount),slippage:input.slippage}) : {};}; export const planWithdrawFxSave = planDepositFxSave; export const planRedeem = planDepositFxSave;`,
@@ -200,6 +212,85 @@ test('disconnected Earn keeps share-denominated vault assets in details, not the
   await expect(assets).toContainText('1,000 fxSP');
   await expect(assets.locator('dd span')).toHaveAttribute('title', '1000 fxSP');
   await expect(total).toBeVisible();
+});
+
+test('Earn reload restores public figures while a different wallet and live vault terms are pending', async ({ page }) => {
+  const start = Date.now();
+  await page.clock.setFixedTime(start);
+  await mount(page, false);
+  const summary = page.getByRole('region', { name: 'fxSAVE vault overview' });
+  const supply = summary.getByRole('definition');
+  const withdraw = page.getByRole('button', { name: 'Withdraw', exact: true }).first();
+  await expect(supply).toHaveText('1,000 fxSAVE');
+  await expect(summary).toContainText('6.25%');
+  await withdraw.click();
+  await expect(page.locator('.amount-control [title="600 fxSAVE"]')).toBeVisible();
+
+  await page.addInitScript(() => {
+    const fixture = window as any;
+    fixture.__earnWalletAddress = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+    fixture.__overviewFixture = { apy: 0, tvlUsd: 0, supply: 987n };
+    fixture.__earnConfigGate = new Promise(resolve => { fixture.__releaseConfig = resolve; });
+    fixture.__earnBalanceGate = new Promise(resolve => { fixture.__releaseBalance = resolve; });
+    fixture.__earnMarketGate = new Promise(resolve => { fixture.__releaseMarket = resolve; });
+  });
+  await page.clock.setFixedTime(start + 65_000);
+  await page.reload();
+  await page.addStyleTag({ content: css });
+  await page.addScriptTag({ content: script });
+  await expect(summary).toContainText('6.25%');
+  await expect(summary.getByRole('heading', { name: '$12.5M' })).toBeVisible();
+  await expect(supply).toHaveText('1,000 fxSAVE');
+  await withdraw.click();
+  const amount = page.getByRole('textbox', { name: 'Amount in fxSAVE' });
+  await amount.fill('1');
+  const submit = page.locator('.reviewTrigger button');
+  await expect(page.locator('.amount-control [title="600 fxSAVE"]')).toHaveCount(0);
+  await expect(submit).toBeDisabled();
+  await page.evaluate(() => (window as any).__releaseBalance());
+  await expect(page.locator('.amount-control [title="2 fxSAVE"]')).toBeVisible();
+  await expect(submit).toBeDisabled();
+  await page.evaluate(() => (window as any).__releaseMarket());
+  await expect(summary).toContainText('0.00%');
+  await expect(summary.getByRole('heading', { name: '$0', exact: true })).toBeVisible();
+  await expect(submit).toBeDisabled();
+  await expect(supply).toHaveText('1,000 fxSAVE');
+  await page.evaluate(() => (window as any).__releaseConfig());
+  await expect(supply).toHaveText('987 fxSAVE');
+  await expect(submit).toBeEnabled();
+  await submit.click();
+  expect(await page.evaluate(() => (window as any).__earnHarness.plans.map((p: { userAddress: string }) => p.userAddress)))
+    .toEqual(['0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb']);
+});
+
+test('failed revalidation never extends cached Earn figures or enables review', async ({ page }) => {
+  const start = Date.now();
+  await page.clock.install({ time: start });
+  await page.clock.pauseAt(start + 10_000);
+  await mount(page, false);
+  const summary = page.getByRole('region', { name: 'fxSAVE vault overview' });
+  await expect(summary.getByRole('definition')).toHaveText('1,000 fxSAVE');
+  await expect(summary).toContainText('6.25%');
+  // Jump without firing the first page's refresh timers. Both stored reads
+  // have one second left when the next page starts.
+  await page.clock.setSystemTime(start + 309_000);
+  // Use fixed rejected reads so recovery and explicit retry cannot mint another observation.
+  await page.addInitScript(() => {
+    const fail = { then: (_resolve: unknown, reject: (e: Error) => void) => reject(new Error('Fixture unavailable')) };
+    (window as any).__earnMarketGate = fail;
+    (window as any).__earnConfigGate = fail;
+  });
+  await page.reload();
+  await page.addScriptTag({ content: script });
+  await expect(summary.getByRole('definition')).toHaveText('1,000 fxSAVE');
+  await page.getByRole('textbox', { name: 'Amount in fxUSD' }).fill('1');
+  await expect(page.getByRole('button', { name: 'Retry check', exact: true })).toBeEnabled();
+  await page.clock.fastForward(1_000);
+  await expect(summary.getByRole('status', { name: 'fxSAVE APY unavailable' })).toBeAttached();
+  await expect(summary.getByRole('status', { name: 'Total supply unavailable' })).toBeAttached();
+  await expect(summary.getByRole('heading', { name: '$12.5M' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Retry check', exact: true })).toBeEnabled();
+  expect(await page.evaluate(() => (window as any).__earnHarness.plans)).toEqual([]);
 });
 
 for (const mode of ['deposit', 'withdraw'] as const) {
@@ -1327,6 +1418,42 @@ test('confirmed activity renders before the first page fills and survives a fail
   await expect(activity.locator('[aria-current=page]')).toHaveText('Page 1');
   expect(await page.evaluate(() => (window as any).__activityRanges.map((range: number[]) => range[1])))
     .toEqual([22_080_000, 22_078_000, 22_078_000]);
+});
+
+test('a returning visitor can read the public page offline and sees a newer finalized transaction on retry', async ({ page }) => {
+  const key = `fxaeon:1:${FX_SAVE_TOKEN_ADDRESS.toLowerCase()}:finalized-activity:v1`;
+  await mount(page, false);
+  const activity = page.getByRole('region', { name: 'Vault share activity' });
+  const links = activity.getByRole('link', { name: /View transaction/ });
+  const hrefs = () => links.evaluateAll(nodes => nodes.map(node => node.getAttribute('href')));
+  await expect(links).toHaveCount(10);
+  await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? 'null')?.transactions.length, key)).toBe(10);
+  const previous = await hrefs();
+  await activity.getByRole('button', { name: 'Next page' }).click();
+  await expect(links).toHaveCount(3);
+
+  // A second document and QueryClient share only the browser's public snapshot.
+  await page.addInitScript(() => {
+    const f = window as any;
+    f.__newestActivity = true;
+    f.__activityHeadDelta = 1n;
+    f.__activityGateAt = f.__activityFailAt = 22_080_001n;
+    f.__activityRangeGate = new Promise<void>(resolve => { f.__releaseRange = resolve; });
+  });
+  await mount(page, false);
+  await expect(links).toHaveCount(10);
+  expect(await hrefs()).toEqual(previous);
+  await expect(activity.getByRole('button', { name: 'Reading share events' })).toBeDisabled();
+  await expect.poll(() => page.evaluate(() => (window as any).__activityRanges?.length)).toBe(1);
+  await page.evaluate(() => (window as any).__releaseRange());
+  const retry = activity.getByRole('button', { name: 'Retry vault activity' });
+  await expect(retry).toBeEnabled();
+  expect(await hrefs()).toEqual(previous);
+  await page.evaluate(() => { delete (window as any).__activityFailAt; });
+  await retry.press('Enter');
+  await expect(links.first()).toHaveAttribute('href', 'https://etherscan.io/tx/0x' + 'fe'.repeat(32));
+  await expect(activity.getByRole('button', { name: 'Next page' })).toBeEnabled();
+  expect((await hrefs()).slice(1)).toEqual(previous.slice(0, 9));
 });
 
 test('a failed head refresh retains confirmed pages and retries only the missing finalized range', async ({ page }) => {

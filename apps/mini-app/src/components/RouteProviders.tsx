@@ -24,6 +24,12 @@ export default function RouteProviders({ children }: { children: React.ReactNode
   const docs = pathname === '/docs' || pathname.startsWith('/docs/');
   const [productVisited, setProductVisited] = useState(!docs);
   useEffect(() => { if (!docs) setProductVisited(true); }, [docs]);
+  useEffect(() => {
+    if (!/^\/earn\/?$/.test(pathname) || document.visibilityState !== 'visible' || !navigator.onLine) return;
+    const controller = new AbortController();
+    void import('@/lib/fxSaveHistoryQuery').then(({ warmEarnHistory }) => warmEarnHistory(controller.signal)).catch(() => {});
+    return () => controller.abort();
+  }, [pathname]);
   if (docs && !productVisited) return <>{children}</>;
   return <ProductProviders>{children}</ProductProviders>;
 }

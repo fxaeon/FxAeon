@@ -3,9 +3,9 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ExternalLink } from 'lucide-react';
-import { fetchFxSaveShareHistory, FX_SAVE_SHARE_HISTORY_SOURCE, HISTORY_DAY_MS } from '@/lib/fxSaveShareHistory';
+import { FX_SAVE_SHARE_HISTORY_SOURCE, HISTORY_DAY_MS } from '@/lib/fxSaveShareHistory';
 import { navHistoryRange, navPeriodReturn, trailingNavReturns } from '@/lib/fxSavePerformance';
-import { readHistorySnapshot, saveHistorySnapshot } from '@/lib/fxSaveHistoryCache';
+import { historyQuery } from '@/lib/fxSaveHistoryQuery';
 
 import { InfoHelp, MetricLabel } from './InfoHelp';
 import { MissingValue } from './MissingValue';
@@ -26,20 +26,6 @@ const percent = (value: number) => `${value.toFixed(2)}%`;
 
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 4 });
 const gapLimit = 1.5 * HISTORY_DAY_MS;
-
-function historyQuery(days: 30 | 90, enabled: boolean) {
-  return {
-    queryKey: ['fxsave-nav-performance-v2', days],
-    initialData: () => readHistorySnapshot(days)?.points,
-    initialDataUpdatedAt: () => readHistorySnapshot(days)?.readAt,
-    queryFn: async ({ signal }: { signal: AbortSignal }) => {
-      const points = await fetchFxSaveShareHistory(signal, days);
-      if (!signal.aborted) saveHistorySnapshot(days, points);
-      return points;
-    },
-    enabled, staleTime: 60 * 60_000, gcTime: 2 * 60 * 60_000, retry: false, refetchOnWindowFocus: false,
-  };
-}
 
 function useFreshObservation(timestamp: number | undefined) {
   const [expiredAt, setExpiredAt] = useState<number>();

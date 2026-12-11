@@ -16,6 +16,8 @@ test.beforeAll(async () => {
     stdin: { contents: `import React from 'react'; import { createRoot } from 'react-dom/client';
       import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
       import { FxSaveHistory } from './src/components/FxSaveHistory';
+      import { warmEarnHistory } from './src/lib/fxSaveHistoryQuery';
+      if (new URLSearchParams(location.search).get('mode') === 'deferred') warmEarnHistory(new AbortController().signal);
       createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient()}><FxSaveHistory /></QueryClientProvider>);`, loader: 'tsx', resolveDir: appRoot },
     absWorkingDir: appRoot, tsconfig: resolve(appRoot, 'tsconfig.json'), bundle: true, write: false,
     outfile: 'nav-lab.js', format: 'iife', platform: 'browser', jsx: 'automatic',
@@ -51,7 +53,9 @@ test.beforeAll(async () => {
 });
 
 async function openChart(page: import('@playwright/test').Page, mode = '') {
-  await page.route('http://nav.test/**', route => {
+  // Each fixture represents a different archive. Reloads within one fixture retain its cache.
+  const origin = `http://${mode || 'history'}.nav.test`;
+  await page.route(`${origin}/**`, route => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/fonts/manrope-variable.woff2') {
       return route.fulfill({ path: resolve(appRoot, 'public/fonts/manrope-variable.woff2'), contentType: 'font/woff2' });
@@ -59,7 +63,7 @@ async function openChart(page: import('@playwright/test').Page, mode = '') {
     return route.fulfill({ contentType: path === '/lab.js' ? 'text/javascript' : path === '/lab.css' ? 'text/css' : 'text/html',
       body: path === '/lab.js' ? script : path === '/lab.css' ? css : '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/lab.css"><main id="root" style="max-width:520px;margin:auto;padding:16px"></main><script src="/lab.js"></script>' });
   });
-  await page.goto(`http://nav.test/?mode=${mode}`);
+  await page.goto(`${origin}/?mode=${mode}`);
 }
 
 test('a returning visitor sees verified history while the archive is offline', async ({ page }) => {
@@ -243,7 +247,7 @@ for (const width of [320, 368, 393, 575, 1280]) {
     expect(await page.locator('strong').first().evaluate(node => getComputedStyle(node).animationName)).toBe('none');
     if (width === 320) await page.screenshot({ path: testInfo.outputPath('earn-yield-320.png'), fullPage: true });
     await page.addInitScript(() => { (window as Window & { __navFailure?: boolean }).__navFailure = true; });
-    await page.reload();
+    await openChart(page, 'cold');
     await expect(page.getByRole('status', { name: 'APY history unavailable' })).toBeVisible();
     const unavailable = page.getByRole('status', { name: 'APY history unavailable' });
     expect((await unavailable.boundingBox())!.height).toBe(152);
@@ -383,13 +387,19 @@ test('unconfigured archive reads leave the real Earn form usable', async ({ page
   await expect(amount).toHaveValue('12.5');
 });
 
-test('Earn quote omits the routine read date and exposes a failed rate read', async ({ page }) => {
+test('Earn quote omits the routine read date, survives reload and expires after five minutes', async ({ page }) => {
+  const start = Date.now();
+  await page.clock.setFixedTime(start);
   await installEarnMarketFixture(page, true);
   await page.goto('/earn');
   const summary = page.getByRole('region', { name: 'fxSAVE vault overview' });
   await expect(summary.getByText('8.40%', { exact: true })).toBeVisible();
   await expect(summary.getByText(/^Read [A-Z][a-z]{2} \d/)).toHaveCount(0);
   await installEarnMarketFixture(page, false);
+  await page.clock.setFixedTime(start + 65_000);
+  await page.reload();
+  await expect(summary.getByText('8.40%', { exact: true })).toBeVisible();
+  await page.clock.setFixedTime(start + 300_000);
   await page.reload();
   await expect(summary.getByRole('status', { name: 'fxSAVE APY unavailable' })).toBeVisible();
   await expect(summary.getByText('8.40%', { exact: true })).toHaveCount(0);

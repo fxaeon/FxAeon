@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, ExternalLink, LoaderCircle, RotateCw } from 
 import { erc20Abi, formatUnits, zeroAddress, type PublicClient } from 'viem';
 import { getEthereumClient } from '@/lib/fx/clients';
 import { FX_SAVE_TOKEN_ADDRESS } from '@/lib/fxSaveApy';
+import { ACTIVITY_DEPLOYMENT_BLOCK as deploymentBlock, ACTIVITY_PAGE_SIZE as pageSize, firstPageWithOlder, readActivitySnapshot, saveActivitySnapshot, type VaultTransaction } from '@/lib/fxSaveActivityCache';
 import { groupDigits } from '@/lib/amount';
 import { VaultSheet } from '@/app/earn/VaultControls';
 import { MissingValue } from './MissingValue';
@@ -14,11 +15,8 @@ import styles from './SavingsWorkspace.module.css';
 
 const transfer = erc20Abi.find(event => event.type === 'event' && event.name === 'Transfer')!;
 const filters = ['All', 'Mint', 'Burn', 'Transfer'] as const;
-const pageSize = 10;
 const scanBlocks = 2_000n;
 const maxRangesPerBatch = 4;
-// Ethereum deployment of the fxSAVE proxy. Never search before its creation.
-const deploymentBlock = 22_067_293n;
 const scanContext = 'Finalized Ethereum transactions involving fxSAVE shares, newest first. Each transaction lists its share events in execution order. Mint creates shares, burn destroys shares, and transfer moves existing shares between addresses.';
 
 async function readShareRange(client: Pick<PublicClient, 'getLogs'>, fromBlock: bigint, toBlock: bigint) {
@@ -41,16 +39,13 @@ async function readShareRange(client: Pick<PublicClient, 'getLogs'>, fromBlock: 
   return Array.from(transactions.values()).reverse();
 }
 
-type VaultTransaction = {
-  hash: `0x${string}`; block: bigint; blockHash: `0x${string}`;
-  events: { index: number; kind: Exclude<typeof filters[number], 'All'>; amount: string; from: string; to: string }[];
-};
-
 type ScanCursor = { end: bigint; ranges: number; target: number };
 
 async function recentShareTransfers(cursor: ScanCursor | null, signal: AbortSignal, cache: QueryClient) {
   const client = getEthereumClient() as unknown as Pick<PublicClient, 'getBlock' | 'getLogs'>;
   let end = cursor?.end ?? (await client.getBlock({ blockTag: 'finalized' })).number;
+  const head = end;
+  const readAt = Date.now();
   const budget = cursor?.ranges ?? maxRangesPerBatch;
   const target = cursor?.target ?? pageSize;
   const transactions: VaultTransaction[] = [];
@@ -78,7 +73,7 @@ async function recentShareTransfers(cursor: ScanCursor | null, signal: AbortSign
     end, ranges: fillFirstPage ? budget - ranges : maxRangesPerBatch,
     target: fillFirstPage ? target - transactions.length : pageSize,
   };
-  return { transactions, next, fillFirstPage };
+  return { transactions, next, fillFirstPage, head, readAt };
 }
 
 function BlockTime({ event }: { event: VaultTransaction }) {
@@ -110,7 +105,7 @@ function TransactionGroup({ tx, tableId }: { tx: VaultTransaction; tableId: stri
         {index === 0 && <th id={dateId} scope="rowgroup" rowSpan={tx.events.length} headers={`${tableId}-date`} className={styles.txDate}>
           <BlockTime event={tx} />
         </th>}
-        <th id={eventId} scope="row" headers={`${dateId} ${groupId} ${tableId}-event`} title={`From ${event.from} to ${event.to}`}>
+        <th id={eventId} scope="row" headers={`${dateId} ${groupId} ${tableId}-event`} title={event.from && event.to ? `From ${event.from} to ${event.to}` : undefined}>
           {event.kind}
         </th>
         <td headers={`${dateId} ${groupId} ${eventId} ${tableId}-amount`} title={`${event.amount} fxSAVE`} data-kind={event.kind}>
@@ -131,8 +126,8 @@ function TransactionGroup({ tx, tableId }: { tx: VaultTransaction; tableId: stri
   </tbody>;
 }
 
-function TransferList({ batches, hasOlder, loadingOlder, olderFailed, loadOlder }: {
-  batches: { transactions: VaultTransaction[] }[]; hasOlder: boolean; loadingOlder: boolean; olderFailed: boolean; loadOlder: () => Promise<VaultTransaction[]>;
+function TransferList({ batches, hasOlder, loadingOlder, olderFailed, loadOlder, savedOnly }: {
+  savedOnly?: boolean; batches: { transactions: VaultTransaction[] }[]; hasOlder: boolean; loadingOlder: boolean; olderFailed: boolean; loadOlder: () => Promise<VaultTransaction[]>;
 }) {
   const rangeId = useId();
   const tableId = useId();
@@ -162,6 +157,7 @@ function TransferList({ batches, hasOlder, loadingOlder, olderFailed, loadOlder 
     });
   };
   const [ForwardIcon, forwardLabel] = cachedNext ? [ChevronRight, 'Next page'] as const
+    : savedOnly ? loadingOlder ? [LoaderCircle, 'Reading share events'] as const : [RotateCw, 'Retry vault activity'] as const
     : loadingOlder ? [LoaderCircle, 'Reading older transactions'] as const
     : olderFailed ? [RotateCw, 'Retry older transactions'] as const
     : [ChevronRight, hasOlder ? 'Load older transactions' : 'End of history'] as const;
@@ -216,9 +212,33 @@ export function FxSaveActivity() {
     if (fillingFirstPage && !isFetching && !isError) void fetchNextPage({ cancelRefetch: false });
   }, [fillingFirstPage, isFetching, isError, fetchNextPage]);
 
-  const list = query.data ? <TransferList batches={query.data.pages}
-    hasOlder={query.hasNextPage} loadingOlder={query.isFetching || (fillingFirstPage && !query.isError)} olderFailed={query.isFetchNextPageError}
+  const [saved, setSaved] = useState<ReturnType<typeof readActivitySnapshot>>();
+  useEffect(() => { setSaved(readActivitySnapshot()); }, []);
+  const first = query.data?.pages[0];
+  const continuation = first?.fillFirstPage ? query.data?.pages[1] : undefined;
+  useEffect(() => {
+    if (!first) return;
+    saveActivitySnapshot({ head: first.head, readAt: first.readAt,
+      transactions: first.transactions.concat(continuation?.transactions ?? []) },
+    first.fillFirstPage && !continuation ? first.next?.end : undefined);
+  }, [first, continuation]);
+
+  // A saved page is only a display fallback. Never seed the query's freshness or its RPC cursor.
+  const savedOnly = !first && Boolean(saved);
+  const batches = useMemo(() => {
+    if (!query.data) return saved ? [{ transactions: saved.transactions }] : undefined;
+    if (!saved || !fillingFirstPage || !first?.next) return query.data.pages;
+    // Keep the older confirmed rows visible until the continuation covers those blocks.
+    return [{ transactions: firstPageWithOlder(first.transactions, first.next.end, saved) }];
+  }, [query.data, saved, fillingFirstPage, first]);
+
+  const list = batches ? <TransferList batches={batches} savedOnly={savedOnly}
+    hasOlder={savedOnly || query.hasNextPage} loadingOlder={query.isFetching || Boolean((savedOnly || fillingFirstPage) && !query.isError)} olderFailed={query.isFetchNextPageError}
     loadOlder={async () => {
+      if (savedOnly) {
+        await query.refetch();
+        return [];
+      }
       const result = await query.fetchNextPage({ cancelRefetch: false });
       // Retrying the automatic fill completes the current page in place.
       return result.isSuccess && !fillingFirstPage ? result.data.pages.at(-1)?.transactions ?? [] : [];

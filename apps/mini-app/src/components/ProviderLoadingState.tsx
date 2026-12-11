@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, type CSSProperties, type ReactElement } from 'react';
+import { useEffect, useLayoutEffect, type CSSProperties, type ReactElement } from 'react';
 import { usePathname } from 'next/navigation';
 import {
   ChevronDown,
@@ -58,6 +58,14 @@ export function ProviderLoadingState() {
   const route = (usePathname() ?? '/').replace(/(.)\/$/, '$1');
   const pathname = route === '/activity' ? '/history' : route;
   const portfolioRoute = pathname === '/' || pathname === '/portfolio';
+  useEffect(() => {
+    if (pathname !== '/borrow') return;
+    let active = true;
+    void import('@/lib/fx/borrowFundingHistory').then(({ warmBorrowFundingHistory }) => {
+      if (active) warmBorrowFundingHistory(window.location.search);
+    }).catch(() => { /* The mounted chart can start its own read. */ });
+    return () => { active = false; };
+  }, [pathname]);
   useLayoutEffect(() => {
     fallbackOnScreen = true;
     return () => { fallbackOnScreen = false; };

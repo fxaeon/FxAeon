@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink, RefreshCw } from 'lucide-react';
 import { formatUnits } from 'viem';
-import { BORROW_HISTORY_MAX_INDEX_AGE_SECONDS, readBorrowFundingHistory, type BorrowFundingHistoryRange } from '@/lib/fx/borrowFundingHistory';
+import { BORROW_HISTORY_MAX_INDEX_AGE_SECONDS, readBorrowFundingHistory, readBorrowFundingSnapshot, type BorrowFundingHistoryRange } from '@/lib/fx/borrowFundingHistory';
 import { BORROW_FUNDING_PERIODS_PER_YEAR, formatBorrowFundingApr, formatBorrowFundingEightHour } from '@/lib/fx/borrowFunding';
 import type { FxSdkMarket } from '@/lib/fx/tokens';
 import { MetricLabel } from './InfoHelp';
@@ -48,6 +48,8 @@ function fundingAxis(peak: bigint, annual: boolean): { ceilingRatio: number; tic
 
 export function useBorrowHistoryWindow(market: FxSdkMarket, range: BorrowFundingHistoryRange, enabled = true) {
   const queryClient = useQueryClient();
+  const saved = useMemo(() => queryClient.getQueryData(['borrow-funding-history', market, range]) === undefined
+    ? readBorrowFundingSnapshot(market, range) : undefined, [queryClient, market, range]);
   const [foreground, setForeground] = useState(false);
   const [online, setOnline] = useState<boolean | null>(null);
   useEffect(() => {
@@ -69,15 +71,18 @@ export function useBorrowHistoryWindow(market: FxSdkMarket, range: BorrowFunding
     };
   }, [enabled, market, queryClient]);
   const history = useQuery({ queryKey: ['borrow-funding-history', market, range], queryFn: ({ signal }) => readBorrowFundingHistory(market, { signal, range }),
-    enabled: enabled && foreground, staleTime: 5 * 60_000, gcTime: 10 * 60_000, retry: false, refetchOnWindowFocus: true,
+    initialData: saved?.history, initialDataUpdatedAt: saved?.readAt,
+    enabled: enabled && foreground,
+    staleTime: ({ state }) => Math.max(0, Math.min(5 * 60_000,
+      ((state.data?.indexedAt ?? 0) + BORROW_HISTORY_MAX_INDEX_AGE_SECONDS) * 1000 - state.dataUpdatedAt)),
+    gcTime: 10 * 60_000, retry: false, refetchOnWindowFocus: true,
     refetchInterval: enabled && foreground ? 5 * 60_000 : false, refetchIntervalInBackground: false });
-  const indexedAt = history.data?.market === market ? history.data.indexedAt : undefined;
+  const indexedAt = !history.isPlaceholderData && history.data?.market === market ? history.data.indexedAt : undefined;
   const expiresAt = indexedAt === undefined ? 0 : (indexedAt + BORROW_HISTORY_MAX_INDEX_AGE_SECONDS) * 1000;
   const [, updateClock] = useState(0);
   useEffect(() => {
-    const remaining = expiresAt - Date.now();
-    if (remaining <= 0) return;
-    const timer = setTimeout(() => updateClock(clock => clock + 1), remaining);
+    if (!expiresAt) return;
+    const timer = setTimeout(() => updateClock(clock => clock + 1), Math.max(0, expiresAt - Date.now()));
     return () => clearTimeout(timer);
   }, [expiresAt]);
   const now = Date.now();

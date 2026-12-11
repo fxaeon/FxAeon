@@ -47,9 +47,10 @@ test.beforeAll(async () => {
           return Array.from({length:days+31}, (_,i)=>{ const day = i + (globalThis.chartShift || 0); return { timestamp:end-(days+30-day)*HISTORY_DAY_MS, price:1.1+day*.001 }; })
             .filter((_,i)=>!location.search.includes('gap') || i < 40 || i > 45);
         }` : `
-        import { averageBorrowFundingRatio } from './src/lib/fx/borrowFundingHistory';
-        export { averageBorrowFundingRatio };
-        export async function readBorrowFundingHistory(market, {range}) {
+        import { averageBorrowFundingRatio, readBorrowFundingHistory as readPublicHistory } from './src/lib/fx/borrowFundingHistory';
+        export { averageBorrowFundingRatio, BORROW_HISTORY_MAX_INDEX_AGE_SECONDS, readBorrowFundingSnapshot } from './src/lib/fx/borrowFundingHistory';
+        export async function readBorrowFundingHistory(market, {range, signal}) {
+          if (location.search.includes('borrow-persistence')) return readPublicHistory(market, {range, signal});
           const endAt = Math.floor(Date.now()/86400000)*86400;
           const startAt = endAt - (range === '1M' ? 30 : 365)*86400;
           const span = endAt-startAt;
@@ -87,6 +88,38 @@ async function open(page: import('@playwright/test').Page, chart = 'earn') {
   await expect(page.getByRole('slider')).toBeVisible();
 }
 const marker = (page: import('@playwright/test').Page) => page.locator('[data-chart-indicator]');
+
+test('Borrow reload paints verified funding on its first render while GraphQL is pending', async ({ page }) => {
+  const now = Math.floor(Date.now() / 1000);
+  await page.clock.setFixedTime(now * 1000);
+  await page.addInitScript(() => {
+    const observer = new MutationObserver(() => {
+      const card = document.querySelector('[aria-label="ETH borrow funding history"]');
+      if (!card) return;
+      document.documentElement.dataset.firstFundingPaint = card.querySelector('[role=slider]') ? 'ready' : 'pending';
+      observer.disconnect();
+    });
+    observer.observe(document, { subtree: true, childList: true });
+  });
+  const api = '**/subgraphs/fx-v2-funding/**/gn';
+  await page.route(api, route => route.fulfill({ json: { data: {
+    _meta: { block: { number: 123, timestamp: now - 30 }, hasIndexingErrors: false }, previous: [],
+    snapshots: [{ fundingId: { type: 'wstETH' }, timestamp: String(now - 3600), fundingRate: '0' }],
+  } } }));
+  await open(page, 'borrow-persistence');
+  await expect(page.locator('html')).toHaveAttribute('data-first-funding-paint', 'pending');
+  await page.clock.setFixedTime((now + 360) * 1000);
+  let heldRefresh: import('@playwright/test').Route | undefined;
+  await page.route(api, route => { heldRefresh = route; });
+  await page.reload();
+  await expect.poll(() => Boolean(heldRefresh)).toBe(true);
+  const card = page.getByRole('region', { name: 'ETH borrow funding history' });
+  await expect(page.locator('html')).toHaveAttribute('data-first-funding-paint', 'ready');
+  await expect(card.getByRole('slider')).toBeVisible();
+  await expect(card.locator('[data-active=false] strong')).toHaveText('0% APR');
+  await heldRefresh!.fulfill({ status: 503, body: '' });
+  await expect(card.getByRole('slider')).toBeVisible();
+});
 
 test('Earn downloads the selected metric and range as a PNG', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });

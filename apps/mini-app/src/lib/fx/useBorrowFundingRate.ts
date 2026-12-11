@@ -1,18 +1,18 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { createCoalescedReadCache } from '../coalescedRead';
 import { BORROW_FUNDING_MAX_AGE_MS, borrowFundingIsFresh, readPublicBorrowFundingRate, type BorrowFundingRate } from './borrowFunding';
 import type { FxSdkMarket } from './tokens';
 
-const displayRates = createCoalescedReadCache<BorrowFundingRate>();
+// Only a completed read for a still-mounted market may warm its display.
+const displayRates = new Map<FxSdkMarket, BorrowFundingRate>();
 function cachedRate(market: FxSdkMarket) {
-  const rate = displayRates.get(market)?.value;
+  const rate = displayRates.get(market);
   return borrowFundingIsFresh(rate, market) ? rate : null;
 }
 
 export function useBorrowFundingRate(market: FxSdkMarket) {
-  const [state, setState] = useState<{ market: FxSdkMarket; rate: BorrowFundingRate | null; status: 'loading' | 'ready' | 'unavailable' }>({ market, rate: null, status: 'loading' });
+  const [state, setState] = useState<{ market: FxSdkMarket; status: 'loading' | 'ready' | 'unavailable' }>({ market, status: 'loading' });
   useEffect(() => {
     let active = true;
     let generation = 0;
@@ -24,25 +24,27 @@ export function useBorrowFundingRate(market: FxSdkMarket) {
       const request = ++generation;
       pending = true;
       const retained = cachedRate(market);
-      setState({ market, rate: retained, status: retained ? 'ready' : 'loading' });
+      setState({ market, status: retained ? 'ready' : 'loading' });
       if (retained) timer = setTimeout(expire, Math.max(1, retained.readAt + BORROW_FUNDING_MAX_AGE_MS - Date.now()));
-      void displayRates.read(market, () => readPublicBorrowFundingRate(market)).then(rate => {
+      void readPublicBorrowFundingRate(market).then(rate => {
         if (!active || request !== generation) return;
         const fresh = borrowFundingIsFresh(rate, market);
+        if (fresh) displayRates.set(market, rate);
+        else displayRates.delete(market);
         clearTimeout(timer);
-        setState({ market, rate: fresh ? rate : null, status: fresh ? 'ready' : 'unavailable' });
+        setState({ market, status: fresh ? 'ready' : 'unavailable' });
         timer = setTimeout(expire, fresh ? Math.max(1, BORROW_FUNDING_MAX_AGE_MS - (Date.now() - rate.readAt)) : BORROW_FUNDING_MAX_AGE_MS);
       }).catch(() => {
         if (!active || request !== generation) return;
         clearTimeout(timer);
         const retained = cachedRate(market);
-        setState({ market, rate: retained, status: retained ? 'ready' : 'unavailable' });
+        setState({ market, status: retained ? 'ready' : 'unavailable' });
         timer = setTimeout(retained ? expire : load, retained ? Math.max(1, retained.readAt + BORROW_FUNDING_MAX_AGE_MS - Date.now()) : BORROW_FUNDING_MAX_AGE_MS);
       }).finally(() => { if (request === generation) pending = false; });
     };
     const expire = () => {
       if (!active) return;
-      setState({ market, rate: null, status: 'unavailable' });
+      setState({ market, status: 'unavailable' });
       load();
     };
     const recover = () => {
@@ -51,7 +53,7 @@ export function useBorrowFundingRate(market: FxSdkMarket) {
         pending = false;
         clearTimeout(timer);
         displayRates.clear();
-        setState({ market, rate: null, status: 'unavailable' });
+        setState({ market, status: 'unavailable' });
       } else if (document.visibilityState === 'visible') load();
     };
     recover();
@@ -67,8 +69,6 @@ export function useBorrowFundingRate(market: FxSdkMarket) {
       window.removeEventListener('offline', recover);
     };
   }, [market]);
-  const rate = typeof navigator !== 'undefined' && navigator.onLine
-    ? state.market === market && borrowFundingIsFresh(state.rate, market) ? state.rate : cachedRate(market)
-    : null;
+  const rate = typeof navigator !== 'undefined' && navigator.onLine ? cachedRate(market) : null;
   return { rate, status: rate ? 'ready' as const : state.market !== market ? 'loading' as const : state.status === 'ready' ? 'unavailable' as const : state.status };
 }

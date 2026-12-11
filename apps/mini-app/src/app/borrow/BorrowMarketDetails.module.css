@@ -168,4 +168,14 @@
 }
 @container (max-width: 350px) {
   .marks:has(> :nth-child(4)) { display: none; }
+  .thresholds { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .thresholds > div {
+    grid-row: auto;
+    grid-template: auto / minmax(0, 1fr) auto;
+    align-items: baseline;
+    column-gap: 12px;
+  }
+  .thresholds > div + div { padding-inline-start: 0; border-inline-start: 0; }
+  .thresholds dt { font-size: 13px; text-wrap: wrap; }
+  .thresholds dd { font-size: 15px; text-align: end; }
 }

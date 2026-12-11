@@ -1,4 +1,5 @@
 import type { FxSdkMarket } from './tokens';
+import { isLocalForkMode } from './config';
 
 /** Public funding index used by https://fx.aladdin.club/v2/fxmint Advanced.
  * Verified against its deployed fxmint-da8f9e44ac276187.js bundle (2026-10-24).
@@ -61,11 +62,106 @@ export function averageBorrowFundingRatio(snapshots: readonly BorrowFundingSnaps
   return weighted / BigInt(endAt - startAt);
 }
 
+const maxStoredRows = PAGE_SIZE * MAX_PAGES;
+// Each pair holds a Unix timestamp and up to 78 decimal digits of uint256.
+const maxStoredLength = 1024 + 104 * maxStoredRows;
+const snapshotKey = (market: FxSdkMarket, range: BorrowFundingHistoryRange) =>
+  `fxaeon:1:borrow-funding:v1:${BORROW_FUNDING_HISTORY_URL}:${market}:${range}`;
+const positiveInteger = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+
+/** Synchronous, display-only seed. Reconstruct the original verified window
+ * and mean from observations without extending the last rate to the visit time. */
+export function readBorrowFundingSnapshot(market: FxSdkMarket, range: BorrowFundingHistoryRange, now = Date.now()):
+  { history: BorrowFundingHistory; readAt: number } | undefined {
+  if (typeof window === 'undefined' || isLocalForkMode()) return;
+  if ((market !== 'ETH' && market !== 'BTC') || (range !== 'All' && !Object.hasOwn(BORROW_FUNDING_HISTORY_RANGE_SECONDS, range))) return;
+  try {
+    const raw = window.localStorage.getItem(snapshotKey(market, range));
+    if (!raw || raw.length > maxStoredLength) return;
+    const saved = record(JSON.parse(raw));
+    if (!saved || saved.market !== market || saved.range !== range) return;
+    const { readAt, indexedAt, rows } = saved;
+    if (!positiveInteger(readAt) || readAt > now || !positiveInteger(indexedAt)
+      || !Array.isArray(rows) || !rows.length || rows.length > maxStoredRows) return;
+    const at = Math.floor(readAt / 1000);
+    const start = range === 'All' ? 1 : at - BORROW_FUNDING_HISTORY_RANGE_SECONDS[range];
+    if (indexedAt <= start || indexedAt > at + 60 || now >= (indexedAt + BORROW_HISTORY_MAX_INDEX_AGE_SECONDS) * 1000) return;
+    const endAt = Math.min(at, indexedAt);
+    const snapshots: BorrowFundingSnapshot[] = [];
+    let previous = 0;
+    for (const row of rows) {
+      if (!Array.isArray(row) || row.length !== 2) return;
+      const [timestamp, ratio] = row;
+      if (!positiveInteger(timestamp) || timestamp > endAt || timestamp < previous || (previous > 0 && timestamp < start)) return;
+      snapshots.push({ timestamp, ratio: uint(ratio) });
+      previous = timestamp;
+    }
+    const startAt = Math.max(start, snapshots[0].timestamp);
+    return { readAt, history: { market, indexedAt, startAt, endAt, snapshots, averageRatio: averageBorrowFundingRatio(snapshots, startAt, endAt) } };
+  } catch { return; }
+}
+
+function saveFundingSnapshot(market: FxSdkMarket, range: BorrowFundingHistoryRange, readAt: number, indexedAt: number, snapshots: BorrowFundingSnapshot[]) {
+  if (typeof window === 'undefined' || isLocalForkMode()) return;
+  try {
+    const previous = readBorrowFundingSnapshot(market, range);
+    if (previous && (previous.history.indexedAt > indexedAt || (previous.history.indexedAt === indexedAt && previous.readAt > readAt))) return;
+    const rows = snapshots.map(({ timestamp, ratio }) => [timestamp, ratio.toString()]);
+    window.localStorage.setItem(snapshotKey(market, range), JSON.stringify({ market, range, readAt, indexedAt, rows }));
+  } catch { /* Storage is optional. Return the verified network result. */ }
+}
+
+type ReadOptions = { fetch?: typeof fetch; now?: number; signal?: AbortSignal; deadlineMs?: number; range?: BorrowFundingHistoryRange };
+let startup: { market: FxSdkMarket; controller: AbortController; result: Promise<BorrowFundingHistory>; started: number } | undefined;
+
+/** The provider loading shell can start the public yearly index read before
+ * the wallet mounts. Position and draft links need the live market selection. */
+export function warmBorrowFundingHistory(search: string) {
+  if (isLocalForkMode() || document.visibilityState !== 'visible' || !navigator.onLine) return;
+  const params = new URLSearchParams(search);
+  if (params.has('position') || params.has('fxDraft')) return;
+  const market = params.getAll('collateral').length === 1 && params.get('collateral') === 'WBTC' ? 'BTC' : 'ETH';
+  const started = Date.now();
+  const saved = readBorrowFundingSnapshot(market, '1Y', started);
+  if (saved && started - saved.readAt < 300_000) return;
+  if (startup?.market === market && started - startup.started < 12_000 && !startup.controller.signal.aborted) return;
+  startup?.controller.abort();
+  const controller = new AbortController();
+  const result = fetchHistory(market, { range: '1Y', signal: controller.signal });
+  startup = { market, controller, result, started };
+  const suspend = () => {
+    if (document.visibilityState !== 'visible' || !navigator.onLine) controller.abort();
+  };
+  document.addEventListener('visibilitychange', suspend);
+  window.addEventListener('offline', suspend);
+  void result.catch(() => {
+    if (startup?.result === result) startup = undefined;
+  }).finally(() => {
+    document.removeEventListener('visibilitychange', suspend);
+    window.removeEventListener('offline', suspend);
+  });
+}
+
+export async function readBorrowFundingHistory(market: FxSdkMarket, options: ReadOptions = {}): Promise<BorrowFundingHistory> {
+  const warm = startup;
+  if (!warm || warm.market !== market || (options.range ?? '1Y') !== '1Y' || options.fetch || options.now !== undefined
+    || options.deadlineMs !== undefined || warm.controller.signal.aborted || Date.now() - warm.started >= 12_000) {
+    return fetchHistory(market, options);
+  }
+  options.signal?.throwIfAborted();
+  startup = undefined;
+  const cancel = () => warm.controller.abort(options.signal?.reason);
+  options.signal?.addEventListener('abort', cancel, { once: true });
+  try { return await warm.result; }
+  finally { options.signal?.removeEventListener('abort', cancel); }
+}
+
 /** Bounded, cancellable, read-only history with exact market identities and
  * pagination pinned to one index block, so concurrent updates cannot drop rows. */
-export async function readBorrowFundingHistory(market: FxSdkMarket, options: { fetch?: typeof fetch; now?: number; signal?: AbortSignal; deadlineMs?: number; range?: BorrowFundingHistoryRange } = {}): Promise<BorrowFundingHistory> {
+async function fetchHistory(market: FxSdkMarket, options: ReadOptions): Promise<BorrowFundingHistory> {
   if (market !== 'ETH' && market !== 'BTC') throw new Error('Funding history market unavailable');
-  const now = Math.floor((options.now ?? Date.now()) / 1000);
+  const readAt = options.now ?? Date.now();
+  const now = Math.floor(readAt / 1000);
   const range = options.range ?? '1Y';
   if (range !== 'All' && !Object.hasOwn(BORROW_FUNDING_HISTORY_RANGE_SECONDS, range)) throw new Error('Funding history range unavailable');
   // Unix timestamp 1 includes every indexed record without asking the indexer
@@ -114,6 +210,7 @@ export async function readBorrowFundingHistory(market: FxSdkMarket, options: { f
       if (page.length < PAGE_SIZE) {
         if (!rows.length) throw new Error('Funding history has no observations');
         const coveredStart = Math.max(startAt, rows[0].timestamp);
+        if (!options.fetch && !controller.signal.aborted) saveFundingSnapshot(market, range, readAt, indexedAt, rows);
         return { market, snapshots: rows, startAt: coveredStart, endAt, indexedAt, averageRatio: averageBorrowFundingRatio(rows, coveredStart, endAt) };
       }
       if (index === MAX_PAGES - 1) throw new Error('Funding history exceeds the supported window');

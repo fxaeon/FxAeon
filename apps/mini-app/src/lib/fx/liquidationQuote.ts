@@ -1,5 +1,5 @@
-import { formatUnits } from 'viem';
-import { getPublicClient } from './clients';
+import { formatUnits, type Address } from 'viem';
+import { assertPublicClientChain, getPublicClient } from './clients';
 import { positionCollateralTokenAddress, positionDebtTokenAddress, positionPoolAddress } from './policy';
 import { withReadDeadline } from './readFacade';
 import { ROUTE_PREFETCH_TTL_MS } from './routePrefetch';
@@ -26,6 +26,35 @@ export const REBALANCE_RATIO_ABI = [{
 const RATE_ABI = [{ type: 'function', name: 'stEthPerToken', stateMutability: 'view', inputs: [], outputs: [{ type: 'uint256' }] }] as const;
 type LiquidationQuote = NonNullable<RouteDetails['liquidationQuote']>;
 
+function poolThreshold(tuple: unknown): bigint | undefined {
+  if (!Array.isArray(tuple) || tuple.length !== 2) return undefined;
+  const [ratio, bonus] = tuple;
+  return typeof ratio === 'bigint' && ratio > 0n && ratio <= MAX_POOL_RATIO
+    && typeof bonus === 'bigint' && bonus >= 0n && bonus <= MAX_POOL_BONUS ? ratio : undefined;
+}
+
+async function readPoolThresholds(client: Pick<FxPublicClient, 'readContract'>, address: Address, deadline: number) {
+  const [liquidate, rebalance] = await Promise.all([
+    withReadDeadline(client.readContract({ address, abi: LIQUIDATION_RATIO_ABI, functionName: 'getLiquidateRatios' }), deadline),
+    withReadDeadline(client.readContract({ address, abi: REBALANCE_RATIO_ABI, functionName: 'getRebalanceRatios' }), deadline).catch(() => undefined),
+  ]);
+  const liquidateRatio = poolThreshold(liquidate);
+  const rebalanceRatio = poolThreshold(rebalance);
+  if (liquidateRatio === undefined) return undefined;
+  return { liquidateRatio, rebalanceRatio: rebalanceRatio !== undefined && rebalanceRatio < liquidateRatio ? rebalanceRatio : undefined };
+}
+
+/** A percentage threshold needs both ordered ratios, independent of ETH conversion. */
+export async function readPublicBorrowRebalance(market: 'ETH' | 'BTC', client = getPublicClient(1)) {
+  const readAt = Date.now();
+  return withReadDeadline((async () => {
+    await assertPublicClientChain(client, 1);
+    const thresholds = await readPoolThresholds(client, positionPoolAddress(market, 'long'), LIQUIDATION_QUOTE_DEADLINE_MS);
+    if (thresholds?.rebalanceRatio === undefined) throw new Error('Rebalance threshold unavailable');
+    return { market, ratio: thresholds.rebalanceRatio, readAt };
+  })());
+}
+
 /** Read-only parameters started with the SDK request. They can add at most
  * the bounded deadline to planning; failed reads never fail the plan. */
 export async function readLiquidationQuote(options: {
@@ -45,22 +74,16 @@ export async function readLiquidationQuote(options: {
     const readAt = (options.now ?? Date.now)();
     if (!Number.isSafeInteger(readAt) || readAt <= 0) return undefined;
     const settle = (promise: Promise<unknown>) => withReadDeadline(promise, deadline).catch(() => undefined);
-    const ratioRead = settle(client.readContract({ address: poolAddress, abi: LIQUIDATION_RATIO_ABI, functionName: 'getLiquidateRatios' }));
-    const rebalanceRead = settle(client.readContract({ address: poolAddress, abi: REBALANCE_RATIO_ABI, functionName: 'getRebalanceRatios' }));
+    const thresholdsRead = readPoolThresholds(client, poolAddress, deadline);
     const rateRead = options.market === 'ETH'
       ? settle(options.rate ?? client.readContract({ address: FX_TOKENS.wstETH.address, abi: RATE_ABI, functionName: 'stEthPerToken' }))
       : Promise.resolve(undefined);
-    const [ratios, rateValue, rebalanceRatios] = await Promise.all([ratioRead, rateRead, rebalanceRead]);
-    if (!Array.isArray(ratios) || ratios.length !== 2 || typeof ratios[0] !== 'bigint'
-      || ratios[0] <= 0n || ratios[0] > MAX_POOL_RATIO || typeof ratios[1] !== 'bigint'
-      || ratios[1] < 0n || ratios[1] > MAX_POOL_BONUS) return undefined;
+    const [thresholds, rateValue] = await Promise.all([thresholdsRead, rateRead]);
+    if (!thresholds) return undefined;
     const rate = parseStEthPerWstEth(rateValue);
     if (options.market === 'ETH' && rate === undefined) return undefined;
-    const rebalanceRatio = Array.isArray(rebalanceRatios) && rebalanceRatios.length === 2
-      && typeof rebalanceRatios[0] === 'bigint' && rebalanceRatios[0] > 0n && rebalanceRatios[0] < ratios[0]
-      && typeof rebalanceRatios[1] === 'bigint' && rebalanceRatios[1] >= 0n && rebalanceRatios[1] <= MAX_POOL_BONUS
-      ? rebalanceRatios[0].toString() : undefined;
-    return { poolAddress, liquidateRatio: ratios[0].toString(), readAt,
+    const rebalanceRatio = thresholds.rebalanceRatio?.toString();
+    return { poolAddress, liquidateRatio: thresholds.liquidateRatio.toString(), readAt,
       ...(rebalanceRatio === undefined ? {} : { rebalanceRatio }),
       ...(rate === undefined ? {} : { stEthPerWstEth: rate.toString() }) };
   } catch {

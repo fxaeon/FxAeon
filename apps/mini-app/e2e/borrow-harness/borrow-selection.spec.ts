@@ -15,8 +15,8 @@ const entry = resolve(root, 'apps/mini-app/e2e/harness/borrow-selection-entry.ts
 const sdkPackage = require.resolve('@aladdindao/fx-sdk', { paths: [resolve(root, 'apps/mini-app')] });
 
 const mocks: Record<string, string> = {
-  '@/lib/fx/useOracleObservation': `export const useOracleObservation = market => ({ value: { token: market === 'BTC' ? 'WBTC' : 'stETH', usd: 2000 }, status: 'ready' });`,
-  '@/lib/fx/usePoolCapacity': `export const usePoolCapacity = () => ({ value: { debtBalance: 2n, debtCapacity: 3n }, status: 'ready' });`,
+  './oracleComparison': `export const ORACLE_COMPARISON_MAX_AGE_MS = 60000; export const readOracleObservation = async (market, side) => { (globalThis.__oracleMarkets ??= []).push(market); return {market, side, readAt: Date.now(), token: market === 'BTC' ? 'WBTC' : 'stETH', usd: 2000}; };`,
+  './poolCapacity': `export const POOL_CAPACITY_MAX_AGE_MS = 60000; export const readPoolCapacity = async (market, side) => { (globalThis.__capacityMarkets ??= []).push(market); return {market, side, readAt: Date.now(), debtBalance: 2n, debtCapacity: 3n}; };`,
   '@/lib/walletAssets': `export const ASSET_PRICE_MAX_AGE_MS = 300000;`,
   '@/lib/fx/clients': `export const assertPublicClientChain = async () => {};
     export const getEthereumClient = () => ({readContract: async ({functionName, args}) => {
@@ -26,7 +26,7 @@ const mocks: Record<string, string> = {
       if (args[0] === '0xAB709e26Fa6B0A30c119D8c55B887DeD24952473') return globalThis.__btcFeeTuple ?? [0n, 0n, 1250000n, 0n];
       throw Error('Unexpected pool');
     }});`,
-  '@/lib/fx/liquidationQuote': `export const LIQUIDATION_QUOTE_TTL_MS = 30000; export const readLiquidationQuote = async ({market}) => ({rebalanceRatio: market === 'BTC' ? '900000000000000000' : '890000000000000000', readAt: Date.now()});`,
+  '@/lib/fx/liquidationQuote': `export const LIQUIDATION_QUOTE_TTL_MS = 30000; export const readPublicBorrowRebalance = async market => ({market, ratio: market === 'BTC' ? 900000000000000000n : 890000000000000000n, readAt: Date.now()});`,
 
   // The settings gear links to Settings and closes with the router; the harness has neither Next's
   // build-time env nor a mounted app router.
@@ -54,10 +54,10 @@ const mocks: Record<string, string> = {
   '@aladdindao/fx-sdk': `export const tokens = { eth: '0x0000000000000000000000000000000000000001', weth: '0x0000000000000000000000000000000000000002', stETH: '0x0000000000000000000000000000000000000003', wstETH: '0x0000000000000000000000000000000000000004', WBTC: '0x0000000000000000000000000000000000000005', usdc: '0x0000000000000000000000000000000000000006', usdt: '0x0000000000000000000000000000000000000007', fxUSD: '0x0000000000000000000000000000000000000008', fxUSDBasePool: '0x0000000000000000000000000000000000000009' };`,
 };
 // Exercise the real foreground/freshness hook with deterministic public reads.
-mocks['@/lib/fx/borrowFunding'] = `import { positionPoolAddress } from ${JSON.stringify(resolve(src, 'lib/fx/policy.ts'))}; export { borrowFundingDisplay, formatBorrowFundingApr, formatBorrowFundingEightHour, borrowFundingIsFresh, BORROW_FUNDING_MAX_AGE_MS, BORROW_FUNDING_PERIODS_PER_YEAR } from ${JSON.stringify(resolve(src, 'lib/fx/borrowFunding.ts'))}; export async function readBorrowFundingRate(market) { globalThis.__borrowFundingReads = (globalThis.__borrowFundingReads ?? 0) + 1; if (globalThis.__borrowFundingUnavailable) throw new Error('Funding unavailable'); const ratio = globalThis.__borrowFundingRatio ?? 0n; const rate = { market, pool: positionPoolAddress(market, 'long'), ratio, netRatio: ratio, readAt: Date.now() }; if (globalThis.__borrowFundingPending) return new Promise(resolve => { globalThis.__resolveBorrowFunding = () => resolve(rate); }); return rate; }`;
+mocks['@/lib/fx/borrowFunding'] = `import { positionPoolAddress } from ${JSON.stringify(resolve(src, 'lib/fx/policy.ts'))}; export { borrowFundingDisplay, formatBorrowFundingApr, formatBorrowFundingEightHour, borrowFundingIsFresh, BORROW_FUNDING_MAX_AGE_MS, BORROW_FUNDING_PERIODS_PER_YEAR } from ${JSON.stringify(resolve(src, 'lib/fx/borrowFunding.ts'))}; export async function readPublicBorrowFundingRate(market) { globalThis.__borrowFundingReads = (globalThis.__borrowFundingReads ?? 0) + 1; if (globalThis.__borrowFundingUnavailable) throw new Error('Funding unavailable'); const ratio = globalThis.__borrowFundingRatio ?? 0n; const rate = { market, pool: positionPoolAddress(market, 'long'), ratio, netRatio: ratio, readAt: Date.now() }; if (globalThis.__borrowFundingPending) return new Promise(resolve => { globalThis.__resolveBorrowFunding = () => resolve(rate); }); return rate; }`;
 // History is illustrative and independent of wallet/rate-read availability.
 // This selection fixture must never contact the public funding index.
-mocks['@/lib/fx/borrowFundingHistory'] = `export { averageBorrowFundingRatio } from ${JSON.stringify(resolve(src, 'lib/fx/borrowFundingHistory.ts'))}; export async function readBorrowFundingHistory(market, {range = '1Y'} = {}) { if (globalThis.__borrowHistoryUnavailable) throw new Error('History unavailable'); const endAt = Math.floor(Date.now() / 1000); const days = {'1M':30,'3M':90,'6M':180,'1Y':365,All:450}[range]; const startAt = endAt - days * 86400; const averageRatio = range === '1M' ? 35000000000000000n : 52500000000000000n; return { market, startAt, endAt, indexedAt: endAt, averageRatio, snapshots: [{timestamp:startAt,ratio:averageRatio},{timestamp:endAt,ratio:70000000000000000n}] }; }`;
+mocks['@/lib/fx/borrowFundingHistory'] = `export { averageBorrowFundingRatio, BORROW_HISTORY_MAX_INDEX_AGE_SECONDS, readBorrowFundingSnapshot } from ${JSON.stringify(resolve(src, 'lib/fx/borrowFundingHistory.ts'))}; export async function readBorrowFundingHistory(market, {range = '1Y'} = {}) { (globalThis.__historyMarkets ??= []).push(market); if (globalThis.__borrowHistoryUnavailable) throw new Error('History unavailable'); const endAt = Math.floor(Date.now() / 1000) - (globalThis.__indexLagSeconds ?? 0); const days = {'1M':30,'3M':90,'6M':180,'1Y':365,All:450}[range]; const startAt = endAt - days * 86400; const averageRatio = range === '1M' ? 35000000000000000n : 52500000000000000n; return { market, startAt, endAt, indexedAt: endAt, averageRatio, snapshots: [{timestamp:startAt,ratio:averageRatio},{timestamp:endAt,ratio:70000000000000000n}] }; }`;
 
 // The real post-confirmation presentation imports receipt proof helpers. Keep
 // their SDK metadata intact, but fail closed if this selection-only fixture
@@ -89,6 +89,7 @@ async function buildHarness(styled = false): Promise<{ script: string; css: stri
     ...(styled ? { outdir: 'borrow-styled-fixture' } : {}),
     plugins: [{ name: 'borrow-browser-harness', setup(build: BuildApi) {
       build.onResolve({ filter: /^\.\/borrowFunding$/ }, () => ({ path: '@/lib/fx/borrowFunding', namespace: 'mock' }));
+      build.onResolve({ filter: /^\.\/(oracleComparison|poolCapacity)$/ }, args => ({ path: args.path, namespace: 'mock' }));
       // The single-file entry avoids crawling every unused icon in the ESM barrel.
       build.onResolve({ filter: /^lucide-react$/ }, () => ({ path: require.resolve('lucide-react', { paths: [resolve(root, 'apps/mini-app')] }) }));
       build.onResolve({ filter: /^next\/(link|navigation)$/ }, (args: { path: string }) => ({ path: args.path, namespace: 'mock' }));
@@ -818,6 +819,54 @@ test('a late funding response from the previous market cannot replace the curren
   });
   await expect(metric.locator('dd')).toHaveText('≈ 0.0031%');
   await expect(metric.locator('small')).toContainText('Net funding ON');
+});
+
+test('Rates warms both risk reads for the selected market before opening Risk', async ({ page }) => {
+  await mount(page);
+  await page.getByRole('button', { name: 'Rates', exact: true }).click();
+  await page.getByLabel('Collateral asset', { exact: true }).selectOption('WBTC');
+  const reads = () => page.evaluate(() => {
+    const counters = window as unknown as { __oracleMarkets: string[]; __capacityMarkets: string[] };
+    return [counters.__oracleMarkets, counters.__capacityMarkets].map(markets => markets.filter(market => market === 'BTC').length);
+  });
+  await expect.poll(reads).toEqual([1, 1]);
+  await page.getByRole('button', { name: 'Risk', exact: true }).click();
+  const risk = page.getByRole('region', { name: 'Borrowing details' });
+  await expect(risk).toContainText('1 WBTC =');
+  await expect(risk).toContainText('66.67%');
+  expect(await reads()).toEqual([1, 1]);
+});
+
+test('failed history refresh retains the annual mean and chart until the index block expires', async ({ page }) => {
+  await page.clock.install();
+  await page.evaluate(() => Object.assign(window, { __indexLagSeconds: 86400 - 390 }));
+  await mount(page);
+  const mean = page.getByRole('region', { name: 'fxUSD borrowing overview' }).locator('dl > div').filter({ hasText: 'Avg Funding Cost' }).locator('dd');
+  const chart = page.getByRole('region', { name: 'ETH borrow funding history' });
+  await expect(mean).toHaveText('5.25%');
+  await page.evaluate(() => Object.assign(window, { __borrowHistoryUnavailable: true }));
+  await page.clock.fastForward(301_000);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __historyMarkets: string[] }).__historyMarkets.length)).toBeGreaterThan(1);
+  await expect(mean).toHaveText('5.25%');
+  await expect(chart.getByRole('slider')).toBeVisible();
+  await page.clock.fastForward(90_000);
+  await expect(chart.getByRole('slider')).toHaveCount(0);
+  await expect(chart.getByRole('button', { name: 'Retry funding history' })).toBeVisible();
+  await expect(mean).toHaveText('');
+});
+
+test('network change discards an outstanding live limit even for the same ETH pool', async ({ page }) => {
+  await mount(page, { limitPending: true });
+  await expect(page.getByRole('status', { name: 'Loading pool limit', exact: true })).toBeAttached();
+  await page.evaluate(() => Object.assign(window, { __borrowLimitPending: false, __borrowLimitUnavailable: true }));
+  await changeSnapshot(page, harness => { harness.wallet.chainId = 8453; });
+  const retry = page.getByRole('button', { name: 'Retry borrowing limit' });
+  await expect(retry).toBeEnabled();
+  await page.evaluate(() => {
+    (window as unknown as { __resolveBorrowLimit: (range: object) => void }).__resolveBorrowLimit({ min: 0n, max: 850000000000000000n, source: 'live' });
+  });
+  await expect(retry).toBeEnabled();
+  expect(await page.evaluate(() => [globalThis.__borrowHarness.plannerCount, globalThis.__borrowHarness.walletRequestCount])).toEqual([0, 0]);
 });
 
 test('pointer-selected funding sample remains selected when the chart receives focus', async ({ page }) => {

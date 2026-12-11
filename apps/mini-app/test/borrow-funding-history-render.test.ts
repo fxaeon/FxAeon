@@ -45,6 +45,66 @@ test('Borrow history labels historical annualized figures as costs and exposes a
   client.clear();
 });
 
+test('returning Borrow renders the verified period on its very first render with a fresh QueryClient', async t => {
+  const { BorrowFundingHistory } = await import('../src/components/BorrowFundingHistory');
+  const { readBorrowFundingHistory, readBorrowFundingSnapshot } = await import('../src/lib/fx/borrowFundingHistory');
+  const storage = new Map<string, string>();
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: { localStorage: {
+    setItem: (key: string, value: string) => storage.set(key, value),
+    getItem: (key: string) => storage.get(key) ?? null,
+  } } });
+  t.after(() => { if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow); else Reflect.deleteProperty(globalThis, 'window'); });
+  const readAt = Date.now() - 360_000;
+  const at = Math.floor(readAt / 1000);
+  const start = at - 365 * 86400;
+  const indexedAt = at - 31;
+  const row = (timestamp: number, fundingRate: string) => ({ timestamp: String(timestamp), fundingRate, fundingId: { type: 'wstETH' } });
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ data: {
+    _meta: { block: { number: 123, timestamp: indexedAt }, hasIndexingErrors: false },
+    previous: [row(start - 12, '0')], snapshots: [row(start + 100, '45318576060452136'), row(indexedAt, '0')],
+  } }));
+  const firstRender = (market: 'ETH' | 'BTC') => {
+    const client = new QueryClient();
+    const html = renderToStaticMarkup(React.createElement(QueryClientProvider, { client }, React.createElement(BorrowFundingHistory, { market })));
+    const state = client.getQueryState(['borrow-funding-history', market, '1Y']);
+    client.clear();
+    return { html, state };
+  };
+  assert.match(firstRender('ETH').html, /Loading funding history/);
+  const live = await readBorrowFundingHistory('ETH', { now: readAt });
+  assert.equal(storage.size, 1);
+  fetch.mock.mockImplementation(async () => { throw Error('offline'); });
+  const returning = firstRender('ETH');
+  assert.match(returning.html, /role="slider"/);
+  assert.match(returning.html, /0% APR/);
+  assert.deepEqual(returning.state?.data, live);
+  assert.equal(returning.state?.dataUpdatedAt, readAt);
+  assert.equal(fetch.mock.callCount(), 1, 'only the cold reader requested GraphQL');
+  assert.match(firstRender('BTC').html, /Loading funding history/);
+  assert.equal(readBorrowFundingSnapshot('ETH', '1M'), undefined);
+  assert.equal(readBorrowFundingSnapshot('ETH', '1Y', (indexedAt + 86400) * 1000), undefined);
+
+  const [key, original] = [...storage.entries()][0];
+  const saved = JSON.parse(original);
+  for (const invalid of [
+    '{', JSON.stringify({ ...saved, range: 'All' }), JSON.stringify({ ...saved, market: 'BTC' }),
+    JSON.stringify({ ...saved, readAt: Date.now() + 60_000 }), JSON.stringify({ ...saved, indexedAt: at + 61 }),
+    JSON.stringify({ ...saved, rows: [] }), JSON.stringify({ ...saved, rows: [[indexedAt + 1, '0']] }),
+    JSON.stringify({ ...saved, rows: [[start - 12, '0'], [start - 1, '0']] }),
+    JSON.stringify({ ...saved, rows: [[start + 3, '0'], [start + 2, '0']] }),
+    JSON.stringify({ ...saved, rows: [[start, (2n ** 256n).toString()]] }),
+    JSON.stringify({ ...saved, rows: [[start, 123]] }), JSON.stringify({ ...saved, rows: [[start, '-1']] }),
+    JSON.stringify({ ...saved, rows: Array(8001).fill([start, '0']) }),
+  ]) {
+    storage.set(key, invalid);
+    assert.equal(readBorrowFundingSnapshot('ETH', '1Y'), undefined);
+  }
+  storage.set(key, original);
+  t.mock.method(window.localStorage, 'getItem', () => { throw Error('storage blocked'); });
+  assert.match(firstRender('ETH').html, /Loading funding history/);
+});
+
 test('Borrow overview rounds the average APR only for display and keeps tiny charges visible', async () => {
   const { BorrowFundingHistory } = await import('../src/components/BorrowFundingHistory');
   const client = new QueryClient();
@@ -113,7 +173,7 @@ test('no-cache offline history is explicit, then foreground connectivity enables
   const document = { ...events, visibilityState: 'visible' };
   const navigator = { onLine: false };
   const cancellations: unknown[] = [];
-  const queryClient = { cancelQueries: async (options: unknown) => { cancellations.push(options); } };
+  const queryClient = { getQueryData: () => undefined, cancelQueries: async (options: unknown) => { cancellations.push(options); } };
   const module = { exports: {} as { BorrowFundingHistory: (props: unknown) => React.ReactNode } };
   const source = readFileSync(new URL('../src/components/BorrowFundingHistory.tsx', import.meta.url), 'utf8');
   runInNewContext(transformSync(source, { loader: 'tsx', format: 'cjs', jsx: 'automatic' }).code, {
@@ -122,6 +182,7 @@ test('no-cache offline history is explicit, then foreground connectivity enables
       if (name === 'react/jsx-runtime') return require(name);
       if (name === 'react') return {
         useId: () => 'history-test',
+        useMemo: (compute: () => unknown) => compute(),
         useState: (initial: unknown) => { const slot = index++; if (!(slot in hooks)) hooks[slot] = initial; return [hooks[slot], (next: unknown) => { hooks[slot] = next; }]; },
         useEffect: (effect: () => (() => void) | undefined, deps: unknown[]) => {
           const slot = index++; const previous = hooks[slot] as { deps: unknown[]; cleanup?: () => void } | undefined;
@@ -134,6 +195,7 @@ test('no-cache offline history is explicit, then foreground connectivity enables
       if (name === './MissingValue') return { MissingValue: () => null };
       if (name === './ChartExport') return { ChartExport: () => null };
       if (name === './HistoryPlot') return require('../src/components/HistoryPlot');
+      if (name === '@/lib/fx/borrowFundingHistory') return require('../src/lib/fx/borrowFundingHistory');
       if (name === './useChartWidth') return { useChartWidth: () => ({ ref: null, width: 480 }) };
       // This harness tests no-data connectivity; chart gestures run in the browser suite.
       if (name === './useChartInspection') return { useChartInspection: ({ points }: { points: unknown[] }) => {

@@ -94,6 +94,25 @@ test('pre-aborted requests do no work and hung providers hit the deadline', asyn
   await assert.rejects(fetchFxSaveShareHistory(undefined, 30, { now, deadlineMs: 10, reader: { ...reader, head: () => new Promise(() => {}) } }), /timed out/);
 });
 
+test('a cold deadline returns only completed samples with verified 30-day pairs', async () => {
+  const base = fixture();
+  let release!: () => void;
+  const stalled = new Promise<void>(resolve => { release = resolve; });
+  const reader = { ...base.reader, blockTimestamp: async (block: bigint) => {
+    const age = Math.floor((now - base.stamp(block)) / HISTORY_DAY_MS);
+    if (age % 30 >= 3) await stalled;
+    return base.reader.blockTimestamp(block);
+  } };
+  const partial = await fetchFxSaveShareHistory(undefined, 30, { now, reader, deadlineMs: 50 });
+  assert.deepEqual(partial.map(point => Math.floor((now - point.timestamp) / HISTORY_DAY_MS)), [32, 31, 30, 2, 1, 0]);
+  assert.equal(trailingNavReturns(partial).length, 3);
+  const captured = structuredClone(partial);
+  release();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(partial, captured);
+  assert.equal((await fetchFxSaveShareHistory(undefined, 30, { now, reader })).length, 61);
+});
+
 test('missed-slot histories resolve full trailing windows without pretending daily samples are evenly spaced', async () => {
   const stamp = (block: bigint) => now - Number(head - block) * 12_000 - Math.floor(Number(head - block) / 2000) * 12_000;
   const reader: NavHistoryReader = {

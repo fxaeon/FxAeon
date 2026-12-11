@@ -6,9 +6,7 @@ import { formatUnits } from 'viem';
 import { Copy, ExternalLink } from 'lucide-react';
 import { useOracleObservation } from '@/lib/fx/useOracleObservation';
 import { usePoolCapacity } from '@/lib/fx/usePoolCapacity';
-import { getEthereumClient, assertPublicClientChain } from '@/lib/fx/clients';
-import { LIQUIDATION_QUOTE_TTL_MS, readLiquidationQuote } from '@/lib/fx/liquidationQuote';
-import { withReadDeadline } from '@/lib/fx/readFacade';
+import { LIQUIDATION_QUOTE_TTL_MS, readPublicBorrowRebalance } from '@/lib/fx/liquidationQuote';
 import { copyText } from '@/lib/clipboard';
 import { tokenAddress, type UiMarket } from '@/app/trade/fxUi';
 import { formatUsdPrice } from '@/lib/prices';
@@ -20,13 +18,7 @@ import styles from './BorrowMarketDetails.module.css';
 export function useBorrowRebalance(market: UiMarket, enabled: boolean) {
   const result = useQuery({
     queryKey: ['borrow-rebalance', market], enabled,
-    queryFn: () => withReadDeadline((async () => {
-      const client = getEthereumClient();
-      await assertPublicClientChain(client, 1);
-      const quote = await readLiquidationQuote({ market, side: 'long', client });
-      if (!quote?.rebalanceRatio) throw new Error('Rebalance threshold unavailable');
-      return { market, ratio: BigInt(quote.rebalanceRatio), readAt: quote.readAt };
-    })()),
+    queryFn: () => readPublicBorrowRebalance(market),
     // Expire from read start. A delayed response never renews an old threshold.
     staleTime: query => Math.max(0, (query.state.data?.readAt ?? 0) + LIQUIDATION_QUOTE_TTL_MS - query.state.dataUpdatedAt),
     refetchInterval: LIQUIDATION_QUOTE_TTL_MS, retry: false,

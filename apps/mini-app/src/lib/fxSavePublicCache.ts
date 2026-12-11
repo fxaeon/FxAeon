@@ -1,4 +1,5 @@
 import type { FxSaveConfig } from './fx/readFacade';
+import { isLocalForkMode } from './fx/config';
 import { FX_SAVE_APY_ENDPOINT, FX_SAVE_TOKEN_ADDRESS, type FxSaveApyResponse } from './fxSaveApy';
 import { fxSaveApyObservationIsCurrent, fxSaveObservationIsCurrent } from './fxSaveApyCache';
 
@@ -9,6 +10,7 @@ export const FX_SAVE_CONFIG_MAX_AGE_MS = 5 * 60_000;
 export type FxSaveConfigSnapshot = { observedAt: number; config: FxSaveConfig };
 
 function readRecord(key: string): Record<string, unknown> | null {
+  if (typeof window === 'undefined' || isLocalForkMode()) return null;
   try {
     const raw = window.localStorage.getItem(key);
     if (!raw || raw.length > 2048) return null;
@@ -18,6 +20,7 @@ function readRecord(key: string): Record<string, unknown> | null {
 }
 
 function writeRecord(key: string, record: object) {
+  if (typeof window === 'undefined' || isLocalForkMode()) return;
   try { window.localStorage.setItem(key, JSON.stringify(record)); }
   catch { /* Live reads still work when storage is unavailable. */ }
 }
