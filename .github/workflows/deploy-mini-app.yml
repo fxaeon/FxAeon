@@ -103,7 +103,7 @@ jobs:
           NEXT_PUBLIC_ALCHEMY2_ETHEREUM_RPC_URL: ${{ secrets.NEXT_PUBLIC_ALCHEMY2_ETHEREUM_RPC_URL }}
           NEXT_PUBLIC_INFURA_ETHEREUM_RPC_URL: ${{ secrets.NEXT_PUBLIC_INFURA_ETHEREUM_RPC_URL }}
         run: |
-          if boundary=$(timeout 60s node --import tsx scripts/generate-fxsave-nav-seed.ts) && [[ "$boundary" =~ ^[0-9]{13}$ ]]; then
+          if boundary=$(timeout 90s node --import tsx scripts/generate-fxsave-nav-seed.ts) && [[ "$boundary" =~ ^[0-9]{13}$ ]]; then
             echo "day=$boundary" >> "$GITHUB_OUTPUT"
           fi
       - name: Build production deployment artifact
@@ -249,6 +249,10 @@ jobs:
         run: node scripts/miniapp_operator.mjs --action status --execute
         env:
           MINIAPP_OPERATOR_TOKEN: ${{ secrets.MINIAPP_OPERATOR_TOKEN }}
+      - name: Verify live Borrow funding history
+        run: node scripts/check_live_borrow_history.mjs
+        env:
+          LIVE_APP_URL: https://fxaeon.com
       - name: Check live gas-oracle binding
         id: gas_oracle
         run: node scripts/check_live_gas_oracle.mjs

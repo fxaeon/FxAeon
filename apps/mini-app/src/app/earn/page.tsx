@@ -3,7 +3,7 @@
 import { useNavigationInputs } from '@/lib/useNavigationInputs';
 import { revealDetailHeading } from '@/lib/revealDetailHeading';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { ArrowLeft, Check, ExternalLink, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { AppShell } from '@/components/ui';
@@ -371,7 +371,8 @@ export default function EarnPage() {
     setInstant(state.instant as boolean); setSlippage(state.slippage as string);
   } });
 
-  useEffect(() => subscribeFxSaveMarket((quote, status) => {
+  // Adopt the figures' in-memory observation before painting the live overview.
+  useLayoutEffect(() => subscribeFxSaveMarket((quote, status) => {
     setFxSaveApy(quote);
     setFxSaveApyStatus(status);
   }), []);

@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev --webpack",
-    "build": "next build --webpack && node ../../scripts/generate_csp_headers.mjs",
+    "build": "next build --webpack && node scripts/export-earn-market.mjs && node ../../scripts/generate_csp_headers.mjs",
     "start": "node e2e/serve.mjs",
     "typecheck": "tsc --noEmit",
     "typecheck:e2e": "tsc -p e2e/tsconfig.json",

@@ -5,12 +5,20 @@ import { isLocalForkMode } from './fx/config';
 
 type MarketStatus = 'loading' | 'ready' | 'unavailable';
 type Listener = (quote: FxSaveApyResponse | null, status: MarketStatus) => void;
-const listeners = new Set<Listener>();
-let session: ReturnType<typeof start> | undefined;
-let stopTimer: number | undefined;
+type MarketState = { listeners: Set<Listener>; session?: ReturnType<typeof start>; stopTimer?: number };
+const publicMarket = Symbol.for('fxaeon:1:fxsave:market-session:v1');
+const forkMarket: MarketState = { listeners: new Set() };
+
+// The standalone figure script and the React bundle run in the same document.
+// Share just their public quote lifecycle, even when local storage is blocked.
+function marketState(): MarketState {
+  if (isLocalForkMode()) return forkMarket;
+  const host = window as Window & { [publicMarket]?: MarketState };
+  return host[publicMarket] ??= { listeners: new Set() };
+}
 
 /** A single public feed request and expiry deadline span the provider handoff. */
-function start() {
+function start(listeners: ReadonlySet<Listener>) {
   let quote = readFxSaveMarket();
   let status: MarketStatus = quote ? 'ready' : 'loading';
   let pending: { controller: AbortController; result: Promise<void> } | undefined;
@@ -72,7 +80,7 @@ function start() {
   scheduleExpiry();
   void refresh();
   return {
-    current: (listener: Listener) => listener(quote, status),
+    current: (listener: Listener) => { expire(); listener(quote, status); },
     refresh,
     stop() {
       pending?.controller.abort();
@@ -87,21 +95,22 @@ function start() {
 }
 
 export function subscribeFxSaveMarket(listener: Listener) {
-  window.clearTimeout(stopTimer);
-  session ??= start();
-  listeners.add(listener);
-  session.current(listener);
+  const state = marketState();
+  window.clearTimeout(state.stopTimer);
+  state.session ??= start(state.listeners);
+  state.listeners.add(listener);
+  state.session.current(listener);
   return () => {
-    listeners.delete(listener);
+    state.listeners.delete(listener);
     // React cleans up the outgoing view before running the incoming view's effect.
-    if (!listeners.size) stopTimer = window.setTimeout(() => {
-      session?.stop();
-      session = undefined;
+    if (!state.listeners.size) state.stopTimer = window.setTimeout(() => {
+      state.session?.stop();
+      state.session = undefined;
     }, 0);
   };
 }
 
-export const refreshFxSaveMarket = () => session?.refresh(true) ?? Promise.resolve();
+export const refreshFxSaveMarket = () => marketState().session?.refresh(true) ?? Promise.resolve();
 
 export function subscribeStartupMarket(show: (quote: FxSaveApyResponse | null) => void) {
   if (isLocalForkMode()) return () => {};

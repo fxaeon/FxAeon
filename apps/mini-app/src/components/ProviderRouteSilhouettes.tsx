@@ -1,6 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { createElement, useEffect, useState, type ReactNode } from 'react';
 import type { FxSaveApyResponse } from '@/lib/fxSaveApy';
 import { formatVaultUsd } from '@/lib/formatVaultUsd';
+import { isLocalForkMode } from '@/lib/fx/config';
 import { ArrowDownUp } from 'lucide-react';
 import { ActionWorkspace, AccountWorkspace } from './ProductLayout';
 import FxLogo from './FxLogo';
@@ -95,6 +96,7 @@ export function EarnSilhouette() {
   // Server HTML and the hydration render both use the original figure bars.
   const [quote, setQuote] = useState<FxSaveApyResponse | null>(null);
   useEffect(() => {
+    if (window.customElements?.get('fx-earn-figure')) return;
     let active = true;
     let unsubscribe: (() => void) | undefined;
     void import('@/lib/fxSaveMarketSubscription').then(({ subscribeStartupMarket }) => {
@@ -103,6 +105,8 @@ export function EarnSilhouette() {
     return () => { active = false; unsubscribe?.(); };
   }, []);
   return <ActionWorkspace density="compact" className={earn.workspace} data-continued>
+    {process.env.NODE_ENV === 'production' && !isLocalForkMode() &&
+      <script async fetchPriority="high" src="/earn-market-v1.js" />}
     <div className={earn.vaultLayout} data-review="false">
       <header className={earn.vaultIdentity}>
         <Bar className={s.token} />
@@ -114,8 +118,10 @@ export function EarnSilhouette() {
       <div className={earn.summarySlot}>
         <div className={earn.overview}>
           <div className={earn.balanceTop}>
-            <div className={earn.rate}><small>APY</small><strong>{quote ? `${quote.apy.toFixed(2)}%` : <Bar className={s.figure} />}</strong></div>
-            <div className={earn.balanceCopy}><p>Total Deposits</p><h2>{quote?.tvlUsd !== undefined ? formatVaultUsd(quote.tvlUsd) : <Bar className={s.figure} />}</h2></div>
+            <div className={earn.rate}><small>APY</small><strong>{createElement('fx-earn-figure', { 'data-figure': 'apy' },
+              quote ? `${quote.apy.toFixed(2)}%` : <Bar className={s.figure} />)}</strong></div>
+            <div className={earn.balanceCopy}><p>Total Deposits</p><h2>{createElement('fx-earn-figure', { 'data-figure': 'tvl' },
+              quote?.tvlUsd !== undefined ? formatVaultUsd(quote.tvlUsd) : <Bar className={s.figure} />)}</h2></div>
           </div>
           <dl className={earn.supplyRow}><dt>Total supply</dt><dd><Bar /></dd></dl>
         </div>

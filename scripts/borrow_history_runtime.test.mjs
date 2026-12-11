@@ -17,8 +17,10 @@ test('the packaged Pages route isolates markets, caches verified pages and bound
   const dir = await mkdtemp(join(tmpdir(), 'fxaeon-borrow-worker-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const routes = join(dir, '_routes.json');
+  const config = await readFile(join(root, 'wrangler.toml'), 'utf8');
+  const compatibilityDate = /^compatibility_date\s*=\s*"([^"]+)"/m.exec(config)[1];
   await promisify(execFile)(process.execPath, [join(dirname(wrangler), 'bin/wrangler.js'), 'pages', 'functions', 'build',
-    'functions', '--outdir', dir, '--output-routes-path', routes, '--compatibility-date', '2026-06-09'],
+    'functions', '--outdir', dir, '--output-routes-path', routes],
   { cwd: root, env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });
   const manifest = JSON.parse(await readFile(routes, 'utf8'));
   assert.ok(manifest.include.includes(path));
@@ -27,14 +29,15 @@ test('the packaged Pages route isolates markets, caches verified pages and bound
   let mode = 'valid';
   const timestamp = Math.floor(Date.now() / 1000) - 30;
   const runtime = new Miniflare(convertV4MiniflareOptions({
-    script: await readFile(join(dir, 'index.js'), 'utf8'), modules: true, compatibilityDate: '2026-06-09',
+    script: await readFile(join(dir, 'index.js'), 'utf8'), modules: true, compatibilityDate,
     outboundService: async request => {
+      calls.push(request.url);
       assert.equal(new URL(request.url).hostname, 'api.goldsky.com');
       assert.equal(request.method, 'POST');
       assert.equal(request.headers.get('cookie'), null);
       assert.equal(request.headers.get('authorization'), null);
       const { query } = await request.json();
-      calls.push(query);
+      if (mode === 'redirect') return Response.redirect('https://example.invalid/');
       if (mode === 'stall') await new Promise(resolve => setTimeout(resolve, 8_000));
       const type = mode === 'mixed' || !query.includes('"WBTC"') ? 'wstETH' : 'WBTC';
       const row = { timestamp: String(timestamp), fundingRate: type === 'wstETH' ? '0' : '10000000000000001', fundingId: { type } };
@@ -65,6 +68,10 @@ test('the packaged Pages route isolates markets, caches verified pages and bound
     assert.deepEqual(await (await get('?market=ETH')).json(), eth);
     assert.equal(calls.length, 2);
     assert.equal((await get('?market=BTC')).status, 503);
+    mode = 'redirect';
+    const callsBeforeRedirect = calls.length;
+    assert.equal((await get('?market=BTC')).status, 503);
+    assert.equal(calls.length, callsBeforeRedirect + 1);
     mode = 'stall';
     const start = Date.now();
     const stalled = await get('?market=BTC');
@@ -75,6 +82,13 @@ test('the packaged Pages route isolates markets, caches verified pages and bound
     const btc = await (await get('?market=BTC')).json();
     assert.equal(btc.market, 'BTC');
     assert.deepEqual(btc.rows[1000], [timestamp, '10000000000000001']);
+    // Exercise the release CLI over HTTP against this Pages bundle in the
+    // same Node 22 / Playwright container as the deployment workflow.
+    const probe = await promisify(execFile)(process.execPath, ['scripts/check_live_borrow_history.mjs'], {
+      cwd: root, env: { ...process.env, LIVE_APP_URL: (await runtime.ready).origin },
+    });
+    assert.match(probe.stdout, /ETH returned 1001 rows/);
+    assert.match(probe.stdout, /BTC returned 1001 rows/);
   } finally {
     await runtime.dispose();
   }
