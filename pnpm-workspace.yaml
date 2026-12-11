@@ -27,7 +27,7 @@ overrides:
   'brace-expansion@>=1.0.0 <1.1.21': '1.1.21'
   'brace-expansion@>=4.0.0 <5.0.12': '5.0.12'
   browserslist: '4.28.8'
-  'cross-spawn@>=7.0.0 <7.1.0': '7.1.0'
+  'cross-spawn@>=7.0.0 <7.1.1': '7.1.1'
   decode-uri-component: '0.5.1'
   # GHSA-jggr-w7fw-pc2j: retain the version-bound fast-copy security policy.
   'fast-copy@>=3.0.0 <3.1.0': '3.1.0'
@@ -44,7 +44,7 @@ overrides:
   # GHSA-wq5f-xc86-pv6w: librsvg CVE-2026-96889 bundled with sharp < 0.35.5.
   'next>sharp': '0.35.5'
   'miniflare>sharp': '0.35.5'
-  postcss: '8.5.32'
+  postcss: '8.5.34'
   # 6.1.4 preserves Tailwind 3 group-*/peer-* variants; 6.1.5 adds the
   # GHSA-rj75-hqrm-r3gf linear-time parsing fix on the compatible 6.x line.
   postcss-selector-parser: '6.1.5'
