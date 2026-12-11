@@ -21,6 +21,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
+export function validFxSaveApy(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1_000;
+}
+
+export function validFxSaveTvl(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1e13;
+}
+
 /** Validate the official response instead of displaying an untrusted number. */
 export function parseFxSaveApyResponse(payload: unknown, observedAt = Date.now()): FxSaveApyResponse {
   if (!isRecord(payload) || payload.code !== 200 || !isRecord(payload.data) || !isRecord(payload.data.fxSave)) {
@@ -36,13 +44,13 @@ export function parseFxSaveApyResponse(payload: unknown, observedAt = Date.now()
   const apy = typeof rawApy === 'number' ? rawApy : typeof rawApy === 'string' && rawApy.trim() !== '' ? Number(rawApy) : Number.NaN;
   // A protocol APY is a percentage. Keep a generous upper bound to reject
   // corrupted/scam responses while allowing legitimate high-yield periods.
-  if (!Number.isFinite(apy) || apy < 0 || apy > 1_000) {
+  if (!validFxSaveApy(apy)) {
     throw new Error('official fxSAVE APY value is invalid');
   }
 
   const rawTvl = fxSave.tvl;
   const tvl = typeof rawTvl === 'number' ? rawTvl : typeof rawTvl === 'string' && /^\d+(?:\.\d+)?$/.test(rawTvl) ? Number(rawTvl) : Number.NaN;
-  return { apy, observedAt, ...(Number.isFinite(tvl) && tvl >= 0 && tvl <= 1e13 ? { tvlUsd: tvl } : {}) };
+  return { apy, observedAt, ...(validFxSaveTvl(tvl) ? { tvlUsd: tvl } : {}) };
 }
 
 /** Fetch one bounded, abortable, display-only APY snapshot. */
@@ -54,6 +62,25 @@ export async function fetchFxSaveApy(signal?: AbortSignal): Promise<FxSaveApyRes
   const timer = globalThis.setTimeout(() => controller.abort(), FX_SAVE_APY_DEADLINE_MS);
 
   try {
+    // Plain static mirrors still read the official feed directly. Pages
+    // serves a bounded shared copy of the same public display observation.
+    const host = typeof location === 'undefined' ? '' : location.hostname;
+    if (host === 'fxaeon.com' || host === 'fxaeon.pages.dev' || host.endsWith('.fxaeon.pages.dev')) {
+      try {
+        // Leave time within the overall deadline for a direct read if the
+        // connection to Pages stalls before it returns the four-second feed timeout.
+        const edgeSignal = AbortSignal.any([controller.signal, AbortSignal.timeout(5_000)]);
+        const edge = await fetch('/api/fxsave-apy', { signal: edgeSignal });
+        if (edge.ok) {
+          const quote: unknown = await edge.json();
+          if (isRecord(quote) && validFxSaveApy(quote.apy) && typeof quote.observedAt === 'number'
+            && Number.isSafeInteger(quote.observedAt) && Date.now() >= quote.observedAt && Date.now() - quote.observedAt < 60_000
+            && (quote.tvlUsd === undefined || validFxSaveTvl(quote.tvlUsd))) {
+            return { apy: quote.apy, observedAt: quote.observedAt, ...(validFxSaveTvl(quote.tvlUsd) && { tvlUsd: quote.tvlUsd }) };
+          }
+        }
+      } catch { controller.signal.throwIfAborted(); }
+    }
     const response = await fetch(FX_SAVE_APY_ENDPOINT, {
       headers: { Accept: 'application/json' },
       cache: 'no-store',

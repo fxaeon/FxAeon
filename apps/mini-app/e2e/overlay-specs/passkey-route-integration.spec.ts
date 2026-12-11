@@ -53,6 +53,8 @@ test.beforeAll(async () => {
   const mocks: Record<string, string> = {
     'next/navigation': `export const usePathname=()=>'/earn';export const useRouter=()=>({replace:()=>{}});`,
     '@/components/WalletRouteProviders': `export default ({children})=><>{children}</>;`,
+    // The Earn loading screen can show its skeleton here without starting the public APY feed.
+    '@/lib/fxSaveMarketSubscription': `export const subscribeStartupMarket = () => () => {};`,
     '@/lib/telegram': `export const getWebApp=()=>window.Telegram.WebApp;export const waitForTelegramWebApp=async()=>getWebApp();export const hasTelegramMiniAppLaunchData=()=>true;export const hasTelegramNativeHostHint=()=>true;export const hasTelegramWebHostHint=()=>false;export const openExternalLink=()=>false;export const haptic=()=>{};`,
     '@simplewebauthn/browser': `export const startAuthentication=async ({optionsJSON})=>window.syntheticAuthenticator(optionsJSON.challenge);export const startRegistration=()=>{throw Error('unexpected registration')};export const WebAuthnAbortService={cancelCeremony:()=>{}};`,
   };

@@ -157,6 +157,10 @@ test('the verified production artifact is revision-stamped and uploaded only for
   const revisionVerify = step('Verify deployed revision');
   assert.match(revisionVerify, /node scripts\/release_revision\.mjs verify "\$RELEASE_SHA"/);
   assert.match(revisionVerify, /GITHUB_SHA:\s*\$\{\{\s*env\.RELEASE_SHA\s*\}\}/);
+  const borrowHistory = step('Verify live Borrow funding history');
+  assert.ok(workflow.indexOf(revisionVerify) < workflow.indexOf(borrowHistory));
+  assert.match(borrowHistory, /run: node scripts\/check_live_borrow_history\.mjs/);
+  assert.match(borrowHistory, /LIVE_APP_URL: https:\/\/fxaeon\.com/);
   assert.match(workflow, /concurrency:\s*\n\s+group: fxaeon-production\s*\n\s+cancel-in-progress: false/);
 
   const secretSync = step('Sync production Pages gas-oracle secret');

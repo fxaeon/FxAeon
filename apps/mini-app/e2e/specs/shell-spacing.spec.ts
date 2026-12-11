@@ -7,6 +7,32 @@ import { expect, test, assertNoBackendRequests } from '../fixtures/test';
 test.describe('shared shell spacing', () => {
   test.use({ telegram: false });
 
+  test('phone vault tabs stay reachable and reveal the selected detail below them', async ({ page }) => {
+    await page.setViewportSize({ width: 458, height: 686 });
+    for (const [route, group, choice] of [['/earn', 'Earn details', 'Activity'], ['/borrow', 'Borrow details', 'Risk']]) {
+      await page.goto(route);
+      const tabs = page.getByRole('group', { name: group, exact: true });
+      await expect(tabs).toBeVisible();
+      await tabs.evaluate(nav => {
+        const port = nav.closest<HTMLElement>('.app-content-tabs')!;
+        port.scrollTop += nav.getBoundingClientRect().top - port.getBoundingClientRect().top + 160;
+      });
+      await expect.poll(() => tabs.evaluate(nav => Math.abs(nav.getBoundingClientRect().top
+        - nav.closest('.app-content-tabs')!.getBoundingClientRect().top))).toBeLessThan(2);
+      const tab = tabs.getByRole('button', { name: choice, exact: true });
+      await tab.press('Enter');
+      await expect(tab).toHaveAttribute('aria-pressed', 'true');
+      await expect.poll(() => tab.evaluate(button => {
+        const panel = document.getElementById(button.getAttribute('aria-controls')!)!;
+        const heading = Array.from(panel.querySelectorAll('h2, h3, h4')).find(el => el.getClientRects().length > 0);
+        if (!heading) return false;
+        const rect = heading.getBoundingClientRect();
+        return rect.top >= button.closest('[role="group"]')!.getBoundingClientRect().bottom - 1
+          && rect.bottom <= panel.closest('.app-content-tabs')!.getBoundingClientRect().bottom;
+      })).toBe(true);
+    }
+  });
+
   test('keeps the mobile product top bar compact without shrinking its controls', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/portfolio', { waitUntil: 'domcontentloaded' });

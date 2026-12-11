@@ -42,6 +42,12 @@
 .metrics dd { align-self: baseline; margin: 0; color: var(--text); font-size: clamp(23px, 7.5cqi, 32px); font-weight: 500; line-height: 1.15; letter-spacing: var(--tracking-figure); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .metrics > :first-child dd { font-size: clamp(26px, 8.8cqi, 40px); font-weight: 600; }
 .metrics .fundingValue { font-size: clamp(1.125rem, 5.8cqi, 1.625rem); font-weight: 600; }
+@container (min-width: 480px) {
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metrics > :last-child { text-align: start; }
+  .metrics > :last-child dt > span { flex-direction: row; }
+  .metrics dd, .metrics > :first-child dd { font-size: 34px; font-weight: 550; }
+}
 .unavailableMetric { color: var(--mut); font-size: 14px; }
 .metrics small { display: block; align-self: start; min-block-size: 1lh; margin-block-start: 4px; }
 /* The bar occupies the same line box as a verified figure. */
@@ -58,7 +64,6 @@
 .retryLimit:disabled { opacity: .5; cursor: not-allowed; }
 
 .details { grid-area: details; min-width: 0; }
-.details > div { margin: 0; }
 .workspace .card { grid-area: action; display: flex; min-width: 0; flex-direction: column; gap: 10px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .card :global(.sticky-action) { position: static; }
 .card :global(.sticky-action)::before { display: none; }
@@ -162,13 +167,34 @@
 .layout .outcome { padding: 8px 15px; border-radius: 16px; background: var(--surface); }
 
 /* Borrow overview, ticket and market facts */
-.detailNav { margin-block-end: 12px; }
+.detailNav { margin-block-end: 8px; }
 .detailPanel { display: grid; gap: 12px; }
-.editor[data-new-position] { gap: 10px; }
-.card .editor[data-new-position] :global(.amount-control) {
+.editor[data-new-position] {
+  gap: 0;
+  border-radius: 14px;
   background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.editor[data-new-position] > :global([data-amount-field]) + :global([data-amount-field]) {
+  border-top: 1px solid var(--line);
+}
+.card .editor[data-new-position] :global(.amount-control) {
+  background: transparent;
+  border-radius: 0;
   --amount-ring: none;
 }
+.card .editor[data-new-position] > :first-child :global(.amount-control) {
+  border-start-start-radius: 14px;
+  border-start-end-radius: 14px;
+}
+.editor[data-new-position] > .riskSummary {
+  padding-inline: 14px;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 14px 14px;
+  background: var(--bg-raised);
+  box-shadow: inset 0 -1px 0 var(--line), inset 1px 0 0 var(--line), inset -1px 0 0 var(--line);
+}
+.editor[data-new-position] > .fundingHint { padding: 8px 14px; }
 /* Give the four touch targets their own column. A wider fallback font can
    wrap the label inside its column without moving the presets below it. */
 .editor[data-new-position] :global(.amount-control) > :has(> label) {

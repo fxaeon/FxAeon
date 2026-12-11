@@ -93,11 +93,25 @@ jobs:
         # Readiness is checked below before any deployment configuration is written.
         if: github.event_name == 'workflow_dispatch'
         run: pnpm verify
+      - name: Prepare optional finalized fxSAVE chart seed
+        id: nav_seed
+        continue-on-error: true
+        timeout-minutes: 2
+        working-directory: apps/mini-app
+        env:
+          NEXT_PUBLIC_ALCHEMY_ETHEREUM_RPC_URL: ${{ secrets.NEXT_PUBLIC_ALCHEMY_ETHEREUM_RPC_URL }}
+          NEXT_PUBLIC_ALCHEMY2_ETHEREUM_RPC_URL: ${{ secrets.NEXT_PUBLIC_ALCHEMY2_ETHEREUM_RPC_URL }}
+          NEXT_PUBLIC_INFURA_ETHEREUM_RPC_URL: ${{ secrets.NEXT_PUBLIC_INFURA_ETHEREUM_RPC_URL }}
+        run: |
+          if boundary=$(timeout 90s node --import tsx scripts/generate-fxsave-nav-seed.ts) && [[ "$boundary" =~ ^[0-9]{13}$ ]]; then
+            echo "day=$boundary" >> "$GITHUB_OUTPUT"
+          fi
       - name: Build production deployment artifact
         run: |
           pnpm build:landing
           pnpm build
         env:
+          NEXT_PUBLIC_FXSAVE_NAV_SEED_DAY: ${{ steps.nav_seed.outputs.day }}
           NEXT_PUBLIC_PRIVY_APP_ID: ${{ secrets.NEXT_PUBLIC_PRIVY_APP_ID }}
           NEXT_PUBLIC_ALCHEMY_ETHEREUM_RPC_URL: ${{ secrets.NEXT_PUBLIC_ALCHEMY_ETHEREUM_RPC_URL }}
           NEXT_PUBLIC_ALCHEMY_BASE_RPC_URL: ${{ secrets.NEXT_PUBLIC_ALCHEMY_BASE_RPC_URL }}
@@ -235,6 +249,10 @@ jobs:
         run: node scripts/miniapp_operator.mjs --action status --execute
         env:
           MINIAPP_OPERATOR_TOKEN: ${{ secrets.MINIAPP_OPERATOR_TOKEN }}
+      - name: Verify live Borrow funding history
+        run: node scripts/check_live_borrow_history.mjs
+        env:
+          LIVE_APP_URL: https://fxaeon.com
       - name: Check live gas-oracle binding
         id: gas_oracle
         run: node scripts/check_live_gas_oracle.mjs

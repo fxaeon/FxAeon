@@ -1,5 +1,6 @@
-import { isAddress, zeroAddress, type Address } from 'viem';
-import { assertPublicClientChain, getEthereumClient } from './clients';
+import type { Address } from 'viem';
+import { getEthereumClient } from './clients';
+import { publicBorrowPoolConfiguration, readBorrowPoolConfiguration } from './borrowPoolConfiguration';
 import { positionPoolAddress } from './policy';
 import { FX_READ_DEADLINE_MS, withReadDeadline } from './readFacade';
 import type { FxSdkMarket } from './tokens';
@@ -14,7 +15,6 @@ export const BORROW_FUNDING_PERIODS_PER_YEAR = 365n * 3n;
 // The effective ratio is annual, 1e18-scaled, and applies to collateral:
 // https://github.com/AladdinDAO/fx-protocol-contracts/blob/main/contracts/core/PoolConfiguration.sol#L272-L305
 // https://github.com/AladdinDAO/fx-protocol-contracts/blob/main/contracts/core/pool/AaveFundingPool.sol#L96-L118
-const CONFIGURATION_ABI = [{ type: 'function', name: 'configuration', stateMutability: 'view', inputs: [], outputs: [{ type: 'address' }] }] as const;
 const FUNDING_ABI = [{ type: 'function', name: 'getLongPoolFundingRatio', stateMutability: 'view', inputs: [{ name: 'pool', type: 'address' }], outputs: [{ name: 'fundingRatio', type: 'uint256' }] }] as const;
 const SHORT_FUNDING_ABI = [{ type: 'function', name: 'getShortPoolFundingRatio', stateMutability: 'view', inputs: [{ name: 'pool', type: 'address' }], outputs: [{ name: 'fundingRatio', type: 'uint256' }] }] as const;
 
@@ -32,15 +32,18 @@ export type BorrowFundingRate = {
 
 /** A chain-bound public read, not a debt APR, quote guarantee or signing term. */
 export async function readBorrowFundingRate(market: FxSdkMarket, client?: FxPublicClient): Promise<BorrowFundingRate> {
+  return readFundingRate(market, client ?? getEthereumClient(), readBorrowPoolConfiguration);
+}
+
+export async function readPublicBorrowFundingRate(market: FxSdkMarket, client?: FxPublicClient): Promise<BorrowFundingRate> {
+  return readFundingRate(market, client ?? getEthereumClient(), publicBorrowPoolConfiguration);
+}
+
+function readFundingRate(market: FxSdkMarket, reader: FxPublicClient, configurationFor: typeof readBorrowPoolConfiguration): Promise<BorrowFundingRate> {
   const readAt = Date.now();
   return withReadDeadline((async () => {
-    const reader = client ?? getEthereumClient();
-    await assertPublicClientChain(reader, 1);
     const pool = positionPoolAddress(market, 'long');
-    const configuration = await reader.readContract({ address: pool, abi: CONFIGURATION_ABI, functionName: 'configuration' });
-    if (typeof configuration !== 'string' || !isAddress(configuration, { strict: false }) || configuration.toLowerCase() === zeroAddress) {
-      throw new Error('Borrow funding configuration unavailable');
-    }
+    const configuration = await configurationFor(market, reader);
     const grossRead = reader.readContract({ address: configuration, abi: FUNDING_ABI, functionName: 'getLongPoolFundingRatio', args: [pool] });
     // Start the optional offset beside the gross read. Its deadline leaves a
     // small return margin inside the overall budget, including a slow chain

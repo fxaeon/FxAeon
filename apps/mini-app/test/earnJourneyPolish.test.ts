@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { Check, ExternalLink, Info, RefreshCw } from 'lucide-react';
 import { formatUnits, parseUnits } from 'viem';
 import { fxSaveApyObservationIsCurrent } from '../src/lib/fxSaveApyCache';
+import { formatVaultUsd } from '../src/lib/formatVaultUsd';
 import { fxSaveShareUsdValue } from '../src/lib/fxSaveShareValue';
 import { claimAvailability } from '../src/lib/earnState';
 import { selectWalletTasks } from '../src/lib/taskState';
@@ -65,12 +66,12 @@ function evaluate<T>(code: string, bindings: object = {}): T {
   return runInNewContext(js, {
     React, Check, ExternalLink, Info, RefreshCw, InfoHelp: () => null, MetricLabel, TokenIcon, ChainIcon, MissingValue, ValueOrSkeleton,
     fxSaveApyObservationIsCurrent, fxSaveShareUsdValue,
-    claimAvailability, selectWalletTasks, formatUsd, formatUnits, presentation, styles: {},
+    claimAvailability, selectWalletTasks, formatUsd, formatVaultUsd, formatUnits, presentation, styles: {},
     // Without a price provider an amount renders only its token text.
     useAmountInUnit: () => ({ usd: null }), ...bindings,
   }) as T;
 }
-const helpers = ['VaultAmount', 'formatDisplayAmount', 'formatVaultUsd', 'formatTimestamp', 'formatRatio', 'formatCooldown'].map(name => declaration(page, name)).join('\n')
+const helpers = ['VaultAmount', 'formatDisplayAmount', 'formatTimestamp', 'formatRatio', 'formatCooldown'].map(name => declaration(page, name)).join('\n')
   + '\n' + declaration(source('../src/app/trade/fxUi.ts'), 'formatAmount');
 const now = 1_780_000_000_000;
 const quote = (overrides: Partial<UsdPriceSnapshot> = {}): UsdPriceSnapshot => ({ status: 'ready', prices: { fxSAVE: 1.12345 }, updatedAt: now, ...overrides });
@@ -293,13 +294,14 @@ test('Earn keeps zero-balance guidance concise and keeps the editor before histo
   const history = source('../src/components/FxSaveHistory.tsx');
   const sharedPlot = source('../src/components/HistoryPlot.tsx');
   const plotCss = source('../src/components/HistoryPlot.module.css');
-  assert.match(history, /import \{ HistoryPlot \} from '\.\/HistoryPlot'/);
+  assert.match(history, /import \{[^}]*\bHistoryPlot\b[^}]*\} from '\.\/HistoryPlot'/);
   assert.match(history, /<HistoryPlot\b/);
   assert.match(sharedPlot, /import styles from '\.\/HistoryPlot\.module\.css'/);
   assert.match(sharedPlot, /<svg className=\{styles\.plot\}/);
   const svgRule = plotCss.match(/^\.plot\s*\{([^}]*)\}/m)?.[1] ?? '';
-  assert.match(svgRule, /height:\s*148px\b/);
-  assert.match(svgRule, /color:\s*var\(--mint-text\)/);
+  assert.match(plotCss, /\.card\s*\{[^}]*--plot-height:\s*152px\b/);
+  assert.match(svgRule, /height:\s*var\(--plot-height\)/);
+  assert.match(svgRule, /color:\s*var\(--mint\)/);
   assert.match(history, /<path d=\{line\} className=\{plot\.trace\}/);
   assert.match(plotCss, /\.trace\s*\{[^}]*stroke:\s*currentColor\b/);
   assert.doesNotMatch(source('../src/components/ProductSections.tsx'), /YieldFlow/);
@@ -349,7 +351,8 @@ test('optional help does not introduce signing authority, price-oracle derivatio
   assert.match(pageText, /aria-label="View yield history"/);
   assert.doesNotMatch(pageText, /label="Value per fxSAVE"/);
   assert.doesNotMatch(declaration(page, 'VaultDetails'), /InfoHelp|MetricLabel/, 'no help buried inside vault details');
-  assert.match(pageText, /config=\{activeReadWarnings.includes\('vault configuration'\) \? null : config\}/, 'stale configuration cannot appear current in choices');
+  assert.match(pageText, /config=\{activeReadWarnings.includes\('vault configuration'\) \? null : displayConfig\}/, 'failed live terms cannot appear current in choices');
+  assert.match(pageText, /estimateConfig=\{readPending.config \|\| activeReadWarnings.includes\('vault configuration'\) \? null : config\}/, 'estimates require live config');
 });
 
 test('large vault totals keep compact USD summary and exact underlying amounts in vault details', () => {
@@ -378,8 +381,8 @@ test('large vault totals keep compact USD summary and exact underlying amounts i
   }));
   assert.match(details, /Total vault assets/);
   assert.match(details, /title="70893681\.65091987654321 fxSP"/);
-  assert.match(details, /≈ 70,893,681 fxSP<\/span>/);
+  assert.match(details, />70,893,681\.65091987654321 <small>fxSP<\/small>/);
   assert.match(details, /title="63000000\.123456 fxSAVE"/);
-  assert.match(details, /≈ 63,000,000 fxSAVE<\/span>/);
+  assert.match(details, />63,000,000\.123456 <small>fxSAVE<\/small>/);
   assert.doesNotMatch(details, />70,893,681\.65091 fxSP</);
 });

@@ -104,6 +104,8 @@ const quickChecks = await runGroup([
   { args: ['test:scope:contract'], label: 'Server wallet scope contract' },
   { args: ['test:miniapp-access'], label: 'Durable admission and passkey server tests' },
   { args: ['exec', 'node', '--test', 'scripts/miniapp_access_runtime.test.mjs'], label: 'Cloudflare workerd provider transport regression' },
+    { args: ['exec', 'node', '--test', 'scripts/fxsave_apy_runtime.test.mjs'], label: 'Cloudflare fxSAVE quote cache' },
+  { args: ['exec', 'node', '--test', 'scripts/borrow_history_runtime.test.mjs'], label: 'Cloudflare Borrow funding history' },
   { args: ['typecheck:miniapp-access'], label: 'Server package typecheck' },
   { args: ['test:miniapp-operator'], label: 'Admission operator contract' },
   { args: ['test:miniapp-readiness'], label: 'Read-only provider readiness contract' },

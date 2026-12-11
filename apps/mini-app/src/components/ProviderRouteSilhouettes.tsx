@@ -1,4 +1,7 @@
-import type { ReactNode } from 'react';
+import { createElement, useEffect, useState, type ReactNode } from 'react';
+import type { FxSaveApyResponse } from '@/lib/fxSaveApy';
+import { formatVaultUsd } from '@/lib/formatVaultUsd';
+import { isLocalForkMode } from '@/lib/fx/config';
 import { ArrowDownUp } from 'lucide-react';
 import { ActionWorkspace, AccountWorkspace } from './ProductLayout';
 import FxLogo from './FxLogo';
@@ -17,6 +20,9 @@ import transfer from './WalletTransferEntry.module.css';
 import qr from './UtilitySurfaces.module.css';
 import admission from './admission/AdmissionScreen.module.css';
 import product from './ProductUI.module.css';
+import amount from './AmountField.module.css';
+import historyPlot from './HistoryPlot.module.css';
+import historyControls from './HistoryControls.module.css';
 import s from './ProviderLoadingState.module.css';
 
 // Only presentation dependencies belong on the provider's first-paint path.
@@ -38,6 +44,16 @@ function Ticket({ children }: { children: ReactNode }) {
 
 function Amount() {
   return <div className={s.amount}><Bar /><Row /><Bar className={s.short} /></div>;
+}
+
+function VaultAmount() {
+  return <div className={amount.field} data-amount-field="unified" data-compact data-product-amount>
+    <div className={`${amount.surface} amount-control`}>
+      <div className={amount.labelRow}><Pair /></div>
+      <div className={amount.entryRow}><Bar className={s.amountValue} /><Bar className={s.assetPill} /></div>
+      <div className={amount.usd}><Pair /></div>
+    </div>
+  </div>;
 }
 
 export function TradeSilhouette() {
@@ -62,15 +78,35 @@ export function TradeSilhouette() {
   </ActionWorkspace>;
 }
 
-function HistoryPanel({ className }: { className: string }) {
+function HistoryPanel({ className, tabs }: { className: string; tabs: string[] }) {
   return <div className={className}>
-    <Row />
-    <div className={s.history}><Row /><Bar className={s.historyWell} /></div>
+    <div className={product.detailNav}>
+      {tabs.map((label, index) => <button key={label} type="button" tabIndex={-1} aria-pressed={index === 0}>{label}</button>)}
+    </div>
+    <section className={`${historyPlot.card} ${historyControls.card}`}>
+      <header className={historyControls.header}><Row /><Row /></header>
+      <div className={historyPlot.pendingTrack}><Bar className={`${historyPlot.plotShape} ${s.fullBar}`} /></div>
+      <div className={historyPlot.dates}><div className={historyPlot.datePlaceholders}><Pair /></div></div>
+      <div className={historyControls.footer}><Pair /></div>
+    </section>
   </div>;
 }
 
 export function EarnSilhouette() {
+  // Server HTML and the hydration render both use the original figure bars.
+  const [quote, setQuote] = useState<FxSaveApyResponse | null>(null);
+  useEffect(() => {
+    if (window.customElements?.get('fx-earn-figure')) return;
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+    void import('@/lib/fxSaveMarketSubscription').then(({ subscribeStartupMarket }) => {
+      if (active) unsubscribe = subscribeStartupMarket(setQuote);
+    }).catch(() => { /* The full page can retry the read. */ });
+    return () => { active = false; unsubscribe?.(); };
+  }, []);
   return <ActionWorkspace density="compact" className={earn.workspace} data-continued>
+    {process.env.NODE_ENV === 'production' && !isLocalForkMode() &&
+      <script async fetchPriority="high" src="/earn-market-v1.js" />}
     <div className={earn.vaultLayout} data-review="false">
       <header className={earn.vaultIdentity}>
         <Bar className={s.token} />
@@ -82,14 +118,22 @@ export function EarnSilhouette() {
       <div className={earn.summarySlot}>
         <div className={earn.overview}>
           <div className={earn.balanceTop}>
-            <div className={earn.rate}><small>APY</small><strong><Bar className={s.figure} /></strong></div>
-            <div className={earn.balanceCopy}><p>Total Deposits</p><h2><Bar className={s.figure} /></h2></div>
+            <div className={earn.rate}><small>APY</small><strong>{createElement('fx-earn-figure', { 'data-figure': 'apy' },
+              quote ? `${quote.apy.toFixed(2)}%` : <Bar className={s.figure} />)}</strong></div>
+            <div className={earn.balanceCopy}><p>Total Deposits</p><h2>{createElement('fx-earn-figure', { 'data-figure': 'tvl' },
+              quote?.tvlUsd !== undefined ? formatVaultUsd(quote.tvlUsd) : <Bar className={s.figure} />)}</h2></div>
           </div>
           <dl className={earn.supplyRow}><dt>Total supply</dt><dd><Bar /></dd></dl>
         </div>
       </div>
-      <div className={earn.actionColumn}><Ticket><Row /><Amount /><Row /></Ticket></div>
-      <HistoryPanel className={earn.vaultInfo} />
+      <div className={earn.actionColumn}><div className={earn.panel} data-flow-stage="input">
+        <div className={earn.actionTabs}><div className={`segmented ${s.tabPair}`}><Pair /></div></div>
+        <div className={earn.editor} data-mode="deposit">
+          <VaultAmount /><div className={earn.outcome}><div className={earn.outcomeRow}><Pair /></div></div>
+        </div>
+        <div className="reviewTrigger"><Bar className={s.cta} /></div>
+      </div></div>
+      <HistoryPanel className={earn.vaultInfo} tabs={['Overview', 'Performance', 'Configuration', 'Activity']} />
     </div>
   </ActionWorkspace>;
 }
@@ -109,15 +153,18 @@ export function BorrowSilhouette() {
       </header>
       <div className={borrow.overview}>
         <dl className={borrow.metrics}>
-          {['Funding Rate', 'Avg Funding Cost (1Y)'].map(label => <div key={label}>
-            <dt className={s.metricTitle}>{label}</dt><dd><Bar className={s.figure} /></dd><small><Bar /></small>
+          {['Funding Rate', 'Avg Funding Cost (1Y)'].map((label, index) => <div key={label}>
+            <dt className={s.metricTitle}>{label}</dt><dd><Bar className={s.figure} /></dd>{index === 0 && <small><Bar /></small>}
           </div>)}
         </dl>
       </div>
       <div className={borrow.card}>
-        <Ticket><Amount /><Amount /><div className={borrow.riskSummary}><Row /><Bar className={s.track} /></div></Ticket>
+        <div className={borrow.editor} data-new-position>
+          <VaultAmount /><VaultAmount /><div className={borrow.riskSummary}><Row /><Bar className={borrow.awaitingTrack} /></div>
+        </div>
+        <div className="reviewTrigger"><Bar className={s.cta} /></div>
       </div>
-      <HistoryPanel className={borrow.details} />
+      <HistoryPanel className={borrow.details} tabs={['Market', 'Rates', 'Risk']} />
     </div>
   </ActionWorkspace>;
 }

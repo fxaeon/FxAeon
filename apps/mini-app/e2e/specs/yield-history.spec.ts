@@ -16,6 +16,8 @@ test.beforeAll(async () => {
     stdin: { contents: `import React from 'react'; import { createRoot } from 'react-dom/client';
       import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
       import { FxSaveHistory } from './src/components/FxSaveHistory';
+      import { warmEarnHistory } from './src/lib/fxSaveHistoryQuery';
+      if (new URLSearchParams(location.search).get('mode') === 'deferred') warmEarnHistory(new AbortController().signal);
       createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient()}><FxSaveHistory /></QueryClientProvider>);`, loader: 'tsx', resolveDir: appRoot },
     absWorkingDir: appRoot, tsconfig: resolve(appRoot, 'tsconfig.json'), bundle: true, write: false,
     outfile: 'nav-lab.js', format: 'iife', platform: 'browser', jsx: 'automatic',
@@ -35,6 +37,12 @@ test.beforeAll(async () => {
           if (globalThis.__navFailure) throw Error('Archive unavailable');
           const count = mode === 'short' ? 20 : days + 31;
           const end = Math.floor(Date.now()/HISTORY_DAY_MS)*HISTORY_DAY_MS - (mode === 'stale' ? 4*HISTORY_DAY_MS : 0);
+          if (mode === 'baseline') {
+            return Array.from({length:count}, (_,i) => {
+              const daysAgo = count - 1 - i;
+              return {timestamp:end-daysAgo*HISTORY_DAY_MS, price:daysAgo === 60 || daysAgo === 120 ? .99 : 1};
+            });
+          }
           return Array.from({length:count}, (_,i)=>({timestamp:end-(count-1-i)*HISTORY_DAY_MS, price:mode === 'irregular' ? 1+i*i/100000 : 1.1*Math.pow(mode === 'negative' ? .92 : 1.08,i/365)}))
             .filter((_,i) => (mode !== 'irregular' || i !== days + 8) && (mode !== 'gap' || i < 40 || i > 45) && (mode !== 'lagging-yield' || (i !== 29 && i !== 30)));
         }` }));
@@ -45,13 +53,43 @@ test.beforeAll(async () => {
 });
 
 async function openChart(page: import('@playwright/test').Page, mode = '') {
-  await page.route('http://nav.test/**', route => {
+  // Each fixture represents a different archive. Reloads within one fixture retain its cache.
+  const origin = `http://${mode || 'history'}.nav.test`;
+  await page.route(`${origin}/**`, route => {
     const path = new URL(route.request().url()).pathname;
+    if (path === '/fonts/manrope-variable.woff2') {
+      return route.fulfill({ path: resolve(appRoot, 'public/fonts/manrope-variable.woff2'), contentType: 'font/woff2' });
+    }
     return route.fulfill({ contentType: path === '/lab.js' ? 'text/javascript' : path === '/lab.css' ? 'text/css' : 'text/html',
       body: path === '/lab.js' ? script : path === '/lab.css' ? css : '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/lab.css"><main id="root" style="max-width:520px;margin:auto;padding:16px"></main><script src="/lab.js"></script>' });
   });
-  await page.goto(`http://nav.test/?mode=${mode}`);
+  await page.goto(`${origin}/?mode=${mode}`);
 }
+
+test('a returning visitor sees verified history while the archive is offline', async ({ page }) => {
+  const noon = new Date();
+  noon.setUTCHours(12, 0, 0, 0);
+  await page.clock.setFixedTime(noon);
+  await openChart(page);
+  const chart = page.getByRole('region', { name: 'fxSAVE performance' });
+  await expect(chart.getByRole('slider')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'APY Breakdown' }).locator('dd').last()).toHaveText('8.00%');
+  // Force a background refresh while the cached daily observations are still current.
+  await page.evaluate(() => {
+    for (const key of Object.keys(localStorage).filter(key => key.includes(':nav:v1:'))) {
+      const snapshot = JSON.parse(localStorage.getItem(key)!);
+      snapshot.readAt -= 2 * 60 * 60_000;
+      localStorage.setItem(key, JSON.stringify(snapshot));
+    }
+  });
+  await page.addInitScript(() => { (window as Window & { __navFailure?: boolean }).__navFailure = true; });
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => (window as Window & { __navReads?: number }).__navReads)).toBe(2);
+  await expect(chart.getByRole('slider')).toBeVisible();
+  await expect(chart.getByRole('heading')).toHaveAccessibleName('Historical APY 8.00%');
+  await chart.getByRole('button', { name: '90D' }).click();
+  await expect(chart.getByRole('slider')).toHaveAttribute('aria-valuemax', '90');
+});
 
 test('pending history reserves its heading and preserves verified means through a range change and retry', async ({ page }, info) => {
   await openChart(page, 'deferred');
@@ -62,13 +100,13 @@ test('pending history reserves its heading and preserves verified means through 
   await expect.poll(reads).toBe(1);
   const skeleton = chart.getByRole('status', { name: 'Loading 30-day APY history' });
   await expect(skeleton).toBeVisible();
-  expect((await skeleton.boundingBox())!.height).toBe(148);
+  expect((await skeleton.boundingBox())!.height).toBe(152);
   await expect(skeleton.locator('.missing-value-bar')).toBeVisible();
   await expect(chart.getByRole('slider')).toHaveCount(0);
   await expect(breakdown.getByText(/%|Unavailable|—/)).toHaveCount(0);
   // Match the chart columns in the phone and desktop Earn workspace.
   await page.addStyleTag({ content: '#root{max-width:659px!important}@media(max-width:360px){#root{padding-inline:10px!important}}' });
-  const widths = [320, 390, 1440];
+  const widths = [320, 368, 390, 1440];
   const headings = () => page.getByRole('heading').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));
   const waitingHeadings = new Map<number, number[]>();
   for (const width of widths) {
@@ -114,7 +152,7 @@ test('pending history reserves its heading and preserves verified means through 
   await checkPositions();
 });
 
-for (const width of [320, 393, 575, 1280]) {
+for (const width of [320, 368, 393, 575, 1280]) {
   test(`Yield and NAV inspection fit ${width}px with touch, keyboard and reduced motion`, async ({ page, requests }, testInfo) => {
     await page.setViewportSize({ width, height: 844 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -122,8 +160,9 @@ for (const width of [320, 393, 575, 1280]) {
     if (width === 393) await page.addStyleTag({ content: '#root{padding-inline:14px!important}' });
     const region = page.getByRole('region', { name: 'fxSAVE performance' });
     const reading = region.getByRole('heading');
-    await expect(reading).toHaveAccessibleName('APY 8.00%');
-    await expect(region.locator('header time')).toHaveCount(0);
+    await expect(reading).toHaveAccessibleName('Historical APY 8.00%');
+    await expect(reading.getByText('Historical APY', { exact: true })).toBeVisible();
+    await expect(region.locator('time')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'About Historical APY', exact: true })).toBeVisible();
     const chart = page.getByRole('slider');
     await expect(chart).toHaveAccessibleName('Explore fxSAVE historical APY');
@@ -132,8 +171,13 @@ for (const width of [320, 393, 575, 1280]) {
     await expect(breakdown.locator('dt')).toHaveText(['7 days', '30 days', '90 days']);
     await expect(breakdown.getByRole('heading', { name: 'APY Breakdown' })).toBeVisible();
     await expect(breakdown.getByRole('button', { name: 'About Average historical APY' })).toBeVisible();
-    const rightEdges = await breakdown.locator('dd').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().right));
-    expect(new Set(rightEdges).size).toBe(1);
+    const periods = await breakdown.locator('dl > div').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()));
+    for (const [index, row] of periods.entries()) {
+      expect(row.left).toBe(periods[0].left);
+      if (index) expect(row.top - periods[index - 1].bottom).toBeCloseTo(12, 0);
+    }
+    const values = await breakdown.locator('dd').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().right));
+    expect(new Set(values).size).toBe(1);
     const plotBox = (await chart.boundingBox())!;
     const readoutBox = (await reading.boundingBox())!;
     for (const name of ['Performance metric', 'Performance range']) {
@@ -145,7 +189,7 @@ for (const width of [320, 393, 575, 1280]) {
     const dates = region.getByRole('group', { name: 'Chart dates' });
     expect((await dates.boundingBox())!.y).toBeGreaterThanOrEqual(plotBox.y + plotBox.height);
     const chartHeight = plotBox.height;
-    expect(chartHeight).toBe(148);
+    expect(chartHeight).toBe(152);
     if (width === 393) {
       const card = (await region.boundingBox())!;
       expect(card.x).toBe(14);
@@ -164,9 +208,12 @@ for (const width of [320, 393, 575, 1280]) {
     await chart.press('Home');
     await expect(chart).toHaveAttribute('aria-valuenow', '0');
     const inspectedDate = (await chart.getAttribute('aria-valuetext'))!.split(':')[0];
-    await expect(chart.getByText(inspectedDate, { exact: true })).toBeVisible();
+    const sampleDate = region.locator('time');
+    await expect(sampleDate).toContainText(inspectedDate);
+    const firstSampleDate = await sampleDate.getAttribute('datetime');
     await chart.press('ArrowRight');
     await expect(chart).toHaveAttribute('aria-valuenow', '1');
+    await expect(sampleDate).not.toHaveAttribute('datetime', firstSampleDate!);
     await chart.press('End');
     await expect(chart).toHaveAttribute('aria-valuenow', '90');
     const bounds = (await chart.boundingBox())!;
@@ -177,6 +224,7 @@ for (const width of [320, 393, 575, 1280]) {
     await expect(chart).toHaveAttribute('aria-valuenow', '0');
     await page.getByRole('button', { name: 'Share value', exact: true }).click();
     await expect(reading).toContainText('$');
+    await expect(reading.getByText('Share value', { exact: true })).toBeVisible();
     await expect(chart).toHaveAccessibleName('Explore fxSAVE share value');
     await chart.focus(); await chart.press('Home');
     await expect(chart).toHaveAttribute('aria-valuetext', /per fxSAVE/);
@@ -199,10 +247,10 @@ for (const width of [320, 393, 575, 1280]) {
     expect(await page.locator('strong').first().evaluate(node => getComputedStyle(node).animationName)).toBe('none');
     if (width === 320) await page.screenshot({ path: testInfo.outputPath('earn-yield-320.png'), fullPage: true });
     await page.addInitScript(() => { (window as Window & { __navFailure?: boolean }).__navFailure = true; });
-    await page.reload();
+    await openChart(page, 'cold');
     await expect(page.getByRole('status', { name: 'APY history unavailable' })).toBeVisible();
     const unavailable = page.getByRole('status', { name: 'APY history unavailable' });
-    expect((await unavailable.boundingBox())!.height).toBe(148);
+    expect((await unavailable.boundingBox())!.height).toBe(152);
     await expect(unavailable.locator('.missing-value-bar')).toHaveCSS('animation-name', 'none');
     expect((await page.getByRole('button', { name: /^Retry (30|90)-day APY history$/ }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await page.evaluate(() => { (window as Window & { __navFailure?: boolean }).__navFailure = false; });
@@ -224,7 +272,30 @@ test('negative historical APYs remain visible and gaps break the trace', async (
   expect(path!.split('M').length - 1).toBeGreaterThan(1);
 });
 
+test('complete APY windows exclude the plotted baseline and agree with the breakdown even at zero', async ({ page }) => {
+  await openChart(page, 'baseline');
+  const chart = page.getByRole('region', { name: 'fxSAVE performance' });
+  const breakdown = page.getByRole('region', { name: 'APY Breakdown' });
+  const slider = chart.getByRole('slider');
+  const decline = (Math.pow(.99, 365 / 30) - 1) * 100;
+  const recovery = (Math.pow(1 / .99, 365 / 30) - 1) * 100;
+  for (const days of [30, 90]) {
+    await chart.getByRole('button', { name: days + 'D', exact: true }).click();
+    const expected = (days === 30 ? 0 : (decline + recovery) / days).toFixed(2) + '%';
+    await expect(chart.getByText('Avg ' + expected, { exact: true })).toBeVisible();
+    await expect(breakdown.locator('dl > div').filter({ hasText: days + ' days' }).locator('dd')).toHaveText(expected);
+    await expect(chart.getByRole('heading')).toHaveAccessibleName('Historical APY 0.00%');
+    const { meanY, dailyYs } = await slider.evaluate(svg => ({
+      meanY: svg.querySelector<SVGLineElement>(':scope > line')!.y1.baseVal.value,
+      dailyYs: svg.querySelector(':scope > path')!.getAttribute('d')!.split(' L').slice(1).map(pair => Number(pair.split(',')[1])),
+    }));
+    expect(dailyYs).toHaveLength(days);
+    expect(meanY).toBeCloseTo(dailyYs.reduce((sum, value) => sum + value, 0) / days, 2);
+  }
+});
+
 test('both metrics plot the observed arithmetic mean and stop the fill at each missing day', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
   await openChart(page, 'irregular');
   const chart = page.getByRole('region', { name: 'fxSAVE performance' });
   const slider = chart.getByRole('slider');
@@ -244,7 +315,7 @@ test('both metrics plot the observed arithmetic mean and stop the fill at each m
         style: 'currency', currency: 'USD', maximumFractionDigits: 4,
       });
       await expect(chart.getByText('Avg ' + formatted, { exact: true })).toBeVisible();
-      await expect(chart.getByText(`${values.length} of ${days + 1} daily observations`)).toBeVisible();
+      await expect(chart.getByText(`${values.length} of ${days + 1} daily observations`, { exact: true })).toBeVisible();
       // A resize can reproject every x coordinate between Playwright calls.
       const geometry = await slider.evaluate(svg => ({
         trace: svg.querySelector(':scope > path')!.getAttribute('d')!,
@@ -258,6 +329,11 @@ test('both metrics plot the observed arithmetic mean and stop the fill at each m
       const ordinates = segments.flat().map(pair => Number(pair.split(',')[1]));
       const meanY = ordinates.reduce((sum, value) => sum + value, 0) / ordinates.length;
       expect(geometry.meanY).toBeCloseTo(meanY, 2);
+      const idle = (await chart.boundingBox())!;
+      await slider.press('Home');
+      await expect(chart.locator('time')).toBeVisible();
+      expect(Math.abs((await chart.boundingBox())!.height - idle.height)).toBeLessThanOrEqual(1);
+      await slider.press('Escape');
     }
   }
 });
@@ -282,6 +358,13 @@ test('Yield expires on its own observation time even when newer NAV has no full 
   await page.clock.install({ time: new Date(Date.UTC(2026, 10, 3)) });
   await openChart(page, 'lagging-yield');
   await expect(page.getByRole('slider')).toHaveAttribute('aria-valuetext', /1 Nov: 8.00%/);
+  const endpoint = page.locator('[data-chart-indicator] circle');
+  await expect(endpoint).toBeVisible();
+  const svg = page.getByRole('slider');
+  // The last valid APY is two days short of the displayed NAV window.
+  const plotBox = (await svg.boundingBox())!;
+  const dot = (await endpoint.boundingBox())!;
+  expect(dot.x + dot.width / 2 - plotBox.x).toBeCloseTo(8 + (plotBox.width - 16) * 28 / 30, 0);
   await page.clock.fastForward(86_400_001);
   await expect(page.getByRole('status', { name: 'APY history unavailable' })).toBeVisible();
   await page.getByRole('button', { name: 'Share value', exact: true }).click();
@@ -304,13 +387,19 @@ test('unconfigured archive reads leave the real Earn form usable', async ({ page
   await expect(amount).toHaveValue('12.5');
 });
 
-test('Earn quote omits the routine read date and exposes a failed rate read', async ({ page }) => {
+test('Earn quote omits the routine read date, survives reload and expires after five minutes', async ({ page }) => {
+  const start = Date.now();
+  await page.clock.setFixedTime(start);
   await installEarnMarketFixture(page, true);
   await page.goto('/earn');
   const summary = page.getByRole('region', { name: 'fxSAVE vault overview' });
   await expect(summary.getByText('8.40%', { exact: true })).toBeVisible();
   await expect(summary.getByText(/^Read [A-Z][a-z]{2} \d/)).toHaveCount(0);
   await installEarnMarketFixture(page, false);
+  await page.clock.setFixedTime(start + 65_000);
+  await page.reload();
+  await expect(summary.getByText('8.40%', { exact: true })).toBeVisible();
+  await page.clock.setFixedTime(start + 300_000);
   await page.reload();
   await expect(summary.getByRole('status', { name: 'fxSAVE APY unavailable' })).toBeVisible();
   await expect(summary.getByText('8.40%', { exact: true })).toHaveCount(0);

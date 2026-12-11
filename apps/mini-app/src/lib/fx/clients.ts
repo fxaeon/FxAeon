@@ -14,6 +14,7 @@ import type { FxPublicClient } from "./types";
 
 let ethereumClient: FxPublicClient | undefined;
 let baseClient: FxPublicClient | undefined;
+let vaultActivityLogClient: Pick<FxPublicClient, "getLogs"> | undefined;
 const RPC_REQUEST_TIMEOUT_MS = 5_000;
 // A local Anvil fork may need longer to answer oracle and multicall reads
 // while it fills its state cache. Hosted RPC requests keep the shorter limit.
@@ -249,6 +250,22 @@ export function getEthereumClient(): FxPublicClient {
   return getPublicClient(ETHEREUM_CHAIN_ID);
 }
 
+/** The configured Alchemy plan limits log scans to ten inclusive blocks. */
+export function getVaultActivityLogClient(fromBlock: bigint, toBlock: bigint): Pick<FxPublicClient, "getLogs"> {
+  if (toBlock - fromBlock + 1n <= 10n) return getEthereumClient();
+  if (!vaultActivityLogClient) {
+    const urls = configuredRpcUrls(ETHEREUM_CHAIN_ID);
+    const infura = urls.find(url => new URL(url).hostname === "mainnet.infura.io");
+    if (!infura || urls[0] === infura) return getEthereumClient();
+    const ordered = [infura, ...urls.filter(url => url !== infura)];
+    vaultActivityLogClient = createPublicClient({
+      chain: mainnet,
+      transport: getRpcTransport(ordered, ETHEREUM_CHAIN_ID),
+    });
+  }
+  return vaultActivityLogClient;
+}
+
 export function getBaseClient(): FxPublicClient {
   return getPublicClient(BASE_CHAIN_ID);
 }
@@ -260,4 +277,5 @@ export function getBaseClient(): FxPublicClient {
 export function resetPublicClientForTests(): void {
   ethereumClient = undefined;
   baseClient = undefined;
+  vaultActivityLogClient = undefined;
 }

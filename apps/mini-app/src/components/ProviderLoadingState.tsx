@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, type CSSProperties, type ReactElement } from 'react';
+import { useEffect, useLayoutEffect, type CSSProperties, type ReactElement } from 'react';
 import { usePathname } from 'next/navigation';
 import {
   ChevronDown,
@@ -31,8 +31,8 @@ import { isTabActive, MORE_TAB, TABS } from './WorkspaceNavigation';
  * and the route's initial workspace while the account is unknown. Only the
  * outer loading status is announced; the live page takes over interaction.
  *
- * Presentation only: wallet initialization must not be needed to paint it, so
- * it imports styles and icons, never the page or its data modules.
+ * The shell paints independently of wallet and data modules. Once mounted,
+ * the Borrow shell can warm the public funding index while providers load.
  */
 const utilities = new Map<string, ReactElement>([
   ['/more', <MoreSilhouette />], ['/settings', <SettingsSilhouette />], ['/history', <HistorySilhouette />],
@@ -58,6 +58,14 @@ export function ProviderLoadingState() {
   const route = (usePathname() ?? '/').replace(/(.)\/$/, '$1');
   const pathname = route === '/activity' ? '/history' : route;
   const portfolioRoute = pathname === '/' || pathname === '/portfolio';
+  useEffect(() => {
+    if (pathname !== '/borrow') return;
+    let active = true;
+    void import('@/lib/fx/borrowFundingHistory').then(({ warmBorrowFundingHistory }) => {
+      if (active) warmBorrowFundingHistory(window.location.search);
+    }).catch(() => { /* The mounted chart can start its own read. */ });
+    return () => { active = false; };
+  }, [pathname]);
   useLayoutEffect(() => {
     fallbackOnScreen = true;
     return () => { fallbackOnScreen = false; };
