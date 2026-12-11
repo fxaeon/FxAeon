@@ -10,7 +10,7 @@ const parserRequire = createRequire(toolingRequire.resolve('@typescript-eslint/p
 const estreeRequire = createRequire(parserRequire.resolve('@typescript-eslint/typescript-estree'));
 const entry = estreeRequire.resolve('minimatch');
 const typedVersion = estreeRequire('minimatch/package.json').version;
-assert.equal(typedVersion, '11.0.8');
+assert.equal(typedVersion, '11.0.10');
 // ESLint's older callable API predates the vulnerable preprocessing feature.
 // Do not upgrade that API generation blindly or suppress the registry finding.
 const eslintRequire = createRequire(rootRequire.resolve('eslint'));
