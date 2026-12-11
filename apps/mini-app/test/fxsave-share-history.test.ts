@@ -2,9 +2,25 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseNavSample, fetchFxSaveShareHistory, HISTORY_DAY_MS, type NavHistoryReader } from '../src/lib/fxSaveShareHistory';
 import { navHistoryRange, trailingNavReturns, RETURN_WINDOW_MS } from '../src/lib/fxSavePerformance';
+import { mergeHistoryPoints } from '../src/lib/fxSaveHistoryCache';
 
 const now = Date.UTC(2026, 10, 3, 12);
 const head = 24_000_000n;
+
+test('a partial refresh keeps finalized days and anchors within the selected window', () => {
+  const day = HISTORY_DAY_MS;
+  const start = Date.UTC(2026, 8, 1);
+  const price = (i: number) => ({ timestamp: start + i * day - 12_000, price: 1 + i / 1000 });
+  const previous = Array.from({ length: 61 }, (_, i) => ({ ...price(i), ...(i >= 30 ? { windowStart: price(i - 30) } : {}) }));
+  const alternate = { ...price(59), timestamp: price(59).timestamp - 12_000 };
+  const refreshed = mergeHistoryPoints(30, previous, [alternate, price(60), price(61)]);
+  assert.equal(refreshed.length, 61);
+  assert.deepEqual(refreshed[0], price(1));
+  assert.deepEqual(refreshed.at(-3), alternate);
+  assert.deepEqual(refreshed.at(-2), previous[60]);
+  assert.deepEqual(refreshed.at(-1), price(61));
+  assert.equal(trailingNavReturns(refreshed).at(-1)?.timestamp, price(61).timestamp);
+});
 function fixture(seconds = 12) {
   const calls = { samples: [] as bigint[], headers: [] as bigint[], running: 0, peak: 0 };
   const stamp = (block: bigint) => now - Number(head - block) * seconds * 1000;

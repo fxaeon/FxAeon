@@ -31,8 +31,8 @@ import { isTabActive, MORE_TAB, TABS } from './WorkspaceNavigation';
  * and the route's initial workspace while the account is unknown. Only the
  * outer loading status is announced; the live page takes over interaction.
  *
- * Presentation only: wallet initialization must not be needed to paint it, so
- * it imports styles and icons, never the page or its data modules.
+ * The shell paints independently of wallet and data modules. Once mounted,
+ * the Borrow shell can warm the public funding index while providers load.
  */
 const utilities = new Map<string, ReactElement>([
   ['/more', <MoreSilhouette />], ['/settings', <SettingsSilhouette />], ['/history', <HistorySilhouette />],

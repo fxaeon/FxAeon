@@ -137,15 +137,15 @@ export default function EarnPage() {
   const [readPending, setReadPending] = useState({ config: true, balance: true, redeemStatus: true });
   const [error, setError] = useState('');
   const [config, setConfig] = useState<SaveConfig | null>(null);
-  const [displaySnapshot, setDisplaySnapshot] = useState<FxSaveConfigSnapshot | null>(null);
+  const [displaySnapshot, setDisplaySnapshot] = useState<FxSaveConfigSnapshot | null>(() => readFxSaveConfig());
   const [publicDepositEstimate, setPublicDepositEstimate] = useState<{ key: string; shares: bigint; readAt: number } | null>(null);
   const [failedEstimateKey, setFailedEstimateKey] = useState('');
   const [estimateRefreshEpoch, setEstimateRefreshEpoch] = useState(0);
   const publicEstimateGuard = useRef(createEarnEstimateGuard());
   const [data, setData] = useState<SaveData | null>(null);
   const [readWarnings, setReadWarnings] = useState<string[]>([]);
-  const [fxSaveApy, setFxSaveApy] = useState<FxSaveApyResponse | null>(null);
-  const [fxSaveApyStatus, setFxSaveApyStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading');
+  const [fxSaveApy, setFxSaveApy] = useState<FxSaveApyResponse | null>(() => readFxSaveMarket());
+  const [fxSaveApyStatus, setFxSaveApyStatus] = useState<'loading' | 'ready' | 'unavailable'>(fxSaveApy ? 'ready' : 'loading');
   const [reviewRevision, setReviewRevision] = useState(0);
   const [resumeReview, setResumeReview] = useState(0);
   const [reviewStage, setReviewStage] = useState<ActionReviewStage>('input');
@@ -167,7 +167,7 @@ export default function EarnPage() {
   const readGuard = useRef(createEarnReadGuard());
   const dataRef = useRef<SaveData | null>(null);
   const refreshApyRef = useRef<() => Promise<void>>(async () => undefined);
-  const fxSaveApyRef = useRef<FxSaveApyResponse | null>(null);
+  const fxSaveApyRef = useRef(fxSaveApy);
   useEffect(() => { dataRef.current = data; }, [data]);
   // fxSAVE routes are Ethereum-only even when the connected wallet is
   // currently displaying another supported chain. Read the selected address
@@ -378,13 +378,6 @@ export default function EarnPage() {
     let inFlight: Promise<void> | null = null;
     let controller: AbortController | null = null;
 
-    const cachedQuote = readFxSaveMarket();
-    if (cachedQuote) {
-      fxSaveApyRef.current = cachedQuote;
-      setFxSaveApy(cachedQuote);
-      setFxSaveApyStatus('ready');
-    }
-
     const loadApy = (force = false): Promise<void> => {
       // Do not create network work for a hidden/offline tab. The recovery
       // events below provide one retry when the route becomes usable again.
@@ -454,7 +447,6 @@ export default function EarnPage() {
     return () => window.clearTimeout(timer);
   }, [fxSaveApy]);
 
-  useEffect(() => { setDisplaySnapshot(readFxSaveConfig()); }, []);
 
   const publishConfig = useCallback((value: SaveConfig) => {
     const snapshot = { config: value, observedAt: Date.now() };

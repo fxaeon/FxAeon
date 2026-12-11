@@ -1,10 +1,52 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  FX_SAVE_APY_ENDPOINT,
   FX_SAVE_TOKEN_ADDRESS,
   fetchFxSaveApy,
   parseFxSaveApyResponse,
 } from '../src/lib/fxSaveApy';
+
+test('hosted APY preserves the edge observation and falls back on stale, failed or stalled responses', async t => {
+  const location = Object.getOwnPropertyDescriptor(globalThis, 'location');
+  Object.defineProperty(globalThis, 'location', { configurable: true, value: { hostname: 'fxaeon.com' } });
+  t.after(() => {
+    if (location) Object.defineProperty(globalThis, 'location', location);
+    else Reflect.deleteProperty(globalThis, 'location');
+  });
+  const stamp = Date.now() - 25_000;
+  let edge: (signal: AbortSignal) => Promise<Response> = async () => Response.json({ apy: 0, observedAt: stamp });
+  const calls: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    calls.push(url);
+    if (url === '/api/fxsave-apy') return edge(init.signal!);
+    assert.equal(url, FX_SAVE_APY_ENDPOINT);
+    init.signal!.throwIfAborted();
+    return Response.json({ code: 200, data: { fxSave: { address: FX_SAVE_TOKEN_ADDRESS, apy: 4.125 } } });
+  });
+  assert.deepEqual(await fetchFxSaveApy(), { apy: 0, observedAt: stamp });
+  assert.deepEqual(calls, ['/api/fxsave-apy']);
+  const stall = (signal: AbortSignal) => new Promise<Response>((_, reject) => {
+    signal.throwIfAborted();
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+  });
+  for (edge of [
+    async () => Response.json({ apy: 0, observedAt: Date.now() - 61_000 }),
+    async () => Response.json({ apy: 0, observedAt: stamp, tvlUsd: -1 }),
+    async () => new Response(null, { status: 503 }),
+    stall,
+  ]) {
+    calls.length = 0;
+    assert.equal((await fetchFxSaveApy()).apy, 4.125);
+    assert.deepEqual(calls, ['/api/fxsave-apy', FX_SAVE_APY_ENDPOINT]);
+  }
+  const caller = new AbortController();
+  calls.length = 0;
+  const cancelled = fetchFxSaveApy(caller.signal);
+  caller.abort();
+  await assert.rejects(cancelled, { name: 'AbortError' });
+  assert.deepEqual(calls, ['/api/fxsave-apy']);
+});
 
 test('parses the official fxSAVE APY response', () => {
   const result = parseFxSaveApyResponse({

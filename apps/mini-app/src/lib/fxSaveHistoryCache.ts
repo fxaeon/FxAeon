@@ -38,8 +38,28 @@ export function readHistorySnapshot(days: Range, now = Date.now()): Snapshot | u
   } catch { /* Storage is optional in embedded browsers. */ }
 }
 
-export function saveHistorySnapshot(days: Range, points: NavHistoryPoint[]) {
-  if (typeof window === 'undefined' || isLocalForkMode()) return;
-  try { window.localStorage.setItem(key(days), JSON.stringify({ readAt: Date.now(), points })); }
+/** A partial archive read can add verified days without erasing earlier observations. */
+export function mergeHistoryPoints(days: Range, previous: NavHistoryPoint[], incoming: NavHistoryPoint[]) {
+  const dayFor = (point: NavHistoryPoint) => Math.floor((point.timestamp + HISTORY_TARGET_TOLERANCE_MS) / HISTORY_DAY_MS);
+  const samples = new Map(previous.map(point => [dayFor(point), point]));
+  for (const point of incoming) {
+    const day = dayFor(point);
+    const old = samples.get(day);
+    // Retain an exact trailing anchor only when it belongs to this same sample.
+    samples.set(day, !point.windowStart && old?.windowStart && old.timestamp === point.timestamp && old.price === point.price
+      ? old : point);
+  }
+  if (!samples.size) return [];
+  const firstDay = Math.max(...samples.keys()) - days - 30;
+  return Array.from(samples).filter(([day]) => day >= firstDay).sort(([a], [b]) => a - b).map(([, point]) => point);
+}
+
+export function saveHistorySnapshot(days: Range, incoming: NavHistoryPoint[]) {
+  if (typeof window === 'undefined' || isLocalForkMode()) return incoming;
+  const now = Date.now();
+  const previous = readHistorySnapshot(days, now);
+  const points = previous ? mergeHistoryPoints(days, previous.points, incoming) : incoming;
+  try { window.localStorage.setItem(key(days), JSON.stringify({ readAt: now, points })); }
   catch { /* The query remains usable in memory. */ }
+  return points;
 }

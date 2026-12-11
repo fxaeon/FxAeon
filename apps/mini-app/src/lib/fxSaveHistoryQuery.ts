@@ -12,8 +12,7 @@ async function read(days: Range, signal: AbortSignal) {
   try {
     const points = await fetchFxSaveShareHistory(signal, days);
     signal.throwIfAborted();
-    saveHistorySnapshot(days, points);
-    return points;
+    return saveHistorySnapshot(days, points);
   } finally {
     if (days === 30) defaultReads--;
   }

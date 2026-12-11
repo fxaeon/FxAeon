@@ -67,7 +67,10 @@ export async function fetchFxSaveApy(signal?: AbortSignal): Promise<FxSaveApyRes
     const host = typeof location === 'undefined' ? '' : location.hostname;
     if (host === 'fxaeon.com' || host === 'fxaeon.pages.dev' || host.endsWith('.fxaeon.pages.dev')) {
       try {
-        const edge = await fetch('/api/fxsave-apy', { cache: 'no-store', signal: controller.signal });
+        // Leave time within the overall deadline for a direct read if the
+        // connection to Pages stalls before it returns the four-second feed timeout.
+        const edgeSignal = AbortSignal.any([controller.signal, AbortSignal.timeout(5_000)]);
+        const edge = await fetch('/api/fxsave-apy', { signal: edgeSignal });
         if (edge.ok) {
           const quote: unknown = await edge.json();
           if (isRecord(quote) && validFxSaveApy(quote.apy) && typeof quote.observedAt === 'number'
