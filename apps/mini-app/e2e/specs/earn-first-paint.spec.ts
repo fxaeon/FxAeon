@@ -1,5 +1,6 @@
 import { test, expect, type Route } from '@playwright/test';
 import { FX_SAVE_MARKET_KEY } from '../../src/lib/fxSavePublicCache';
+import { FX_SAVE_APY_ENDPOINT, FX_SAVE_TOKEN_ADDRESS } from '../../src/lib/fxSaveApy';
 
 // Use the real export and its CSP, with the hosted origin and Pages Link header.
 // Holding only Next chunks separates the HTML renderer from React hydration.
@@ -16,7 +17,7 @@ for (const phase of ['cold', 'pending', 'warm expiry'] as const) {
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
     await page.setViewportSize({ width: 368, height: 800 });
-    if (phase === 'warm expiry') {
+    if (phase !== 'cold') {
       await page.clock.install({ time: observedAt });
       await page.clock.pauseAt(observedAt + 10_000);
     }
@@ -32,8 +33,13 @@ for (const phase of ['cold', 'pending', 'warm expiry'] as const) {
     let release!: () => void;
     const nextChunks = new Promise<void>(resolve => { release = resolve; });
     const feed: Route[] = [];
+    const official: Route[] = [];
     await page.route('**/*', async route => {
       const url = new URL(route.request().url());
+      if (url.href === FX_SAVE_APY_ENDPOINT && phase === 'pending') {
+        official.push(route);
+        return;
+      }
       if (url.origin !== origin) return route.abort();
       if (url.pathname === '/api/fxsave-apy') { feed.push(route); return; }
       if (url.pathname.startsWith('/_next/') && url.pathname.endsWith('.js')) await nextChunks;
@@ -55,7 +61,12 @@ for (const phase of ['cold', 'pending', 'warm expiry'] as const) {
       const respond = () => feed[0].fulfill({ headers: { 'cache-control': 'no-store' },
         json: { apy: 6.25, tvlUsd: 12_500_000, observedAt } });
       const overview = page.getByRole('region', { name: 'fxSAVE vault overview' });
-      if (phase === 'cold') {
+      if (phase === 'pending') {
+        // Hold the actual fallback response across the provider mount. The test
+        // clock controls the feed deadline independently of runner CPU speed.
+        await feed[0].fulfill({ status: 503, body: '' });
+        await expect.poll(() => official.length).toBe(1);
+      } else if (phase === 'cold') {
         await respond();
         await expect.poll(() => apy.evaluate(text)).toBe('6.25%');
         await expect.poll(() => tvl.evaluate(text)).toBe('$12.5M');
@@ -74,10 +85,20 @@ for (const phase of ['cold', 'pending', 'warm expiry'] as const) {
         await page.clock.fastForward(2_000);
         await expect(apy.locator('.skeleton')).toBeVisible();
         await expect(tvl.locator('.skeleton')).toBeVisible();
+        await page.clock.resume();
       }
       release();
-      await expect(overview).toBeVisible();
-      if (phase === 'pending') await respond();
+      if (phase === 'pending') {
+        await expect.poll(async () => {
+          await page.clock.runFor(50);
+          return overview.isVisible();
+        }, { timeout: 45_000 }).toBe(true);
+        await official[0].fulfill({ headers: { 'access-control-allow-origin': '*' },
+          json: { code: 200, data: { fxSave: { address: FX_SAVE_TOKEN_ADDRESS, apy: 6.25, tvl: 12_500_000 } } } });
+        await page.clock.resume();
+        expect(official).toHaveLength(1);
+      }
+      await expect(overview).toBeVisible({ timeout: 45_000 });
       if (phase === 'warm expiry') {
         await expect(overview.getByRole('status', { name: 'fxSAVE APY unavailable' })).toBeAttached();
       } else {
@@ -86,7 +107,10 @@ for (const phase of ['cold', 'pending', 'warm expiry'] as const) {
       }
       expect(feed).toHaveLength(1);
       expect(errors).toEqual([]);
-    } finally { release(); }
+    } finally {
+      release();
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+    }
   });
 }
 
