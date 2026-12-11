@@ -14,7 +14,7 @@ export const BORROW_FUNDING_HISTORY_RANGE_SECONDS: Readonly<Record<Exclude<Borro
 };
 const PAGE_SIZE = 1000;
 const MAX_PAGES = 8;
-const MAX_INDEX_AGE_SECONDS = 24 * 60 * 60;
+export const BORROW_HISTORY_MAX_INDEX_AGE_SECONDS = 24 * 60 * 60;
 
 export type BorrowFundingSnapshot = { timestamp: number; ratio: bigint };
 export type BorrowFundingHistory = {
@@ -96,7 +96,7 @@ export async function readBorrowFundingHistory(market: FxSdkMarket, options: { f
     const indexedAt = block?.timestamp;
     const blockNumber = block?.number;
     if (meta?.hasIndexingErrors !== false || typeof indexedAt !== 'number' || !Number.isSafeInteger(indexedAt)
-      || indexedAt <= startAt || indexedAt > now + 60 || now - indexedAt > MAX_INDEX_AGE_SECONDS
+      || indexedAt <= startAt || indexedAt > now + 60 || now - indexedAt >= BORROW_HISTORY_MAX_INDEX_AGE_SECONDS
       || typeof blockNumber !== 'number' || !Number.isSafeInteger(blockNumber) || blockNumber <= 0) throw new Error('Funding history index is not current');
     const endAt = Math.min(indexedAt, now);
     const previous = range === 'All' ? [] : initial.previous;

@@ -10,8 +10,16 @@ type Props = {
   children: ReactNode;
 };
 
-/** The slider and its measured container share a coordinate system. Tick
- * labels occupy a separate column, even when the selected unit changes. */
+/** The 148-unit SVG is centered in the 152px well. Keep the badge 5px
+ * clear of its guide, flipping below it when there is no room above. */
+export function HistoryAverage({ y, children }: { y?: number; children: ReactNode }) {
+  const side = y === undefined ? undefined : y < 23 ? 'below' : 'above';
+  return <div className={styles.averageLabel} data-side={side} style={{ top: y === undefined ? undefined : y + 2 }}>
+    {children}
+  </div>;
+}
+
+/** The slider and its measured container share a coordinate system. */
 export function HistoryPlot({ plotRef, width, ticks, dates, slider, children }: Props) {
   const notchId = useId();
   return <div className={styles.axes}>

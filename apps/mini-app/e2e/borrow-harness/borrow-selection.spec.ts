@@ -1030,7 +1030,7 @@ test('styled Borrow outcome rows stay compact and wrap at 320px with 200% text',
     const collateralRow = page.getByRole('region', { name: 'Borrowing details', exact: true }).locator('dl > div').filter({ has: page.getByText('Collateral', { exact: true }) });
     await expect(collateralRow.locator('dd')).toHaveText('ETH · WETH · stETH · wstETH');
     await expectMetadataRow([collateralRow.locator('dt'), collateralRow.locator('dd')]);
-    for (const cell of await collateralRow.locator('dt, dd').all()) {
+    for (const cell of [collateralRow.locator('dt'), collateralRow.getByText('ETH · WETH · stETH · wstETH', { exact: true })]) {
       expect(await cell.evaluate(node => {
         const range = document.createRange();
         range.selectNodeContents(node);
@@ -1089,7 +1089,7 @@ test('styled Borrow outcome rows stay compact and wrap at 320px with 200% text',
     await expect(history).toContainText('5.25%');
     await periods.getByRole('button', { name: '1M', exact: true }).click();
     await expect(periods.getByRole('button', { name: '1M', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await expect(history).toContainText('3.5%');
+    await expect(history.getByTitle('3.5%', { exact: true })).toHaveText('3.50%');
     await expect(history).not.toContainText('5.25%');
     await periods.getByRole('button', { name: '1Y', exact: true }).click();
     await expect(history).toContainText('5.25%');
@@ -1389,6 +1389,41 @@ test('Borrow risk, ticket and history retain their geometry through failure and 
   }
 });
 
+test('368px Borrow funding history keeps its title readable and labels the inspected rate', async ({ page }) => {
+  const open = await styledWorkspace(page);
+  await open(368, 844);
+  const card = page.getByRole('region', { name: 'ETH borrow funding history' });
+  const plot = card.getByRole('slider', { name: 'Explore historical gross funding' });
+  await expect(plot).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+
+  const title = card.getByRole('heading').getByText('Avg Funding Cost (1Y)', { exact: true });
+  const lineCount = await title.evaluate(element => {
+    const text = document.createRange();
+    text.selectNodeContents(element);
+    return new Set(Array.from(text.getClientRects(), rect => rect.top)).size;
+  });
+  expect(lineCount).toBe(1);
+  const titleBox = (await title.boundingBox())!;
+  const periods = card.getByRole('group', { name: 'Funding history period' });
+  expect((await periods.boundingBox())!.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height);
+
+  const expectRate = async (caption: string, value: string) => {
+    const label = card.getByText(caption, { exact: true });
+    await expect(label).toBeVisible();
+    // Playwright also considers a clipped, one-pixel screen-reader label visible.
+    expect((await label.boundingBox())!.height).toBeGreaterThan(1);
+    await expect(card.locator('[data-active] strong')).toHaveText(value);
+  };
+  await expectRate('Latest rate', '7% APR');
+  await plot.press('Home');
+  await expectRate('Selected rate', '5.25% APR');
+  await expect(card.locator('time')).toBeVisible();
+  await plot.press('Escape');
+  await expectRate('Latest rate', '7% APR');
+  await expect(card.locator('time')).toHaveCount(0);
+});
+
 test('393px Borrow market overview fits the reference card dimensions with verified values', async ({ page }, info) => {
   const openWorkspace = await styledWorkspace(page);
   await openWorkspace(393, 852);
@@ -1407,10 +1442,17 @@ test('393px Borrow market overview fits the reference card dimensions with verif
   const breakdown = page.getByRole('region', { name: 'Borrowing cost breakdown' });
   await expect(breakdown.locator('h3')).toHaveText('Rate Breakdown');
   await expect(breakdown).not.toContainText(/Net funding off/i);
-  await expect(breakdown.locator('dt')).toHaveText(['Gross funding (8h)', 'Net funding (8h)', '30D average gross APR', '1Y average gross APR', 'Opening / Repayment Fee']);
+  await expect(breakdown.locator('dt:visible')).toHaveText(['30D average gross APR', '1Y average gross APR', 'Opening / Repayment Fee']);
+  const fundingDisclosure = breakdown.locator('summary');
+  await expect(fundingDisclosure).toHaveText('Funding Rate');
+  await fundingDisclosure.press('Enter');
+  await expect(breakdown.locator('details dt:visible')).toHaveText(['Gross funding (8h)', 'Net funding (8h)']);
+  await fundingDisclosure.press('Space');
+  await expect(breakdown.locator('details dt:visible')).toHaveCount(0);
   const marketRisk = page.getByRole('region', { name: 'Borrowing details', exact: true });
   await expect(marketRisk.locator('h3')).toHaveText('Market & Risk');
-  await expect(marketRisk.locator('dt')).toHaveText(['Loan Asset', 'Collateral', 'Max Origination LTV', 'Rebalance LTV', 'Oracle Price', 'Pool Utilization']);
+  await expect(marketRisk.locator('dt')).toHaveText(['Loan Asset', 'Collateral', 'Form borrowing limit', 'Max Origination LTV', 'Rebalance LTV', 'Oracle Price', 'Pool Utilization']);
+  await expect(marketRisk.locator('dl[aria-label="Borrowing limits"] dd')).toHaveText(['83.79%', '85.5%', '89%']);
   const guides = marketRisk.getByRole('navigation', { name: 'Borrowing guides' }).getByRole('link');
   await expect(guides).toHaveText(['Rebalancing guide', 'Borrowing fees']);
   const [rebalanceGuide, feeGuide] = await guides.evaluateAll(links => links.map(link => link.getBoundingClientRect().toJSON()));
@@ -1420,11 +1462,10 @@ test('393px Borrow market overview fits the reference card dimensions with verif
   expect(Math.abs(rebalanceGuide.width - feeGuide.width)).toBeLessThanOrEqual(1);
   const historyCard = page.getByRole('region', { name: 'ETH borrow funding history', exact: true });
   const plot = historyCard.getByRole('slider', { name: 'Explore historical gross funding' });
-  const header = historyCard.locator('header');
-  const title = header.getByRole('heading', { name: /Avg Funding Cost/ });
-  const headline = header.locator('b');
-  const download = header.getByRole('button', { name: 'Download chart', exact: true });
-  const periods = header.getByRole('group', { name: 'Funding history period', exact: true });
+  const title = historyCard.getByRole('heading', { name: /Avg Funding Cost/ });
+  const headline = historyCard.getByTitle('5.25%', { exact: true });
+  const download = historyCard.getByRole('button', { name: 'Download chart', exact: true });
+  const periods = historyCard.getByRole('group', { name: 'Funding history period', exact: true });
   const periodButtons = periods.getByRole('button');
   await expect(plot).toBeVisible();
   await expect(download).toBeEnabled();
@@ -1442,11 +1483,12 @@ test('393px Borrow market overview fits the reference card dimensions with verif
     historyCard, plot, breakdown, marketRisk,
   ].map(async locator => (await locator.boundingBox())!));
 
-  expect(value.y).toBeGreaterThanOrEqual(label.y + label.height);
-  expect(label.y).toBeLessThan(trigger.y + trigger.height);
-  expect(trigger.y).toBeLessThan(label.y + label.height);
-  expect(Math.max(label.x + label.width, value.x + value.width)).toBeLessThanOrEqual(trigger.x);
-  expect(row.y).toBeGreaterThanOrEqual(Math.max(value.y + value.height, trigger.y + trigger.height));
+  expect(label.x + label.width).toBeLessThanOrEqual(row.x);
+  expect(label.y).toBeLessThan(row.y + row.height);
+  expect(value.x).toBeGreaterThan(chart.x);
+  expect(value.y).toBeGreaterThan(chart.y);
+  expect(value.y + value.height).toBeLessThan(chart.y + chart.height);
+  expect(trigger.y).toBeGreaterThanOrEqual(chart.y + chart.height);
   const buttons = await periodButtons.evaluateAll(elements => elements.map(el => el.getBoundingClientRect().toJSON()));
   for (const target of [trigger, ...buttons]) {
     expect(target.width).toBeGreaterThanOrEqual(44);
@@ -1466,12 +1508,19 @@ test('393px Borrow market overview fits the reference card dimensions with verif
   expect(gapToAction).toBeLessThanOrEqual(24);
   expect(Math.abs(chart.height - 152)).toBeLessThanOrEqual(10);
   expect(Math.abs(fees.height - 201)).toBeLessThanOrEqual(10);
-  // The dedicated period row can add at most one touch target to the reference card.
+  // The 152px plot, inset scale and export fit the same card while inspecting.
+  expect(chart.height).toBe(152);
+  await info.attach('funding-chart-393-geometry', { contentType: 'application/json',
+    body: JSON.stringify({ card: history, plot: chart, periods: row, download: trigger, buttons }) });
   expect(history.height).toBeGreaterThanOrEqual(263);
-  expect(history.height).toBeLessThanOrEqual(263 + 44);
+  expect(history.height).toBeLessThanOrEqual(300);
+  await plot.press('Home');
+  await expect(historyCard.locator('[data-active=true] time')).toBeVisible();
+  expect((await historyCard.boundingBox())!.height).toBe(history.height);
+  await plot.press('Escape');
   expect(Math.round(fees.y - history.y - history.height)).toBe(12);
   expect(Math.round(terms.y - fees.y - fees.height)).toBe(12);
-  expect(terms.y + terms.height - feeGuide.bottom).toBeCloseTo(17, 0);
+  expect(terms.y + terms.height - feeGuide.bottom).toBeCloseTo(18, 0);
   expect(chart.width).toBeLessThan(history.width);
   expect(risk.width).toBe(history.width);
   await ticket.getByRole('button', { name: 'Use borrowing maximum' }).press('Enter');

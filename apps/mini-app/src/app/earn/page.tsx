@@ -1,6 +1,7 @@
 'use client';
 
 import { useNavigationInputs } from '@/lib/useNavigationInputs';
+import { revealDetailHeading } from '@/lib/revealDetailHeading';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { ArrowLeft, Check, ExternalLink, RefreshCw } from 'lucide-react';
@@ -37,6 +38,7 @@ import { claimAvailability, cooldownRefreshDelayMs, createEarnReadGuard, earnChe
 import { selectWalletTasks } from '@/lib/taskState';
 import { fetchFxSaveApy, type FxSaveApyResponse } from '@/lib/fxSaveApy';
 import { FX_SAVE_APY_MAX_AGE_MS, fxSaveApyObservationIsCurrent, shouldRefreshFxSaveApy } from '@/lib/fxSaveApyCache';
+import { FX_SAVE_CONFIG_MAX_AGE_MS, readFxSaveConfig, readFxSaveMarket, saveFxSaveConfig, saveFxSaveMarket, type FxSaveConfigSnapshot } from '@/lib/fxSavePublicCache';
 import { formatAmount, parseAmount, type SaveToken } from '@/app/trade/fxUi';
 import { tokenSymbol } from '@/lib/fx/tokenPresentation';
 import { formatUnits } from 'viem';
@@ -135,6 +137,7 @@ export default function EarnPage() {
   const [readPending, setReadPending] = useState({ config: true, balance: true, redeemStatus: true });
   const [error, setError] = useState('');
   const [config, setConfig] = useState<SaveConfig | null>(null);
+  const [displaySnapshot, setDisplaySnapshot] = useState<FxSaveConfigSnapshot | null>(null);
   const [publicDepositEstimate, setPublicDepositEstimate] = useState<{ key: string; shares: bigint; readAt: number } | null>(null);
   const [failedEstimateKey, setFailedEstimateKey] = useState('');
   const [estimateRefreshEpoch, setEstimateRefreshEpoch] = useState(0);
@@ -165,7 +168,6 @@ export default function EarnPage() {
   const dataRef = useRef<SaveData | null>(null);
   const refreshApyRef = useRef<() => Promise<void>>(async () => undefined);
   const fxSaveApyRef = useRef<FxSaveApyResponse | null>(null);
-  fxSaveApyRef.current = fxSaveApy;
   useEffect(() => { dataRef.current = data; }, [data]);
   // fxSAVE routes are Ethereum-only even when the connected wallet is
   // currently displaying another supported chain. Read the selected address
@@ -376,6 +378,13 @@ export default function EarnPage() {
     let inFlight: Promise<void> | null = null;
     let controller: AbortController | null = null;
 
+    const cachedQuote = readFxSaveMarket();
+    if (cachedQuote) {
+      fxSaveApyRef.current = cachedQuote;
+      setFxSaveApy(cachedQuote);
+      setFxSaveApyStatus('ready');
+    }
+
     const loadApy = (force = false): Promise<void> => {
       // Do not create network work for a hidden/offline tab. The recovery
       // events below provide one retry when the route becomes usable again.
@@ -391,6 +400,8 @@ export default function EarnPage() {
       const request = fetchFxSaveApy(controller.signal)
         .then((snapshot) => {
           if (disposed || controller?.signal.aborted) return;
+          fxSaveApyRef.current = snapshot;
+          saveFxSaveMarket(snapshot);
           setFxSaveApy(snapshot);
           setFxSaveApyStatus('ready');
         })
@@ -432,11 +443,25 @@ export default function EarnPage() {
 
   useEffect(() => {
     if (!fxSaveApy) return;
-    const expire = () => { setFxSaveApy(null); setFxSaveApyStatus('unavailable'); };
+    const expire = () => {
+      if (fxSaveApyRef.current !== fxSaveApy) return;
+      fxSaveApyRef.current = null;
+      setFxSaveApy(null);
+      setFxSaveApyStatus('unavailable');
+    };
     if (!fxSaveApyObservationIsCurrent(fxSaveApy)) { expire(); return; }
     const timer = window.setTimeout(expire, Math.max(1, fxSaveApy.observedAt + FX_SAVE_APY_MAX_AGE_MS - Date.now()));
     return () => window.clearTimeout(timer);
   }, [fxSaveApy]);
+
+  useEffect(() => { setDisplaySnapshot(readFxSaveConfig()); }, []);
+
+  const publishConfig = useCallback((value: SaveConfig) => {
+    const snapshot = { config: value, observedAt: Date.now() };
+    setConfig(value);
+    setDisplaySnapshot(snapshot);
+    saveFxSaveConfig(snapshot);
+  }, []);
 
   const load = useCallback(async (force = false) => {
     const request = readGuard.current.begin(force);
@@ -469,7 +494,7 @@ export default function EarnPage() {
           if (readGuard.current.isCurrent(request)) setReadPending(pending => ({ ...pending, [key]: false }));
         }
       };
-      const reads = [publish('config', 'vault configuration', () => sdk.getFxSaveConfig({}), setConfig)];
+      const reads = [publish('config', 'vault configuration', () => sdk.getFxSaveConfig({}), publishConfig)];
       if (address && nextData) {
         reads.push(publish('balance', 'balance', () => sdk.getFxSaveBalance({ userAddress: address }), value => {
           nextData = { ...nextData!, balance: value };
@@ -497,7 +522,7 @@ export default function EarnPage() {
         setReadPending({ config: false, balance: false, redeemStatus: false });
       }
     }
-  }, [wallet.address]);
+  }, [publishConfig, wallet.address]);
 
   useEffect(() => {
     const guard = readGuard.current;
@@ -506,6 +531,18 @@ export default function EarnPage() {
     void load(true);
     return () => guard.invalidate();
   }, [load]);
+
+  useEffect(() => {
+    if (!displaySnapshot) return;
+    const expire = () => {
+      setDisplaySnapshot(null);
+      void load(false);
+    };
+    const timer = window.setTimeout(expire, Math.max(0, displaySnapshot.observedAt + FX_SAVE_CONFIG_MAX_AGE_MS - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [displaySnapshot, load]);
+  const displayConfig = displaySnapshot && Date.now() >= displaySnapshot.observedAt
+    && Date.now() - displaySnapshot.observedAt < FX_SAVE_CONFIG_MAX_AGE_MS ? displaySnapshot.config : null;
 
   const walletDataBase = data?.walletAddress.toLowerCase() === wallet.address?.toLowerCase() ? data : null;
   const walletData = useMemo(() => walletDataBase
@@ -642,8 +679,8 @@ export default function EarnPage() {
           </div>
         </header>}
         {(inputStage || mode === 'claim') && <div ref={vaultOverviewRef} tabIndex={-1} role="region" aria-label="fxSAVE vault overview" className={presentation.summarySlot} data-claim-background={mode === 'claim'}>
-          <SavingsSummary configLoading={readPending.config} readWarnings={activeReadWarnings}
-            config={config} fxSaveApy={fxSaveApy} fxSaveApyStatus={fxSaveApyStatus} onHistory={openHistory} />
+          <SavingsSummary configLoading={readPending.config}
+            config={displayConfig} fxSaveApy={fxSaveApy} fxSaveApyStatus={fxSaveApyStatus} onHistory={openHistory} />
         </div>}
         <div className={presentation.actionColumn}>
         <EarnClaimSheet mode={mode} stage={reviewStage} onClose={() => changeMode('withdraw')} triggerRef={claimTriggerRef}>
@@ -679,7 +716,7 @@ export default function EarnPage() {
               <span role="status" className="sr-only">{wallet.address && (error || (activeReadWarnings.length ? warningTitle : loading ? 'Reading fxSAVE data' : ''))}</span>
               <EarnActionEditor mode={mode} token={token} onTokenChange={changeToken} amount={amount} onAmountChange={(value) => { setPublicDepositEstimate(null); setAmount(value); }}
                 shares={shares} onSharesChange={setShares} instant={instant} onWithdrawalMethodChange={(method) => { setInstant(method === 'instant'); setToken(method === 'direct' ? 'fxUSDBasePool' : token === 'fxUSDBasePool' ? 'fxUSD' : token); }}
-                config={activeReadWarnings.includes('vault configuration') ? null : config} walletData={walletData}
+                config={activeReadWarnings.includes('vault configuration') ? null : displayConfig} walletData={walletData}
                 estimateConfig={activeReadWarnings.includes('vault configuration') ? null : config}
                 publicDepositEstimate={publicDepositEstimate?.key === publicEstimateKey && Date.now() - publicDepositEstimate.readAt < 30_000
                   ? publicDepositEstimate.shares : null}
@@ -698,7 +735,10 @@ export default function EarnPage() {
         {inputStage && mode !== 'claim' && <div className={presentation.vaultInfo}>
           <div className={`${product.detailNav} ${presentation.detailNav}`} role="group" aria-label="Earn details">
             {detailViews.map(label => <button key={label} type="button" ref={label === 'Performance' ? historyTab : undefined}
-              aria-pressed={detail === label} aria-controls="earn-details-content" onClick={() => setDetail(label)}>{label}</button>)}
+              aria-pressed={detail === label} aria-controls="earn-details-content" onClick={event => {
+                setDetail(label);
+                revealDetailHeading(event.currentTarget);
+              }}>{label}</button>)}
           </div>
           <div id="earn-details-content" className={presentation.detailStack}>
             <div id="earn-performance" hidden={detail !== 'Overview' && detail !== 'Performance'}>
@@ -706,8 +746,8 @@ export default function EarnPage() {
             </div>
             {(detail === 'Overview' || detail === 'Configuration') &&
             <div className={presentation.termsCard}>
-              <VaultDetails loading={readPending.config} config={readWarnings.includes('vault configuration') ? null : config}
-                retry={!readPending.config && (mode !== 'withdraw' || detail === 'Configuration') ? () => void load(true) : undefined} />
+              <VaultDetails loading={readPending.config} config={displayConfig}
+                retry={!readPending.config && readWarnings.includes('vault configuration') && (mode !== 'withdraw' || detail === 'Configuration') ? () => void load(true) : undefined} />
             </div>}
             {(detail === 'Overview' || detail === 'Activity') && <FxSaveActivity />}
           </div>
@@ -740,8 +780,8 @@ type SaveData = {
   claimable: Awaited<ReturnType<ReturnType<typeof getFxReadFacade>['getFxSaveClaimable']>> | null;
 };
 
-function SavingsSummary({ configLoading, readWarnings, config, fxSaveApy, fxSaveApyStatus, onHistory }: {
-  configLoading: boolean; readWarnings: readonly string[];
+function SavingsSummary({ configLoading, config, fxSaveApy, fxSaveApyStatus, onHistory }: {
+  configLoading: boolean;
   config: SaveConfig | null;
   fxSaveApy: FxSaveApyResponse | null; fxSaveApyStatus: 'loading' | 'ready' | 'unavailable'; onHistory: () => void;
 }) {
@@ -765,7 +805,7 @@ function SavingsSummary({ configLoading, readWarnings, config, fxSaveApy, fxSave
     </div>
     <dl className={presentation.supplyRow}>
       <dt>Total supply</dt>
-      <dd>{!readWarnings.includes('vault configuration') && config?.totalSupplyWei !== undefined
+      <dd>{config?.totalSupplyWei !== undefined
         ? `${formatDisplayAmount(config.totalSupplyWei, 18, 0)} fxSAVE` : <MissingValue width="xl" status={configLoading ? 'loading' : 'unavailable'} label={configLoading ? 'Loading total supply' : 'Total supply unavailable'} />}</dd>
     </dl>
   </div>;
@@ -966,31 +1006,35 @@ function ClaimState({ data, loading, retry }: { data: SaveData; loading: boolean
 
 function VaultDetails({ config, loading, retry }: { config: SaveConfig | null; loading: boolean; retry?: () => void }) {
   const missing = (label: string, width: 'sm' | 'md' | 'lg' | 'xl') => <MissingValue width={width} status={loading ? 'loading' : 'unavailable'} label={label + (loading ? ' loading' : ' unavailable')} />;
-  const rate = config && config.totalSupplyWei > 0n
-    ? formatDisplayAmount(config.totalAssetsWei * 10n ** 18n / config.totalSupplyWei, 18, 5) : null;
+  const amount = (wei: bigint, unit: 'fxSP' | 'fxSAVE') => <span title={`${formatUnits(wei, 18)} ${unit}`}>{formatDisplayAmount(wei, 18, 18)} <small>{unit}</small></span>;
+  const rateWei = config && config.totalSupplyWei > 0n ? config.totalAssetsWei * 10n ** 18n / config.totalSupplyWei : null;
+  const rate = !config || rateWei === null ? null : rateWei === 0n && config.totalAssetsWei > 0n
+    ? '< 0.000000000000000001' : `≈ ${formatDisplayAmount(rateWei, 18, 18)}`;
   return <section aria-label="Vault details & transparency">
     <header className={presentation.cardTitle}><h3>Vault Configuration</h3>
-      <div className={presentation.vaultTools}>
-        {!config && retry && <VaultTermsRetry label="Retry vault configuration" onRetry={retry} />}
+      <div className={presentation.termsActions}>
+        {retry && <VaultTermsRetry label="Retry vault configuration" onRetry={retry} />}
         <a href={`https://etherscan.io/address/${FX_SAVE_TOKEN_ADDRESS}`} target="_blank" rel="noopener noreferrer"
           aria-label="View fxSAVE vault contract on Etherscan (opens in a new tab)">Etherscan <ExternalLink size={12} aria-hidden="true" /></a>
       </div>
     </header>
-    <MetricRows label="Vault Configuration" rows={[
-      { label: 'Vault Contract', value: <VaultAddress /> },
-      { label: 'Exchange Rate', value: rate ? `1 fxSAVE ≈ ${rate} fxSP` : missing('Exchange Rate', 'xl') },
-      { label: 'Total vault assets', value: config ? <span title={`${formatUnits(config.totalAssetsWei, 18)} fxSP`}>≈ {formatDisplayAmount(config.totalAssetsWei, 18, 0)} fxSP</span> : missing('Total vault assets', 'lg') },
-      { label: 'Total Supply', value: config ? <span title={`${formatUnits(config.totalSupplyWei, 18)} fxSAVE`}>≈ {formatDisplayAmount(config.totalSupplyWei, 18, 0)} fxSAVE</span> : missing('Total Supply', 'lg') },
-    ]} />
-    <MetricRows label="Vault parameters" rows={[
-      { label: 'Batch Deposit Threshold', value: config ? `${formatDisplayAmount(config.threshold)} fxSP` : missing('Batch Deposit Threshold', 'lg') },
-      { label: 'Performance fee', value: config ? formatVaultRatio(config.expenseRatio) : missing('Performance fee', 'sm') },
-      { label: 'Harvester bounty', value: config ? formatVaultRatio(config.harvesterRatio) : missing('Harvester bounty', 'sm') },
-    ]} />
-    <MetricRows label="Withdrawal terms" rows={[
-      { label: 'Queued Withdrawal Cooldown', value: config ? formatCooldown(config.cooldownPeriodSeconds) : missing('Queued Withdrawal Cooldown', 'sm') },
-      { label: 'Instant Withdrawal Fee', value: config ? formatRatio(config.instantRedeemFeeRatio) : missing('Instant Withdrawal Fee', 'sm') },
-    ]} />
+    <div className={presentation.configGroups}>
+      <MetricRows label="Vault Configuration" rows={[
+        { label: 'Vault Contract', value: <VaultAddress /> },
+        { label: 'Exchange Rate', value: rate !== null ? <span>1 fxSAVE <span className={presentation.rateQuote}>{rate} <small>fxSP</small></span></span> : missing('Exchange Rate', 'xl') },
+        { label: 'Total vault assets', value: config ? amount(config.totalAssetsWei, 'fxSP') : missing('Total vault assets', 'lg') },
+        { label: 'Total Supply', value: config ? amount(config.totalSupplyWei, 'fxSAVE') : missing('Total Supply', 'lg') },
+      ]} />
+      <MetricRows label="Vault parameters" rows={[
+        { label: 'Batch Deposit Threshold', value: config ? amount(config.threshold, 'fxSP') : missing('Batch Deposit Threshold', 'lg') },
+        { label: 'Performance fee', value: config ? <span className={config.expenseRatio === 0n ? presentation.zeroFee : undefined}>{formatVaultRatio(config.expenseRatio)}</span> : missing('Performance fee', 'sm') },
+        { label: 'Harvester bounty', value: config ? formatVaultRatio(config.harvesterRatio) : missing('Harvester bounty', 'sm') },
+      ]} />
+      <MetricRows label="Withdrawal terms" rows={[
+        { label: 'Queued Withdrawal Cooldown', value: config ? formatCooldown(config.cooldownPeriodSeconds) : missing('Queued Withdrawal Cooldown', 'sm') },
+        { label: 'Instant Withdrawal Fee', value: config ? `${formatDisplayAmount(config.instantRedeemFeeRatio, 16, 16)}%` : missing('Instant Withdrawal Fee', 'sm') },
+      ]} />
+    </div>
     <VaultRiskNotice />
   </section>;
 }
@@ -1009,7 +1053,7 @@ function formatDisplayAmount(value: bigint | undefined, decimals = 18, digits = 
 /** The base pool's instant fee ratio has 1e18 precision. */
 function formatRatio(value: bigint): string { return `${formatDisplayAmount(value, 16)}%`; }
 /** fxSAVE's own expense and harvester ratios have 1e9 precision (a 0.01% bounty reads 100000). */
-function formatVaultRatio(value: bigint): string { return `${formatDisplayAmount(value, 7)}%`; }
+function formatVaultRatio(value: bigint): string { return `${formatDisplayAmount(value, 7, 7)}%`; }
 function formatCooldown(seconds: bigint): string {
   if (seconds % 3600n === 0n) return `${seconds / 3600n}h`;
   if (seconds % 60n === 0n) return `${seconds / 60n}m`;

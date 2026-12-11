@@ -17,6 +17,9 @@ import transfer from './WalletTransferEntry.module.css';
 import qr from './UtilitySurfaces.module.css';
 import admission from './admission/AdmissionScreen.module.css';
 import product from './ProductUI.module.css';
+import amount from './AmountField.module.css';
+import historyPlot from './HistoryPlot.module.css';
+import historyControls from './HistoryControls.module.css';
 import s from './ProviderLoadingState.module.css';
 
 // Only presentation dependencies belong on the provider's first-paint path.
@@ -38,6 +41,16 @@ function Ticket({ children }: { children: ReactNode }) {
 
 function Amount() {
   return <div className={s.amount}><Bar /><Row /><Bar className={s.short} /></div>;
+}
+
+function VaultAmount() {
+  return <div className={amount.field} data-amount-field="unified" data-compact data-product-amount>
+    <div className={`${amount.surface} amount-control`}>
+      <div className={amount.labelRow}><Pair /></div>
+      <div className={amount.entryRow}><Bar className={s.amountValue} /><Bar className={s.assetPill} /></div>
+      <div className={amount.usd}><Pair /></div>
+    </div>
+  </div>;
 }
 
 export function TradeSilhouette() {
@@ -62,10 +75,17 @@ export function TradeSilhouette() {
   </ActionWorkspace>;
 }
 
-function HistoryPanel({ className }: { className: string }) {
+function HistoryPanel({ className, tabs }: { className: string; tabs: string[] }) {
   return <div className={className}>
-    <Row />
-    <div className={s.history}><Row /><Bar className={s.historyWell} /></div>
+    <div className={product.detailNav}>
+      {tabs.map((label, index) => <button key={label} type="button" tabIndex={-1} aria-pressed={index === 0}>{label}</button>)}
+    </div>
+    <section className={`${historyPlot.card} ${historyControls.card}`}>
+      <header className={historyControls.header}><Row /><Row /></header>
+      <div className={historyPlot.pendingTrack}><Bar className={`${historyPlot.plotShape} ${s.fullBar}`} /></div>
+      <div className={historyPlot.dates}><div className={historyPlot.datePlaceholders}><Pair /></div></div>
+      <div className={historyControls.footer}><Pair /></div>
+    </section>
   </div>;
 }
 
@@ -88,8 +108,14 @@ export function EarnSilhouette() {
           <dl className={earn.supplyRow}><dt>Total supply</dt><dd><Bar /></dd></dl>
         </div>
       </div>
-      <div className={earn.actionColumn}><Ticket><Row /><Amount /><Row /></Ticket></div>
-      <HistoryPanel className={earn.vaultInfo} />
+      <div className={earn.actionColumn}><div className={earn.panel} data-flow-stage="input">
+        <div className={earn.actionTabs}><div className={`segmented ${s.tabPair}`}><Pair /></div></div>
+        <div className={earn.editor} data-mode="deposit">
+          <VaultAmount /><div className={earn.outcome}><div className={earn.outcomeRow}><Pair /></div></div>
+        </div>
+        <div className="reviewTrigger"><Bar className={s.cta} /></div>
+      </div></div>
+      <HistoryPanel className={earn.vaultInfo} tabs={['Overview', 'Performance', 'Configuration', 'Activity']} />
     </div>
   </ActionWorkspace>;
 }
@@ -109,15 +135,18 @@ export function BorrowSilhouette() {
       </header>
       <div className={borrow.overview}>
         <dl className={borrow.metrics}>
-          {['Funding Rate', 'Avg Funding Cost (1Y)'].map(label => <div key={label}>
-            <dt className={s.metricTitle}>{label}</dt><dd><Bar className={s.figure} /></dd><small><Bar /></small>
+          {['Funding Rate', 'Avg Funding Cost (1Y)'].map((label, index) => <div key={label}>
+            <dt className={s.metricTitle}>{label}</dt><dd><Bar className={s.figure} /></dd>{index === 0 && <small><Bar /></small>}
           </div>)}
         </dl>
       </div>
       <div className={borrow.card}>
-        <Ticket><Amount /><Amount /><div className={borrow.riskSummary}><Row /><Bar className={s.track} /></div></Ticket>
+        <div className={borrow.editor} data-new-position>
+          <VaultAmount /><VaultAmount /><div className={borrow.riskSummary}><Row /><Bar className={borrow.awaitingTrack} /></div>
+        </div>
+        <div className="reviewTrigger"><Bar className={s.cta} /></div>
       </div>
-      <HistoryPanel className={borrow.details} />
+      <HistoryPanel className={borrow.details} tabs={['Market', 'Rates', 'Risk']} />
     </div>
   </ActionWorkspace>;
 }

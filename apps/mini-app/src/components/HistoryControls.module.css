@@ -1,0 +1,83 @@
+section.card {
+  --chart-export-accent: var(--mint);
+  container: history-card / inline-size;
+  min-width: 0;
+  padding: 18px 20px 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+}
+.header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.summary { min-width: 0; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; min-width: 0; }
+.choices {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  padding-inline: 2px;
+}
+.choices::before, .choices button[aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+}
+.choices::before { inset: 6px 0; border-radius: 8px; background: var(--bg-raised); }
+.choices button {
+  position: relative;
+  isolation: isolate;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+  color: var(--mut-2);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.choices button[aria-pressed='true'] { color: var(--text); font-weight: 600; }
+.choices button[aria-pressed='true']::before { inset: 8px 1px; border-radius: 6px; background: var(--surface-3); }
+.choices button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; border-radius: 8px; }
+@media (hover: hover) { .choices button:hover { color: var(--text); } }
+.well { position: relative; }
+.footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  column-gap: 8px;
+  margin-bottom: -6px;
+  min-height: 44px;
+  color: var(--mut-2);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+.funding { margin-block-end: 12px; }
+.funding .header { align-items: center; margin-bottom: 8px; }
+.funding h3 { color: var(--mut-2); font-size: 12px; line-height: 15px; font-weight: 400; }
+.snapshot { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
+.snapshot strong { color: var(--text); font-size: 13px; font-weight: 500; }
+.snapshot small { font-size: 11.5px; }
+.snapshot time { white-space: nowrap; }
+@container history-card (max-width: 435px) {
+  .header, .funding:not([data-overview]) .header { grid-template-columns: minmax(0, 1fr); margin-bottom: 8px; }
+  .funding[data-overview] .header { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin-bottom: 4px; }
+  /* Let the help trigger follow the title's last word on narrow overview cards. */
+  .funding[data-overview] h3 > span { display: block; }
+  .funding[data-overview] h3 button { margin: -5px 0 -5px 2px; }
+  .choices::before { inset-block: 4px; }
+  .choices button[aria-pressed='true']::before { inset-block: 6px; }
+}
+@container history-card (max-width: 320px) {
+  .funding[data-overview] .header { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
+  .funding[data-overview] h3 > span { display: inline-flex; }
+}
+@media (max-width: 600px) { section.card { padding: 16px 15px 14px; } }
+@media (forced-colors: active) {
+  .choices::before { border: 1px solid ButtonBorder; }
+  .choices button[aria-pressed='true']::before { border: 1px solid Highlight; }
+  .choices button:focus-visible { outline-color: Highlight; }
+}

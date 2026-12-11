@@ -1,8 +1,10 @@
 'use client';
 
 import { useNavigationInputs } from '@/lib/useNavigationInputs';
+import { revealDetailHeading } from '@/lib/revealDetailHeading';
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { AppShell } from '@/components/ui';
 import { formatUnits } from 'viem';
 import Link from 'next/link';
@@ -21,7 +23,9 @@ import { copyText } from '@/lib/clipboard';
 import { positionPoolAddress } from '@/lib/fx/policy';
 import { BorrowLimitMeter, BorrowRiskSummary } from './BorrowRiskSummary';
 import { borrowFundingDisplay, formatBorrowFundingEightHour } from '@/lib/fx/borrowFunding';
-import { BorrowMarketCosts, BorrowMean } from './BorrowMarketCosts';
+import { BorrowMarketCosts, BorrowMean, borrowFeesQuery } from './BorrowMarketCosts';
+import { oracleObservationQuery } from '@/lib/fx/useOracleObservation';
+import { poolCapacityQuery } from '@/lib/fx/usePoolCapacity';
 import { BorrowFundingHistory, useBorrowHistoryWindow } from '@/components/BorrowFundingHistory';
 import { useBorrowFundingRate } from '@/lib/fx/useBorrowFundingRate';
 import { calculateVerifiedNativeMax } from '@/lib/fx/nativeMax';
@@ -567,7 +571,19 @@ export default function BorrowPage() {
 
   const newPosition = mode === 'mint' && selectedKey === 'new';
   const [detail, setDetail] = useState<'market' | 'rates' | 'risk'>('market');
-  const yearly = useBorrowHistoryWindow(limitMarket, '1Y', newPosition && isReviewInputStage(reviewStage));
+  const showPublicDetails = newPosition && isReviewInputStage(reviewStage);
+  const yearly = useBorrowHistoryWindow(limitMarket, '1Y', showPublicDetails);
+  const publicQueries = useQueryClient();
+  useEffect(() => {
+    if (!showPublicDetails || !yearly.foreground) return;
+    // Mounted panels already subscribe. Start the selected market's other
+    // panel reads independently so changing tabs can reuse their results.
+    if (detail === 'risk') void publicQueries.prefetchQuery(borrowFeesQuery(limitMarket));
+    if (detail === 'rates') {
+      void publicQueries.prefetchQuery(oracleObservationQuery(limitMarket, 'long'));
+      void publicQueries.prefetchQuery(poolCapacityQuery(limitMarket, 'long'));
+    }
+  }, [publicQueries, limitMarket, showPublicDetails, yearly.foreground, detail]);
   const poolMax = debtRange ? formatUnits(debtRange.max, 16) + '%' : null;
   const view = newPosition ? 'new' : 'positions';
   const chooseView = (next: 'new' | 'positions') => {
@@ -590,7 +606,7 @@ export default function BorrowPage() {
   };
   const showDeposit = newPosition || mode === 'mint' && (managementAction === 'add' || managementAction === 'combined');
   const showMint = newPosition || mode === 'mint' && (managementAction === 'borrow' || managementAction === 'combined');
-  const rebalance = useBorrowRebalance(limitMarket, newPosition && detail !== 'rates' && isReviewInputStage(reviewStage));
+  const rebalance = useBorrowRebalance(limitMarket, showPublicDetails);
   const showRepay = mode === 'manage' && (managementAction === 'repay' || managementAction === 'combined');
   const showWithdraw = mode === 'manage' && (managementAction === 'withdraw' || managementAction === 'combined');
   const existingCollateralUsd = selected ? valueUsd(selected.info.rawColls, positionCollateralDecimals(selected), selected.info.rawCollsToken) : 0n;
@@ -846,7 +862,10 @@ export default function BorrowPage() {
       {inputStage && <div className={presentation.details}>
         <div className={`${product.detailNav} ${presentation.detailNav}`} role="group" aria-label="Borrow details">
           {(['market', 'rates', 'risk'] as const).map(tab => <button key={tab} type="button" aria-pressed={detail === tab}
-            aria-controls="borrow-detail-panel" onClick={() => setDetail(tab)}>{tab === 'market' ? 'Market' : tab === 'rates' ? 'Rates' : 'Risk'}</button>)}
+            aria-controls="borrow-detail-panel" onClick={event => {
+              setDetail(tab);
+              revealDetailHeading(event.currentTarget);
+            }}>{tab === 'market' ? 'Market' : tab === 'rates' ? 'Rates' : 'Risk'}</button>)}
         </div>
         <div id="borrow-detail-panel" className={presentation.detailPanel}>
           {detail !== 'risk' && <div>

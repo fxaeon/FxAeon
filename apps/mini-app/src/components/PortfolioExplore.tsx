@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { fetchFxSaveApy } from '@/lib/fxSaveApy';
 import { FX_SAVE_APY_MAX_AGE_MS } from '@/lib/fxSaveApyCache';
+import { saveFxSaveMarket } from '@/lib/fxSavePublicCache';
 import { MarketMiniCard } from './MarketChart';
 import { MissingValue } from './MissingValue';
 import { PortfolioExploreView } from './PortfolioExploreView';
@@ -23,7 +24,10 @@ export default function PortfolioExplore() {
       const controller = new AbortController();
       active = controller;
       void fetchFxSaveApy(controller.signal).then(value => {
-        if (!controller.signal.aborted) setApy(`${value.apy.toFixed(2)}% APY`);
+        if (!controller.signal.aborted) {
+          saveFxSaveMarket(value);
+          setApy(`${value.apy.toFixed(2)}% APY`);
+        }
       }).catch(() => {
         if (!controller.signal.aborted) setLoading(false);
       });

@@ -44,21 +44,25 @@ export function VaultSheet({ label, title, children }: { label: string; title: s
 export function VaultRiskNotice() {
   return <nav className={product.resourceActions} aria-label="Protocol risk and audit resources">
     <VaultSheet label="Risk disclosures" title="Protocol risks">
-      <dl className={styles.riskNotes}>
-        <div>
-          <dt>Stability Pool exposure</dt>
-          <dd>fxSAVE holds Stability Pool shares. Yield varies, and pool losses can reduce the value of your deposit.</dd>
-        </div>
-        <div>
-          <dt>Queued withdrawals</dt>
-          <dd>Claim in a separate transaction after the cooldown. You may receive both fxUSD and USDC.</dd>
-        </div>
-      </dl>
-      <a href="https://fxprotocol.gitbook.io/fx-docs/f-x-protocol-mechanisms/stability-pool" target="_blank" rel="noopener noreferrer">Stability Pool guide <ExternalLink size={14} aria-hidden="true" /></a>
+      <div className={styles.disclosureBody}>
+        <dl className={styles.riskNotes}>
+          <div>
+            <dt>Stability Pool exposure</dt>
+            <dd>fxSAVE holds Stability Pool shares. Yield varies, and pool losses can reduce the value of your deposit.</dd>
+          </div>
+          <div>
+            <dt>Queued withdrawals</dt>
+            <dd>Claim in a separate transaction after the cooldown. You may receive both fxUSD and USDC.</dd>
+          </div>
+        </dl>
+        <a href="https://fxprotocol.gitbook.io/fx-docs/f-x-protocol-mechanisms/stability-pool" target="_blank" rel="noopener noreferrer">Stability Pool guide <ExternalLink size={14} aria-hidden="true" /></a>
+      </div>
     </VaultSheet>
     <VaultSheet label="Security audits" title="Protocol audits & docs">
-      <h3>Protocol documentation</h3><p>Read the published reports for the contracts and versions they cover.</p>
-      <a href="https://fxprotocol.gitbook.io/fx-docs/risk-management/audit-reports" target="_blank" rel="noopener noreferrer">Open protocol audits <ExternalLink size={13} /></a>
+      <div className={styles.disclosureBody}>
+        <h3>Protocol documentation</h3><p>Read the published reports for the contracts and versions they cover.</p>
+        <a href="https://fxprotocol.gitbook.io/fx-docs/risk-management/audit-reports" target="_blank" rel="noopener noreferrer">Open protocol audits <ExternalLink size={13} /></a>
+      </div>
     </VaultSheet>
   </nav>;
 }

@@ -318,7 +318,7 @@ test('Borrow step marker snaps both coordinates without ever animating the new r
 });
 
 for (const chart of ['earn', 'borrow']) {
-  for (const width of [320, 390, 548, 575]) {
+  for (const width of [320, 368, 390, 548, 575, 1280]) {
     test(`${chart}: axes and controls fit a ${width}px viewport`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 844 });
       await open(page, chart);
@@ -338,17 +338,24 @@ for (const chart of ['earn', 'borrow']) {
           const { left, right, top, bottom } = r.getBoundingClientRect();
           return { left, right, top, bottom };
         }));
+      expect(bounds.height).toBe(152);
+      expect(bounds.x - regionBox.x).toBe(width <= 600 ? 15 : 20);
       const valueLabels = await boxes(scale.locator('span:visible'));
+      const average = region.getByText(/^Avg (?:≈ |<)?[$\d-]/);
+      const badge = (await average.boundingBox())!;
+      const guideY = await slider.locator(':scope > line').evaluate(line => line.getBoundingClientRect().y);
+      expect(badge.x - bounds.x).toBeCloseTo(10, 0);
+      expect(Math.min(Math.abs(guideY - badge.y - badge.height), Math.abs(badge.y - guideY))).toBeCloseTo(5, 0);
       expect(valueLabels).toHaveLength(3);
       for (const [i, label] of valueLabels.entries()) {
-        expect(label.left).toBeGreaterThanOrEqual(bounds.x + bounds.width);
-        expect(label.right).toBeLessThanOrEqual(regionBox.x + regionBox.width);
+        expect(label.left).toBeGreaterThan(bounds.x + bounds.width / 2);
+        expect(bounds.x + bounds.width - label.right).toBeCloseTo(12, 0);
         expect(label.top).toBeGreaterThanOrEqual(bounds.y);
         expect(label.bottom).toBeLessThanOrEqual(bounds.y + bounds.height);
-        expect(Math.abs((label.top + label.bottom) / 2 - (bounds.y + 14 + 56 * i))).toBeLessThan(3);
+        expect(Math.abs((label.top + label.bottom) / 2 - (bounds.y + 16 + 56 * i))).toBeLessThan(3);
       }
       const dateLabels = await boxes(dates.locator('span:visible'));
-      expect(dateLabels.length).toBeGreaterThanOrEqual(2);
+      expect(dateLabels).toHaveLength(bounds.width <= 435 ? 3 : 5);
       for (const [i, label] of dateLabels.entries()) {
         expect(label.left).toBeGreaterThanOrEqual(i ? dateLabels[i - 1].right + 1 : bounds.x);
         expect(label.right).toBeLessThanOrEqual(bounds.x + bounds.width);
@@ -361,6 +368,11 @@ for (const chart of ['earn', 'borrow']) {
       await slider.focus();
       await slider.press('Home');
       await expect(slider).toHaveAttribute('aria-valuenow', '0');
+      if (chart === 'earn') {
+        const sample = region.locator('header time');
+        await expect(sample).toBeVisible();
+        expect((await sample.boundingBox())!.y).toBeLessThan(bounds.y);
+      }
       await slider.press('Escape');
       await slider.blur();
       await region.screenshot({ path: info.outputPath(`${chart}-${width}.png`) });
@@ -379,6 +391,8 @@ test('Borrow scales the guides and time-weighted average in the selected unit an
   const average = history.locator('b');
   // 4.531857606…% applies for 70% of the covered time. The rest has a verified zero rate.
   await expect(average).toHaveText('≈ 3.1723%');
+  await expect(history.locator('[data-active=false] strong')).toHaveText('0% APR');
+  await expect(history.getByRole('group', { name: 'Funding chart controls', exact: true }).getByRole('group')).toHaveCount(2);
   await expect(history.getByRole('button', { name: 'About Avg Funding Cost (1Y)' })).toBeVisible();
   await slider.focus();
   await slider.press('Home');

@@ -24,7 +24,8 @@ test('Borrow history labels historical annualized figures as costs and exposes a
     averageRatio: ratio / 2n, snapshots: [{ timestamp: now - 30 * 86_400, ratio: 0n }, { timestamp: now - 15 * 86_400, ratio }] });
   const html = renderToStaticMarkup(React.createElement(QueryClientProvider, { client }, React.createElement(BorrowFundingHistory, { market: 'ETH' })));
   assert.match(html, /Avg Funding Cost \(1Y\)/);
-  assert.match(html, /<text[^>]*>Avg ≈ 2\.2659%<\/text>/);
+  assert.match(html, /<b[^>]*>≈ 2\.2659%<\/b>/);
+  assert.equal((html.match(/>≈ 2\.2659%</g) ?? []).length, 1, 'The time-weighted mean has one readout');
   assert.equal((html.match(/>1Y</g) ?? []).length, 1, 'The selected range is labelled once');
   assert.match(html, /aria-label="Value axis"><span>5%<\/span><span>2\.5%<\/span><span>0%<\/span>/);
   assert.match(html, /<time dateTime=/);
@@ -132,6 +133,7 @@ test('no-cache offline history is explicit, then foreground connectivity enables
       if (name === './InfoHelp') return { MetricLabel: ({ label }: { label: string }) => React.createElement('span', null, label) };
       if (name === './MissingValue') return { MissingValue: () => null };
       if (name === './ChartExport') return { ChartExport: () => null };
+      if (name === './HistoryPlot') return require('../src/components/HistoryPlot');
       if (name === './useChartWidth') return { useChartWidth: () => ({ ref: null, width: 480 }) };
       // This harness tests no-data connectivity; chart gestures run in the browser suite.
       if (name === './useChartInspection') return { useChartInspection: ({ points }: { points: unknown[] }) => {

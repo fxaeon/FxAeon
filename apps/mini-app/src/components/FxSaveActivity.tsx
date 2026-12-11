@@ -1,14 +1,15 @@
 'use client';
 
-import { useId, useMemo, useState } from 'react';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, ExternalLink } from 'lucide-react';
+import { useEffect, useId, useMemo, useState } from 'react';
+import { useInfiniteQuery, useQuery, type QueryClient } from '@tanstack/react-query';
+import { ChevronLeft, ChevronRight, ExternalLink, LoaderCircle, RotateCw } from 'lucide-react';
 import { erc20Abi, formatUnits, zeroAddress, type PublicClient } from 'viem';
 import { getEthereumClient } from '@/lib/fx/clients';
 import { FX_SAVE_TOKEN_ADDRESS } from '@/lib/fxSaveApy';
-import { formatSignificantDecimal } from '@/lib/amount';
+import { groupDigits } from '@/lib/amount';
 import { VaultSheet } from '@/app/earn/VaultControls';
 import { MissingValue } from './MissingValue';
+import TokenIcon from './TokenIcon';
 import styles from './SavingsWorkspace.module.css';
 
 const transfer = erc20Abi.find(event => event.type === 'event' && event.name === 'Transfer')!;
@@ -45,18 +46,39 @@ type VaultTransaction = {
   events: { index: number; kind: Exclude<typeof filters[number], 'All'>; amount: string; from: string; to: string }[];
 };
 
-async function recentShareTransfers(cursor: bigint | null, signal: AbortSignal) {
+type ScanCursor = { end: bigint; ranges: number; target: number };
+
+async function recentShareTransfers(cursor: ScanCursor | null, signal: AbortSignal, cache: QueryClient) {
   const client = getEthereumClient() as unknown as Pick<PublicClient, 'getBlock' | 'getLogs'>;
-  let end = cursor ?? (await client.getBlock({ blockTag: 'finalized' })).number;
+  let end = cursor?.end ?? (await client.getBlock({ blockTag: 'finalized' })).number;
+  const budget = cursor?.ranges ?? maxRangesPerBatch;
+  const target = cursor?.target ?? pageSize;
   const transactions: VaultTransaction[] = [];
-  for (let range = 0; range < maxRangesPerBatch && end >= deploymentBlock && transactions.length < pageSize; range++) {
+  let ranges = 0;
+  while (ranges < budget && end >= deploymentBlock && transactions.length < target) {
     signal.throwIfAborted();
     const start = end - scanBlocks + 1n > deploymentBlock ? end - scanBlocks + 1n : deploymentBlock;
-    transactions.push(...await readShareRange(client, start, end));
+    // Exact finalized intervals can be reused across retries and head refreshes.
+    const toBlock = end;
+    const confirmed = await cache.fetchQuery({
+      queryKey: ['fxsave-finalized-share-range', FX_SAVE_TOKEN_ADDRESS, start.toString(), toBlock.toString()],
+      queryFn: () => readShareRange(client, start, toBlock),
+      staleTime: Infinity, retry: false,
+    });
+    transactions.push(...confirmed);
     end = start - 1n;
+    ranges++;
+    // Commit the first populated interval immediately so its rows and dates can render.
+    if (cursor === null && transactions.length) break;
   }
   signal.throwIfAborted();
-  return { transactions, next: end >= deploymentBlock ? end : undefined };
+  const fillFirstPage = cursor === null && end >= deploymentBlock && ranges < budget
+    && transactions.length > 0 && transactions.length < target;
+  const next = end < deploymentBlock ? undefined : {
+    end, ranges: fillFirstPage ? budget - ranges : maxRangesPerBatch,
+    target: fillFirstPage ? target - transactions.length : pageSize,
+  };
+  return { transactions, next, fillFirstPage };
 }
 
 function BlockTime({ event }: { event: VaultTransaction }) {
@@ -70,13 +92,50 @@ function BlockTime({ event }: { event: VaultTransaction }) {
   });
   if (stamp.data === undefined) return <span>Block {event.block.toString()}</span>;
   const time = new Date(stamp.data);
-  return <time dateTime={time.toISOString()} title={time.toUTCString()}>{time.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC', hour12: false })} UTC</time>;
+  return <time dateTime={time.toISOString()} title={time.toUTCString()} aria-label={time.toUTCString()}>
+    <span>{time.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}</span>{' '}
+    <span>{time.toISOString().slice(11, 16)} UTC</span>
+  </time>;
+}
+
+function TransactionGroup({ tx, tableId }: { tx: VaultTransaction; tableId: string }) {
+  const groupId = `${tableId}-${tx.hash}`;
+  const dateId = `${groupId}-date`;
+  return <tbody>
+    {tx.events.map((event, index) => {
+      const sign = event.kind === 'Mint' ? '+' : event.kind === 'Burn' ? '−' : '';
+      const [whole, fraction] = groupDigits(event.amount).split('.');
+      const eventId = `${groupId}-${event.index}`;
+      return <tr key={event.index}>
+        {index === 0 && <th id={dateId} scope="rowgroup" rowSpan={tx.events.length} headers={`${tableId}-date`} className={styles.txDate}>
+          <BlockTime event={tx} />
+        </th>}
+        <th id={eventId} scope="row" headers={`${dateId} ${groupId} ${tableId}-event`} title={`From ${event.from} to ${event.to}`}>
+          {event.kind}
+        </th>
+        <td headers={`${dateId} ${groupId} ${eventId} ${tableId}-amount`} title={`${event.amount} fxSAVE`} data-kind={event.kind}>
+          <span className={styles.eventAmount}>
+            <strong>
+              {sign}{whole}{fraction && <span className={styles.eventFraction}>.{fraction}</span>}
+            </strong>{' '}<span className={styles.eventUnit}><span aria-hidden="true"><TokenIcon symbol="fxSAVE" size={13} /></span>fxSAVE</span>
+          </span>
+        </td>
+        {index === 0 && <th id={groupId} scope="rowgroup" rowSpan={tx.events.length} headers={`${tableId}-tx`} className={styles.txLink}>
+          <a href={`https://etherscan.io/tx/${tx.hash}`} target="_blank" rel="noopener noreferrer"
+            aria-label={`View transaction ${tx.hash} on Etherscan (opens in a new tab)`}>
+            <span>0x{tx.hash.slice(2, 6)}…{tx.hash.slice(-4)}</span>
+          </a>
+        </th>}
+      </tr>;
+    })}
+  </tbody>;
 }
 
 function TransferList({ batches, hasOlder, loadingOlder, olderFailed, loadOlder }: {
   batches: { transactions: VaultTransaction[] }[]; hasOlder: boolean; loadingOlder: boolean; olderFailed: boolean; loadOlder: () => Promise<VaultTransaction[]>;
 }) {
   const rangeId = useId();
+  const tableId = useId();
   const [filter, setFilter] = useState<typeof filters[number]>('All');
   const [navigation, setNavigation] = useState({ starts: [0], index: 0 });
   const matches = useMemo(() => batches.flatMap(batch => batch.transactions.filter(tx =>
@@ -102,39 +161,41 @@ function TransferList({ batches, hasOlder, loadingOlder, olderFailed, loadOlder 
       starts: starts[index + 1] === next ? starts : [...starts, next], index: index + 1,
     });
   };
-  const [forwardText, forwardLabel] = cachedNext ? ['Next', 'Next page']
-    : loadingOlder ? ['Older', 'Reading older transactions']
-    : olderFailed ? ['Retry', 'Retry older transactions']
-    : hasOlder ? ['Older', 'Load older transactions'] : ['End', 'End of history'];
+  const [ForwardIcon, forwardLabel] = cachedNext ? [ChevronRight, 'Next page'] as const
+    : loadingOlder ? [LoaderCircle, 'Reading older transactions'] as const
+    : olderFailed ? [RotateCw, 'Retry older transactions'] as const
+    : [ChevronRight, hasOlder ? 'Load older transactions' : 'End of history'] as const;
   return <div className={styles.eventList}>
     <div role="group" aria-label="Transactions containing event type" className={styles.eventFilters}>{filters.map(kind =>
       <button key={kind} type="button" aria-pressed={filter === kind} onClick={() => { setFilter(kind); setNavigation({ starts: [0], index: 0 }); }}>{kind}</button>)}</div>
-    {visible.length > 0 && <table className={styles.events}>
-      <thead><tr><th scope="col">Event</th><th scope="col">Amount <span>(fxSAVE)</span></th>
-        <th scope="col"><span className="sr-only">Transaction</span><span aria-hidden="true">Tx</span></th></tr></thead>
-      {visible.map(tx => <tbody key={tx.hash}>{tx.events.map((event, index) => <tr key={event.index}>
-        <td><strong title={`From ${event.from} to ${event.to}`}>{event.kind}</strong>{index === 0 && <small><BlockTime event={tx} /></small>}</td>
-        <td title={`${event.amount} fxSAVE`} data-kind={event.kind}>{event.kind === 'Mint' ? '+' : event.kind === 'Burn' ? '−' : ''}{formatSignificantDecimal(event.amount, 6)}</td>
-        {index === 0 && <td rowSpan={tx.events.length}><a href={`https://etherscan.io/tx/${tx.hash}`} target="_blank" rel="noopener noreferrer" aria-label={`View transaction ${tx.hash} on Etherscan (opens in a new tab)`}><span>{tx.hash.slice(0, 6)}…{tx.hash.slice(-4)}</span><ExternalLink size={14} aria-hidden="true" /></a></td>}
-      </tr>)}</tbody>)}
-    </table>}
+    {visible.length > 0 && <div className={styles.tableScroll} role="region" aria-label="Vault activity table" tabIndex={0}>
+      <table className={styles.events} aria-label="Vault share activity">
+        <colgroup><col className={styles.dateColumn} /><col className={styles.eventColumn} /><col /><col className={styles.txColumn} /></colgroup>
+        <thead><tr>
+          <th scope="col" id={`${tableId}-date`}>Date</th>
+          <th scope="col" id={`${tableId}-event`}>Event</th>
+          <th scope="col" id={`${tableId}-amount`}>Amount <span>(fxSAVE)</span></th>
+          <th scope="col" id={`${tableId}-tx`} aria-label="Transaction">Tx</th>
+        </tr></thead>
+        {visible.map(tx => <TransactionGroup key={tx.hash} tx={tx} tableId={tableId} />)}
+      </table>
+    </div>}
     {!visible.length && <p className={styles.eventStatus} role="status">{filter === 'All' ? 'No share events in the scanned blocks.' : `No ${filter.toLowerCase()} transactions in the scanned blocks.`}</p>}
     <div className={styles.pager} role="group" aria-label="Vault activity pages">
-      <div id={rangeId} className={styles.pageRange} aria-live="polite" aria-atomic="true">
-        <span className="sr-only">Transactions </span>
+      <button type="button" aria-disabled={index === 0} aria-label="Previous page" title="Previous page" aria-describedby={rangeId}
+        onClick={() => { if (index > 0) setNavigation({ starts, index: index - 1 }); }}>
+        <ChevronLeft size={16} aria-hidden="true" />
+      </button>
+      {visible.length > 0 && <span className={styles.pageNumber} aria-current="page"><span className="sr-only">Page </span>{index + 1}</span>}
+      <button type="button" aria-disabled={!canAdvance} aria-label={forwardLabel} title={forwardLabel} aria-describedby={rangeId} onClick={advance}>
+        <ForwardIcon size={16} aria-hidden="true" />
+      </button>
+      <div id={rangeId} className="sr-only" aria-live="polite" aria-atomic="true">
+        Transactions{' '}
         {visible.length > 0 && <>{start + 1}–{next} of </>}
         {matches.length} loaded
-        {!cachedNext && olderFailed && <span className="sr-only" role="status">Older transactions unavailable.</span>}
-        {!cachedNext && !hasOlder && <small>End of history</small>}
-      </div>
-      <div className={styles.pageControls}>
-        <button type="button" aria-disabled={index === 0} aria-label="Previous page" aria-describedby={rangeId}
-          onClick={() => { if (index > 0) setNavigation({ starts, index: index - 1 }); }}>
-          <ArrowLeft size={15} aria-hidden="true" /> Prev
-        </button>
-        <button type="button" aria-disabled={!canAdvance} aria-label={forwardLabel} aria-describedby={rangeId} onClick={advance}>
-          {forwardText} <ArrowRight size={15} aria-hidden="true" />
-        </button>
+        {!cachedNext && olderFailed && <span role="status"> Older transactions unavailable.</span>}
+        {!cachedNext && !hasOlder && <span> End of history</span>}
       </div>
     </div>
   </div>;
@@ -144,21 +205,28 @@ function TransferList({ batches, hasOlder, loadingOlder, olderFailed, loadOlder 
 export function FxSaveActivity() {
   const query = useInfiniteQuery({
     queryKey: ['fxsave-finalized-share-events', FX_SAVE_TOKEN_ADDRESS],
-    initialPageParam: null as bigint | null,
-    queryFn: ({ pageParam, signal }) => recentShareTransfers(pageParam, signal),
+    initialPageParam: null as ScanCursor | null,
+    queryFn: ({ pageParam, signal, client }) => recentShareTransfers(pageParam, signal, client),
     getNextPageParam: last => last.next, staleTime: 60_000, retry: false,
     refetchOnWindowFocus: false,
   });
+  const fillingFirstPage = query.data?.pages.length === 1 && query.data.pages[0].fillFirstPage;
+  const { fetchNextPage, isFetching, isError } = query;
+  useEffect(() => {
+    if (fillingFirstPage && !isFetching && !isError) void fetchNextPage({ cancelRefetch: false });
+  }, [fillingFirstPage, isFetching, isError, fetchNextPage]);
+
   const list = query.data ? <TransferList batches={query.data.pages}
-    hasOlder={query.hasNextPage} loadingOlder={query.isFetchingNextPage} olderFailed={query.isFetchNextPageError}
+    hasOlder={query.hasNextPage} loadingOlder={query.isFetching || (fillingFirstPage && !query.isError)} olderFailed={query.isFetchNextPageError}
     loadOlder={async () => {
       const result = await query.fetchNextPage({ cancelRefetch: false });
-      return result.isSuccess ? result.data.pages.at(-1)?.transactions ?? [] : [];
+      // Retrying the automatic fill completes the current page in place.
+      return result.isSuccess && !fillingFirstPage ? result.data.pages.at(-1)?.transactions ?? [] : [];
     }} />
     : <div className={styles.activityPlaceholder}>
       <div role="status" aria-label={query.isFetching ? 'Reading share events' : 'Vault activity unavailable'}>
-        {[0, 1, 2].map(row => <div key={row} aria-hidden="true">
-          {(['md', 'lg', 'sm'] as const).map(width => <MissingValue key={width} width={width} announce={false} status={query.isFetching ? 'loading' : 'unavailable'} />)}
+        {[0, 1, 2].map(row => <div className={styles.placeholderGroup} key={row} aria-hidden="true">
+          {(['md', 'sm', 'lg'] as const).map(width => <MissingValue key={width} width={width} announce={false} status={query.isFetching ? 'loading' : 'unavailable'} />)}
         </div>)}
       </div>
       {query.isError && !query.isFetching && <button type="button" aria-label="Retry vault activity" onClick={() => void query.refetch()}>Retry</button>}
@@ -172,5 +240,8 @@ export function FxSaveActivity() {
       </VaultSheet>
     </header>
     {list}
+    {query.isRefetchError && <div className={styles.eventStatus}>
+      <button type="button" aria-label="Retry vault activity" disabled={query.isFetching} onClick={() => void query.refetch()}>Retry</button>
+    </div>}
   </section>;
 }
