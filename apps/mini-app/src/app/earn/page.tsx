@@ -36,9 +36,11 @@ import { userSafeError } from '@/lib/errors';
 import { resetTransactionAmounts } from '@/lib/transactionState';
 import { claimAvailability, cooldownRefreshDelayMs, createEarnReadGuard, earnCheckFailure, earnSlippageBlocker } from '@/lib/earnState';
 import { selectWalletTasks } from '@/lib/taskState';
-import { fetchFxSaveApy, type FxSaveApyResponse } from '@/lib/fxSaveApy';
-import { FX_SAVE_APY_MAX_AGE_MS, fxSaveApyObservationIsCurrent, fxSaveObservationIsCurrent, shouldRefreshFxSaveApy } from '@/lib/fxSaveApyCache';
-import { FX_SAVE_CONFIG_MAX_AGE_MS, readFxSaveConfig, readFxSaveMarket, saveFxSaveConfig, saveFxSaveMarket, type FxSaveConfigSnapshot } from '@/lib/fxSavePublicCache';
+import type { FxSaveApyResponse } from '@/lib/fxSaveApy';
+import { fxSaveApyObservationIsCurrent, fxSaveObservationIsCurrent } from '@/lib/fxSaveApyCache';
+import { FX_SAVE_CONFIG_MAX_AGE_MS, readFxSaveConfig, readFxSaveMarket, saveFxSaveConfig, type FxSaveConfigSnapshot } from '@/lib/fxSavePublicCache';
+import { refreshFxSaveMarket, subscribeFxSaveMarket } from '@/lib/fxSaveMarketSubscription';
+import { formatVaultUsd } from '@/lib/formatVaultUsd';
 import { formatAmount, parseAmount, type SaveToken } from '@/app/trade/fxUi';
 import { tokenSymbol } from '@/lib/fx/tokenPresentation';
 import { formatUnits } from 'viem';
@@ -166,8 +168,6 @@ export default function EarnPage() {
   const lastConnectedChainRef = useRef<number | undefined>(undefined);
   const readGuard = useRef(createEarnReadGuard());
   const dataRef = useRef<SaveData | null>(null);
-  const refreshApyRef = useRef<() => Promise<void>>(async () => undefined);
-  const fxSaveApyRef = useRef(fxSaveApy);
   useEffect(() => { dataRef.current = data; }, [data]);
   // fxSAVE routes are Ethereum-only even when the connected wallet is
   // currently displaying another supported chain. Read the selected address
@@ -371,81 +371,10 @@ export default function EarnPage() {
     setInstant(state.instant as boolean); setSlippage(state.slippage as string);
   } });
 
-  // APY is display-only data from the official f(x) feed. It is independent
-  // from SDK reads and can never affect a transaction plan or review.
-  useEffect(() => {
-    let disposed = false;
-    let inFlight: Promise<void> | null = null;
-    let controller: AbortController | null = null;
-
-    const loadApy = (force = false): Promise<void> => {
-      // Do not create network work for a hidden/offline tab. The recovery
-      // events below provide one retry when the route becomes usable again.
-      if (disposed || document.visibilityState !== 'visible' || !navigator.onLine) return Promise.resolve();
-      if (inFlight) return inFlight;
-      if (!shouldRefreshFxSaveApy(fxSaveApyRef.current, force)) return Promise.resolve();
-      if (fxSaveApyRef.current && !fxSaveApyObservationIsCurrent(fxSaveApyRef.current)) {
-        fxSaveApyRef.current = null;
-        setFxSaveApy(null);
-      }
-      controller = new AbortController();
-      if (!fxSaveApyRef.current) setFxSaveApyStatus('loading');
-      const request = fetchFxSaveApy(controller.signal)
-        .then((snapshot) => {
-          if (disposed || controller?.signal.aborted) return;
-          fxSaveApyRef.current = snapshot;
-          saveFxSaveMarket(snapshot);
-          setFxSaveApy(snapshot);
-          setFxSaveApyStatus('ready');
-        })
-        .catch(() => {
-          if (disposed || controller?.signal.aborted) return;
-          setFxSaveApyStatus(fxSaveApyObservationIsCurrent(fxSaveApyRef.current) ? 'ready' : 'unavailable');
-        })
-        .finally(() => {
-          if (inFlight === request) inFlight = null;
-          controller = null;
-        });
-      inFlight = request;
-      return request;
-    };
-
-    refreshApyRef.current = () => loadApy(true);
-    loadApy();
-    const marketRefresh = window.setInterval(loadApy, 60_000);
-    const suspend = () => {
-      if (document.visibilityState !== 'visible' || !navigator.onLine) controller?.abort();
-    };
-    const recover = () => {
-      suspend();
-      loadApy();
-    };
-    document.addEventListener('visibilitychange', recover);
-    window.addEventListener('online', recover);
-    window.addEventListener('offline', suspend);
-    return () => {
-      disposed = true;
-      window.clearInterval(marketRefresh);
-      controller?.abort();
-      refreshApyRef.current = async () => undefined;
-      document.removeEventListener('visibilitychange', recover);
-      window.removeEventListener('online', recover);
-      window.removeEventListener('offline', suspend);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!fxSaveApy) return;
-    const expire = () => {
-      if (fxSaveApyRef.current !== fxSaveApy) return;
-      fxSaveApyRef.current = null;
-      setFxSaveApy(null);
-      setFxSaveApyStatus('unavailable');
-    };
-    if (!fxSaveApyObservationIsCurrent(fxSaveApy)) { expire(); return; }
-    const timer = window.setTimeout(expire, Math.max(1, fxSaveApy.observedAt + FX_SAVE_APY_MAX_AGE_MS - Date.now()));
-    return () => window.clearTimeout(timer);
-  }, [fxSaveApy]);
+  useEffect(() => subscribeFxSaveMarket((quote, status) => {
+    setFxSaveApy(quote);
+    setFxSaveApyStatus(status);
+  }), []);
 
 
   const publishConfig = useCallback((value: SaveConfig) => {
@@ -606,7 +535,7 @@ export default function EarnPage() {
 
   const claimState = claimAvailability(walletData?.claimable);
   const refreshEarn = useCallback(() => runRefreshAction([
-    () => load(true), refreshBalances, refreshClaimable, refreshPrices, () => refreshApyRef.current(),
+    () => load(true), refreshBalances, refreshClaimable, refreshPrices, refreshFxSaveMarket,
   ]), [load, refreshBalances, refreshClaimable, refreshPrices, runRefreshAction]);
   const reviewLabel = mode === 'claim' ? 'Review claim' : mode === 'withdraw' ? 'Review withdrawal' : 'Review deposit';
   // Deposit and withdrawal say what is missing; the exact share balance (not the
@@ -1029,10 +958,6 @@ function VaultDetails({ config, loading, retry }: { config: SaveConfig | null; l
     </div>
     <VaultRiskNotice />
   </section>;
-}
-
-function formatVaultUsd(value: number): string {
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(value);
 }
 
 function formatDisplayAmount(value: bigint | undefined, decimals = 18, digits = 5): string {

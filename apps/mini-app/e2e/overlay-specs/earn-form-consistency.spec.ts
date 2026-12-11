@@ -1,4 +1,5 @@
 import { FX_SAVE_TOKEN_ADDRESS } from '../../src/lib/fxSaveApy';
+import { FX_SAVE_MARKET_KEY } from '../../src/lib/fxSavePublicCache';
 import { createRequire } from 'node:module';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -85,7 +86,12 @@ const mocks: Record<string, string> = {
   '@/components/TokenIcon': `export { default, ChainIcon } from 'real:components/TokenIcon';`,
   '@/components/PriceProvider': `export const useUsdPrices = () => ({status:'ready',updatedAt:globalThis.__earnFreshPrices ? Date.now() : undefined,prices:{fxSAVE:1,fxUSDBasePool:1,fxUSD:1},refresh:async () => {}});`,
   '@/lib/displayPrices': `export const freshDisplayPrices = snapshot => snapshot.prices;`,
-  '@/lib/fxSaveApy': `export const FX_SAVE_TOKEN_ADDRESS = ${JSON.stringify(FX_SAVE_TOKEN_ADDRESS)}; export const fetchFxSaveApy = async () => {
+  '@/lib/fxSaveApy': `import { fetchFxSaveApy as fetchOfficial } from 'real:lib/fxSaveApy';
+    export const FX_SAVE_TOKEN_ADDRESS = ${JSON.stringify(FX_SAVE_TOKEN_ADDRESS)}; export const fetchFxSaveApy = async signal => {
+    if (globalThis.__earnStartup) {
+      globalThis.__earnShellReads = (globalThis.__earnShellReads ?? 0) + 1;
+      return fetchOfficial(signal);
+    }
     await globalThis.__earnMarketGate;
     return {apy:6.25,tvlUsd:12500000,...globalThis.__overviewFixture,observedAt:Date.now()};
   };`,
@@ -131,14 +137,23 @@ test.beforeAll(async () => {
   test.setTimeout(120_000);
   const result = await esbuild.build({
     stdin: {contents:`import React from 'react';import {createRoot,hydrateRoot} from 'react-dom/client';import {renderToString} from 'react-dom/server';import {QueryClient,QueryClientProvider} from '@tanstack/react-query';import EarnPage from './src/app/earn/page';import {TransactionSettings} from './src/components/TransactionSettings';import {WalletProviderModeContext} from './src/lib/wallet/providerMode';
-      const root = createRoot(document.getElementById('root'));
+      import {EarnSilhouette} from './src/components/ProviderRouteSilhouettes';
+      const container = document.getElementById('root');
+      let root;
+      if (globalThis.__earnStartup) {
+        const shell = <EarnSilhouette />;
+        container.innerHTML = renderToString(shell);
+        globalThis.__hydrationErrors = [];
+        globalThis.__hydrateEarn = () => { root = hydrateRoot(container, shell, {onRecoverableError: e => globalThis.__hydrationErrors.push(String(e))}); };
+      } else root = createRoot(container);
       // This fixture models an embedded wallet, including its app-managed gas settings.
       const client = new QueryClient();
       globalThis.__refetchActivity = () => client.refetchQueries({queryKey:['fxsave-finalized-share-events']});
       const render = content => root.render(<QueryClientProvider client={client}><WalletProviderModeContext.Provider value="privy">{content}</WalletProviderModeContext.Provider></QueryClientProvider>);
       const settingsTree = <WalletProviderModeContext.Provider value="privy"><TransactionSettings slippage /></WalletProviderModeContext.Provider>;
       globalThis.__earnHarness = {plans:[],connect:() => {globalThis.__earnWalletConnected=true;window.dispatchEvent(new Event('earn-wallet-change'));},disconnect:() => {globalThis.__earnWalletConnected=false;window.dispatchEvent(new Event('earn-wallet-change'));},showUncontrolled:() => render(<TransactionSettings slippage />),hydrateSettings:() => {const container=document.createElement('div');container.dataset.testid='settings-hydration-root';container.dataset.hydrationErrors='0';const saved=localStorage.getItem('fxaeon.settings.v1');localStorage.removeItem('fxaeon.settings.v1');container.innerHTML=renderToString(settingsTree);container.dataset.serverSummary=container.querySelector('button')?.getAttribute('aria-label') ?? '';if(saved!==null)localStorage.setItem('fxaeon.settings.v1',saved);document.body.append(container);const errors=[];hydrateRoot(container,settingsTree,{onRecoverableError:error=>{errors.push(String(error));container.dataset.hydrationErrors=String(errors.length);}});return {container,errors};},navigate:() => render(<button onClick={() => {history.pushState({},'', '/earn');render(<EarnPage />);}}>Return to Earn</button>)};
-      render(<EarnPage />);`,loader:'tsx',resolveDir:root},
+      if (globalThis.__earnStartup) globalThis.__mountEarn = () => render(<EarnPage />);
+      else render(<EarnPage />);`,loader:'tsx',resolveDir:root},
     bundle:true,write:false,format:'iife',platform:'browser',target:'es2022',jsx:'automatic',
     outdir:resolve(root,'test-results','earn-form-harness'),absWorkingDir:root,loader:{'.module.css':'local-css'},
     plugins:[{name:'earn-fixtures',setup(build:{
@@ -213,6 +228,79 @@ test('disconnected Earn keeps share-denominated vault assets in details, not the
   await expect(assets.locator('dd span')).toHaveAttribute('title', '1000 fxSP');
   await expect(total).toBeVisible();
 });
+
+for (const phase of ['cold', 'pending at handoff', 'warm'] as const) {
+  test(`Earn provider shell shares the public quote with the page: ${phase}`, async ({ page }, info) => {
+    const observedAt = Date.now();
+    await page.clock.setFixedTime(observedAt);
+    await page.setViewportSize({ width: 368, height: 800 });
+    const host = 'https://fxaeon.pages.dev';
+    const feed: import('@playwright/test').Route[] = [];
+    // Exercise the deployed preload URL, credentials and JSON transport. All
+    // responses are local fixtures, and provider readiness is controlled independently.
+    await page.route('**/*', route => {
+      const url = route.request().url();
+      if (url === host + '/earn') return route.fulfill({ contentType: 'text/html',
+        headers: { Link: '</api/fxsave-apy>; rel=preload; as=fetch; crossorigin=anonymous' },
+        body: '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><div id="root"></div>' });
+      if (url === host + '/api/fxsave-apy') { feed.push(route); return; }
+      return route.abort();
+    });
+    await page.goto(host + '/earn', { waitUntil: 'domcontentloaded' });
+    await expect.poll(() => feed.length).toBe(1);
+    await page.evaluate(({ warm, observedAt, key }) => {
+      (window as any).__earnStartup = true;
+      if (warm) localStorage.setItem(key, JSON.stringify({ apy: 0, tvlUsd: 0, observedAt: observedAt - 10_000 }));
+    }, { warm: phase === 'warm', observedAt, key: FX_SAVE_MARKET_KEY });
+    await page.addStyleTag({ content: await buildLabGlobalCss() + '\n' + css });
+    await page.addScriptTag({ content: script });
+    const figures = page.locator('[class*="balanceTop"]');
+    const apy = figures.locator('strong');
+    const tvl = figures.locator('h2');
+    const overview = page.getByRole('region', { name: 'fxSAVE vault overview' });
+    await expect(figures.locator('.skeleton')).toHaveCount(2);
+    const measure = async () => {
+      const heights = [];
+      for (const width of [320, 368, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        heights.push((await figures.boundingBox())!.height);
+      }
+      await page.setViewportSize({ width: 368, height: 800 });
+      return heights;
+    };
+    const before = await measure();
+    const warm = phase === 'warm';
+    const apyText = warm ? '0.00%' : '6.25%';
+    const tvlText = warm ? '$0' : '$12.5M';
+    await page.evaluate(() => (window as any).__hydrateEarn());
+    const fulfill = () => feed[0].fulfill({ headers: { 'Cache-Control': 'no-store' },
+      json: { apy: 6.25, tvlUsd: 12_500_000, observedAt } });
+    if (phase === 'cold') await fulfill();
+    if (phase !== 'pending at handoff') {
+      await expect(apy).toHaveText(apyText);
+      await expect(tvl).toHaveText(tvlText);
+      await expect(overview).toHaveCount(0);
+      const after = await measure();
+      after.forEach((height, i) => expect(Math.abs(height - before[i])).toBeLessThanOrEqual(1));
+    } else {
+      await expect(figures.locator('.skeleton')).toHaveCount(2);
+      // Wait until the shell's consumer has actually joined the preload.
+      await expect.poll(() => page.evaluate(() => (window as any).__earnShellReads ?? 0)).toBe(1);
+    }
+    await page.evaluate(() => (window as any).__mountEarn());
+    if (phase === 'pending at handoff') {
+      await expect(overview.getByRole('status', { name: 'Loading fxSAVE APY' })).toBeAttached();
+      await fulfill();
+    }
+    await expect(overview.getByText(apyText, { exact: true })).toBeVisible();
+    await expect(overview.getByText(tvlText, { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => (window as any).__hydrationErrors)).toEqual([]);
+    expect(await page.evaluate(() => (window as any).__earnShellReads ?? 0)).toBe(warm ? 0 : 1);
+    expect(feed).toHaveLength(1);
+    await info.attach('quote-handoff', { contentType: 'application/json',
+      body: JSON.stringify({ phase, providerFigureHeights: before, quoteRequests: feed.length }) });
+  });
+}
 
 test('Earn reload restores public figures while a different wallet and live vault terms are pending', async ({ page }) => {
   const start = Date.now();

@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import type { FxSaveApyResponse } from '@/lib/fxSaveApy';
+import { formatVaultUsd } from '@/lib/formatVaultUsd';
 import { ArrowDownUp } from 'lucide-react';
 import { ActionWorkspace, AccountWorkspace } from './ProductLayout';
 import FxLogo from './FxLogo';
@@ -90,6 +92,16 @@ function HistoryPanel({ className, tabs }: { className: string; tabs: string[] }
 }
 
 export function EarnSilhouette() {
+  // Server HTML and the hydration render both use the original figure bars.
+  const [quote, setQuote] = useState<FxSaveApyResponse | null>(null);
+  useEffect(() => {
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+    void import('@/lib/fxSaveMarketSubscription').then(({ subscribeStartupMarket }) => {
+      if (active) unsubscribe = subscribeStartupMarket(setQuote);
+    }).catch(() => { /* The full page can retry the read. */ });
+    return () => { active = false; unsubscribe?.(); };
+  }, []);
   return <ActionWorkspace density="compact" className={earn.workspace} data-continued>
     <div className={earn.vaultLayout} data-review="false">
       <header className={earn.vaultIdentity}>
@@ -102,8 +114,8 @@ export function EarnSilhouette() {
       <div className={earn.summarySlot}>
         <div className={earn.overview}>
           <div className={earn.balanceTop}>
-            <div className={earn.rate}><small>APY</small><strong><Bar className={s.figure} /></strong></div>
-            <div className={earn.balanceCopy}><p>Total Deposits</p><h2><Bar className={s.figure} /></h2></div>
+            <div className={earn.rate}><small>APY</small><strong>{quote ? `${quote.apy.toFixed(2)}%` : <Bar className={s.figure} />}</strong></div>
+            <div className={earn.balanceCopy}><p>Total Deposits</p><h2>{quote?.tvlUsd !== undefined ? formatVaultUsd(quote.tvlUsd) : <Bar className={s.figure} />}</h2></div>
           </div>
           <dl className={earn.supplyRow}><dt>Total supply</dt><dd><Bar /></dd></dl>
         </div>

@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { Check, ExternalLink, Info, RefreshCw } from 'lucide-react';
 import { formatUnits, parseUnits } from 'viem';
 import { fxSaveApyObservationIsCurrent } from '../src/lib/fxSaveApyCache';
+import { formatVaultUsd } from '../src/lib/formatVaultUsd';
 import { fxSaveShareUsdValue } from '../src/lib/fxSaveShareValue';
 import { claimAvailability } from '../src/lib/earnState';
 import { selectWalletTasks } from '../src/lib/taskState';
@@ -65,12 +66,12 @@ function evaluate<T>(code: string, bindings: object = {}): T {
   return runInNewContext(js, {
     React, Check, ExternalLink, Info, RefreshCw, InfoHelp: () => null, MetricLabel, TokenIcon, ChainIcon, MissingValue, ValueOrSkeleton,
     fxSaveApyObservationIsCurrent, fxSaveShareUsdValue,
-    claimAvailability, selectWalletTasks, formatUsd, formatUnits, presentation, styles: {},
+    claimAvailability, selectWalletTasks, formatUsd, formatVaultUsd, formatUnits, presentation, styles: {},
     // Without a price provider an amount renders only its token text.
     useAmountInUnit: () => ({ usd: null }), ...bindings,
   }) as T;
 }
-const helpers = ['VaultAmount', 'formatDisplayAmount', 'formatVaultUsd', 'formatTimestamp', 'formatRatio', 'formatCooldown'].map(name => declaration(page, name)).join('\n')
+const helpers = ['VaultAmount', 'formatDisplayAmount', 'formatTimestamp', 'formatRatio', 'formatCooldown'].map(name => declaration(page, name)).join('\n')
   + '\n' + declaration(source('../src/app/trade/fxUi.ts'), 'formatAmount');
 const now = 1_780_000_000_000;
 const quote = (overrides: Partial<UsdPriceSnapshot> = {}): UsdPriceSnapshot => ({ status: 'ready', prices: { fxSAVE: 1.12345 }, updatedAt: now, ...overrides });
