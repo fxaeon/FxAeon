@@ -289,11 +289,10 @@
 }
 .termsActions { display: inline-flex; align-items: center; gap: 8px; }
 .termsCard .termsActions a, .activityCard .sheetTrigger {
-  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 0;
+  min-height: 44px;
   padding: 0;
   color: var(--mut);
   font-size: 12.5px;
@@ -301,13 +300,7 @@
   font-weight: 500;
   text-decoration: none;
 }
-.termsActions a::after, .activityCard > header button::after, .termsCard .addressChip::after {
-  content: '';
-  position: absolute;
-  inset: -5px 0;
-}
 .termsActions svg, .activityCard > header svg { flex: none; width: 14px; height: 14px; }
-.termsActions .refresh { min-width: 28px; min-height: 26px; }
 .termsCard { container: vault-config / inline-size; }
 .configGroups { display: grid; gap: 10px; container-type: inline-size; }
 .configGroups dl { display: grid; gap: 6px; min-width: 0; margin: 0; }
@@ -344,7 +337,7 @@
   .configGroups dd { font-size: 12px; }
 }
 .configGroups dd small { display: inline; margin: 0; color: var(--mut); font: inherit; }
-.termsCard .addressChip { position: relative; min-height: 19px; padding: 0; gap: 6px; color: var(--text); font: inherit; }
+.termsCard .addressChip { padding: 0; gap: 6px; color: var(--text); font: inherit; }
 .termsCard .addressChip svg { width: 15px; height: 15px; color: var(--mut-2); }
 .zeroFee { color: var(--success); }
 .termsCard nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(118px, 100%), 1fr)); gap: 6px; margin-top: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
@@ -467,8 +460,8 @@
 @media (hover: hover) {
   .events tbody tr:hover { background: var(--bg-raised); }
 }
-.activityPlaceholder { position: relative; padding-block: 26px 30px; }
-.activityPlaceholder button { position: absolute; inset: 0 0 auto auto; min-width: 44px; min-height: 26px; border-radius: 7px; background: var(--bg-raised); color: var(--mut); font-size: 12px; }
+.activityPlaceholder { position: relative; padding-block: 44px 12px; }
+.activityPlaceholder button { position: absolute; inset: 0 0 auto auto; min-width: 44px; min-height: 44px; border-radius: 7px; background: var(--bg-raised); color: var(--mut); font-size: 12px; }
 .activityPlaceholder button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .placeholderGroup { display: grid; grid-template-columns: .8fr 1.2fr 1fr; gap: 8px; align-items: center; min-height: 44px; border-bottom: 1px solid rgb(255 255 255 / 4%); }
 .placeholderGroup > :last-child { justify-self: end; }

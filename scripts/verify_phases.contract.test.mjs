@@ -70,7 +70,7 @@ test('CI source phase runs every source gate and no production/browser route sui
   assert.equal(result.status, 0, result.stderr);
   for (const required of ['verify:scope', 'verify:architecture', 'build:landing', 'lint', 'test', 'run audit:all', 'test:landing:browser',
     'test:miniapp-access', 'typecheck:miniapp-access', 'test:miniapp-operator', 'test:miniapp-readiness', 'test:scope:contract', 'test:production-env',
-    'exec node --test scripts/miniapp_access_runtime.test.mjs']) {
+    'exec node --test scripts/miniapp_access_runtime.test.mjs', 'exec node --test scripts/borrow_history_runtime.test.mjs']) {
     assert.ok(result.commands.some((command) => command.includes(required)), `missing ${required}`);
   }
   assert.ok(!result.commands.some((command) => /^build$|test:e2e/.test(command)));

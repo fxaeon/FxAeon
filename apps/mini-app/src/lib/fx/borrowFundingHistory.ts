@@ -225,7 +225,7 @@ async function fetchHistory(market: FxSdkMarket, options: ReadOptions, batchRema
   try {
     const request = async (query: string) => {
       const response = await (options.fetch ?? fetch)(BORROW_FUNDING_HISTORY_URL, {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query }), signal: controller.signal, redirect: 'error',
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query }), signal: controller.signal, redirect: 'manual',
       });
       if (!response.ok) throw new Error('Funding history is unavailable');
       const result = record(await response.json());
