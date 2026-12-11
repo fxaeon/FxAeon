@@ -40,7 +40,10 @@ const mocks: Record<string, string> = {
         if (blockHash) return {timestamp:1700000000n - (BigInt(blockHash.slice(2)) - 1n) * 12n};
         throw Error('Expected finalized head or block hash');
       },
+    });
+    export const getVaultActivityLogClient = (start, end) => ({
       getLogs: async ({fromBlock,toBlock,address:token,event,strict}) => {
+        if (start !== fromBlock || end !== toBlock) throw Error('Transport selected for a different interval');
         if (fromBlock < 22_067_293n || toBlock > head + (globalThis.__activityHeadDelta ?? 0n) || toBlock - fromBlock >= 2000n || token !== '${FX_SAVE_TOKEN_ADDRESS}' || event.name !== 'Transfer' || !strict) throw Error('Incorrect transfer scan');
         if (globalThis.__activityFixture === 'retry') {
           await new Promise(resolve => { globalThis.__releaseActivity = resolve; });
@@ -1483,6 +1486,26 @@ test('vault activity moves from loading to a retryable failure and an empty conf
   await expect(activity.getByRole('button', { name: 'End of history' })).toBeDisabled();
   await expect(activity.locator('[aria-current=page]')).toHaveCount(0);
   expect(await page.evaluate(() => (window as any).__activityRanges.at(-1)[0])).toBe(22_067_293);
+});
+
+test('leaving vault activity stops the scan after its in-flight finalized interval', async ({ page }) => {
+  await page.addInitScript(() => {
+    const fixture = window as any;
+    fixture.__activityFixture = 'empty';
+    fixture.__activityGateAt = 22_080_000n;
+    fixture.__activityRangeGate = new Promise<void>(resolve => { fixture.__releaseRange = resolve; });
+  });
+  await mount(page, false);
+  await expect.poll(() => page.evaluate(() => (window as any).__activityRanges?.length)).toBe(1);
+  await page.getByRole('button', { name: 'Configuration', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Vault share activity' })).toHaveCount(0);
+  const ranges = await page.evaluate(async () => {
+    (window as any).__releaseRange();
+    // Let the resolved interval and the query's awaiting scanner finish their microtasks.
+    await new Promise(resolve => setTimeout(resolve, 0));
+    return (window as any).__activityRanges;
+  });
+  expect(ranges).toEqual([[22_078_001, 22_080_000]]);
 });
 
 test('confirmed activity renders before the first page fills and survives a failed fill', async ({ page }) => {

@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { useInfiniteQuery, useQuery, type QueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, ExternalLink, LoaderCircle, RotateCw } from 'lucide-react';
 import { erc20Abi, formatUnits, zeroAddress, type PublicClient } from 'viem';
-import { getEthereumClient } from '@/lib/fx/clients';
+import { getEthereumClient, getVaultActivityLogClient } from '@/lib/fx/clients';
 import { FX_SAVE_TOKEN_ADDRESS } from '@/lib/fxSaveApy';
 import { ACTIVITY_DEPLOYMENT_BLOCK as deploymentBlock, ACTIVITY_PAGE_SIZE as pageSize, firstPageWithOlder, readActivitySnapshot, saveActivitySnapshot, type VaultTransaction } from '@/lib/fxSaveActivityCache';
 import { groupDigits } from '@/lib/amount';
@@ -19,8 +19,8 @@ const scanBlocks = 2_000n;
 const maxRangesPerBatch = 4;
 const scanContext = 'Finalized Ethereum transactions involving fxSAVE shares, newest first. Each transaction lists its share events in execution order. Mint creates shares, burn destroys shares, and transfer moves existing shares between addresses.';
 
-async function readShareRange(client: Pick<PublicClient, 'getLogs'>, fromBlock: bigint, toBlock: bigint) {
-  const logs = await client.getLogs({
+async function readShareRange(fromBlock: bigint, toBlock: bigint) {
+  const logs = await getVaultActivityLogClient(fromBlock, toBlock).getLogs({
     address: FX_SAVE_TOKEN_ADDRESS, event: transfer, strict: true, fromBlock, toBlock,
   });
   const transactions = new Map<string, VaultTransaction>();
@@ -42,7 +42,7 @@ async function readShareRange(client: Pick<PublicClient, 'getLogs'>, fromBlock: 
 type ScanCursor = { end: bigint; ranges: number; target: number };
 
 async function recentShareTransfers(cursor: ScanCursor | null, signal: AbortSignal, cache: QueryClient) {
-  const client = getEthereumClient() as unknown as Pick<PublicClient, 'getBlock' | 'getLogs'>;
+  const client = getEthereumClient() as unknown as Pick<PublicClient, 'getBlock'>;
   let end = cursor?.end ?? (await client.getBlock({ blockTag: 'finalized' })).number;
   const head = end;
   const readAt = Date.now();
@@ -57,7 +57,7 @@ async function recentShareTransfers(cursor: ScanCursor | null, signal: AbortSign
     const toBlock = end;
     const confirmed = await cache.fetchQuery({
       queryKey: ['fxsave-finalized-share-range', FX_SAVE_TOKEN_ADDRESS, start.toString(), toBlock.toString()],
-      queryFn: () => readShareRange(client, start, toBlock),
+      queryFn: () => readShareRange(start, toBlock),
       staleTime: Infinity, retry: false,
     });
     transactions.push(...confirmed);

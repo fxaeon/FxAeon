@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 import { createPublicClient } from "viem";
 import { base, mainnet } from "viem/chains";
-import { getRpcTransport } from "../src/lib/fx/clients";
+import { getEthereumClient, getRpcTransport, getVaultActivityLogClient, resetPublicClientForTests } from "../src/lib/fx/clients";
 import { assertAlchemyRpcUrl, assertInfuraRpcUrl, assertLocalForkRpcUrl, configuredRpcUrls, requireRpcUrl, withConfiguredRpcFallback } from "../src/lib/fx/config";
 import { deriveAlchemyWebSocketUrls } from "../src/lib/realtimeChain";
 import { switchBrowserChain } from "../src/lib/wallet/switchBrowserChain";
@@ -81,6 +81,79 @@ for (const chainId of [1, 8453] as const) {
     } finally { fixture.restore(); }
   });
 }
+
+function activityRpcFixture(t: TestContext, respond?: (provider: string, method: string) => Response | undefined) {
+  const fixture = providerFixture(1);
+  const providers = ["Alchemy", "Infura", "Alchemy2"];
+  const calls: string[] = [];
+  resetPublicClientForTests();
+  t.after(() => { resetPublicClientForTests(); fixture.restore(); });
+  t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const provider = providers[fixture.urls.indexOf(String(input))];
+    assert.ok(provider, "expected a configured fixture endpoint");
+    const { id, method } = JSON.parse(String(init?.body));
+    calls.push(provider + " " + method);
+    return respond?.(provider, method) ?? Response.json({
+      jsonrpc: "2.0", id, result: method === "eth_chainId" ? "0x1" : [],
+    });
+  });
+  return calls;
+}
+
+test("only wide vault activity intervals prefer Infura at the inclusive ten-block boundary", async t => {
+  const calls = activityRpcFixture(t);
+  const wide = { fromBlock: 100n, toBlock: 110n };
+  await getVaultActivityLogClient(wide.fromBlock, wide.toBlock).getLogs(wide);
+  const narrow = { fromBlock: 100n, toBlock: 109n };
+  await getVaultActivityLogClient(narrow.fromBlock, narrow.toBlock).getLogs(narrow);
+  await getEthereumClient().getLogs(wide);
+  assert.deepEqual(calls, [
+    "Infura eth_chainId", "Infura eth_getLogs",
+    "Alchemy eth_chainId", "Alchemy eth_getLogs",
+    "Alchemy eth_getLogs",
+  ]);
+});
+
+for (const failure of ["wrong chain", "unavailable logs"] as const) {
+  test(`wide vault activity falls back in configured order on ${failure}`, async t => {
+    const calls = activityRpcFixture(t, (provider, method) => {
+      if (provider === "Infura" && failure === "wrong chain" && method === "eth_chainId") {
+        return Response.json({ jsonrpc: "2.0", id: 1, result: "0x2105" });
+      }
+      if (method === "eth_getLogs" && provider !== "Alchemy2") return new Response(null, { status: 503 });
+    });
+    const range = { fromBlock: 1n, toBlock: 2000n };
+    assert.deepEqual(await getVaultActivityLogClient(range.fromBlock, range.toBlock).getLogs(range), []);
+    assert.deepEqual(calls, [
+      "Infura eth_chainId", ...(failure === "wrong chain" ? [] : ["Infura eth_getLogs"]),
+      "Alchemy eth_chainId", "Alchemy eth_getLogs", "Alchemy2 eth_chainId", "Alchemy2 eth_getLogs",
+    ]);
+  });
+}
+
+test("wide vault activity reuses the default client when Infura is missing, already first, or on a local fork", t => {
+  const fixture = providerFixture(1);
+  const forkKey = "NEXT_PUBLIC_FX_LOCAL_FORK_RPC_URL";
+  const previousFork = process.env[forkKey];
+  t.after(() => {
+    resetPublicClientForTests();
+    fixture.restore();
+    if (previousFork === undefined) delete process.env[forkKey]; else process.env[forkKey] = previousFork;
+  });
+  const assertDefault = () => {
+    resetPublicClientForTests();
+    assert.equal(getVaultActivityLogClient(1n, 2000n), getEthereumClient());
+  };
+  delete process.env[fixture.keys[1]];
+  assertDefault();
+  delete process.env[fixture.keys[0]];
+  process.env[fixture.keys[1]] = fixture.urls[1];
+  assertDefault();
+  process.env[fixture.keys[0]] = fixture.urls[0];
+  process.env.NEXT_PUBLIC_FX_LOCAL_FORK_TEST_MODE = "1";
+  process.env[forkKey] = "http://127.0.0.1:8547";
+  assertDefault();
+});
 
 test("accepts only the reviewed Alchemy host for each supported chain", () => {
   assert.equal(
