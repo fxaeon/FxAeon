@@ -25,6 +25,7 @@ overrides:
   miniflare>sharp: 0.35.5
   postcss: 8.5.34
   postcss-selector-parser: 6.1.5
+  semver@>=7.0.0 <7.8.6: 7.8.6
   socket.io-parser: 4.2.7
   source-map-js@<1.2.2: 1.2.2
   zod: 4.6.7
@@ -2598,11 +2599,6 @@ packages:
   scheduler@0.28.0:
     resolution: {integrity: sha512-juorfCmIkIw8tT+p5BXSm6PJjQF/ycEYmKyzURCIt/RaZIhL+PulbQ9Yu2z1HdOJDdqDTlxA1+xKBmHXJsczAw==}
 
-  semver@7.7.2:
-    resolution: {integrity: sha512-RF0Fw+rO5AMf9MAyaRXI4AV0Ulj5lMHqVxxdSgiVbixSCXoEmmX/jk0CuJw4+3SqroYO9VoUh+HcuJivvtJemA==}
-    engines: {node: '>=10'}
-    hasBin: true
-
   semver@7.8.6:
     resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
     engines: {node: '>=10'}
@@ -3982,7 +3978,7 @@ snapshots:
       '@reown/appkit-wallet': 1.8.9(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@6.0.6)
       '@walletconnect/universal-provider': 2.21.9(bufferutil@4.1.0)(ioredis@5.11.1(supports-color@10.2.2))(typescript@5.9.3)(utf-8-validate@6.0.6)(zod@4.6.7)
       bs58: 6.0.0
-      semver: 7.7.2
+      semver: 7.8.6
       valtio: 2.1.7(@types/react@19.3.3)(react@19.3.1)
       viem: 2.58.8(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@6.0.6)(zod@4.6.7)
     optionalDependencies:
@@ -6097,9 +6093,6 @@ snapshots:
     optional: true
 
   scheduler@0.28.0: {}
-
-  semver@7.7.2:
-    optional: true
 
   semver@7.8.6: {}
 
