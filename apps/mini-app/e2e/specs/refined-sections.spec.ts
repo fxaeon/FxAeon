@@ -3,7 +3,7 @@ import type { Locator } from '@playwright/test';
 
 test.use({ telegram: false, marketPrices: true });
 
-async function expectDetailLayout(width: number, summary: Locator, editor: Locator, tabs: Locator, content: Locator) {
+async function expectDetailLayout(width: number, summary: Locator, editor: Locator, tabs: Locator, content: Locator, product: 'earn' | 'borrow') {
   for (const region of [summary, editor, tabs, content]) await expect(region).toBeVisible();
   const [overview, action, navigation, panel] = await Promise.all(
     [summary, editor, tabs, content].map(region => region.boundingBox())
@@ -13,8 +13,14 @@ async function expectDetailLayout(width: number, summary: Locator, editor: Locat
   expect(panel.y).toBeGreaterThanOrEqual(navigation.y + navigation.height - 1);
   expect(Math.abs(panel.x - navigation.x)).toBeLessThanOrEqual(2);
   if (width >= 840) {
-    expect(Math.abs(action.y - overview.y)).toBeLessThanOrEqual(2);
-    expect(Math.abs(navigation.x - overview.x)).toBeLessThanOrEqual(2);
+    if (product === 'earn') {
+      expect(Math.abs(action.x - overview.x)).toBeLessThanOrEqual(2);
+      expect(Math.abs(action.y - navigation.y)).toBeLessThanOrEqual(2);
+      expect(action.y).toBeGreaterThanOrEqual(overview.y + overview.height - 1);
+    } else {
+      expect(Math.abs(action.y - overview.y)).toBeLessThanOrEqual(2);
+      expect(Math.abs(navigation.x - overview.x)).toBeLessThanOrEqual(2);
+    }
     const gap = navigation.y - (overview.y + overview.height);
     expect(gap).toBeGreaterThanOrEqual(-1);
     expect(gap).toBeLessThanOrEqual(36);
@@ -35,7 +41,7 @@ for (const width of [320, 390, 1280]) {
     const overview = page.getByRole('region', { name: 'fxUSD borrowing overview' });
     const editor = page.getByTestId('borrow-workspace-card');
     await expect(tabs.getByRole('button', { name: 'Market', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await expectDetailLayout(width, overview, editor, tabs, funding);
+    await expectDetailLayout(width, overview, editor, tabs, funding, 'borrow');
     expect(await funding.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
     await funding.screenshot({ path: info.outputPath('borrow-funding.png') });
     await tabs.getByRole('button', { name: 'Risk', exact: true }).click();
@@ -53,7 +59,7 @@ for (const width of [320, 390, 1280]) {
     const tabs = page.getByRole('group', { name: 'Earn details', exact: true });
     const editor = page.locator('[data-result-container]').filter({ has: page.getByRole('textbox', { name: 'Amount in fxUSD' }) });
     await expect(tabs.getByRole('button', { name: 'Overview' })).toHaveAttribute('aria-pressed', 'true');
-    await expectDetailLayout(width, page.getByRole('region', { name: 'fxSAVE vault overview' }), editor, tabs, performance);
+    await expectDetailLayout(width, page.getByRole('region', { name: 'fxSAVE vault overview' }), editor, tabs, performance, 'earn');
     await tabs.getByRole('button', { name: 'Configuration' }).click();
     await expect(performance).toBeHidden();
     await expect(page.getByRole('heading', { name: 'Vault Configuration' })).toBeVisible();

@@ -57,7 +57,16 @@
 .amountEntry input { width: 100%; min-width: 0; min-height: 44px; padding: 0; border: 0; }
 .amountEntry input:not(:focus) { text-overflow: ellipsis; }
 .amountEntry input[data-precise] { font-size: clamp(19px,5.1vw,25px); }
-.entryFooter { flex-wrap: wrap; gap: 0 8px; min-height: 18px; font-size: 13px; font-weight: 500; line-height: 1.35; color: var(--mut); }
+.entryFooter, .receiveCaption {
+  flex-wrap: wrap;
+  min-height: 18px;
+  color: var(--mut);
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+.entryFooter { gap: 0 8px; }
 /* Extend the footer targets down into the panel spacing, keeping the amount
    input's hit area clear and the two controls to either side of the flip. */
 .entryFooter button {
@@ -71,10 +80,8 @@
   max-width: calc(50% - 22px);
   overflow-wrap: anywhere;
 }
-.entryFooter button:enabled:hover { color: var(--text); }
 .entryFooter [data-unit-swap] svg { flex: none; }
 .entryFooter .balanceButton { justify-content: flex-end; margin-inline-start: auto; text-align: end; }
-.receiveAsset { display: inline-flex; align-items: center; flex: none; min-height: 32px; border-radius: 14px; }
 
 .routeNode, .routeIdentity { display: inline-flex; align-items: center; gap: 8px; line-height: 16px; }
 .routeNode { color: var(--mut); font-size: var(--fs-small); font-weight: 500; }
@@ -85,28 +92,49 @@
 }
 .chainLogo { flex: none; }
 .routeSeam { display: flex; justify-content: center; align-items: center; height: var(--move-gap); }
-.routeSwap { position: relative; z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; color: var(--text); cursor: pointer; touch-action: manipulation; }
-.routeSwapFace { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid transparent; border-radius: 11px; background: var(--surface-2); box-shadow: 0 0 0 4px var(--bg); }
+.routeSwap {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  cursor: pointer;
+}
+.routeSwapFace {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--surface-2);
+}
 .routeSwap svg { rotate: 0deg; color: var(--mut); stroke-width: 1.6; }
 /* Emphasize the arrow from Send down to Receive in either resting orientation. */
 .routeSwap[data-direction='forward'] svg > :first-child,
 .routeSwap[data-direction='reverse'] .returnArrow { stroke: var(--mint-text); stroke-width: 2.4; }
 .routeSwap[data-direction='reverse'] svg { rotate: 180deg; }
-.routeSwap:focus-visible .routeSwapFace,
-.routeSwap:active .routeSwapFace { border-color: var(--mint-text); background: color-mix(in srgb, var(--mint) 14%, var(--surface-2)); }
-@media (hover: hover) {
-  .routeSwap:hover .routeSwapFace { border-color: var(--mint-text); background: var(--surface-3); }
+.routeSwap:focus-visible { outline-offset: -3px; }
+@media (hover: hover) and (pointer: fine) {
+  .routeSwap:hover .routeSwapFace { background: var(--surface-3); }
 }
+.routeSwap:active .routeSwapFace { background: color-mix(in srgb, var(--mint) 14%, var(--surface-2)); }
 @media (forced-colors: active) {
   .routeSwap svg { color: ButtonText; }
   .routeSwap[data-direction='forward'] svg > :first-child,
   .routeSwap[data-direction='reverse'] .returnArrow { stroke: ButtonText; }
-  .routeSwapFace { border-color: ButtonText; }
+  .routeSwapFace { border: 1px solid ButtonText; }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .routeSwap:not(:focus-visible) .routeSwapFace {
+    transition: background-color var(--dur-fast) ease, transform var(--dur-press) var(--ease-out);
+  }
+  .routeSwap:active:not(:focus-visible) .routeSwapFace { transform: scale(.95); }
   .routePair[data-reversed] .routeIdentity { animation: network-arrive var(--dur-base) var(--ease-out); }
-  .sourcePanel { --network-offset: 8px; }
-  .destinationPanel { --network-offset: -8px; }
+  .sourcePanel { --network-offset: 4px; }
+  .destinationPanel { --network-offset: -4px; }
   .routePair[data-reversed] .routeSwap svg { animation: route-turn var(--dur-base) var(--ease-out); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -116,8 +144,8 @@
 @keyframes route-turn { from { rotate: var(--route-turn-from); } }
 .destinationPanel { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; align-content: center; column-gap: 8px; }
 .destinationPanel .receiveLine { display: contents; }
-/* The top of the label row clears the part of the flip target inside Receive. */
-.destinationPanel > .routeNode { grid-area: 1 / 1 / 2 / -1; min-height: 44px; padding-block-start: 16px; }
+/* Match Send's centerline. The panel's 4px inset plus 12px clears the switch. */
+.destinationPanel > .routeNode { grid-area: 1 / 1 / 2 / -1; min-height: 44px; padding-block: 12px; }
 .receiveLine .receiveValue { grid-area: 2 / 1; min-height: 44px; }
 .receiveLine .receiveAsset { grid-area: 2 / 2; justify-self: end; }
 .destinationPanel > .receiveCaption { grid-column: 1 / -1; }
@@ -125,9 +153,9 @@
 .receiveValue .receiveAmount { min-height: 38px; max-width: 100%; text-align: start; overflow-wrap: anywhere; font-size: clamp(14px, calc(100cqi / (var(--receive-length, 4) * .62 + .4)), var(--move-size, 36px)); }
 .receiveAmount[data-empty] { display: flex; align-items: center; color: var(--mut-2); }
 .receiveValue button.receiveAmount { min-width: 44px; min-height: 44px; }
-.receiveAsset { gap: 8px; white-space: nowrap; }
-.receiveAsset strong { font-weight: inherit; }
-.receiveCaption { display: flex; flex: 1; min-width: 0; flex-wrap: wrap; align-items: center; gap: 5px; min-height: 18px; margin: 0; color: var(--mut); font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
+.receiveAsset { display: inline-flex; align-items: center; flex: none; min-height: 32px; gap: 8px; white-space: nowrap; }
+.receiveAsset strong { font-weight: 600; }
+.receiveCaption { display: flex; min-width: 0; align-items: center; gap: 5px; margin: 0; overflow-wrap: anywhere; }
 .quoteStatus { color: var(--mut); }
 
 .recipientSection { min-width: 0; margin-top: 20px; border-radius: var(--move-corner); background: var(--surface); }
@@ -135,7 +163,6 @@
 .recipientHeading, .recipientEditorHead, .recipientActions { display: flex; align-items: center; gap: 8px; }
 .emptyRecipient { width: 100%; border-radius: inherit; font-size: var(--fs-small); color: var(--mut); }
 .emptyRecipient svg:last-child { margin-inline-start: auto; color: var(--mint-text); }
-.emptyRecipient:is(:hover, :focus-visible) { color: var(--text); }
 .recipientMark { display: grid; place-items: center; flex: none; color: var(--mut); }
 .recipientIdentity { display: flex; align-items: center; flex: 1; min-width: 0; gap: 4px; color: var(--mut); font-size: var(--fs-small); line-height: 16px; white-space: nowrap; }
 .recipientIdentity strong { min-width: 0; color: var(--text); font-size: 14px; font-weight: 550; }
@@ -143,16 +170,31 @@
 .recipientChange, .saveRecipient, .recipientTextAction, .cancelRecipient { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; gap: 6px; font-size: 13px; font-weight: 550; }
 .recipientChange { flex: none; margin-inline-start: auto; border-radius: var(--radius-xs); color: var(--mint-text); }
 .recipientChange > span { display: flex; align-items: center; gap: 4px; line-height: 16px; white-space: nowrap; }
-.recipientChange:hover > span { color: var(--text); }
-.recipientEditor { padding: 14px var(--move-inset) 8px; }
-.recipientEditorHead { flex-wrap: wrap; justify-content: space-between; min-height: 22px; margin-bottom: 4px; }
+.recipientEditor { padding: 12px var(--move-inset) 6px; }
+.recipientEditorHead { flex-wrap: wrap; justify-content: space-between; min-height: 22px; margin-bottom: 8px; }
 .recipientEditorHead .routeIdentity { gap: 5px; color: var(--mut); font-size: 12px; font-weight: 500; }
 .recipientEditorHead label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
 .recipientEditorHead label svg { flex: none; color: var(--mut); }
 .recipientActions button { border-radius: 10px; }
-.recipientActions button > span { padding: 4px 8px; border-radius: inherit; line-height: 20px; }
+.recipientActions button > span { padding: 6px 8px; border-radius: inherit; line-height: 20px; }
 .recipientTextAction, .cancelRecipient { color: var(--mut); }
-.recipientWell { display: block; box-sizing: border-box; field-sizing: content; width: 100%; min-height: 44px; max-height: 8lh; resize: none; padding: 6px 12px; border: 1px solid transparent; border-radius: 14px; background: var(--surface-2); color: var(--text); font: 500 16px/1.25 var(--font-sans), sans-serif; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.recipientWell {
+  display: block;
+  box-sizing: border-box;
+  field-sizing: content;
+  width: 100%;
+  min-height: 44px;
+  max-height: 8lh;
+  resize: none;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font: 500 16px/1.25 var(--font-sans), sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
 .recipientWell::placeholder { color: var(--mut); }
 .recipientWell[aria-invalid='true'] { border-color: var(--danger); }
 .recipientActions { flex-wrap: wrap; gap: 0 4px; }
@@ -161,8 +203,7 @@
 .recipientWell[aria-invalid='true']:focus-visible { outline-color: var(--danger); }
 .saveRecipient > span { background: var(--mint); color: var(--on-accent); }
 .saveRecipient:disabled > span { background: var(--surface-2); color: var(--mut); }
-.saveRecipient:enabled:hover > span { background: color-mix(in srgb, var(--mint) 90%, black); }
-.recipientTextAction:hover, .cancelRecipient:hover { color: var(--text); }
+.recipientActions .saveRecipient > span { padding-inline: 12px; }
 .moveCard[data-flow-stage='input'] :global(.sticky-action), .moveCard[data-flow-stage='planning'] :global(.sticky-action) { position: static; margin: 0; padding: 0; }
 .moveCard :global(.sticky-action)::before { display: none; }
 .moveCard :global(.reviewTrigger) { padding: 0; margin-top: 12px; }
@@ -184,6 +225,7 @@
 }
 @media (max-height: 720px) and (max-width: 640px) {
   .cardHead { margin-bottom: 8px; }
+  .recipientSection:has(+ .quoteSummary) { margin-top: 12px; }
 }
 /* Keep the network beside the edit actions and the full width for the
    address. The textarea stays before Save in both reading and tab order. */
@@ -221,10 +263,11 @@
 }
 @container bridge (max-width: 332px) {
   .moveFormFields { --move-inset: 12px; }
-  .sourceHeader .chainLogo { width: 16px; height: 16px; }
+  .routeNode .chainLogo { width: 16px; height: 16px; }
   .sourceHeader .routeNode { font-size: 12px; }
   .recipientIdentity strong { font-size: 13px; }
   .recipientActions button > span { padding-inline: 4px; font-size: var(--fs-caption); }
+  .recipientActions .saveRecipient > span { padding-inline: 8px; }
 }
 @container bridge (max-width: 317px) {
   .sourceHeader .chainLogo, .recipientMark { display: none; }
@@ -246,8 +289,29 @@
 .quoteSummary dl { margin: 0; font-size: 13px; line-height: 1.35; }
 .quoteSummary dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 8px; min-height: 28px; }
 .quoteSummary dt { min-width: 0; color: var(--mut); }
-.quoteSummary dt > span { display: flex; flex-wrap: wrap; align-items: center; }
-.quoteSummary :global([data-info-help-trigger]) { width: 28px; height: 28px; min-width: 28px; min-height: 28px; }
+.quoteSummary dt > span { display: flex; flex-wrap: wrap; align-items: center; gap: 0; }
+.quoteSummary [data-info-help-trigger] {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+}
+/* Extend taps into the label and row spacing without moving the quote or CTA.
+   Bias the two targets apart when the minimum wraps above the fee. */
+@media (any-pointer: coarse) {
+  .quoteSummary [data-info-help-trigger]::before {
+    content: '';
+    position: absolute;
+    top: -6px;
+    right: -4px;
+    width: 44px;
+    height: 44px;
+  }
+  .quoteSummary[data-long-amount] dl > div:first-child [data-info-help-trigger]::before { top: -12px; }
+  .quoteSummary dl > div:last-child [data-info-help-trigger]::before { top: -4px; right: 0; }
+  .quoteSummary dd [data-unit-swap]::before { content: ''; inset: -8px 0 auto; min-height: 44px; }
+}
 .quoteSummary dd {
   display: flex;
   flex: 1 1 0;
@@ -267,11 +331,19 @@
   overflow-wrap: anywhere;
 }
 .quoteSummary dd > span { display: inline-block; }
-.quoteSummary dd [data-usd-state] { display: inline-flex; min-width: 0; max-width: 100%; margin: 0; font-size: inherit; color: var(--mut); }
+.quoteSummary dd [data-usd-state] {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  color: var(--mut);
+  font-size: var(--fs-small);
+  font-weight: 500;
+}
 @media (max-width: 359px) {
-  .quoteSummary { margin: 8px 8px 0; }
-  .quoteSummary dl { font-size: 12px; }
-  .quoteSummary dd { font-size: 13px; }
+  .quoteSummary { margin-top: 8px; }
+  .quoteSummary dl, .quoteSummary dd [data-usd-state] { font-size: var(--fs-caption); }
+  .quoteSummary dd { column-gap: 4px; font-size: var(--fs-small); }
   .quoteSummary dl > div { column-gap: 4px; }
 }
 /* Reserve the value's own line height, the row gap and the inline unit switch
@@ -313,10 +385,57 @@
   flex: none;
   display: grid;
   place-items: center;
-  min-width: 32px;
-  min-height: 32px;
-  margin-inline-start: auto;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -6px -6px -6px auto;
   border-radius: 8px;
   color: var(--mut);
   pointer-events: auto;
+}
+
+.entryRow button:focus-visible,
+.emptyRecipient:focus-visible,
+.recipientActions button:focus-visible,
+.quoteSummary [data-info-help-trigger]:focus-visible,
+.feedback button:focus-visible { outline-offset: -2px; }
+
+/* The footer's touch boxes extend below Send. Keep keyboard focus on the text. */
+@media (forced-colors: none) {
+  .entryFooter button:focus-visible,
+  .receiveValue button:focus-visible,
+  .recipientChange:focus-visible,
+  .quoteSummary [data-unit-swap]:focus-visible {
+    outline: none;
+    text-decoration: underline 2px var(--focus-ring);
+    text-underline-offset: .18em;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .entryFooter button:enabled:hover,
+  .recipientSection button:enabled:hover,
+  .feedback button:hover { color: var(--text); }
+  .emptyRecipient:hover { background: var(--surface-2); }
+  .receiveValue button:enabled:hover { color: var(--mint-text); }
+  .saveRecipient:enabled:hover > span { background: color-mix(in srgb, var(--mint) 90%, black); }
+}
+
+.entryFooter button:enabled:active,
+.receiveValue button:enabled:active,
+.quoteSummary button:active,
+.recipientActions button:enabled:active,
+.feedback button:active { color: var(--mint-text); }
+.recipientChange:active, .emptyRecipient:active { color: var(--text); }
+.emptyRecipient:active { background: var(--surface-2); }
+.saveRecipient:enabled:active > span { background: color-mix(in srgb, var(--mint) 84%, black); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .entryFooter button,
+  .receiveValue button,
+  .recipientSection button,
+  .saveRecipient > span,
+  .quoteSummary [data-info-help-trigger],
+  .feedback button {
+    transition: color var(--dur-fast) ease, background-color var(--dur-fast) ease;
+  }
 }

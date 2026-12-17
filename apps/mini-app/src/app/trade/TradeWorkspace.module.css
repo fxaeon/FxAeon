@@ -16,14 +16,24 @@
 .order { grid-area: order; }
 .context { grid-area: context; }
 .order .ticketHead { margin-bottom: 0; }
+.order .ticketHead :global(.segmented-sides[data-thumb][data-active])::before {
+  box-shadow: none;
+}
 .order .ticketHead :global(.segmented-option) {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   align-content: center;
   justify-content: center;
-  gap: 2px 6px;
+  gap: 0 8px;
   min-height: 44px;
+  padding-block: 4px;
+  line-height: 18px;
+}
+.order .ticketHead :global(.segmented-option > span:first-child) {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -.02em;
 }
 .order .ticketHead :global(.segmented-option > span + span) {
   margin-top: 0;
@@ -35,7 +45,17 @@
 .order .ticketHead :global(.segmented-option-active > span + span) {
   color: color-mix(in srgb, currentColor 70%, var(--text));
 }
-.order .ticketHead :global(.segmented-option > span:first-child) { font-size: 15px; font-weight: 650; letter-spacing: -.02em; }
+@media (prefers-reduced-motion: no-preference) {
+  .order .ticketHead :global(.segmented-sides[data-thumb])::before {
+    transition: transform var(--dur-base) var(--ease-out), background-color var(--dur-base) ease;
+  }
+  .order .ticketHead :global(.segmented-option > span + span) { transition: color var(--dur-base) ease; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .order .ticketHead :global(.segmented-option[aria-checked='false']:enabled:hover > span + span) {
+    color: color-mix(in srgb, var(--mut) 60%, var(--text));
+  }
+}
 @media (max-width: 899px) {
   .root .workspace .heading h1 { font-size: 29px; }
   .workspace { gap: 10px; width: min(100%, 568px); }
@@ -46,25 +66,29 @@
 }
 @media (max-width: 899px) and (max-height: 800px) {
   .root .workspace, .root .workspace .layout { gap: 6px; }
+  .order :global(.trade-ticket .reviewTrigger) { padding-top: 0; }
 }
 @media (max-width: 899px) and (max-height: 740px) {
   .root .workspace, .root .workspace .layout { gap: 4px; }
   .layout:not([data-review]) .order :global(.trade-ticket[data-result-container]) {
     --ticket-gap: 4px;
-    padding-block: 6px;
+    /* Reserve the extra 3px above the slider within the same ticket height. */
+    padding-block: 3px 6px;
   }
   .order .ticketHead :global(.segmented-sides) { padding-block: 0; }
-  .order :global(.trade-ticket .reviewTrigger) { padding-top: 0; }
+  .order .ticketHead :global(.segmented-sides .segmented-option:focus-visible) { outline-offset: -4px; }
   .order :global(.trade-ticket .reviewTrigger .button-primary) { min-height: 44px; padding-block: 8px; }
 }
 @media (max-width: 359px) {
-  .order .ticketHead :global(.segmented-option) { column-gap: 4px; padding-inline: 3px; }
+  .order .ticketHead :global(.segmented-option) { column-gap: 6px; padding-inline: 3px; }
   .order .ticketHead :global(.segmented-option > span:first-child) { font-size: 14px; }
 }
 .layout:not([data-review]) { grid-template-areas: 'market' 'order' 'context'; }
 .layout[data-review] { grid-template-areas: 'order'; width: min(100%, 480px); margin-inline: auto; }
 @media (min-width: 900px) {
   .workspace { container: trade / inline-size; }
+  /* The ticket already supplies its own gap above the action. */
+  .layout:not([data-review]) .order :global(.trade-ticket .reviewTrigger) { margin-top: 4px; }
 }
 /* The market, gutter and ticket need 384 + 20 + 360px. */
 @container trade (min-width: 764px) {

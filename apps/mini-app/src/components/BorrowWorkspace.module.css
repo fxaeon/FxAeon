@@ -31,6 +31,11 @@
   font-size: 13px; font-weight: 550; line-height: 1.3;
 }
 .positionsAction svg { flex: none; color: var(--mut); }
+@media (prefers-reduced-motion: no-preference) {
+  .positionsAction { transition: background-color var(--dur-fast) ease; }
+  .positionsAction svg { transition: transform var(--dur-fast) var(--ease-out); }
+  .positionsAction:active svg { transform: translateX(2px); }
+}
 .positionsAction:hover { background: var(--surface-3); }
 .positionsAction:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .metrics { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.22fr); column-gap: 16px; margin: 0; padding-block: 8px 16px; }
@@ -216,7 +221,7 @@
 .editor[data-new-position] > .riskSummary {
   padding: 10px var(--editor-inset) 14px;
   border-radius: 0 0 var(--radius-lg) var(--radius-lg);
-  background: var(--surface-2);
+  background: color-mix(in srgb, var(--surface-2) 68%, var(--surface));
 }
 /* Give the four touch targets their own column. A wider fallback font can
    wrap the label inside its column without moving the presets below it. */
@@ -235,9 +240,9 @@
 .riskFacts > :last-child { text-align: end; }
 .riskFacts dt { overflow-wrap: anywhere; }
 .riskFacts dt, .riskCaption { color: var(--mut); font-size: 12px; line-height: 1.35; }
-.riskFacts dd { margin: 0; color: var(--text); font-size: 15px; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.riskFacts dd { margin: 0; color: var(--text); font-size: 16px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .riskFacts dd small { color: var(--mut); font-size: 12px; }
-.riskFacts > :first-child dd { color: var(--risk-color); font-weight: 550; }
+.riskFacts > :first-child dd { color: var(--risk-color); }
 .riskBody .limitTrack { position: relative; overflow: visible; }
 .riskBody .limitTrack::after {
   content: '';
@@ -253,7 +258,7 @@
 }
 .riskBody .limitTrack > span { background: var(--risk-color); }
 .riskBody .limitTrack, .awaitingTrack { grid-column: 1 / -1; margin-top: 4px; height: 6px; }
-.awaitingTrack { align-self: center; background: repeating-linear-gradient(to right, var(--surface-3) 0 5px, transparent 5px 9px) left center / 100% 2px no-repeat; }
+.awaitingTrack { align-self: center; background: var(--surface-3); border-radius: var(--radius-full); }
 .riskCaption { grid-column: 1 / -1; margin: 0; }
 .riskCaption strong { color: var(--risk-color); font-weight: 550; }
 .riskSummary :global([data-info-help-trigger]) { min-width: 24px; width: 24px; min-height: 24px; height: 24px; }

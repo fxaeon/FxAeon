@@ -5,7 +5,7 @@
   align-items: center;
   justify-content: flex-end;
   max-width: 100%;
-  color: var(--mut);
+  color: color-mix(in srgb, var(--text) 55%, var(--mut));
   font-variant-numeric: tabular-nums;
 }
 .shortcuts button {
@@ -15,10 +15,10 @@
   min-height: 44px;
   padding: 4px 2px;
   border: 0;
-  border-radius: var(--radius-full);
+  border-radius: 10px;
   background: transparent;
   color: inherit;
-  font: 550 12px/1.25 var(--font-sans), sans-serif;
+  font: 600 12px/1.25 var(--font-sans), sans-serif;
   font-variant-numeric: tabular-nums;
 }
 .shortcuts button > span {
@@ -30,7 +30,7 @@
   min-width: 36px;
   min-height: 28px;
   padding-inline: 6px;
-  background: color-mix(in srgb, var(--text) 6%, transparent);
+  background: color-mix(in srgb, var(--text) 7%, transparent);
   border-radius: inherit;
   transition: background-color var(--dur-fast), color var(--dur-fast), transform var(--dur-fast) var(--ease-out);
 }
@@ -52,8 +52,8 @@
 .shortcuts button[aria-pressed='true']:enabled > span { color: var(--on-selection, #111); }
 .shortcuts button[aria-pressed='true']:enabled > span::before { opacity: 1; transform: none; }
 .shortcuts button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
-.shortcuts button:disabled { color: var(--mut-2); cursor: default; opacity: 1; }
-.shortcuts button:disabled > span { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.shortcuts button:disabled { color: var(--mut); cursor: default; opacity: 1; }
+.shortcuts button:disabled > span { background: color-mix(in srgb, var(--text) 4%, transparent); }
 @media (forced-colors: active) { .shortcuts button[aria-pressed='true'] > span { outline: 1px solid Highlight; } }
 @media (prefers-reduced-motion: reduce) {
   .shortcuts button > span, .shortcuts button > span::before { transition: none; }

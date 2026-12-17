@@ -575,8 +575,7 @@ export default function EarnPage() {
     {currentQuote ? <strong>{currentQuote.apy.toFixed(2)}%</strong>
       : <strong><MissingValue width="sm" status={fxSaveApyStatus === 'loading' ? 'loading' : 'unavailable'} label={fxSaveApyStatus === 'loading' ? 'Loading current vault APY' : 'Current vault APY unavailable'} /></strong>}
   </div>} />, [currentQuote, fxSaveApyStatus]);
-  const canRetryConfig = !readPending.config && readWarnings.includes('vault configuration')
-    && (mode !== 'withdraw' || detail === 'Configuration');
+  const canRetryConfig = !readPending.config && readWarnings.includes('vault configuration');
   const vaultConfiguration = useMemo(() => (
     <VaultDetails loading={readPending.config} config={displayConfig}
       retry={canRetryConfig ? () => void load(true) : undefined} />
@@ -655,7 +654,7 @@ export default function EarnPage() {
                   ? publicDepositEstimate.shares : null}
                 estimateLoading={depositWei !== null && (token === 'fxUSDBasePool' ? readPending.config : failedEstimateKey !== publicEstimateKey)}
                 claimLoading={claimableQuery.status === 'loading'} onRetryClaim={() => void refreshClaimable()}
-                configLoading={readPending.config} onRetryConfig={() => void load(true)}
+                configLoading={readPending.config}
                 onDeposit={() => changeMode('deposit')}
                 balances={saveBalances} balanceStatus={saveBalanceStatus} balanceUnavailable={readWarnings.includes('balance')} />
             </>}
@@ -782,13 +781,13 @@ function VaultTermsRetry({ label, onRetry }: { label: string; onRetry: () => voi
 }
 
 function EarnActionEditor({ mode, token, onTokenChange, amount, onAmountChange, shares, onSharesChange, instant, onWithdrawalMethodChange,
-  config, estimateConfig, publicDepositEstimate, estimateLoading, claimLoading, onRetryClaim, configLoading, onRetryConfig, onDeposit, walletData, balances, balanceStatus, balanceUnavailable,
+  config, estimateConfig, publicDepositEstimate, estimateLoading, claimLoading, onRetryClaim, configLoading, onDeposit, walletData, balances, balanceStatus, balanceUnavailable,
 }: {
   mode: EarnMode; token: SaveToken; onTokenChange: (value: SaveToken) => void; amount: string; onAmountChange: (value: string) => void;
   shares: string; onSharesChange: (value: string) => void; instant: boolean; onWithdrawalMethodChange: (value: 'cooldown' | 'instant' | 'direct') => void;
   config: SaveConfig | null; estimateConfig: SaveConfig | null; publicDepositEstimate: bigint | null; onDeposit: () => void; walletData?: SaveData | null;
   estimateLoading: boolean; claimLoading: boolean; onRetryClaim: () => void;
-  configLoading: boolean; onRetryConfig: () => void;
+  configLoading: boolean;
   balances?: TokenBalanceMap; balanceStatus?: 'loading' | 'ready' | 'unavailable' | 'disconnected'; balanceUnavailable: boolean;
 }) {
   const disconnected = { status: 'disconnected' as const };
@@ -831,14 +830,13 @@ function EarnActionEditor({ mode, token, onTokenChange, amount, onAmountChange, 
               { value: 'instant', label: 'Instant', description: config ? `${formatRatio(config.instantRedeemFeeRatio)} fee` : <MissingValue width="sm" status={configLoading ? 'loading' : 'unavailable'} label={configLoading ? 'Loading instant fee' : 'Instant fee unavailable'} /> },
               { value: 'direct', label: 'fxSP', description: 'Direct' },
             ]} />
-          {!config && !configLoading && <VaultTermsRetry label="Retry vault terms" onRetry={onRetryConfig} />}
         </div>
         <div className={presentation.withdrawResult}>
           {direct ? <EstimateRow label="Estimated fxSP received" amount={directEstimate} symbol="fxSP" loading={configLoading} note="Based on current vault assets and share supply." />
-            : instant ? <>
+            : instant ? <div className={presentation.instantPayout}>
               <div className={presentation.receiveRow}><span>Receive asset</span>{picker}</div>
               <div className={presentation.outcomeRow}><span>Estimated payout</span><strong>{shares ? 'Quoted at review' : `0 ${labelToken(token)}`}</strong></div>
-            </> : <div className={presentation.outcomeRow}><span>Claim assets</span><strong>fxUSD / USDC</strong></div>}
+            </div> : <div className={presentation.outcomeRow}><span>Claim assets</span><strong>fxUSD / USDC</strong></div>}
           <div className={presentation.outcomeRow}><span>Settlement</span><strong>{direct ? 'No cooldown or claim' : instant ? 'On confirmation' : 'Claim after cooldown'}</strong></div>
         </div>
       </section>

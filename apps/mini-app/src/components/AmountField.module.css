@@ -11,7 +11,9 @@
   font-size: var(--fs-small);
   line-height: 16px;
 }
-.labelRow > label { flex: 1 0 auto; min-width: 0; max-width: 100%; font-weight: 500; overflow-wrap: anywhere; }
+.labelRow > label { flex: 1 0 auto; min-width: 0; max-width: 100%; font-weight: 550; overflow-wrap: anywhere; }
+.surface:has(input:focus) .labelRow > label { color: var(--text); }
+.surface[data-invalid='true'] .labelRow > label { color: var(--danger); }
 .meta { display: flex; min-width: 0; max-width: 100%; flex-direction: column; text-align: left; color: var(--mut); font-size: var(--fs-small); }
 .meta > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .meta strong { color: var(--text); font-weight: 500; }
@@ -37,15 +39,15 @@
   flex: none;
   display: flex;
   flex-wrap: nowrap;
-  margin: 0 -8px 0 auto;
+  margin: 0 -3px 0 auto;
   white-space: nowrap;
 }
 .shortcutPlacement [role='group'] { flex-wrap: nowrap; }
-@container (min-width: 345px) {
-  .shortcutPlacement, .shortcutPlacement [role='group'] { column-gap: 3px; }
-}
 .shortcutPlacement button { min-width: 44px; min-height: 44px; padding-inline: 0; }
-.shortcutPlacement button > span { min-height: 28px; min-width: 36px; padding-inline: 4px; }
+.shortcutPlacement button > span { min-height: 28px; min-width: 38px; padding-inline: 4px; }
+@container (max-width: 320px) {
+  .labelRow .shortcutPlacement { margin-inline-end: -7px; }
+}
 @container (max-width: 280px) {
   .labelRow { column-gap: 4px; }
   .labelRow > label { font-size: var(--fs-caption); }
@@ -112,7 +114,7 @@
   font-weight: 550;
 }
 /* Fixed denominations sit directly on the amount surface. */
-.tokenLabel { display: flex; min-width: 0; align-items: center; gap: 8px; font-size: var(--fs-body); font-weight: 500; }
+.tokenLabel { display: flex; min-width: 0; align-items: center; gap: 8px; font-size: var(--fs-body); font-weight: 600; }
 .tokenLabel > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .usd { display: flex; min-width: 0; justify-content: space-between; flex-wrap: wrap; gap: 6px; min-height: 20px; margin-top: 2px; color: var(--mut); font-size: var(--fs-small); line-height: 1.45; font-variant-numeric: tabular-nums; }
 .error { margin: 8px 4px 0; color: var(--danger); font-size: var(--fs-caption); line-height: 1.5; animation: errorIn var(--dur-base) var(--ease-out) both; }
@@ -208,6 +210,8 @@
 }
 .entryFit[data-amount-unit='usd'] > input { flex: 1 1 auto; width: auto; padding-left: 1px; }
 .entryFit:has(input:placeholder-shown) .currency { color: var(--mut-2); }
+.entryFit:focus-within > input::placeholder,
+.entryFit:focus-within:has(input:placeholder-shown) .currency { color: color-mix(in srgb, var(--mut-2) 60%, transparent); }
 
 .field[data-compact], .field[data-product-amount] { --amount-max-size: clamp(30px, 8.4vw, 34px); }
 .field[data-product-amount] .surface:global(.amount-control) {
@@ -225,7 +229,7 @@
 .field[data-product-amount] .entryRow { min-height: 44px; }
 .field[data-product-amount] .entryFit > input { min-height: 44px; }
 .entryPreview, .currency { font-family: var(--font-sans), sans-serif; }
-.field[data-product-amount] .token :global(button[aria-haspopup='dialog']) { background: var(--surface-2); }
+.field[data-product-amount] .token :global(button[aria-haspopup='dialog']) { background: var(--surface-2); font-weight: 600; }
 @media (hover: hover) {
   .field .token :global(button[aria-haspopup='dialog']:enabled:hover) {
     background: color-mix(in srgb, var(--surface-3) 92%, var(--text));
