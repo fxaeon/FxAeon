@@ -342,7 +342,7 @@ test('complete APY windows exclude the plotted baseline and agree with the break
   }
 });
 
-test('both metrics plot the observed arithmetic mean and stop the fill at each missing day', async ({ page }) => {
+test('a gap breaks both fills and hides an incomplete APY mean while share values average observed samples', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
   await openChart(page, 'irregular');
   const chart = page.getByRole('region', { name: 'fxSAVE performance' });
@@ -362,13 +362,17 @@ test('both metrics plot the observed arithmetic mean and stop the fill at each m
       const formatted = metric === 'APY' ? mean.toFixed(2) + '%' : mean.toLocaleString('en-US', {
         style: 'currency', currency: 'USD', maximumFractionDigits: 4,
       });
-      await expect(chart.getByText('Avg ' + formatted, { exact: true })).toBeVisible();
+      if (metric === 'APY') {
+        await expect(chart.getByText(/^Avg /)).toHaveCount(0);
+      } else {
+        await expect(chart.getByText('Avg ' + formatted, { exact: true })).toBeVisible();
+      }
       await expect(chart.getByText(`${values.length} of ${days + 1} daily observations`, { exact: true })).toBeVisible();
       // A resize can reproject every x coordinate between Playwright calls.
       const geometry = await slider.evaluate(svg => ({
         trace: svg.querySelector(':scope > path')!.getAttribute('d')!,
         fills: Array.from(svg.querySelectorAll(':scope > polygon'), fill => fill.getAttribute('points')!),
-        meanY: svg.querySelector<SVGLineElement>(':scope > line')!.y1.baseVal.value,
+        meanY: svg.querySelector<SVGLineElement>(':scope > line')?.y1.baseVal.value ?? null,
       }));
       const segments = geometry.trace.split('M').slice(1).map(run => run.trim().split(' L'));
       expect(segments.map(run => run.length)).toEqual([missing - 30, 30 + days - missing]);
@@ -376,7 +380,8 @@ test('both metrics plot the observed arithmetic mean and stop the fill at each m
       expect(fillRuns).toEqual(segments);
       const ordinates = segments.flat().map(pair => Number(pair.split(',')[1]));
       const meanY = ordinates.reduce((sum, value) => sum + value, 0) / ordinates.length;
-      expect(geometry.meanY).toBeCloseTo(meanY, 2);
+      if (metric === 'APY') expect(geometry.meanY).toBeNull();
+      else expect(geometry.meanY).toBeCloseTo(meanY, 2);
       const idle = (await chart.boundingBox())!;
       await slider.press('Home');
       await expect(chart.locator('time')).toBeVisible();

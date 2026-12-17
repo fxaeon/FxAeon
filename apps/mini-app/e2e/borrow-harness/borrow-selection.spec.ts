@@ -217,7 +217,8 @@ async function changeSnapshot(page: import('@playwright/test').Page, update: (ha
 
 test('collateral sensitivity illustrates entered amounts without changing borrowing intent', async ({ page }) => {
   await mount(page);
-  await changeSnapshot(page, harness => { harness.prices = { ETH: 2000, stETH: 2400, fxUSD: 1 }; });
+  // A new ETH deposit is an input estimate. Existing positions use stETH accounting.
+  await changeSnapshot(page, harness => { harness.prices = { ETH: 2400, stETH: 2000, fxUSD: 1 }; });
   const sensitivity = page.getByRole('region', { name: 'Collateral sensitivity', exact: true });
   const details = page.getByRole('group', { name: 'Borrow details', exact: true });
   await expect(details.getByRole('button', { name: 'Market', exact: true })).toHaveAttribute('aria-pressed', 'true');

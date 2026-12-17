@@ -97,7 +97,7 @@ test('returning Borrow renders the verified period on its very first render with
     JSON.stringify({ ...saved, rows: [[start + 3, '0'], [start + 2, '0']] }),
     JSON.stringify({ ...saved, rows: [[start, (2n ** 256n).toString()]] }),
     JSON.stringify({ ...saved, rows: [[start, 123]] }), JSON.stringify({ ...saved, rows: [[start, '-1']] }),
-    JSON.stringify({ ...saved, rows: Array(8001).fill([start, '0']) }),
+    JSON.stringify({ ...saved, rows: Array(16001).fill([start, '0']) }),
   ]) {
     storage.set(key, invalid);
     assert.equal(readBorrowFundingSnapshot('ETH', '1Y'), undefined);
