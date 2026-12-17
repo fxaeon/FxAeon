@@ -135,6 +135,20 @@
 
 .balance { margin-left: auto; text-align: right; color: var(--mut); font-size: inherit; line-height: 1.5; }
 .balance strong { color: var(--text); font-weight: 500; }
+.field .usd:has(.balanceAction) { align-items: baseline; justify-content: flex-end; gap: 8px 10px; }
+.balanceAction { display: inline-flex; max-width: 100%; margin-bottom: -8px; }
+.balanceAction a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-bottom: 8px;
+  color: var(--mint-text, var(--mint));
+  font-weight: 550;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.balanceAction a:hover { color: var(--text); }
+.balanceAction a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; border-radius: 4px; }
 
 .entryFit > input:focus-visible { outline: none; }
 
@@ -173,6 +187,8 @@
   transition: color var(--dur-fast) ease;
 }
 .unitToggle { min-height: 44px; margin-block: -2px -22px; padding-block: 2px 22px; align-items: flex-start; }
+/* The two touch targets can wrap onto separate lines on a narrow ticket. */
+.usd:has(.balanceAction) .unitToggle { margin-block: 0 -8px; padding-block: 0 8px; align-items: center; }
 .unitToggle > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .unitToggle > svg { flex: none; width: 12px; height: 12px; align-self: center; }
 @media (hover: hover) and (pointer: fine) {

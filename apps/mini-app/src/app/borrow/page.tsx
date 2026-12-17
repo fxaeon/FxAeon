@@ -18,6 +18,7 @@ import { PageHeading, ProductSurface, StatusNotice } from '@/components/ProductU
 import product from '@/components/ProductUI.module.css';
 import { BorrowPositionCard, BorrowPositionManager, BorrowPositionsState } from '@/components/BorrowPositionCards';
 import { freshDisplayPrices } from '@/lib/displayPrices';
+import { normalizeFxProtocolError } from '@/lib/fx/errorNormalization';
 import { withReadDeadline } from '@/lib/fx/readFacade';
 import { copyText } from '@/lib/clipboard';
 import { positionPoolAddress } from '@/lib/fx/policy';
@@ -553,6 +554,15 @@ export default function BorrowPage() {
     });
   }, [deposit, market, mint, mode, repay, selected, selectedActionable, selectedKey, token, wallet.address, withdraw]);
 
+  const borrowCheckFailure = useCallback((cause: unknown) => {
+    const reason = normalizeFxProtocolError(
+      cause,
+      'The transaction could not be prepared. Check the inputs and network, then try again.',
+      mode === 'mint' ? 'depositAndMint' : 'repayAndWithdraw',
+    );
+    return `No transaction was sent. ${reason}`;
+  }, [mode]);
+
   const walletAddress = wallet.address?.toLowerCase();
   const initialRead = Boolean(walletAddress)
     && (sharedPositions.walletAddress?.toLowerCase() !== walletAddress
@@ -636,9 +646,13 @@ export default function BorrowPage() {
   const fxUsdLimit = (value: bigint) => formatSignificantDecimal(formatUnits(value, 18), 4);
   const fxUsdMinimum = (value: bigint) => formatSignificantDecimalUp(formatUnits(value, 18), 4);
   const symbol = tokenSymbol(token);
+  const collateralBalance = balanceStateFor(token);
+  const repayBalance = balanceStateFor('fxUSD');
+  const optionalCollateral = !newPosition && showMint;
+  const reviewLabel = mode === 'mint' ? 'Review borrowing' : repayRequested && !withdrawalRequested ? 'Review repayment' : 'Review position changes';
   const mintBlocker = (): string | null => {
     if (showDeposit) {
-      const depositIssue = amountBlocker(deposit, tokenDecimals(token), symbol, balanceStateFor(token), { emptyLabel: `No ${symbol} available`, optional: !newPosition && showMint });
+      const depositIssue = amountBlocker(deposit, tokenDecimals(token), symbol, collateralBalance, { emptyLabel: reviewLabel, optional: optionalCollateral });
       if (depositIssue === 'Enter an amount') { if (newPosition) return 'Enter collateral'; }
       else if (depositIssue) return depositIssue;
     }
@@ -658,12 +672,14 @@ export default function BorrowPage() {
     const withdrawWei = parseZeroAmount(withdraw, token);
     if (repay.trim() && repayWei === null) return 'Enter a valid amount';
     if (withdraw.trim() && withdrawWei === null) return 'Enter a valid amount';
-    if (!repayWei && !withdrawWei) return showRepay && !showWithdraw ? 'Enter an amount to repay' : showWithdraw && !showRepay ? 'Enter an amount to withdraw' : 'Enter an amount';
     if (repayWei && repayWei > selected.info.rawDebts) return 'Repay at most your debt';
-    if (repayWei && !repayAll) {
-      const repayIssue = amountBlocker(repay, 18, 'fxUSD', balanceStateFor('fxUSD'));
-      if (repayIssue?.startsWith('Insufficient')) return repayIssue;
+    if (showRepay) {
+      const repayment = repayAll ? formatUnits(selected.info.rawDebts, 18) : repay;
+      const repayIssue = amountBlocker(repayment, 18, 'fxUSD', repayBalance, { emptyLabel: reviewLabel, optional: showWithdraw });
+      if (repayIssue === 'Enter an amount') return 'Enter an amount to repay';
+      if (repayIssue) return repayIssue;
     }
+    if (!repayWei && !withdrawWei) return showWithdraw && !showRepay ? 'Enter an amount to withdraw' : 'Enter an amount';
     if (withdrawWei && existingCollateralUsd !== null && debtRange) {
       const withdrawableUsd = withdrawableCollateralUsd(existingCollateralUsd, selected.info.rawDebts - (repayWei ?? 0n), debtRange);
       const withdrawUsd = valueUsd(withdrawWei, tokenDecimals(token), token);
@@ -688,8 +704,6 @@ export default function BorrowPage() {
   const picker = activeTokenOptions.length > 1 ? <TokenSelect compact label={mode === 'manage' ? 'Receive collateral as' : 'Collateral asset'} value={token}
     options={activeTokenOptions} onChange={changeToken} balances={wallet.address ? balanceSnapshot.balances : undefined}
     balanceStatus={wallet.address ? balanceStatus : 'disconnected'} /> : undefined;
-  const collateralBalance = balanceStateFor(token);
-  const emptyCollateral = wallet.address && showDeposit && collateralBalance?.status === 'ready' && Number(collateralBalance.amount) === 0;
   const showPositionEstimate = mode === 'mint' && mintWei !== null && depositWei !== null && !selectedStale && (newPosition || Boolean(selected)) && (mintWei > 0n || depositWei > 0n);
   const repayPreviewWei = repay.trim().toLowerCase() === 'all' ? existingDebt : parseZeroAmount(repay, 'fxUSD');
   const withdrawPreviewWei = parseZeroAmount(withdraw, token);
@@ -736,6 +750,7 @@ export default function BorrowPage() {
     {showDeposit && <AmountField compact referenceStyle={newPosition} label={newPosition ? 'Collateral' : 'Collateral to add'} labelContent={newPosition ? 'Supply Collateral' : undefined} symbol={token} value={deposit}
       onChange={(value) => { cancelNativeMax(); setDeposit(value); }} allowZero maxDecimals={tokenDecimals(token)}
       balanceState={collateralBalance ?? { status: 'disconnected' }} tokenSelector={picker} showPercentages={newPosition}
+      emptyBalanceAction={(!optionalCollateral || hasDraftCollateral) && <Link href="/qr">Receive {symbol}</Link>}
       maxAmount={token === 'ETH' ? null : undefined} onMax={token === 'ETH' ? nativeMax.resolveMax : undefined}
       maxPending={token === 'ETH' && nativeMax.pending} constraintError={token === 'ETH' ? nativeMax.error : undefined} />}
     {showMint && <AmountField compact referenceStyle={newPosition} label={newPosition ? 'fxUSD to borrow' : 'Additional fxUSD to borrow'} labelContent={newPosition ? 'Borrow fxUSD' : undefined} symbol="fxUSD" value={mint}
@@ -746,7 +761,8 @@ export default function BorrowPage() {
       maxAmount={maximumPreset > 0n ? formatUnits(maximumPreset, 18) : null}
       hint={!newPosition && capacity ? (capacity.maxAdditional > 0n ? `Up to ${fxUsdLimit(capacity.maxAdditional)} fxUSD with this collateral` : 'This collateral cannot borrow more') : undefined} />}
     {showRepay && <AmountField compact label="Repay amount" symbol="fxUSD" value={repay} onChange={setRepay} allowAll allowZero maxDecimals={18}
-      balanceState={balanceStateFor('fxUSD')} showPercentages={false} hint={selected ? `Debt: ${formatReviewFactValue({ label: 'Debt', value: formatPositionDebt(selected) }).display}` : undefined} />}
+      emptyBalanceAction={(!showWithdraw || repayRequested) && <Link href="/qr">Receive fxUSD</Link>}
+      balanceState={repayBalance} showPercentages={false} hint={selected ? `Debt: ${formatReviewFactValue({ label: 'Debt', value: formatPositionDebt(selected) }).display}` : undefined} />}
     {showWithdraw && <AmountField compact label="Collateral to withdraw" symbol={token} value={withdraw} onChange={setWithdraw}
       allowZero maxDecimals={tokenDecimals(token)} showMax={false} showPercentages={false} tokenSelector={picker}
       hint={withdrawLimitWei === null ? undefined
@@ -760,7 +776,6 @@ export default function BorrowPage() {
         {withdrawPreviewWei! > 0n && <div><dt>Receive asset</dt><dd>{symbol}</dd></div>}
       </dl>
     </section>}
-    {emptyCollateral && <p className={presentation.fundingHint}>Add {symbol} to your wallet to supply collateral. <Link href="/qr">Receive {symbol}</Link></p>}
     {withdrawalRequested && <p className={presentation.helper}>Withdrawing collateral can increase liquidation risk.</p>}
     {!newPosition && managementAction !== 'combined' && <button type="button" className={presentation.combined} onClick={() => setManagementAction('combined')}>
       {mode === 'mint' ? 'Add collateral and borrow together' : 'Repay and withdraw together'}
@@ -769,7 +784,6 @@ export default function BorrowPage() {
   const inputStage = isReviewInputStage(reviewStage);
   const showAction = newPosition || Boolean(selected && managementAction !== 'none') || !inputStage;
   const reviewBlocker = !wallet.address || !showAction ? null : mode === 'mint' ? mintBlocker() : manageBlocker();
-  const reviewLabel = mode === 'mint' ? 'Review borrowing' : repayRequested && !withdrawalRequested ? 'Review repayment' : 'Review position changes';
   if (inputStage && selected) managerSnapshotRef.current = selected;
   const managerPosition = inputStage ? selected : managerSnapshotRef.current ?? selected;
   const managerOpen = view === 'positions' && Boolean(managerPosition) && (managementAction !== 'none' || !inputStage);
@@ -780,7 +794,7 @@ export default function BorrowPage() {
   };
   const review = showAction && <div data-flow-stage={reviewStage} className={presentation.action}>
     <ActionReview key={reviewRevision} surface="content" planBuilder={newPosition || !initialRead && !positionReadUnavailable ? planBuilder : null}
-      blocker={reviewBlocker} label={reviewLabel}
+      blocker={reviewBlocker} label={reviewLabel} retryCheckInEditor={borrowCheckFailure}
       triggerLabel={newPosition && capacity && mintWei && positiveDecimal(mint, 18) ? `Borrow ${formatReviewTriggerAmount(mintWei)} fxUSD` : undefined}
       operationLabel={mode === 'mint' ? selected ? 'Update collateral position' : 'Open collateral position' : manageOperationLabel}
       draftActionKey={draftActionKey} draftResumePath="/borrow" draftState={draftState} resumeReview={resumeReview}

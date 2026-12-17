@@ -155,10 +155,58 @@ test('an amount above the balance says how much is available and how to recover'
   assert.match(withoutMax.text, /Amount exceeds your available 1\.25 ETH\. Enter less\./);
   // The field and the form's own blocker compare the exact balance, not the rounded figure.
   assert.doesNotMatch((await field({ value: '1.256789123', balanceState: { status: 'ready', amount: '1.256789123' } })).text, /exceeds/);
-  // An empty wallet is named as such rather than "exceeds your available 0 ETH".
-  assert.match((await field({ value: '1', balanceState: { status: 'ready', amount: '0' } })).text, /This wallet has no ETH\. Add some to continue\./);
-  assert.match((await field({ value: '1', balanceState: { status: 'ready', amount: '0' }, tokenSelector: React.createElement('span', null, 'picker') })).text,
-    /This wallet has no ETH\. Add some or choose another asset to continue\./);
+});
+
+test('a verified zero offers one action and describes an unfunded draft with the displayed balance', async () => {
+  const picker = React.createElement('span', null, 'picker');
+  const balanceState = { status: 'ready' as const, amount: '0.00' };
+  for (const value of ['', '1']) {
+    const result = await field({ value, balanceState, tokenSelector: picker });
+    assert.equal(result.html.match(/href="\/qr"/g)?.length, 1);
+    assert.match(result.text, /Available: 0 ETH/);
+    assert.match(result.text, /Receive ETH/);
+    assert.doesNotMatch(result.text, /This wallet has no|Add some|exceeds|choose another asset/);
+    if (!value) {
+      assert.match(result.html, /aria-invalid="false"/);
+      assert.doesNotMatch(result.html, /aria-errormessage|role="alert"/);
+    } else {
+      assert.match(result.html, /aria-invalid="true"/);
+      const errorId = /aria-errormessage="([^"]+-balance)"/.exec(result.html)?.[1];
+      assert.ok(errorId && result.html.includes(`id="${errorId}" role="alert"`));
+      assert.ok(result.html.includes(`aria-describedby="${errorId} ${errorId}-action"`));
+      assert.ok(result.html.includes(`id="${errorId}-action"`));
+    }
+  }
+  const deposit = await field({ symbol: 'fxUSD', value: '5', balanceState, tokenSelector: picker,
+    emptyBalanceAction: React.createElement('a', { href: '/qr' }, 'Receive assets on Ethereum') });
+  assert.equal(deposit.html.match(/href="\/qr"/g)?.length, 1);
+  assert.match(deposit.text, /Receive assets on Ethereum/);
+  assert.doesNotMatch(deposit.text, /Receive fxUSD|This wallet has no/);
+  for (const value of ['1', 'all']) {
+    const withdrawal = await field({ symbol: 'fxSAVE', value, balanceState, allowAll: true });
+    assert.match(withdrawal.html, /aria-invalid="true"/);
+    assert.doesNotMatch(withdrawal.text, /Receive|This wallet has no/);
+  }
+  const optional = await field({ balanceState, tokenSelector: picker, emptyBalanceAction: false });
+  assert.doesNotMatch(optional.html, /href="\/qr"/);
+});
+
+test('zero-balance guidance requires a settled zero and keeps precision and route errors', async () => {
+  const tokenSelector = React.createElement('span', null, 'picker');
+  for (const status of ['disconnected', 'loading', 'unavailable'] as const) {
+    const result = await field({ value: '1', tokenSelector, balance: '0', balanceState: { status, amount: '0' } });
+    assert.doesNotMatch(result.html, /href="\/qr"|aria-invalid="true"/);
+  }
+  for (const amount of [undefined, '', '0.000000000000000001']) {
+    const result = await field({ tokenSelector, balanceState: { status: 'ready', amount } });
+    assert.doesNotMatch(result.html, /href="\/qr"/);
+  }
+  const balanceState = { status: 'ready' as const, amount: '0' };
+  const precision = await field({ value: '1.234', tokenSelector, balanceState, maxDecimals: 2 });
+  assert.match(precision.html, /aria-errormessage="[^"]+-error"/);
+  assert.match(precision.text, /This asset allows 2 decimal places/);
+  const route = await field({ value: '1', tokenSelector, balanceState, constraintError: 'Reserve ETH for gas.' });
+  assert.match(route.html, /role="alert"[^>]*>Reserve ETH for gas\./);
 });
 
 test('asset precision remains visible as a field error', async () => {

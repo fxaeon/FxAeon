@@ -57,9 +57,9 @@ test.beforeAll(async () => {
       const disconnected = new URLSearchParams(location.search).has('disconnected');
       globalThis.__moveForm = {wallet:{ready:true,authenticated:!disconnected,address:disconnected?undefined:'0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',chainId:1,connectionVersion:1}};
       function Fixture() {
-        const [quote, setQuote] = useState({status:'ready',prices:{fxUSD:1,fxSAVE:1.04,ETH:2500},updatedAt:Date.now(),refresh:async()=>{}});
+        const [quote, setQuote] = useState({status:'ready',prices:{fxUSD:1,fxSAVE:1.04,ETH:2500},updatedAt:Date.now()});
         globalThis.__moveForm.setQuote = setQuote;
-        return <PriceContext.Provider value={quote}><MovePage/></PriceContext.Provider>;
+        return <PriceContext.Provider value={{...quote,refresh:async()=>{}}}><MovePage/></PriceContext.Provider>;
       }
       createRoot(document.getElementById('root')).render(<Fixture/>);`, loader: 'tsx', resolveDir: app },
     bundle: true, write: false, outdir: 'move-form-fixture', format: 'iife', platform: 'browser', target: 'es2022', jsx: 'automatic', loader: { '.module.css': 'local-css' },
@@ -103,6 +103,16 @@ async function mount(page: Page, width: number, { disconnected = false, height =
   expect(await page.evaluate(() => document.fonts.check('650 11px MoveInter', 'Ethereum'))).toBe(true);
   expect(errors).toEqual([]);
 }
+async function chooseBridgeAsset(page: Page, asset: 'fxSAVE' | 'fxUSD') {
+  const trigger = page.getByRole('button', { name: 'Bridge asset' });
+  await trigger.click();
+  const picker = page.getByRole('dialog', { name: 'Bridge asset' });
+  await expect(picker.getByRole('option')).toHaveCount(2);
+  await picker.getByRole('option', { name: new RegExp('^' + asset + ' ') }).click();
+  await expect(picker).toBeHidden();
+  await expect(trigger).toContainText(asset);
+}
+
 async function noOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 }
@@ -200,7 +210,7 @@ for (const width of [320, 393, 768, 1440]) test(`Move form keeps amount, quote p
   await expect(page.getByRole('textbox', { name: 'Amount in fxUSD', exact: true })).toHaveValue('');
   await expect(source.locator('label')).toHaveText(/Send\s*Base/);
   await expect(received).toContainText(/Receive\s*Ethereum/);
-  await page.getByRole('combobox', { name: 'Bridge asset' }).selectOption('fxSAVE');
+  await chooseBridgeAsset(page, 'fxSAVE');
   await expect(page.getByRole('textbox', { name: 'Amount in fxSAVE', exact: true })).toBeVisible();
   await expect(source.getByRole('button', { name: /^Bal:/ })).toContainText('0.0125 fxSAVE');
   await source.getByRole('button', { name: 'Use 100% of available balance' }).click();
@@ -213,7 +223,7 @@ test('Move shows one keyboard focus indicator on the rounded amount card, includ
   const send = page.getByRole('region', { name: 'Send assets' });
   const amount = send.getByRole('textbox');
   const max = send.getByRole('button', { name: 'Use 100% of available balance' });
-  const asset = send.getByRole('combobox');
+  const asset = send.getByRole('button', { name: 'Bridge asset' });
   for (const forcedColors of ['none', 'active'] as const) {
     await page.emulateMedia({ forcedColors });
     await max.focus();
@@ -278,13 +288,13 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await expect(receive).toContainText(/Receive\s*Base/);
     await expect(arrow).toHaveCSS('rotate', moving ? angle : '0deg');
     expect(await animatedTargets()).toEqual(moving ? ['Base', 'Ethereum', 'svg'] : []);
-    await page.getByRole('combobox', { name: 'Bridge asset' }).selectOption('fxSAVE');
+    await chooseBridgeAsset(page, 'fxSAVE');
     expect(await animatedTargets()).toEqual([]);
   });
 }
 
 for (const [width, height] of [[320, 640], [393, 844], [1440, 960]]) {
-  test(`Move keeps the top of its input ticket anchored at ${width}px`, async ({ page }, info) => {
+  test(`Move centers the input ticket and restores its position after clearing at ${width}px`, async ({ page }, info) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await mount(page, width, { height, shellStyle: 'height:100dvh; overflow-y:auto; padding-block:0' });
     const shell = page.locator('.move-fixture-shell');
@@ -292,14 +302,15 @@ for (const [width, height] of [[320, 640], [393, 844], [1440, 960]]) {
     const surface = page.getByRole('region', { name: 'Send assets' });
     const ticket = page.locator('[data-flow-stage="input"]');
     const [scrollport, card, ticketBox] = await Promise.all([shell.boundingBox(), surface.boundingBox(), ticket.boundingBox()]);
-    expect(ticketBox!.y).toBeGreaterThanOrEqual(scrollport!.y + 16);
+    const center = scrollport!.y + scrollport!.height / 2;
+    expect(ticketBox!.y + ticketBox!.height / 2).toBeCloseTo(center, 0);
     expect(ticketBox!.y + ticketBox!.height).toBeLessThan(scrollport!.y + scrollport!.height);
     const amount = surface.getByRole('textbox');
     const emptyInput = await amount.boundingBox();
     await amount.fill('10');
     await expect(page.locator('[data-receive-amount]')).toBeVisible();
-    expect((await amount.boundingBox())!.y).toBeCloseTo(emptyInput!.y, 0);
-    expect((await ticket.boundingBox())!.y).toBeCloseTo(ticketBox!.y, 0);
+    const quotedBox = (await ticket.boundingBox())!;
+    expect(quotedBox.y + quotedBox.height / 2).toBeCloseTo(center, 0);
     await amount.fill('');
     expect((await amount.boundingBox())!.y).toBeCloseTo(emptyInput!.y, 0);
     expect(card!.x + card!.width / 2).toBeCloseTo(width / 2, 0);
@@ -694,15 +705,15 @@ test('Move current asset is a no-op and real asset changes retain recipient whil
   await page.getByRole('textbox', {name: 'Amount in fxUSD', exact: true}).fill('100');
   await page.getByRole('button', {name: 'Set recipient', exact: true}).click();
   await page.getByRole('textbox', {name: 'Destination wallet', exact: true}).fill(recipient);
-  await page.getByRole('combobox', { name: 'Bridge asset' }).selectOption('fxUSD');
+  await chooseBridgeAsset(page, 'fxUSD');
   await expect(page.getByRole('textbox', {name: 'Amount in fxUSD', exact: true})).toHaveValue('100');
   await expect(page.getByRole('textbox', {name: 'Destination wallet', exact: true})).toHaveValue(recipient);
   await expect(page.getByRole('region', {name: 'Receive assets'})).toContainText('Recipient quote');
   await page.getByRole('button', {name: 'Save address', exact: true}).click();
   await expect(page.getByRole('region', {name: 'Transfer recipient'}).getByTitle(recipient)).toBeVisible();
   await page.getByRole('button', {name: 'Set recipient', exact: true}).click();
-  await expect(page.getByRole('combobox', { name: 'Bridge asset' })).toHaveValue('fxUSD');
-  await page.getByRole('combobox', { name: 'Bridge asset' }).selectOption('fxSAVE');
+  await expect(page.getByRole('button', { name: 'Bridge asset' })).toContainText('fxUSD');
+  await chooseBridgeAsset(page, 'fxSAVE');
   await expect(page.getByRole('textbox', {name: 'Amount in fxSAVE', exact: true})).toHaveValue('');
   await expect(page.getByRole('textbox', {name: 'Destination wallet', exact: true})).toHaveValue(recipient);
   await expect(page.getByRole('region', {name: 'Receive assets'}).getByText('0.00', {exact: true})).toBeVisible();
@@ -723,7 +734,7 @@ for (const width of [320, 390]) test(`Move shared shortcuts use selected token b
   // from their token balances by the shared Max control.
   await shortcuts.getByRole('button', { name: 'Use 100% of available balance', exact: true }).click();
   await expect(input).toHaveValue('1000');
-  await page.getByRole('combobox', { name: 'Bridge asset' }).selectOption('fxSAVE');
+  await chooseBridgeAsset(page, 'fxSAVE');
   const shares = page.getByRole('textbox', { name: 'Amount in fxSAVE', exact: true });
   await shortcuts.getByRole('button', { name: '25%', exact: true }).click();
   await expect(shares).toHaveValue('50');
@@ -794,7 +805,7 @@ test('Move reports connected balance reads until a funded balance is available',
 test('Move enables only shortcuts worth at least one base unit, even in USD entry', async ({ page }) => {
   await mount(page, 320);
   const send = page.getByRole('region', { name: 'Send assets' });
-  await send.getByRole('combobox').selectOption('fxSAVE');
+  await chooseBridgeAsset(page, 'fxSAVE');
   const shortcuts = send.getByRole('group', { name: 'Amount shortcuts' });
   for (const [balance, disabled] of [
     ['0', ['25%', '50%', '75%', 'Max']],
@@ -823,7 +834,7 @@ for (const width of [320, 390]) test(`Move mobile controls expose the approved v
   await mount(page, width);
   const controls = [
     page.locator('button[class*="routeSwap"]'),
-    page.locator('[class*="assetPicker"] select'),
+    page.getByRole('button', { name: 'Bridge asset' }),
     page.getByRole('button', { name: 'Enter amount in US dollars', exact: true }),
     page.getByRole('button', { name: /^Bal:/ }),
     page.getByRole('button', { name: 'Set recipient', exact: true }),
@@ -869,7 +880,7 @@ test('fxSAVE dollar entry, the receive button and source balance use the selecte
   await mount(page, 390);
   const send = page.getByRole('region', { name: 'Send assets' });
   const receive = page.getByRole('region', { name: 'Receive assets' });
-  await page.getByRole('combobox', { name: 'Bridge asset' }).selectOption('fxSAVE');
+  await chooseBridgeAsset(page, 'fxSAVE');
   await send.getByRole('textbox', { name: 'Amount in fxSAVE' }).fill('1');
   await receive.getByRole('button', { name: /Show US dollar value/ }).click();
   const dollars = send.getByRole('textbox', { name: 'Amount in US dollars' });
@@ -911,7 +922,7 @@ test('fxSAVE dollar entry, the receive button and source balance use the selecte
 test('Move keeps the exact bridge quantity through unit switches and price changes', async ({ page }) => {
   await mount(page, 390);
   const send = page.getByRole('region', { name: 'Send assets' });
-  await send.getByRole('combobox').selectOption('fxSAVE');
+  await chooseBridgeAsset(page, 'fxSAVE');
   await send.getByRole('button', { name: 'Enter amount in US dollars' }).click();
   const dollars = send.getByRole('textbox', { name: 'Amount in US dollars' });
   await dollars.fill('1.00');
@@ -958,7 +969,7 @@ test('Move keeps the exact bridge quantity through unit switches and price chang
 test('Move price ticks preserve the exact entered token quantity in dollar view', async ({ page }) => {
   await mount(page, 390);
   const send = page.getByRole('region', { name: 'Send assets' });
-  await send.getByRole('combobox').selectOption('fxSAVE');
+  await chooseBridgeAsset(page, 'fxSAVE');
   const tokens = send.getByRole('textbox', { name: 'Amount in fxSAVE' });
   const amount = '1.234567890123456789';
   await tokens.fill(amount);
@@ -983,7 +994,7 @@ test('Move USD shortcuts floor the displayed cents and quote exact balance fract
     fixture.setQuote({ prices: { fxSAVE: 1 }, updatedAt: Date.now(), status: 'ready' });
   });
   const send = page.getByRole('region', { name: 'Send assets' });
-  await send.getByRole('combobox').selectOption('fxSAVE');
+  await chooseBridgeAsset(page, 'fxSAVE');
   await send.getByRole('button', { name: 'Enter amount in US dollars' }).click();
   const max = 'Use 100% of available balance';
   for (const [shortcut, usd, units] of [
@@ -1043,20 +1054,20 @@ test('Move applies search and holding links while the same editor is mounted', a
       window.dispatchEvent(new PopStateEvent('popstate'));
     }, query);
   }
-  const picker = page.getByRole('combobox', { name: 'Bridge asset' });
+  const picker = page.getByRole('button', { name: 'Bridge asset' });
   const send = page.getByRole('region', { name: 'Send assets' });
   await send.getByRole('textbox').fill('8');
   await navigate('token=fxSAVE');
-  await expect(picker).toHaveValue('fxSAVE');
+  await expect(picker).toContainText('fxSAVE');
   await expect(send.getByRole('textbox')).toHaveValue('');
-  await picker.selectOption('fxUSD');
+  await chooseBridgeAsset(page, 'fxUSD');
   await page.evaluate(() => {
     const link = Object.assign(document.createElement('a'), { href: location.href, textContent: 'Bridge fxSAVE' });
     link.onclick = e => e.preventDefault();
     document.body.prepend(link);
   });
   await page.getByRole('link', { name: 'Bridge fxSAVE' }).click();
-  await expect(picker).toHaveValue('fxSAVE');
+  await expect(picker).toContainText('fxSAVE');
   await send.getByRole('textbox').fill('7');
   await page.getByRole('link', { name: 'Bridge fxSAVE' }).click();
   await expect(send.getByRole('textbox')).toHaveValue('7');
@@ -1077,14 +1088,14 @@ test('Move applies search and holding links while the same editor is mounted', a
   await expect(address).toBeFocused();
   await expect(send.getByRole('textbox')).toHaveValue('0.01');
   await navigate('token=fxUSD');
-  await expect(picker).toHaveValue('fxUSD');
+  await expect(picker).toContainText('fxUSD');
   await expect(send).toContainText('Base');
   await navigate('token=fxSAVE&chainId=137');
-  await expect(picker).toHaveValue('fxUSD');
+  await expect(picker).toContainText('fxUSD');
   await navigate('token=fxSAVE&from=base');
-  await expect(picker).toHaveValue('fxUSD');
+  await expect(picker).toContainText('fxUSD');
   await navigate('token=fxSAVE&from=Ethereum');
-  await expect(picker).toHaveValue('fxSAVE');
+  await expect(picker).toContainText('fxSAVE');
   await expect(send).toContainText('Ethereum');
 });
 
@@ -1127,7 +1138,7 @@ test('Move matches the approved HTML control geometry and state transitions', as
     await page.screenshot({ path: info.outputPath('app-' + width + '.png') });
   }
   await ref.locator('#bridgeAssetSelect').selectOption('fxSAVE');
-  await page.getByRole('combobox', { name: 'Bridge asset' }).selectOption('fxSAVE');
+  await chooseBridgeAsset(page, 'fxSAVE');
   await ref.locator('.bridge-pct-chip').nth(1).click();
   await page.getByRole('button', { name: '50%', exact: true }).click();
   await expect(ref.locator('.bridge-pct-chip').nth(1)).toHaveAttribute('aria-pressed', 'true');

@@ -26,29 +26,63 @@ test('Trade keeps sub-dollar BTC ticks distinct on the price axis', async ({ pag
   await expect.poll(() => page.evaluate(() => (window as Window & { priceAxisLabels?: Set<string> }).priceAxisLabels?.size ?? 0)).toBeGreaterThan(2);
 });
 
-test('compact Trade keeps the BTC pair and price clear of both controls', async ({ page }) => {
+test('short Trade shows the pair and quote above labeled controls and clears navigation', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 686 });
-  await page.goto('/trade?market=BTC');
-  const market = page.getByRole('region', { name: 'BTC market chart' });
-  const pair = market.getByRole('heading', { name: 'BTC / USD' });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('https://api.exchange.coinbase.com/products/*/stats', route => {
+    const last = route.request().url().includes('BTC-USD') ? 104000 : 2400;
+    return route.fulfill({ json: { open: last * 0.98, last, high: last, low: last * 0.96 } });
+  });
+  await page.goto('/trade');
+  const market = page.locator('.market-chart-panel');
+  const markets = market.getByRole('radiogroup', { name: 'Market' });
   const price = market.locator('.market-chart-header .text-display');
+  const change = market.locator('.market-chart-header').getByText(/% 24h$/);
+  const toggle = market.locator('.market-chart-toggle');
+  const action = page.locator('.trade-ticket .reviewTrigger .button-primary');
+  const nav = page.locator('nav.mobile-tabbar');
+  await expect(market.getByRole('heading', { name: 'ETH / USD' })).toBeVisible();
+  await expect(change).toBeVisible();
   await expect(price).toHaveText(/\$[\d,]+\.\d{2}/);
+  await markets.getByRole('radio', { name: 'BTC' }).click();
+  const pair = market.getByRole('heading', { name: 'BTC / USD' });
+  await expect(pair).toBeVisible();
+  await expect(change).toBeVisible();
+  await expect(price).toHaveText(/\$[\d,]+\.\d{2}/);
+  await page.getByRole('textbox', { name: 'Amount in WBTC' }).fill('0.01');
+  await expect(page.locator('[data-trade-outcome]')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 
-  for (const width of [320, 430, 519, 520, 768]) {
-    await page.setViewportSize({ width, height: 686 });
-    await expect(pair).toBeVisible();
-    expect(await pair.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-    const markets = await market.getByRole('radiogroup', { name: 'Market' }).boundingBox();
-    const toggle = await market.getByRole('button', { name: 'Show chart' }).boundingBox();
-    const quote = await price.boundingBox();
-    expect(quote!.x, `market switch at ${width}px`).toBeGreaterThanOrEqual(markets!.x + markets!.width);
-    expect(quote!.x + quote!.width, `chart toggle at ${width}px`).toBeLessThanOrEqual(toggle!.x);
+  for (const [width, height] of [[320, 686], [430, 694], [519, 686], [520, 686], [768, 686]]) {
+    await page.setViewportSize({ width, height });
+    for (const label of ['Show chart', 'Hide chart']) {
+      await expect(toggle.locator('span')).toHaveText(label);
+      await expect(markets.getByText('ETH', { exact: true })).toBeVisible();
+      await expect(markets.getByText('BTC', { exact: true })).toBeVisible();
+      expect(await pair.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      const [name, quote, switches, button, text] = await Promise.all([
+        pair.boundingBox(), price.boundingBox(), markets.boundingBox(), toggle.boundingBox(), toggle.locator('span').boundingBox(),
+      ]);
+      expect(text!.width, label).toBeGreaterThan(40);
+      expect(quote!.x).toBeGreaterThanOrEqual(name!.x + name!.width);
+      expect(quote!.y + quote!.height).toBeLessThanOrEqual(switches!.y);
+      expect(switches!.x + switches!.width).toBeLessThanOrEqual(button!.x);
+      expect(switches!.y + switches!.height / 2).toBeCloseTo(button!.y + button!.height / 2, 0);
+      if (label === 'Show chart') {
+        const [cta, dock, outcome] = await Promise.all([
+          action.boundingBox(), nav.boundingBox(), page.locator('[data-trade-outcome]').boundingBox(),
+        ]);
+        expect(cta!.y, `${width}×${height}`).toBeGreaterThanOrEqual(outcome!.y + outcome!.height);
+        expect(cta!.y + cta!.height, `${width}×${height}`).toBeLessThanOrEqual(dock!.y);
+      }
+      await toggle.click();
+    }
   }
 });
 
 test('short targets start at 1× and show the exact slider selection', async ({ page }) => {
-  await page.setViewportSize({ width: 591, height: 686 });
+  await page.setViewportSize({ width: 320, height: 686 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/trade', { waitUntil: 'domcontentloaded' });
   await page.getByRole('radio', { name: 'Short', exact: true }).click();
   const ticket = page.locator('.trade-ticket');
@@ -59,9 +93,16 @@ test('short targets start at 1× and show the exact slider selection', async ({ 
   await expect(ticket.getByText(/short exposure$/)).toHaveCount(0);
   await ticket.getByRole('textbox', { name: /^Amount in/ }).fill('1');
   await expect(ticket.getByRole('textbox', { name: 'Target leverage' })).toHaveCount(0);
-  await slider.press('ArrowRight');
-  await expect(slider).toHaveValue('1.1');
-  await expect(ticket.getByText('1.1×', { exact: true })).toBeVisible();
+  const thumb = slider.locator('..').locator(':scope > span[aria-hidden="true"]');
+  for (const key of ['Home', 'ArrowRight', 'End', 'ArrowLeft']) {
+    await slider.press(key);
+    const value = await slider.inputValue();
+    if (key === 'ArrowRight') expect(value).toBe('1.1');
+    const label = ticket.getByText(`${value}×`, { exact: true }).filter({ visible: true });
+    await expect(label).toHaveCount(1);
+    const [mark, caption] = await Promise.all([thumb.boundingBox(), label.boundingBox()]);
+    expect(Math.abs(mark!.x + mark!.width / 2 - caption!.x - caption!.width / 2), key).toBeLessThan(1);
+  }
   await page.getByRole('radio', { name: 'Long', exact: true }).click();
   await expect(ticket.getByText(/short exposure$/)).toHaveCount(0);
 });

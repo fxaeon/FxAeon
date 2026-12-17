@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import Link from 'next/link';
 import { ArrowUpDown } from 'lucide-react';
 import TokenIcon from '@/components/TokenIcon';
 import { DecimalInput } from '@/components/DecimalInput';
@@ -24,6 +25,8 @@ export type AmountFieldProps = {
   /** A pool-owned preset group or capacity readout in the field's normal slots. */
   shortcutContent?: ReactNode;
   balanceContent?: ReactNode;
+  /** A route can supply its own action or pass false for an optional, unused leg. */
+  emptyBalanceAction?: ReactNode;
   referenceStyle?: boolean;
   hint?: string; balance?: string | null; balanceState?: TokenBalanceView;
   allowAll?: boolean; allowZero?: boolean; showPercentages?: boolean; showMax?: boolean;
@@ -78,7 +81,7 @@ function submitNearestAction(event: KeyboardEvent<HTMLInputElement>) {
 }
 
 /** Provider-independent field view for isolated use and component testing. */
-export function AmountFieldView({ value, onChange, symbol, label, labelContent, shortcutContent, balanceContent, referenceStyle = false, hint, balance, balanceState,
+export function AmountFieldView({ value, onChange, symbol, label, labelContent, shortcutContent, balanceContent, emptyBalanceAction, referenceStyle = false, hint, balance, balanceState,
   allowAll = false, allowZero = false, showPercentages = true, showMax = true, showShortcuts,
   showUsdValue = true, showUnitPrice = false, compact = false, disabled = false,
   maxDecimals = 18, placeholder = '0.00', constraintError, maxAmount, onMax,
@@ -94,15 +97,16 @@ export function AmountFieldView({ value, onChange, symbol, label, labelContent, 
   // An explicit unavailable state always wins over a legacy balance prop.
   const available = balanceState ? balanceState.status === 'ready' ? balanceState.amount ?? null : null : balance;
   const entered = value.trim();
+  const wholeBalance = allowAll && entered.toLowerCase() === 'all';
   // Keep the whole-balance sentinel internal. Show the exact balance when it
   // is known; an unavailable balance remains visibly empty instead of showing
   // a non-numeric sentinel or implying a guessed amount.
-  const displayValue = allowAll && entered.toLowerCase() === 'all' ? available ?? '' : value;
+  const displayValue = wholeBalance ? available ?? '' : value;
   const preview = compactAmountEntry(displayValue, maxDecimals)
     ?? (referenceStyle ? formatRestingAmount(displayValue) : null);
   useEffect(() => { if (displayValue.length <= 12) setEntryExpanded(false); }, [displayValue]);
   // "all" spends the whole balance, so it is worth what the balance is worth.
-  const worthOf = allowAll && entered.toLowerCase() === 'all' ? available ?? '' : entered;
+  const worthOf = wholeBalance ? available ?? '' : entered;
   const worth = worthOf && !decimalInputError(worthOf, maxDecimals, { allowZero: true }) ? usdValueForDecimal(worthOf, price) : null;
   const usd = /^[0.]*$/.test(entered) ? '$0.00' : worth === null ? null : formatUsd(worth);
   // Dollar entry needs a fresh price; without one the field stays in tokens.
@@ -122,12 +126,20 @@ export function AmountFieldView({ value, onChange, symbol, label, labelContent, 
   const maximum = maxAmount === null ? null : maxAmount ?? available;
   const hasMaximum = Boolean(maximum && positiveDecimal(maximum, maxDecimals));
   const exceedsBalance = Boolean(available && value && compareExactDecimals(value, available, maxDecimals) === 1);
+  const zeroBalance = balanceContent == null && available != null && compareExactDecimals(available, '0', maxDecimals) === 0;
+  const balanceAction = zeroBalance && balanceState?.status === 'ready'
+    ? emptyBalanceAction ?? (tokenSelector && <Link href="/qr">Receive {tokenSymbol(symbol)}</Link>)
+    : null;
   // An empty field is not an error: the form's action already says "Enter an amount",
   // so leaving the field (to pick an asset, say) never paints it red.
   const error = (entryError || decimalInputError(value, maxDecimals, { allowAll, allowZero })) ?? constraintError
-    ?? (!exceedsBalance ? null : hasBalance
+    ?? (exceedsBalance && !zeroBalance
       ? `Amount exceeds your available ${formatBalanceDecimal(available!, 8)} ${tokenSymbol(symbol)}. Enter less${showMax ? ' or use Max' : ''}.`
-      : `This wallet has no ${tokenSymbol(symbol)}. Add some${tokenSelector ? ' or choose another asset' : ''} to continue.`);
+      : null);
+  // A confirmed zero already has a visible balance and a recovery action. Point
+  // invalid drafts at that row instead of repeating the same fact below it.
+  const balanceInvalid = !error && zeroBalance && (exceedsBalance || wholeBalance);
+  const errorId = error ? `${id}-error` : balanceInvalid ? `${id}-balance` : undefined;
   const showBalance = balanceState?.status !== 'disconnected' && (balance !== undefined || balanceState !== undefined);
   const canUseMax = allowAll ? hasBalance : hasMaximum || (maxAmount === null && hasBalance);
   const percentagesVisible = showShortcuts !== false && showPercentages;
@@ -139,7 +151,13 @@ export function AmountFieldView({ value, onChange, symbol, label, labelContent, 
     amount: positiveDecimal(calculateFractionDecimal(available, percent, maxDecimals), maxDecimals),
   })) : [];
   const selectedFraction = !isMax && fractions.find(preset => preset.amount && compareExactDecimals(preset.amount, value, maxDecimals) === 0);
-  const describedBy = [hint && `${id}-hint`, (showBalance || balanceContent != null) && `${id}-balance`, error && `${id}-error`, maxError && `${id}-max-error`].filter(Boolean).join(' ') || undefined;
+  const describedBy = [
+    hint && `${id}-hint`,
+    (showBalance || balanceContent != null) && `${id}-balance`,
+    balanceAction && `${id}-balance-action`,
+    error && `${id}-error`,
+    maxError && `${id}-max-error`,
+  ].filter(Boolean).join(' ') || undefined;
   const inactive = disabled || !hydrated;
   const change = (next: string) => { setMaxError(''); setEntryError(''); onChange(next); };
   const changeUsd = (next: string) => {
@@ -166,7 +184,7 @@ export function AmountFieldView({ value, onChange, symbol, label, labelContent, 
     if (next) change(next);
   };
   return <div className={styles.field} data-amount-field="unified" data-compact={compact || undefined} data-product-amount={referenceStyle || undefined}>
-    <div className={`${styles.surface} amount-control`} data-focus-field data-invalid={Boolean(error) || undefined}>
+    <div className={`${styles.surface} amount-control`} data-focus-field data-invalid={Boolean(errorId) || undefined}>
       <div className={styles.labelRow}>
         <label htmlFor={id}>{labelContent ?? label}</label>
       {shortcutContent != null ? <div className={styles.shortcutPlacement}>{shortcutContent}</div> : hasShortcuts && <div role="group" aria-label={`${label} shortcuts`} className={`${presetStyles.shortcuts} ${styles.shortcutPlacement}`}>
@@ -187,7 +205,7 @@ export function AmountFieldView({ value, onChange, symbol, label, labelContent, 
           title={preview && !usdEntry ? displayValue : undefined}
           onFocus={() => { if (!usdEntry && displayValue.length > 12) setEntryExpanded(true); }}
           onKeyDown={submitNearestAction} disabled={inactive} autoComplete="off" spellCheck={false} placeholder={usdEntry ? '0' : placeholder} maxLength={100}
-          aria-label={usdEntry ? `${label} in US dollars` : `${label} in ${tokenSymbol(symbol)}`} aria-describedby={describedBy} aria-invalid={Boolean(error)} aria-errormessage={error ? `${id}-error` : undefined} required={!allowZero} />
+          aria-label={usdEntry ? `${label} in US dollars` : `${label} in ${tokenSymbol(symbol)}`} aria-describedby={describedBy} aria-invalid={Boolean(errorId)} aria-errormessage={errorId} required={!allowZero} />
         {preview && !usdEntry && <span className={styles.entryPreview} aria-hidden="true" style={{ '--amount-preview-length': preview.length } as CSSProperties}>{preview}</span>}
         </span>
         <div className={styles.token}>{tokenSelector ?? <span className={styles.tokenLabel} title={tokenSymbol(symbol)}><TokenIcon symbol={symbol} size={24} /><span>{tokenSymbol(symbol)}</span></span>}</div>
@@ -200,10 +218,11 @@ export function AmountFieldView({ value, onChange, symbol, label, labelContent, 
           </button>
           : usd ?? <ValueOrSkeleton value="—" width="sm" status={priceStatus === 'loading' ? 'loading' : 'unavailable'} label={priceStatus === 'loading' ? 'Loading USD value' : 'USD value unavailable'} />}</span>}
         {balanceContent != null ? <span className={styles.balance} id={`${id}-balance`}>{balanceContent}</span> :
-          showBalance && <span className={styles.balance} id={`${id}-balance`} title={balanceState?.reason ?? (available ? `${available} ${tokenSymbol(symbol)}` : 'Balance unavailable')}>
+          showBalance && <span className={styles.balance} id={`${id}-balance`} role={balanceInvalid ? 'alert' : undefined} title={balanceState?.reason ?? (available ? `${available} ${tokenSymbol(symbol)}` : 'Balance unavailable')}>
           {referenceStyle ? 'Bal:' : 'Available:'} <strong><ValueOrSkeleton value={available != null ? `${formatBalanceDecimal(available, 8)} ${tokenSymbol(symbol)}` : '—'} width="sm"
             status={balanceState?.status === 'loading' || !balanceState && available == null ? 'loading' : 'unavailable'} label="Available balance" /></strong>
         </span>}
+        {balanceAction && <span className={styles.balanceAction} id={`${id}-balance-action`}>{balanceAction}</span>}
         {showUnitPrice && price && <span>{formatUsdPrice(price)} / {tokenSymbol(symbol)}</span>}
       </div>}
     </div>

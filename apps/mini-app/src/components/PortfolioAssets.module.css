@@ -1,15 +1,13 @@
 .assets { min-width: 0; scroll-margin-top: 24px; }
 .sectionHeading { display: flex; align-items: center; justify-content: flex-end; margin-bottom: 12px; }
 .networkSelect { position: relative; display: inline-flex; min-width: 0; max-width: 100%; align-items: center; }
-.networkTrigger { position: relative; isolation: isolate; display: inline-flex; max-width: 100%; min-height: 44px; margin-block: -4px; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: 14px; padding: 8px 12px; background: transparent; color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; }
-/* Keep the quiet 36px pill while the button itself owns a 44px hit surface. */
-.networkTrigger::before { content: ''; position: absolute; z-index: -1; inset: 4px 0; border-radius: inherit; background: var(--surface-2); pointer-events: none; }
+.networkTrigger { display: inline-flex; max-width: 100%; min-height: 44px; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: var(--radius-sm); padding: 8px; background: transparent; color: var(--mut); font-size: 13px; font-weight: 500; cursor: pointer; }
 @media (max-width: 374px) {
   .networkTrigger { padding-inline: 7px; gap: 4px; }
   .networkTrigger > svg:first-child:not(:last-child) { display: none; }
 }
 .networkTrigger > svg:last-child { width: 12px; height: 12px; flex: none; color: var(--mut); }
-.networkTrigger:hover::before, .networkTrigger[aria-expanded='true']::before { background: var(--surface-3); }
+.networkTrigger:is(:hover, [aria-expanded='true']) { background: var(--surface); color: var(--text); }
 .networkMenu { position: absolute; z-index: 60; top: calc(100% + 8px); right: 0; display: grid; width: 220px; max-width: calc(100vw - 32px); max-height: min(260px, 60dvh); overflow-y: auto; overscroll-behavior: contain; gap: 4px; border: 0; border-radius: 20px; padding: 6px; background: var(--surface); box-shadow: var(--elevation-2); }
 .networkMenu[data-placement='above'] { top: auto; bottom: calc(100% + 8px); }
 .networkOption { display: flex; min-width: 0; min-height: 48px; align-items: center; gap: 10px; border: 0; border-radius: 12px; padding: 8px 10px; background: transparent; color: var(--text); text-align: left; cursor: pointer; }
@@ -75,7 +73,7 @@
   .assets > [aria-label='Loading assets'] > div { padding-inline: 22px; }
 }
 .showAll { display: flex; min-height: 44px; width: 100%; align-items: center; justify-content: center; margin-top: 4px; border-top: 0; color: var(--mint-text); font-size: 13px; font-weight: 600; }
-.showAll:focus-visible, .empty :is(a, button):focus-visible, .lowValueGroup > summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 8px; }
+.showAll:focus-visible, .lowValueGroup > summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 8px; }
 .lowValueGroup { min-width: 0; margin-top: 5px; }
 .lowValueGroup > summary { display: flex; min-width: 0; min-height: 44px; align-items: center; gap: 6px; padding: 8px 4px; cursor: pointer; list-style: none; }
 .lowValueGroup > summary::-webkit-details-marker { display: none; }
@@ -85,8 +83,3 @@
 .lowValueTotal { color: var(--mut); font-size: 13px; font-variant-numeric: tabular-nums; }
 .lowValueGroup > summary > svg { flex: 0 0 auto; color: var(--mut); }
 .lowValueGroup[open] > summary > svg { transform: rotate(180deg); }
-.empty { display: flex; min-width: 0; min-height: 98px; flex-wrap: wrap; align-items: center; gap: 12px; padding: 18px 0; color: var(--mut); font-size: 13px; }
-.empty > svg { flex: 0 0 auto; color: var(--mut); }
-.empty p { display: grid; min-width: 0; flex: 1 1 140px; gap: 3px; margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
-.empty p strong { color: var(--text); font-size: 14px; font-weight: 550; }
-.empty a, .empty button { display: inline-flex; min-height: 44px; flex: 0 0 auto; align-items: center; margin-left: auto; color: var(--mint-text); font-size: 13px; font-weight: 500; }

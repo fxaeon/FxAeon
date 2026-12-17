@@ -2,6 +2,7 @@ import { formatUnits } from 'viem';
 import { groupDigits } from '@/lib/amount';
 import type { PlannedRoute } from '@/lib/fx';
 import type { ReviewFact } from '@/lib/fx/reviewFormatting';
+import { REVIEW_MINIMUMS } from './reviewSummary';
 
 export type ReviewStage = 'input' | 'planning' | 'review' | 'executing' | 'result';
 export type ReviewTransition = 'prepare' | 'prepared' | 'prepare-failed' | 'begin-signing' | 'completed' | 'return-to-input' | 'interrupted' | 'signing-failed';
@@ -98,7 +99,7 @@ export function consequenceSummary(facts: readonly ReviewFact[]): ReviewFact[] {
   const consequenceLabels = new Set([
     'Amount', 'Input amount', 'Deposit', 'Borrow', 'Debt added', 'Repay', 'Withdraw', 'fxSAVE', 'Receive',
     'Estimated fxSAVE received', 'Estimated received', 'Estimated fxUSD received', 'f(x) fee', 'f(x) fee rate', 'Availability',
-    'Minimum received', 'Quoted minimum received', 'Position', 'Target leverage', 'Leverage',
+    ...REVIEW_MINIMUMS, 'Position', 'Target leverage', 'Leverage',
     'Source network', 'Destination network', 'Asset', 'Recipient', 'Bridge fee', 'Mode', 'Collateral', 'Debt',
     'Current collateral', 'Expected collateral', 'Current debt', 'Expected debt', 'Expected receive',
     'Estimated collateral', 'Estimated debt', 'Loan-to-value',

@@ -145,6 +145,12 @@ test('the verified production artifact is revision-stamped and uploaded only for
   assert.match(stamp, /node scripts\/release_revision\.mjs write "\$RELEASE_SHA"/);
 
   const deploy = step('Deploy verified production artifact');
+  const recording = step('Record verified production digest');
+  assert.ok(workflow.indexOf(step('Check built frontend for configured server secrets')) < workflow.indexOf(recording));
+  assert.ok(workflow.indexOf(recording) < workflow.indexOf(deploy));
+  assert.ok(recording.includes('node scripts/release_revision.mjs digest "$RELEASE_SHA"'));
+  assert.ok(deploy.includes('VERIFIED_DIGEST: ${{ steps.artifact.outputs.sha256 }}'));
+  assert.match(deploy, /release_revision\.mjs digest[\s\S]*!= "\$VERIFIED_DIGEST"[\s\S]*exit 1[\s\S]*wrangler pages deploy/);
   assert.match(deploy, /git ls-remote origin refs\/heads\/main/);
   assert.match(deploy, /\$RELEASE_SHA/);
   assert.match(deploy, /wrangler pages deploy apps\/mini-app\/dist --project-name=fxaeon --branch=main --commit-hash=/);

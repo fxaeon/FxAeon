@@ -117,7 +117,9 @@ function ActivityFeed({ walletAddress, compact, inDialog }: { walletAddress: Add
   const unverified = filtered.filter((item) => item.spamSuspect);
   const visible = compact ? verified.slice(0, 3) : verified;
   const drafts = data.drafts ?? [];
-  const unavailable = !activity.isPending && rows.length === 0 && data.partial;
+  const settledWithoutRows = !activity.isPending && rows.length === 0;
+  const unavailable = settledWithoutRows && data.partial;
+  const empty = settledWithoutRows && !data.partial;
   const narrowed = Boolean(query) || filter !== 'all' || chain !== 'all';
   // The wallet dialog keeps its own History row, so it only previews rows that exist.
   if (inDialog && !activity.isPending && !data.partial && verified.length === 0) return null;
@@ -134,10 +136,19 @@ function ActivityFeed({ walletAddress, compact, inDialog }: { walletAddress: Add
       <ul className={styles.list}>{day.rows.map((item) => <li key={item.id}><ActivityRow item={item} prices={prices} grouped onOpen={open(item)} /></li>)}</ul>
     </Fragment>);
   return <section className={styles.section} data-full-history={!compact || undefined} aria-label={compact ? 'Recent history' : 'Transaction history'}>
-    {compact ? <SectionTitle level={inDialog ? 3 : 2} right={<div className={styles.toolbar}>
-      {!inDialog && <Link href="/history" aria-label="View all history">View all<ChevronRight size={14} aria-hidden="true" /></Link>}
-      {refresh}
-    </div>}>History</SectionTitle> : <h2 className="sr-only">History</h2>}
+    {!compact ? <h2 className="sr-only">History</h2>
+      : inDialog ? <SectionTitle level={3} right={<div className={styles.toolbar}>{refresh}</div>}>History</SectionTitle>
+      : <div className={styles.previewHeader}>
+        {empty && <History size={20} aria-hidden="true" />}
+        <div>
+          <h2>History</h2>
+          {empty && <p>No activity yet</p>}
+        </div>
+        <div className={styles.toolbar}>
+          <Link href="/history" aria-label="View all history">View all<ChevronRight size={14} aria-hidden="true" /></Link>
+          {refresh}
+        </div>
+      </div>}
     {!compact && <div className={styles.filters}>
       <FilterSelect label="Activity status" value={filter} onChange={setFilter} options={[{ value: 'all', label: 'All activity' }, { value: 'confirmed', label: 'Confirmed' }, { value: 'pending', label: 'Pending' }, { value: 'failed', label: 'Failed' }]} />
       <FilterSelect label="Activity network" value={chain} onChange={setChain} options={[{ value: 'all', label: 'All networks' }, { value: '1', label: 'Ethereum' }, { value: '8453', label: 'Base' }]} />
@@ -151,10 +162,10 @@ function ActivityFeed({ walletAddress, compact, inDialog }: { walletAddress: Add
     {activity.isPending && rows.length === 0 ? waitingRows
       : unavailable ? <AccountReadFailure label="History unavailable" onRetry={retry} retrying={activity.isFetching}>{waitingRows}</AccountReadFailure>
       : verified.length > 0 ? list(visible)
-      : rows.length === 0 ? <div className={styles.empty} data-compact={compact || undefined}>
-        {!compact && <History size={24} aria-hidden="true" />}
+      : empty ? !compact && <div className={styles.empty}>
+        <History size={24} aria-hidden="true" />
         <strong>No activity yet</strong><span>Trades, vault deposits, bridges and wallet transfers appear here.</span>
-        {!compact && <Link href="/qr">Receive assets</Link>}
+        <Link href="/qr">Receive assets</Link>
       </div>
       : narrowed && !unverified.length ? <div className={styles.empty}>
         <strong>No matching activity</strong><span>None of the loaded activity matches these filters.</span>

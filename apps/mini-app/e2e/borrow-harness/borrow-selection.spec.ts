@@ -578,14 +578,14 @@ test('optional collateral treats blank and exact zero equally without skipping p
   await expect(review).toBeEnabled();
   await changeSnapshot(page, (harness) => { harness.balances = { ETH: { status: 'ready', amount: '0' } }; });
   await expect(review).toBeDisabled();
-  await expect(review).toHaveAttribute('data-blocker', 'No ETH available');
+  await expect(review).toHaveAttribute('data-blocker', 'Review borrowing');
   await deposit.fill('0');
   await page.getByLabel('Additional fxUSD to borrow').fill('0');
   await expect(review).toBeDisabled();
   await expect(review).toHaveAttribute('data-blocker', 'Enter an amount');
 });
 
-test('adding collateral alone names an empty wallet instead of asking for an amount', async ({ page }) => {
+test('adding collateral alone stays blocked for an empty wallet', async ({ page }) => {
   await mount(page);
   await page.getByRole('button', { name: 'Your positions' }).click();
   await page.getByRole('button', { name: /^Manage (ETH|BTC) position #/ }).first().click();
@@ -595,7 +595,7 @@ test('adding collateral alone names an empty wallet instead of asking for an amo
   await changeSnapshot(page, (harness) => { harness.balances = { ETH: { status: 'ready', amount: '0' } }; });
   const review = page.getByRole('button', { name: /^(Review borrowing|Borrow [\d,.]+ fxUSD)$/ });
   await expect(review).toBeDisabled();
-  await expect(review).toHaveAttribute('data-blocker', 'No ETH available');
+  await expect(review).toHaveAttribute('data-blocker', 'Review borrowing');
 });
 
 test('borrowing limits round toward safety: room rounds down, minimums and loan-to-value round up', async ({ page }) => {
@@ -638,7 +638,7 @@ test('disconnected new borrow calculates live capacity and LTV without zero-bala
   const meter = page.getByRole('meter', { name: 'Loan-to-value against the pool maximum' });
   await expect(meter).toHaveAttribute('aria-valuetext', '≤ 66.67% of a 85.5% limit');
   await expectRiskFacts(page.getByRole('region', { name: 'Position risk' }), '≤ 66.67%');
-  await expect(page.getByText(/Add ETH to your wallet to supply collateral/)).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Receive ETH' })).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveCount(0);
   expect(await page.evaluate(() => ({ planners: globalThis.__borrowHarness.plannerCount, walletRequests: globalThis.__borrowHarness.walletRequestCount })))
     .toEqual({ planners: 0, walletRequests: 0 });
@@ -998,12 +998,25 @@ test('WBTC Max allows review and one wei over the guarded limit blocks it', asyn
 });
 
 test('empty collateral guidance leads to receiving funds only for a verified zero balance', async ({ page }) => {
-  await mount(page);
+  const open = await styledWorkspace(page);
+  await open(320, 740);
+  const collateral = page.getByRole('textbox', { name: 'Collateral in ETH', exact: true });
   const receive = page.getByRole('link', { name: 'Receive ETH', exact: true });
   await changeSnapshot(page, (harness) => { harness.balances = { ETH: { status: 'ready', amount: '0' } }; });
   await expect(receive).toHaveAttribute('href', '/qr');
+  await expect(collateral).toHaveAttribute('aria-invalid', 'false');
+  await collateral.fill('1');
+  await expect(collateral).toHaveAttribute('aria-invalid', 'true');
+  await expect(collateral).toHaveAccessibleDescription(/0 ETH.*Receive ETH/);
+  await expect(page.getByRole('button', { name: 'Review borrowing' })).toBeDisabled();
+  await expect(page.getByText(/This wallet has no|Add ETH to your wallet to supply collateral/)).toHaveCount(0);
+  await expect(receive).toHaveCount(1);
+  await receive.focus();
+  await expect(receive).toBeFocused();
+  expect(await receive.evaluate(link => link.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
   await changeSnapshot(page, (harness) => { harness.balances = { ETH: { status: 'loading', amount: '0' } }; });
   await expect(receive).toHaveCount(0);
+  await expect(collateral).toHaveAttribute('aria-invalid', 'false');
 });
 
 test('repayment outcomes use the selected position debt and clear invalid input', async ({ page }) => {
@@ -1016,7 +1029,13 @@ test('repayment outcomes use the selected position debt and clear invalid input'
   await page.getByLabel('Repay amount', { exact: true }).fill('40');
   await expect(outcome).toContainText('Total debt100 fxUSD → 60 fxUSD');
   await expect(outcome).not.toContainText('Before conversion and fees');
+  const review = page.getByRole('button', { name: 'Review repayment' });
+  await changeSnapshot(page, (harness) => { harness.balances = { fxUSD: { status: 'ready', amount: '0' } }; });
+  await expect(review).toBeDisabled();
   await page.getByLabel('Repay amount', { exact: true }).fill('all');
+  await expect(review).toBeDisabled();
+  await changeSnapshot(page, (harness) => { harness.balances = { fxUSD: { status: 'ready', amount: '100' } }; });
+  await expect(review).toBeEnabled();
   await expect(outcome).toContainText('Total debt100 fxUSD → 0 fxUSD');
   await page.getByLabel('Repay amount', { exact: true }).fill('101');
   await expect(outcome).toHaveCount(0);

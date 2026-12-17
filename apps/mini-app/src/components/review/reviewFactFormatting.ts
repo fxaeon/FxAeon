@@ -1,6 +1,7 @@
 import type { ReviewFact } from '../../lib/fx/reviewFormatting';
 import { groupDigits } from '../../lib/amount';
 import { readableReviewAmount } from './reviewHierarchy';
+import { REVIEW_MINIMUMS } from './reviewSummary';
 
 export type FormattedReviewFactValue = {
   /** Display copy only. Never use this to construct an amount or signing term. */
@@ -55,7 +56,10 @@ export function formatReviewFactValue(fact: Pick<ReviewFact, 'label' | 'value' |
     parsed = { amount: currencyRatio[4], sign: currencyRatio[2], prefix: currencyRatio[3], suffix: currencyRatio[5], approximate: Boolean(currencyRatio[1]) };
   }
   if (parsed) {
-    const rounded = readableReviewAmount(parsed.amount.replace(/,/g, ''));
+    const amount = parsed.amount.replace(/,/g, '');
+    const rounded = REVIEW_MINIMUMS.has(fact.label) || fact.label === 'Approval'
+      ? { value: amount, shortened: false }
+      : readableReviewAmount(amount);
     shortened = rounded.shortened;
     approximate = parsed.approximate || shortened;
     display = `${approximate ? '≈ ' : ''}${parsed.sign}${parsed.prefix}${groupDigits(rounded.value)}${parsed.suffix}`;

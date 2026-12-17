@@ -43,6 +43,7 @@ export function TradeContext({ market, side, openPositions, positionsStatus }: {
   const oracleDifference = useOracleMarketDifference(oracle.value, prices);
   const fundingDisplay = funding.rate ? tradeFundingDisplay(funding.rate) : null;
   const fundingState = funding.rate && (funding.rate.ratio === 0n ? 'Off' : 'On');
+  const positionCount = positionsStatus === 'ready' ? openPositions : null;
   const observed = prices.updatedAts?.fxUSD ?? prices.updatedAt;
   const fxUSD = prices.status !== 'stale' && prices.status !== 'unavailable' && observed && Date.now() >= observed && Date.now() - observed < USD_PRICE_MAX_AGE_MS && typeof prices.prices.fxUSD === 'number' && Number.isFinite(prices.prices.fxUSD) && prices.prices.fxUSD > 0 ? prices.prices.fxUSD : undefined;
   return <div className={styles.context}>
@@ -64,7 +65,15 @@ export function TradeContext({ market, side, openPositions, positionsStatus }: {
       </dl>
     </section>
     <details className={styles.protection}><summary><ShieldCheck size={19} />How protection works<ChevronDown size={17} /></summary><div className={styles.protectionBody}><p className={styles.note}>When a position reaches its rebalance threshold, f(x) can reduce its leverage. Even after rebalancing, losses and liquidation remain possible.</p><Link href="/docs/guide/trade">How rebalancing works <ChevronRight size={15} /></Link></div></details>
-    {positionsStatus !== 'disconnected' && <section className={`${styles.surface} ${styles.exposure}`} aria-labelledby="trade-exposure-title"><header className={styles.heading}><h2 id="trade-exposure-title">Your existing exposure</h2>{!(positionsStatus === 'ready' && openPositions === 0) && <Link href="/positions">View positions <ChevronRight size={15} /></Link>}</header><p className={styles.note}>{positionsStatus === 'ready' && openPositions !== null ? openPositions === 0 ? `No open ${market} positions.` : `${openPositions} open ${market} position${openPositions === 1 ? '' : 's'}, across long and short. Review your positions before adding exposure.` : <MissingValue announce={false} width="xl" status={positionsStatus === 'loading' ? 'loading' : 'unavailable'} label={positionsStatus === 'loading' ? 'Loading existing exposure' : 'Existing exposure unavailable'} />}</p></section>}
-
+    {positionsStatus !== 'disconnected' && positionCount !== 0 && (
+      <section className={styles.exposure} aria-label="Your existing exposure">
+        {positionCount === null && <MissingValue announce={false} width="xl" status={positionsStatus === 'loading' ? 'loading' : 'unavailable'}
+          label={positionsStatus === 'loading' ? 'Loading existing exposure' : 'Existing exposure unavailable'} />}
+        <Link href="/positions" title="Includes long and short positions">
+          {positionCount === null ? 'View positions' : `View ${positionCount} open ${market} position${positionCount === 1 ? '' : 's'}`}
+          <ChevronRight size={15} aria-hidden="true" />
+        </Link>
+      </section>
+    )}
   </div>;
 }

@@ -240,10 +240,21 @@ test('Bridge groups hero digits without numeric conversion and does not expand a
 });
 
 
-test('Bridge minimum with phone-like precision stays compact and static', async () => {
- const { BridgeReviewSummary } = await import('../src/components/review/BridgeReviewSummary');
- const html=renderToStaticMarkup(React.createElement(BridgeReviewSummary,{facts:[{label:'Minimum received',value:'720.89147659306640625 fxUSD'}],allFacts:[]}));
- assert.match(html,/≈ 720.89 fxUSD/);
- assert.doesNotMatch(html,/Show full minimum received value|720.89147659306640625 fxUSD/);
- assert.doesNotMatch(html,/lucide-chevron-down/);
+test('Bridge minimum shows the exact signed amount without expanding', async () => {
+  const { BridgeReviewSummary } = await import('../src/components/review/BridgeReviewSummary');
+  const html = renderToStaticMarkup(React.createElement(BridgeReviewSummary, {
+    facts: [{ label: 'Minimum received', value: '720.89147659306640625 fxUSD' }],
+    allFacts: [],
+  }));
+  assert.match(html, />720\.89147659306640625 fxUSD</);
+  assert.doesNotMatch(html, /≈ 720\.89|Show full minimum received value|lucide-chevron-down/);
+});
+
+test('Compare distinguishes two minimums that round to the same displayed amount', async () => {
+  const { UpdatedQuoteSummary } = await import('../src/components/review/ActionReviewSummary');
+  const html = renderToStaticMarkup(React.createElement(UpdatedQuoteSummary, {
+    changes: [{ label: 'Minimum received', before: '99.9999 fxUSD', after: '99.9951 fxUSD' }],
+  }));
+  assert.match(html, />99\.9999 fxUSD<.*>99\.9951 fxUSD</);
+  assert.doesNotMatch(html, /100 fxUSD/);
 });

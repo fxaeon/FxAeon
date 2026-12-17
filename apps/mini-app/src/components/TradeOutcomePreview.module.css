@@ -61,6 +61,9 @@
   .facts { gap: 4px; }
   .row { font-size: 12px; }
 }
+@media (max-width: 899px) and (max-height: 740px) {
+  .facts { gap: 0; }
+}
 
 @media (prefers-reduced-motion: no-preference) {
   .outcome { animation: trade-outcome-open var(--dur-base) var(--ease-out) both; }

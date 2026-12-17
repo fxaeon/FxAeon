@@ -10,6 +10,7 @@ import { ReviewTermRow } from './ReviewTermRow';
 import { ValueOrSkeleton } from '@/components/MissingValue';
 import { plainAmountLabel, tokenAmountParts } from './transactionAmountPresentation';
 import { readableReviewAmount } from './reviewHierarchy';
+import { REVIEW_MINIMUMS } from './reviewSummary';
 import styles from './TransactionHero.module.css';
 
 /** What the hero's mark says: nothing yet, proven, stopped, or not known. */
@@ -22,7 +23,9 @@ export type HeroMark = { symbol: string; chainId?: 1 | 8453 };
 export function displayedAmount(fact: ReviewFact) {
   const parts = tokenAmountParts(fact);
   if (!parts) return null;
-  const readable = readableReviewAmount(parts.amount);
+  const readable = REVIEW_MINIMUMS.has(fact.label)
+    ? { value: parts.amount, shortened: false }
+    : readableReviewAmount(parts.amount);
   const approx = readable.shortened || parts.approximate;
   const digits = groupDigits(readable.value.replace(/,/g, ''));
   const figure = `${approx ? '≈ ' : ''}${digits}`;

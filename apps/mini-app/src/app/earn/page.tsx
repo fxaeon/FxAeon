@@ -44,6 +44,7 @@ import { formatVaultUsd } from '@/lib/formatVaultUsd';
 import { formatAmount, parseAmount, type SaveToken } from '@/app/trade/fxUi';
 import { tokenSymbol } from '@/lib/fx/tokenPresentation';
 import { formatUnits } from 'viem';
+import { formatBalanceDecimal } from '@/lib/amount';
 import { amountBlocker } from '@/lib/formBlockers';
 import presentation from '@/components/SavingsWorkspace.module.css';
 import { ActionWorkspace } from '@/components/ProductLayout';
@@ -582,7 +583,7 @@ export default function EarnPage() {
     <AppShell>
       <ActionWorkspace className={presentation.workspace} density="compact">
         <PageHeading title="Earn" />
-        <div className={presentation.vaultLayout} data-review={!inputStage || mode === 'claim'} data-claim-flow={mode === 'claim'}>
+        <div className={presentation.vaultLayout} data-mode={mode} data-review={!inputStage || mode === 'claim'} data-claim-flow={mode === 'claim'}>
         {(inputStage || mode === 'claim') && <header className={presentation.vaultIdentity} data-claim-background={mode === 'claim'}>
           <TokenIcon symbol="fxSAVE" size={38} className={presentation.vaultMark} />
           <div className={presentation.titleRow}>
@@ -805,10 +806,8 @@ function EarnActionEditor({ mode, token, onTokenChange, amount, onAmountChange, 
   return <div className={presentation.editor} data-mode={mode}>
     {mode === 'deposit' && <>
       <AmountField referenceStyle label="Amount" labelContent="Deposit" symbol={labelToken(token)} value={amount} onChange={onAmountChange}
-        compact maxDecimals={token === 'usdc' ? 6 : 18} balanceState={amountBalance} tokenSelector={picker} />
-      {zeroExternalBalance && <p className={presentation.fundingGuide}>
-        <Link href="/qr">Receive assets on Ethereum</Link> or choose an asset with a balance.
-      </p>}
+        compact maxDecimals={token === 'usdc' ? 6 : 18} balanceState={amountBalance} tokenSelector={picker}
+        emptyBalanceAction={zeroExternalBalance && <Link href="/qr">Receive assets on Ethereum</Link>} />
       <section className={presentation.outcome} aria-label="Deposit outcome">
         {depositEstimate != null ?
         <EstimateRow label="Estimated fxSAVE received" amount={depositEstimate} symbol="fxSAVE"
@@ -936,12 +935,24 @@ function ClaimState({ data, loading, retry }: { data: SaveData; loading: boolean
   </section>;
 }
 
+function VaultExchangeRate({ config }: { config: SaveConfig }) {
+  const wei = config.totalAssetsWei * 10n ** 18n / config.totalSupplyWei;
+  const belowPrecision = wei === 0n && config.totalAssetsWei > 0n;
+  const exact = formatUnits(wei, 18);
+  const display = belowPrecision ? '<0.00001' : formatBalanceDecimal(exact, 5);
+  const rate = display.startsWith('<') ? display : `≈ ${display}`;
+  return <span title={belowPrecision ? '1 fxSAVE < 0.000000000000000001 fxSP' : `1 fxSAVE ≈ ${exact} fxSP`}>
+    1 fxSAVE <span className={presentation.rateQuote}>{rate} <small>fxSP</small></span>
+  </span>;
+}
+
 function VaultDetails({ config, loading, retry }: { config: SaveConfig | null; loading: boolean; retry?: () => void }) {
   const missing = (label: string, width: 'sm' | 'md' | 'lg' | 'xl') => <MissingValue width={width} status={loading ? 'loading' : 'unavailable'} label={label + (loading ? ' loading' : ' unavailable')} />;
-  const amount = (wei: bigint, unit: 'fxSP' | 'fxSAVE') => <span title={`${formatUnits(wei, 18)} ${unit}`}>{formatDisplayAmount(wei, 18, 18)} <small>{unit}</small></span>;
-  const rateWei = config && config.totalSupplyWei > 0n ? config.totalAssetsWei * 10n ** 18n / config.totalSupplyWei : null;
-  const rate = !config || rateWei === null ? null : rateWei === 0n && config.totalAssetsWei > 0n
-    ? '< 0.000000000000000001' : `≈ ${formatDisplayAmount(rateWei, 18, 18)}`;
+  const amount = (wei: bigint, unit: 'fxSP' | 'fxSAVE', digits = 2) => {
+    const exact = formatUnits(wei, 18);
+    const value = formatBalanceDecimal(exact, digits);
+    return <span title={`${exact} ${unit}`}>{value} <small>{unit}</small></span>;
+  };
   return <section aria-label="Vault details & transparency">
     <header className={presentation.cardTitle}><h3>Vault Configuration</h3>
       <div className={presentation.termsActions}>
@@ -953,12 +964,12 @@ function VaultDetails({ config, loading, retry }: { config: SaveConfig | null; l
     <div className={presentation.configGroups}>
       <MetricRows label="Vault Configuration" rows={[
         { label: 'Vault Contract', value: <VaultAddress /> },
-        { label: 'Exchange Rate', value: rate !== null ? <span>1 fxSAVE <span className={presentation.rateQuote}>{rate} <small>fxSP</small></span></span> : missing('Exchange Rate', 'xl') },
+        { label: 'Exchange Rate', value: config && config.totalSupplyWei > 0n ? <VaultExchangeRate config={config} /> : missing('Exchange Rate', 'xl') },
         { label: 'Total vault assets', value: config ? amount(config.totalAssetsWei, 'fxSP') : missing('Total vault assets', 'lg') },
         { label: 'Total Supply', value: config ? amount(config.totalSupplyWei, 'fxSAVE') : missing('Total Supply', 'lg') },
       ]} />
       <MetricRows label="Vault parameters" rows={[
-        { label: 'Batch Deposit Threshold', value: config ? amount(config.threshold, 'fxSP') : missing('Batch Deposit Threshold', 'lg') },
+        { label: 'Batch Deposit Threshold', value: config ? amount(config.threshold, 'fxSP', 18) : missing('Batch Deposit Threshold', 'lg') },
         { label: 'Performance fee', value: config ? <span className={config.expenseRatio === 0n ? presentation.zeroFee : undefined}>{formatVaultRatio(config.expenseRatio)}</span> : missing('Performance fee', 'sm') },
         { label: 'Harvester bounty', value: config ? formatVaultRatio(config.harvesterRatio) : missing('Harvester bounty', 'sm') },
       ]} />

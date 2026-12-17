@@ -55,6 +55,6 @@ export default function DocsPage() {
         <DocsIcon name="ArrowRight" />
       </Link>
     </div>
-    <p>For protocol economics, contracts, and governance, read the <ExternalLink href="https://fxprotocol.gitbook.io/fx-docs">f(x) Protocol documentation</ExternalLink>.</p>
+    <p>FxAeon is an independent interface for f(x) Protocol. For the protocol’s own tools and rules, see the <ExternalLink href="https://fx.aladdin.club/">official f(x) app</ExternalLink> and <ExternalLink href="https://fxprotocol.gitbook.io/fx-docs">protocol documentation</ExternalLink>.</p>
   </DocsShell>;
 }

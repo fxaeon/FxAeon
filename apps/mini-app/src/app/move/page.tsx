@@ -15,7 +15,7 @@ import { useVerifiedWalletName } from '@/components/AccountControls';
 import { isReviewInputStage } from '@/components/review/actionReviewTypes';
 
 import { Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react';
-import { AlertTriangle, ChevronDown, Code2, Pencil, UserRound, X } from 'lucide-react';
+import { AlertTriangle, Code2, Pencil, UserRound, X } from 'lucide-react';
 import { formatUnits, isAddress, type Address } from 'viem';
 import { amountBlocker } from '@/lib/formBlockers';
 import { TransactionSettings } from '@/components/TransactionSettings';
@@ -24,7 +24,7 @@ import { PageHeading } from '@/components/ProductUI';
 import { MissingValue } from '@/components/MissingValue';
 import { ActionWorkspace } from '@/components/ProductLayout';
 import { ActionReview, type ActionReviewStage } from '@/components/ActionReview';
-import type { TokenBalanceView } from '@/components/ProtocolForm';
+import { TokenSelect, type TokenBalanceView } from '@/components/ProtocolForm';
 import { useMoveBalances } from '@/components/WalletDataProvider';
 import {
   asFxSdkRpcTransport,
@@ -706,12 +706,8 @@ export default function MovePage() {
                 <MoveAmountField amount={amount} onChange={setAmount} symbol={advanced ? 'OFT' : token} balance={moveBalanceState}
                   network={<NetworkField label="Send" name={sourceName} chainId={sourceChainId} />}
                   asset={advanced ? <span className={moveStyles.receiveAsset}>OFT</span> : (
-                    <span className={moveStyles.assetPicker}>
-                      <TokenIcon symbol={token} size={20} /><ChevronDown size={12} aria-hidden="true" />
-                      <select aria-label="Bridge asset" value={token} onChange={event => changeToken(event.target.value as BridgeAsset)}>
-                        {CANONICAL_MOVE_ASSETS.map(asset => <option key={asset} value={asset}>{asset}</option>)}
-                      </select>
-                    </span>
+                    <TokenSelect compact label="Bridge asset" options={CANONICAL_MOVE_ASSETS} value={token}
+                      onChange={changeToken} balances={moveBalances} balanceStatus={sourceBalanceStatus ?? 'disconnected'} />
                   )} />
               </section>
               <div className={moveStyles.routeSeam}>
@@ -875,7 +871,7 @@ function MoveRecipient({ walletAddress, savedAddress, draft, error, destinationC
         {error && <p id="move-recipient-error" role="alert" className={moveStyles.fieldError}>{error}</p>}
         <div className={moveStyles.recipientActions}>
           {externalAddress && <button type="button" className={moveStyles.recipientTextAction}
-            onClick={() => close(() => onSelect(''))}><span>Use your wallet</span></button>}
+            onClick={() => close(() => onSelect(''))}><span>{walletAddress ? 'Use your wallet' : 'Clear recipient'}</span></button>}
           <button type="button" className={moveStyles.cancelRecipient} onClick={() => close(() => onEdit(null))}><span>Cancel</span></button>
           <button type="button" className={moveStyles.saveRecipient} disabled={!canSave}
             onClick={() => close(() => onSelect(address))}><span>Save address</span></button>

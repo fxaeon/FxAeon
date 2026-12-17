@@ -9,6 +9,17 @@ const route = (data = '0x1234'): PlannedRoute => ({
   details: { routeType: 'direct', requestedAmount: '100', requestedLeverage: '2', slippagePercent: '1' },
 } as unknown as PlannedRoute);
 
+test('a refreshed conversion or withdrawal floor is independently visible in Compare', () => {
+  for (const label of [
+    'Minimum fxSP', 'Minimum converted deposit', 'Minimum converted input', 'Minimum debt repaid',
+    'Minimum received (fxUSD leg)', 'Minimum received (USDC leg)', 'Final fxSAVE minimum',
+  ]) {
+    const before = '99.9999 fxUSD';
+    const after = '99.9951 fxUSD';
+    assert.deepEqual(changedConsequenceFacts([{ label, value: before }], [{ label, value: after }]), [{ label, before, after }]);
+  }
+});
+
 test('review stage transitions reject impossible events and lock the draft while wallet is pending', () => {
   assert.equal(transitionReviewStage('input', 'begin-signing'), 'input', 'signing requires a prepared review');
   assert.equal(transitionReviewStage('input', 'prepare'), 'planning');

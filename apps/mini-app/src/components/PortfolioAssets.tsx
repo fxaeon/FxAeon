@@ -17,6 +17,7 @@ import { ChainIcon } from '@/components/TokenIcon';
 import { isLowValuePortfolioAsset } from './portfolioAssetGroups';
 import { useInitialReadPending } from '@/lib/useInitialReadPending';
 import styles from './PortfolioAssets.module.css';
+import presentation from './PortfolioWorkspace.module.css';
 
 export type PortfolioNetwork = 'all' | 1 | 8453;
 
@@ -175,9 +176,17 @@ export function PortfolioAssets({ snapshot, loading, pricesLoading = false, netw
     </div>}
     {showAssetLoading || loading && !assets.length && (!snapshot || incomplete && !search) ? <AssetListSkeleton />
       : failedList ? <AccountReadFailure label="Token balances unavailable" onRetry={onRefresh} retrying={refreshing} retryLabel="Try again"><AssetListSkeleton /></AccountReadFailure>
-        : assets.length === 0 ? <div className={styles.empty}><Coins size={24} aria-hidden="true" />
-          {search ? <><p><strong>No matching assets{where}</strong></p><button type="button" onClick={() => setSearch('')}>Clear search</button></>
-            : <><p><strong>No supported assets{where} yet</strong></p><Link href="/qr">Receive assets</Link></>}</div>
+        : assets.length === 0 ? <div className={presentation.emptyState}>
+          {search ? <>
+            <Search size={20} aria-hidden="true" />
+            <strong>No matching assets{where}</strong>
+            <button type="button" onClick={() => setSearch('')}>Clear search</button>
+          </> : <>
+            <Coins size={20} aria-hidden="true" />
+            <strong>No supported assets{where} yet</strong>
+            <Link href="/qr" aria-label="Receive assets">Receive <ChevronRight size={14} aria-hidden="true" /></Link>
+          </>}
+        </div>
       : assetRows(visibleAssets)}
     {!showAssetLoading && needsStatus && <AccountReadFailure label={statusLabel} onRetry={onRefresh} retrying={refreshing} retryLabel="Try again"><AssetListSkeleton count={1} /></AccountReadFailure>}
     {!showAssetLoading && !query && mainAssets.length > 6 && <button type="button" className={styles.showAll} onClick={() => setExpanded((value) => !value)}>{expanded ? 'Show fewer assets' : `View all ${mainAssets.length} assets`}</button>}

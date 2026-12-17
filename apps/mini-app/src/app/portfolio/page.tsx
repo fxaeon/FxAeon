@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowUpFromLine,
@@ -290,7 +290,13 @@ function ConnectedPortfolioWallet({ wallet }: { wallet: FxSelectedWallet }) {
             <ConfirmedPositionCards />
             {(positionState.status === 'loading' || positionState.status === 'idle') && !positionState.positions.length && !positionState.pendingPositions.length ? <PortfolioPositionSkeleton />
               : positionState.positions.length > 0 ? <PortfolioPositionRows positions={positionState.positions} failedGroups={positionState.failedGroups} />
-                : positionState.status === 'ready' && !positionState.pendingPositions.length && !positionState.failedGroups.length ? <div className={presentation.emptyState}><span className={presentation.emptyIcon}><Layers2 size={22} aria-hidden="true" /></span><p><span>No open positions</span></p><Link href="/trade">Open trade <ChevronRight size={14} aria-hidden="true" /></Link></div> : null}
+                : positionState.status === 'ready' && !positionState.pendingPositions.length && !positionState.failedGroups.length ? (
+                  <div className={presentation.emptyState}>
+                    <Layers2 size={20} aria-hidden="true" />
+                    <strong>No open positions</strong>
+                    <Link href="/trade">Open trade <ChevronRight size={14} aria-hidden="true" /></Link>
+                  </div>
+                ) : null}
           </PositionsSection>
           {!hasSavings && savings}
         </ProtocolHoldings>}
@@ -334,8 +340,7 @@ function PortfolioTabs({ value, onChange }: { value: PortfolioTab; onChange: (va
     onChange(tabs[nextIndex].id);
     document.getElementById(`portfolio-tab-${tabs[nextIndex].id}`)?.focus();
   };
-  return <div className={`${presentation.sectionNav} segmented`} role="tablist" aria-label="Portfolio views" onKeyDown={onKeyDown}
-    data-thumb="" style={{ '--seg-count': tabs.length, '--seg-index': currentIndex } as CSSProperties}>
+  return <div className={presentation.sectionNav} role="tablist" aria-label="Portfolio views" onKeyDown={onKeyDown}>
     {tabs.map((tab) => <button key={tab.id} id={`portfolio-tab-${tab.id}`} type="button" role="tab"
       disabled={!hydrated}
       aria-selected={value === tab.id} aria-controls="portfolio-tab-panel" tabIndex={value === tab.id ? 0 : -1}
@@ -390,15 +395,20 @@ function SupportedValueCard({ displayTotalUsd, retained, loading, refreshing, on
   onSelectActivity?: () => void;
 }) {
   const formattedTotal = displayTotalUsd === null ? null : formatUsd(displayTotalUsd);
-  return <section aria-labelledby="portfolio-balance-label" className={`${presentation.valueCard} ${balancePresentation.hero}`}>
+  return <section aria-labelledby="portfolio-balance-label" aria-describedby={retained ? 'portfolio-balance-status' : undefined}
+    className={`${presentation.valueCard} ${balancePresentation.hero}`}>
     <div className={presentation.valueTop}>
       <div className={presentation.balance}>
-        <p id="portfolio-balance-label" className={presentation.valueLabel}>Portfolio balance</p>
+        <p className={presentation.valueLabel}>
+          <span id="portfolio-balance-label">Portfolio balance</span>
+          {retained && <span id="portfolio-balance-status" className={presentation.retained}>
+            <Clock3 size={13} aria-hidden="true" />Last verified
+          </span>}
+        </p>
         <p className={`${presentation.valueNumber} ${balancePresentation.value}`} data-portfolio-value data-value-size={formattedTotal && formattedTotal.length > 16 ? 'extended' : formattedTotal && formattedTotal.length > 12 ? 'long' : undefined}>{formattedTotal !== null
           ? <SplitFigure value={formattedTotal} fractionClassName={presentation.cents} />
           : loading ? <MissingValue width="xl" status="loading" label="Loading portfolio value" />
             : <MissingValue width="xl" status="unavailable" label="Portfolio value unavailable" />}</p>
-        <p className={presentation.valueScope}>{retained && 'Last verified · '}Supported tokens + position equity</p>
       </div>
       <button type="button" aria-label="Refresh portfolio balances and positions" aria-busy={refreshing} title="Refresh balances and positions" disabled={refreshing || !onRefresh} onClick={onRefresh}>
         <RefreshCw size={18} className={refreshing ? 'animate-spin' : ''} aria-hidden="true" />

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import {
+  releaseDigest,
   validateRevision,
   verifyReleaseRevision,
   writeReleaseRevision,
@@ -26,6 +27,28 @@ test('revision validation requires exactly forty hexadecimal characters', () => 
   for (const invalid of ['', 'abc', `${EXPECTED}0`, `${EXPECTED.slice(0, -1)}g`, undefined]) {
     assert.throws(() => validateRevision(invalid), /40-character hexadecimal Git SHA/);
   }
+});
+
+test('production digest binds the revision, paths, and bytes including nested files', async (t) => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'fxaeon-digest-'));
+  t.after(() => rm(rootDir, { recursive: true, force: true }));
+  const assets = join(rootDir, 'apps', 'mini-app', 'dist', '_next');
+  await mkdir(assets, { recursive: true });
+  await writeReleaseRevision(EXPECTED, { rootDir });
+  const hash = () => releaseDigest(EXPECTED, { rootDir });
+  const initial = await hash();
+  assert.match(initial, /^[a-f0-9]{64}$/);
+  const file = join(assets, 'app.js');
+  await writeFile(file, 'one');
+  const built = await hash();
+  assert.notEqual(built, initial);
+  assert.equal(await hash(), built);
+  await writeFile(file, 'two');
+  assert.notEqual(await hash(), built);
+  await writeFile(file, 'one');
+  await rename(file, join(assets, 'other.js'));
+  assert.notEqual(await hash(), built);
+  await assert.rejects(releaseDigest(STALE, { rootDir }), /revision mismatch/);
 });
 
 test('write emits only the validated revision into an existing mini-app dist directory', async (t) => {

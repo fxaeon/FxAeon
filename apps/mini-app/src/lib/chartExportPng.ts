@@ -1,8 +1,59 @@
-import type { ChartExportData } from './chartExport';
+import type { ChartExportData, ChartSeries } from './chartExport';
 import { drawExportBrand, loadExportFont } from './exportBrand';
 
-const stamp = (value: number, options: Intl.DateTimeFormatOptions) =>
-  new Date(value).toLocaleString('en-GB', { ...options, timeZone: 'UTC' });
+/** Pad the observations symmetrically. Rounding the guide values separately
+ * keeps an outlying tick from squeezing the trace into one half of the plot. */
+function valueScale(series: ChartSeries) {
+  if (!series.points.length) throw new Error('No observations to export');
+  let low = Infinity;
+  let high = -Infinity;
+  for (const point of series.points) {
+    low = Math.min(low, 'low' in point ? point.low : Number(point.value));
+    high = Math.max(high, 'high' in point ? point.high : Number(point.value));
+  }
+  if (!Number.isFinite(low) || !Number.isFinite(high)) throw new Error('Invalid chart range');
+
+  const span = Math.max(high - low || Math.abs(high) * .04 || .01, Math.abs(high) * 1e-12);
+  const padding = (span - (high - low)) / 2 + span * .08;
+  const min = low - padding;
+  const max = high + padding;
+  const target = (max - min) / 5;
+  const exponent = Math.floor(Math.log10(target));
+  const magnitude = 10 ** exponent;
+  const multiple = [1, 2, 2.5, 5, 10].reduce((best, candidate) =>
+    Math.abs(candidate * magnitude - target) < Math.abs(best * magnitude - target) ? candidate : best);
+  const step = multiple * magnitude;
+  if (!(step > 0) || !Number.isFinite(step)) throw new Error('Invalid chart scale');
+  const extraDigit = multiple === 2.5 ? 1 : 0;
+  const digits = Math.max(0, extraDigit - Math.floor(Math.log10(step)));
+  const scientific = digits > 15 || exponent > 10;
+  const axis = new Intl.NumberFormat('en-US', scientific
+    ? { notation: 'scientific', maximumSignificantDigits: 15 }
+    : { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const ticks = [];
+  const first = Math.ceil(min / step);
+  const last = Math.floor(max / step);
+  for (let index = first; index <= last; index++) {
+    const value = index === 0 ? 0 : index * step;
+    ticks.push({ value, label: scientific && value === 0 ? '0' : axis.format(value) });
+  }
+  return { min, max, ticks };
+}
+
+/** Intervals are measured from the actual start of the supplied window.
+ * A partially populated period can be shorter than the selected range. */
+function elapsedTicks(duration: number) {
+  const units = [[86_400_000, 'd'], [3_600_000, 'h'], [60_000, 'm']] as const;
+  const [unit, suffix] = units.find(([size]) => duration >= 4 * size) ?? [1000, 's'] as const;
+  const length = duration / unit;
+  const interval = [1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 24, 30, 45, 60, 90, 120, 180, 365]
+    .find(step => length <= step * 6) ?? Math.ceil(length / 6);
+  const ticks = [];
+  for (let offset = 0; offset <= length; offset += interval) {
+    ticks.push({ elapsed: offset * unit, label: `${offset ? '+' : ''}${offset}${suffix}` });
+  }
+  return ticks;
+}
 
 /** An opaque, self-contained print of the selected series. No DOM capture or remote assets. */
 export async function chartPng(data: ChartExportData, element: HTMLElement): Promise<Blob> {
@@ -23,29 +74,29 @@ export async function chartPng(data: ChartExportData, element: HTMLElement): Pro
   const up = color('--success', '#53d5a0');
   const down = color('--danger', '#ff5c70');
   const { series, start, end } = data;
-  const left = 66, right = 1216, top = 298, bottom = 654;
-  const x = (time: number) => left + (end === start ? .5 : Math.max(0, time - start) / (end - start)) * (right - left);
-  if (!series.points.length) throw new Error('No observations to export');
-  let low = Infinity, high = -Infinity;
-  for (const p of series.points) {
-    low = Math.min(low, 'low' in p ? p.low : Number(p.value));
-    high = Math.max(high, 'high' in p ? p.high : Number(p.value));
-  }
-  if (!Number.isFinite(low) || !Number.isFinite(high)) throw new Error('Invalid chart range');
-  const span = Math.max(high - low || Math.abs(high) * .04 || .01, Math.abs(high) * 1e-12);
-  const magnitude = 10 ** Math.floor(Math.log10(span / 4));
-  const step = ([1, 2, 2.5, 5, 10].find(n => n * magnitude >= span / 4) ?? 10) * magnitude;
-  const firstTick = Math.floor((low - span * .03) / step);
-  const lastTick = Math.ceil((high + span * .03) / step);
-  const min = firstTick * step, max = lastTick * step;
-  const y = (value: number) => bottom - (value - min) / (max - min) * (bottom - top);
-  const axis = new Intl.NumberFormat('en-US', { maximumFractionDigits: Math.min(12, Math.max(0, -Math.floor(Math.log10(step)) + 1)) });
-  function label(text: string, px: number, py: number, size: number, fill: string, weight = 400, align: CanvasTextAlign = 'left') {
-    ctx.font = `${weight} ${size}px ${css.fontFamily || 'system-ui'}`;
-    ctx.fillStyle = fill;
-    ctx.textAlign = align;
-    ctx.fillText(text, px, py);
-  }
+  const scale = valueScale(series);
+  const duration = end - start;
+  if (!Number.isFinite(duration) || duration < 0) throw new Error('Invalid chart window');
+  const family = css.getPropertyValue('--font-sans').trim() || css.fontFamily || 'Manrope, sans-serif';
+  const left = 64;
+  const edge = canvas.width - left;
+  const top = 124;
+  const bottom = 626;
+  const axisFont = `500 25px ${family}`;
+  ctx.font = axisFont;
+  const labelWidth = Math.max(...scale.ticks.map(tick => ctx.measureText(tick.label).width));
+  const right = edge - Math.ceil(labelWidth) - 30;
+  const y = (value: number) => bottom - (value - scale.min) / (scale.max - scale.min) * (bottom - top);
+
+  // Leave half a candle at either edge so the first and last bodies fit.
+  const candleWidth = series.kind === 'candles'
+    ? Math.max(1, Math.min(24, (right - left) * series.intervalMs / Math.max(1, duration) * .68))
+    : 0;
+  const x = (time: number) => {
+    const fraction = duration > 0 ? Math.min(1, Math.max(0, (time - start) / duration)) : .5;
+    return left + candleWidth / 2 + fraction * (right - left - candleWidth);
+  };
+
   function stroke(x1: number, y1: number, x2: number, y2: number, shade: string, width: number) {
     ctx.beginPath();
     ctx.moveTo(x1, y1);
@@ -57,52 +108,59 @@ export async function chartPng(data: ChartExportData, element: HTMLElement): Pro
 
   ctx.fillStyle = surface;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  drawExportBrand(ctx, left - 5, 32, 54, ink);
-  label(data.range, 1374, 70, 28, ink, 600, 'right');
-  stroke(left, 107, 1374, 107, rule, 1);
-  label(data.title, left, 163, 36, ink, 550);
-  const last = series.points[series.points.length - 1];
-  const latest = 'close' in last ? last.close : Number(last.value);
-  const priceDigits = data.unit === 'USD / fxSAVE' ? 4 : 2;
-  const figure = new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: priceDigits, maximumFractionDigits: data.unit === '% / 8h' ? 6 : priceDigits,
-    ...(latest !== 0 && Math.abs(latest) < 10 ** -priceDigits ? { minimumSignificantDigits: 2, maximumSignificantDigits: 4 } : {}),
-  }).format(latest);
-  const display = data.unit.startsWith('USD') ? '$' + figure : figure + '%';
-  label(display, left - 3, 244, 76, ink, 600);
-  if (series.kind === 'step') {
-    const valueWidth = ctx.measureText(display).width;
-    label(data.unit === '% APR' ? 'latest APR' : 'latest 8h rate', left + valueWidth + 13, 240, 26, muted, 500);
-  }
-  label(data.unit, right + 24, top - 17, 18, muted, 550);
-  for (let i = firstTick; i <= lastTick; i++) {
-    const value = i * step;
-    const py = y(value);
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'right';
+  ctx.fillStyle = ink;
+  ctx.font = `600 32px ${family}`;
+  ctx.fillText(data.range, edge, 66);
+  const divider = edge - ctx.measureText(data.range).width - 26;
+  stroke(divider, 49, divider, 83, rule, 2);
+  ctx.fillStyle = muted;
+  ctx.font = `500 28px ${family}`;
+  ctx.fillText(data.unit, divider - 26, 66);
+  const titleSpace = divider - 26 - ctx.measureText(data.unit).width - 56 - left;
+  ctx.textAlign = 'left';
+  ctx.fillStyle = ink;
+  ctx.font = `600 46px ${family}`;
+  const titleWidth = ctx.measureText(data.title).width;
+  if (titleWidth > titleSpace) ctx.font = `600 ${Math.floor(46 * titleSpace / titleWidth)}px ${family}`;
+  ctx.fillText(data.title, left, 66);
+
+  ctx.font = axisFont;
+  ctx.fillStyle = muted;
+  ctx.textAlign = 'right';
+  for (const tick of scale.ticks) {
+    const py = Math.floor(y(tick.value)) + .5;
     stroke(left, py, right, py, rule, 1);
-    label(axis.format(value), right + 24, py + 7, 22, muted);
+    ctx.fillText(tick.label, edge, py);
   }
-  const intraday = end - start <= 86400000;
-  const ticks = end === start ? 1 : 5;
-  for (let i = 0; i < ticks; i++) {
-    const time = start + (end - start) * i / Math.max(1, ticks - 1);
-    label(stamp(time, intraday ? { hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short', year: end - start > 31536000000 ? '2-digit' : undefined }),
-      x(time), bottom + 38, 22, muted, 450, i === 0 ? 'left' : i === ticks - 1 ? 'right' : 'center');
+  if (duration > 0) {
+    for (const tick of elapsedTicks(duration)) {
+      ctx.textAlign = tick.elapsed === 0 ? 'left' : tick.elapsed === duration ? 'right' : 'center';
+      ctx.fillText(tick.label, x(start + tick.elapsed), bottom + 42);
+    }
   }
 
   if (series.kind === 'candles') {
-    const width = Math.max(1, Math.min(23, (right - left) * series.intervalMs / Math.max(1, end - start) * .68));
     for (const bar of series.points) {
       const px = x(bar.timestamp);
       const shade = bar.close >= bar.open ? up : down;
-      stroke(px, y(bar.high), px, y(bar.low), shade, 1.6);
+      const open = y(bar.open);
+      const close = y(bar.close);
+      const height = Math.max(2, Math.abs(open - close));
+      stroke(px, y(bar.high), px, y(bar.low), shade, Math.min(candleWidth, 2));
       ctx.fillStyle = shade;
-      ctx.fillRect(px - width / 2, Math.min(y(bar.open), y(bar.close)), width, Math.max(1.8, Math.abs(y(bar.open) - y(bar.close))));
+      ctx.fillRect(px - candleWidth / 2, (open + close - height) / 2, candleWidth, height);
     }
   } else {
     ctx.strokeStyle = accent;
     ctx.fillStyle = accent;
     ctx.lineWidth = 4;
     ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    const wash = ctx.createLinearGradient(0, top, 0, bottom);
+    wash.addColorStop(0, accent);
+    wash.addColorStop(1, surface);
     const points = series.points;
     let first = 0;
     for (let i = 0; i < points.length; i++) {
@@ -122,9 +180,6 @@ export async function chartPng(data: ChartExportData, element: HTMLElement): Pro
       ctx.closePath();
       ctx.save();
       ctx.globalAlpha = .14;
-      const wash = ctx.createLinearGradient(0, top, 0, bottom);
-      wash.addColorStop(0, accent);
-      wash.addColorStop(1, surface);
       ctx.fillStyle = wash;
       ctx.fill();
       ctx.restore();
@@ -132,8 +187,11 @@ export async function chartPng(data: ChartExportData, element: HTMLElement): Pro
       first = i + 1;
     }
   }
-  stroke(left, 737, 1374, 737, rule, 1);
-  if (data.source) label(data.source, left, 780, 24, muted);
-  label('fxaeon.com', 1374, 780, 23, muted, 550, 'right');
+  stroke(left, 710.5, edge, 710.5, rule, 1);
+  drawExportBrand(ctx, left - 6, 734, 52, ink);
+  ctx.font = `500 24px ${family}`;
+  ctx.fillStyle = muted;
+  ctx.textAlign = 'right';
+  ctx.fillText('fxaeon.com', edge, 760);
   return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('PNG encoding failed')), 'image/png'));
 }

@@ -31,7 +31,10 @@ for (const width of [390, 1440]) {
         expect(Number(box!.height.toFixed(3)), route + ' amount input height').toBeGreaterThanOrEqual(44);
         const picker = field.locator('button[aria-haspopup="dialog"]').first();
         if (await picker.count()) {
-          const colors = await picker.evaluate(element => ({ button: getComputedStyle(element).backgroundColor, surface: getComputedStyle(element.closest('.amount-control')!).backgroundColor }));
+          const colors = await picker.evaluate(element => ({
+            button: getComputedStyle(element).backgroundColor,
+            surface: getComputedStyle(element.closest('[data-focus-field]')!).backgroundColor,
+          }));
           if (route === '/earn' || route === '/borrow' || route === '/move') expect(colors.button, `${route} asset selector remains visible`).not.toBe(colors.surface);
           const target = await picker.boundingBox();
           expect(target!.height).toBeGreaterThanOrEqual(44);

@@ -147,6 +147,12 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           ETHERSCAN_API_KEY: ${{ secrets.ETHERSCAN_API_KEY }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Record verified production digest
+        id: artifact
+        run: |
+          digest=$(node scripts/release_revision.mjs digest "$RELEASE_SHA")
+          echo "sha256=$digest" >> "$GITHUB_OUTPUT"
+          echo "Static export SHA-256 for $RELEASE_SHA · $digest" >> "$GITHUB_STEP_SUMMARY"
       - name: Check provider inventory and signup closure
         shell: bash
         run: |
@@ -235,9 +241,15 @@ jobs:
           RESEND_FROM: FxAeon <notifications@fxaeon.com>
       - name: Deploy verified production artifact
         run: |
+          current=$(node scripts/release_revision.mjs digest "$RELEASE_SHA")
+          if [[ -z "$current" || "$current" != "$VERIFIED_DIGEST" ]]; then
+            echo "::error::Static export changed after production verification."
+            exit 1
+          fi
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$RELEASE_SHA"
           pnpm exec wrangler pages deploy apps/mini-app/dist --project-name=fxaeon --branch=main --commit-hash="$RELEASE_SHA" --commit-message="Verified production artifact $RELEASE_SHA"
         env:
+          VERIFIED_DIGEST: ${{ steps.artifact.outputs.sha256 }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           WRANGLER_SEND_METRICS: 'false'
