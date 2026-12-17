@@ -293,7 +293,8 @@
   .termsCard { padding-inline: 16px; }
 }
 @media (max-height: 720px) and (max-width: 640px) {
-  .card .editor[data-new-position] :global(.amount-control) { padding-block: 8px; }
+  .workspace .card .editor[data-new-position] :global(.amount-control) { padding-block: 8px; }
+  .workspace[data-view='new'] .action :global(.reviewTrigger) { margin-top: 0; padding-top: 12px; }
   .editor[data-new-position] > .riskSummary { padding-block: 6px 10px; }
   .metrics { padding-block: 0; }
   .metrics small { margin-block-start: 0; }

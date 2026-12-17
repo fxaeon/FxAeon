@@ -71,7 +71,10 @@
 
 /* Keep quoted figures and their units together, with natural row reflow at zoom. */
 .row dd > :global(span) { display: inline-block; overflow-wrap: normal; }
-@media (max-width: 359px) { .row { column-gap: 4px; } }
+@container (max-width: 288px) {
+  .row { column-gap: 4px; }
+  .row dd { font-size: 13px; }
+}
 
 .row dt > :global(span) > :global(span) { overflow-wrap: normal; }
 @container (max-width: 220px) {

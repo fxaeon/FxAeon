@@ -190,7 +190,7 @@
 }
 /* A short screen has room for one market row. Keep the full label and
    toggle name available to assistive technology and restore them on expand. */
-@media (min-width: 360px) and (max-width: 640px) and (max-height: 830px),
+@media (min-width: 310px) and (max-width: 640px) and (max-height: 830px),
        (min-width: 641px) and (max-width: 899px) and (max-height: 875px) {
   .marketChart:global([data-mobile-expanded='false']) {
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -242,6 +242,9 @@
   @media (max-width: 379px) {
     .marketChart:global([data-mobile-expanded='false']) :global(.market-chart-market-switch .segmented-option) { min-width: 44px; padding-inline: 4px; }
     .marketChart:global([data-mobile-expanded='false']) :global(.market-option-icon) { display: none; }
+  }
+  @media (max-height: 720px) {
+    .marketChart:global([data-mobile-expanded='false']) { padding-block: 4px; }
   }
 }
 @media (max-width: 300px) {

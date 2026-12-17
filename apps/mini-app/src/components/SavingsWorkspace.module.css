@@ -530,6 +530,10 @@
   .vaultTools button[data-chip] > span { display: none; }
 }
 
+@media (max-height: 720px) and (max-width: 640px) {
+  .overview { padding-block: 0 6px; }
+  .balanceTop { padding-bottom: 6px; }
+}
 @media (max-height: 620px) and (max-width: 640px) {
   .workspace { padding-top: 0; }
   .vaultLayout[data-review='false'] { row-gap: 4px; }
