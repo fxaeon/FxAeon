@@ -126,10 +126,12 @@ test('Earn downloads the selected metric and range as a PNG', async ({ page }) =
   await open(page, 'earn-gap');
   const region = page.getByRole('region', { name: 'fxSAVE performance' });
   const apy = await downloadChart(region);
+  expect(apy.labels).toEqual(expect.arrayContaining(['fxSAVE historical APY (trailing 30 days)', '30D', '% APY']));
   expect(apy.name).toMatch(/^fxaeon-earn-fxsave-historical-apy-30d-.*\.png$/);
   await region.getByRole('button', { name: 'Share value', exact: true }).click();
   await region.getByRole('button', { name: '90D', exact: true }).click();
   const share = await downloadChart(region);
+  expect(share.labels).toEqual(expect.arrayContaining(['fxSAVE share value', '90D', 'USD / fxSAVE']));
   expect(share.name).toMatch(/^fxaeon-earn-fxsave-share-value-90d-.*\.png$/);
   expect(share.bytes.equals(apy.bytes)).toBe(false);
 });
@@ -140,9 +142,11 @@ test('Borrow downloads the selected period and rate unit as a PNG', async ({ pag
   const region = page.getByRole('region', { name: 'ETH borrow funding history' });
   await region.getByRole('button', { name: '1M', exact: true }).click();
   const annual = await downloadChart(region);
+  expect(annual.labels).toEqual(expect.arrayContaining(['ETH gross funding', '1M', '% APR']));
   expect(annual.name).toMatch(/borrow-eth-funding-apr-1m-.*\.png$/);
   await region.getByRole('button', { name: '8h', exact: true }).click();
   const periodic = await downloadChart(region);
+  expect(periodic.labels).toEqual(expect.arrayContaining(['ETH gross funding', '1M', '% / 8h']));
   expect(periodic.name).toMatch(/borrow-eth-funding-8h-1m-.*\.png$/);
   expect(periodic.bytes.equals(annual.bytes)).toBe(false);
 });

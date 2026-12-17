@@ -1,3 +1,4 @@
+import { parseUnits } from 'viem';
 import { FX_SAVE_TOKEN_ADDRESS } from './fxSaveApy';
 import { isLocalForkMode } from './fx/config';
 
@@ -12,8 +13,62 @@ const hashPattern = /^0x[0-9a-f]{64}$/i;
 export type VaultTransaction = {
   hash: `0x${string}`; block: bigint; blockHash: `0x${string}`;
   events: { index: number; kind: 'Mint' | 'Burn' | 'Transfer'; amount: string; from?: string; to?: string }[];
+  /** Exact movement retained when the snapshot strips participant addresses. */
+  netTransferWei?: bigint;
 };
 type Snapshot = { head: bigint; readAt: number; transactions: VaultTransaction[] };
+
+export type TransactionOutcome = {
+  tx: VaultTransaction;
+  kind: VaultTransaction['events'][number]['kind'] | 'No change';
+  amount: bigint | null;
+};
+
+function supplyDelta(events: VaultTransaction['events']) {
+  let delta = 0n;
+  for (const event of events) {
+    if (event.kind === 'Transfer') continue;
+    const units = parseUnits(event.amount, 18);
+    delta += event.kind === 'Mint' ? units : -units;
+  }
+  return delta;
+}
+
+function netMovement(tx: VaultTransaction): bigint | null {
+  if (tx.netTransferWei !== undefined && tx.events.every(event => !event.from && !event.to)) {
+    return tx.netTransferWei;
+  }
+
+  // With flat supply, a mint credit and burn debit can cancel intermediate hops.
+  const balances = new Map<string, bigint>();
+  for (const event of tx.events) {
+    const units = parseUnits(event.amount, 18);
+    if (units === 0n) continue;
+    if (event.kind !== 'Mint') {
+      const from = event.from?.toLowerCase();
+      if (!from) return null;
+      balances.set(from, (balances.get(from) ?? 0n) - units);
+    }
+    if (event.kind !== 'Burn') {
+      const to = event.to?.toLowerCase();
+      if (!to) return null;
+      balances.set(to, (balances.get(to) ?? 0n) + units);
+    }
+  }
+  let moved = 0n;
+  for (const delta of balances.values()) {
+    if (delta > 0n) moved += delta;
+  }
+  return moved;
+}
+
+export function netOutcome(tx: VaultTransaction): TransactionOutcome {
+  const delta = supplyDelta(tx.events);
+  if (delta > 0n) return { tx, kind: 'Mint', amount: delta };
+  if (delta < 0n) return { tx, kind: 'Burn', amount: -delta };
+  const amount = netMovement(tx);
+  return { tx, kind: amount === 0n ? 'No change' : 'Transfer', amount };
+}
 
 function decode(raw: string | null, now: number): Snapshot | undefined {
   if (!raw || raw.length > maxSize) return;
@@ -36,16 +91,29 @@ function decode(raw: string | null, now: number): Snapshot | undefined {
     hashes.add(tx.hash.toLowerCase());
     const events: VaultTransaction['events'] = [];
     let lastIndex = -1;
+    let totalCredits = 0n;
     for (const event of tx.events) {
       if (!event || !Number.isSafeInteger(event.index) || event.index <= lastIndex
         || !['Mint', 'Burn', 'Transfer'].includes(event.kind)
         || typeof event.amount !== 'string' || !/^(0|[1-9]\d{0,59})(\.\d{1,18})?$/.test(event.amount)) return;
-      const [whole, fraction = ''] = event.amount.split('.');
-      if (BigInt(whole + fraction.padEnd(18, '0')) > maxUint256) return;
+      const units = parseUnits(event.amount, 18);
+      if (units > maxUint256) return;
+      if (event.kind !== 'Burn') totalCredits += units;
       lastIndex = event.index;
       events.push({ index: event.index, kind: event.kind, amount: event.amount });
     }
-    transactions.push({ hash: tx.hash as VaultTransaction['hash'], blockHash: tx.blockHash as VaultTransaction['blockHash'], block, events });
+    const transaction: VaultTransaction = {
+      hash: tx.hash as VaultTransaction['hash'], blockHash: tx.blockHash as VaultTransaction['blockHash'], block, events,
+    };
+    if (tx.netTransferWei !== undefined) {
+      if (typeof tx.netTransferWei !== 'string' || !/^(0|[1-9]\d{0,77})$/.test(tx.netTransferWei)) return;
+      const moved = BigInt(tx.netTransferWei);
+      if (moved > maxUint256 || moved > totalCredits || supplyDelta(events) !== 0n) return;
+      // A single transfer either moves its full amount or returns to its sender.
+      if (events.length === 1 && moved !== 0n && moved !== totalCredits) return;
+      transaction.netTransferWei = moved;
+    }
+    transactions.push(transaction);
   }
   return { head, readAt: value.readAt, transactions };
 }
@@ -74,10 +142,14 @@ export function saveActivitySnapshot({ head, readAt, transactions }: Snapshot, p
       window.localStorage.removeItem(ACTIVITY_SNAPSHOT_KEY);
       return;
     }
-    const raw = JSON.stringify({ head: head.toString(), readAt, transactions: page.map(tx => ({
-      hash: tx.hash, block: tx.block.toString(), blockHash: tx.blockHash,
-      events: tx.events.map(({ index, kind, amount }) => ({ index, kind, amount })),
-    })) });
+    const raw = JSON.stringify({ head: head.toString(), readAt, transactions: page.map(tx => {
+      const { kind, amount } = netOutcome(tx);
+      return {
+        hash: tx.hash, block: tx.block.toString(), blockHash: tx.blockHash,
+        netTransferWei: kind === 'Transfer' || kind === 'No change' ? amount?.toString() : undefined,
+        events: tx.events.map(({ index, kind, amount }) => ({ index, kind, amount })),
+      };
+    }) });
     if (decode(raw, Date.now())) window.localStorage.setItem(ACTIVITY_SNAPSHOT_KEY, raw);
     else window.localStorage.removeItem(ACTIVITY_SNAPSHOT_KEY);
   } catch { /* Private mode and storage quotas must never block live activity. */ }

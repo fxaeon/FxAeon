@@ -7,6 +7,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Check, ExternalLink, Info, RefreshCw } from 'lucide-react';
 import { formatUnits, parseUnits } from 'viem';
+import { formatBalanceDecimal } from '../src/lib/amount';
 import { fxSaveApyObservationIsCurrent } from '../src/lib/fxSaveApyCache';
 import { formatVaultUsd } from '../src/lib/formatVaultUsd';
 import { fxSaveShareUsdValue } from '../src/lib/fxSaveShareValue';
@@ -214,12 +215,13 @@ test('signature-required drafts preserve explicit method, amounts, token and sli
 function editor(token: 'fxUSD' | 'fxUSDBasePool', instant: boolean, config: object | null, mode: 'deposit' | 'withdraw' = 'withdraw', zeroBalance = false, configLoading = false) {
   const props = { mode, token, instant, shares: '2', amount: '', config, estimateConfig: config,
     walletData: zeroBalance ? { balance: { balanceWei: 0n } } : null,
-    balances: zeroBalance ? { fxUSD: { status: 'ready', amount: '0' } } : undefined,
+    balances: zeroBalance ? { [token]: { status: 'ready', amount: '0' } } : undefined,
     balanceStatus: zeroBalance ? 'ready' : 'disconnected',
     configLoading, onRetryConfig() {}, onTokenChange() {}, onAmountChange() {}, onSharesChange() {}, onWithdrawalMethodChange() {}, onDeposit() {}, balanceUnavailable: false };
   const ChoiceCards = ({ options }: { options: { value: string; label: string; description?: React.ReactNode }[] }) => React.createElement('fieldset', null, options.map(option => React.createElement('label', { key: option.value }, option.label, ' ', option.description)));
   return renderToStaticMarkup(evaluate<React.ReactNode>([helpers, declaration(page, 'directFxSaveEstimate'), declaration(page, 'EstimateRow'), declaration(page, 'VaultTermsRetry'), declaration(page, 'EarnActionEditor'), 'EarnActionEditor(props);'].join('\n'), {
-    props, ChoiceCards, AmountField: () => null, TokenSelect: () => null, labelToken: (key: string) => key === 'fxUSDBasePool' ? 'fxSP' : key,
+    props, ChoiceCards, AmountField: ({ emptyBalanceAction }: { emptyBalanceAction?: React.ReactNode }) => emptyBalanceAction ?? null,
+    TokenSelect: () => null, labelToken: (key: string) => key === 'fxUSDBasePool' ? 'fxSP' : key,
     Link: ({ href, children }: { href: string; children: React.ReactNode }) => React.createElement('a', { href }, children),
     parseAmount: (value: string) => value ? parseUnits(value, 18) : null,
   }));
@@ -283,9 +285,12 @@ test('direct fxSP redemption keeps no-cooldown terms visible outside optional es
 });
 
 test('Earn keeps zero-balance guidance concise and keeps the editor before historical detail on phones', () => {
-  const deposit = editor('fxUSD', false, config, 'deposit', true);
-  assert.match(deposit, /Receive assets on Ethereum/);
-  assert.doesNotMatch(deposit, /No fxUSD available/);
+  for (const token of ['fxUSD', 'fxUSDBasePool'] as const) {
+    const deposit = editor(token, false, config, 'deposit', true);
+    assert.equal(deposit.match(/href="\/qr"/g)?.length, 1);
+    assert.match(deposit, /Receive assets on Ethereum/);
+    assert.doesNotMatch(deposit, /No fxUSD available|choose an asset with a balance/);
+  }
   const withdraw = editor('fxUSD', false, config, 'withdraw', true);
   assert.match(withdraw, /Switch to Deposit/);
   assert.doesNotMatch(withdraw, /No fxSAVE yet/);
@@ -372,17 +377,17 @@ test('large vault totals keep compact USD summary and exact underlying amounts i
   }
   const config = { totalAssetsWei, totalSupplyWei: parseUnits('63000000.123456', 18), expenseRatio: 0n, harvesterRatio: 0n, threshold: 0n, instantRedeemFeeRatio: 0n, cooldownPeriodSeconds: 3600n };
   const details = renderToStaticMarkup(evaluate<React.ReactElement>([
-    helpers, declaration(page, 'formatVaultRatio'), declaration(page, 'VaultDetails'), 'VaultDetails({ config });',
+    helpers, declaration(page, 'formatVaultRatio'), declaration(page, 'VaultExchangeRate'), declaration(page, 'VaultDetails'), 'VaultDetails({ config });',
   ].join('\n'), {
-    config,
+    config, formatBalanceDecimal,
     Disclosure: ({ children }: { children: React.ReactNode }) => React.createElement('section', null, children),
     MetricRows: ({ rows }: { rows: { label: string; value: React.ReactNode }[] }) => React.createElement('dl', null, rows.map(row => React.createElement('div', { key: row.label }, React.createElement('dt', null, row.label), React.createElement('dd', null, row.value)))),
     VaultRiskNotice: () => null, VaultAddress: () => null, FX_SAVE_TOKEN_ADDRESS: FX_TOKENS.fxSAVE.address,
   }));
   assert.match(details, /Total vault assets/);
   assert.match(details, /title="70893681\.65091987654321 fxSP"/);
-  assert.match(details, />70,893,681\.65091987654321 <small>fxSP<\/small>/);
+  assert.match(details, />70,893,681\.65 <small>fxSP<\/small>/);
   assert.match(details, /title="63000000\.123456 fxSAVE"/);
-  assert.match(details, />63,000,000\.123456 <small>fxSAVE<\/small>/);
+  assert.match(details, />63,000,000\.12 <small>fxSAVE<\/small>/);
   assert.doesNotMatch(details, />70,893,681\.65091 fxSP</);
 });

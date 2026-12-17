@@ -15,8 +15,8 @@
 
 .valueTop { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 8px; }
 .balance { display: grid; min-width: 0; gap: 8px; }
-.valueLabel { margin: 0; color: var(--mut); font-size: 14px; line-height: 20px; font-weight: 500; }
-.valueScope { margin: 0; color: var(--mut); font-size: var(--fs-small); line-height: 20px; }
+.valueLabel { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin: 0; color: var(--mut); font-size: 14px; line-height: 20px; font-weight: 500; }
+.retained { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-caption); }
 .valueTop button {
   display: grid;
   flex: none;
@@ -81,47 +81,46 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 4px 8px;
   margin-bottom: 12px;
+  border-bottom: 1px solid var(--hairline);
   background: var(--bg);
 }
 
-.sectionFilter { min-width: 0; }
-.sectionNav:global(.segmented) {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(48px, 1fr));
-  width: min(240px, 100% - 132px);
-  padding: 4px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--surface-2);
-}
-.sectionNav:global(.segmented)[data-thumb]::before {
-  border-radius: 999px;
-  background: #fff;
-  box-shadow: none;
-}
+.sectionFilter { display: flex; min-width: 0; }
+.sectionNav { display: flex; gap: min(4vw, 22px); }
 .sectionNav button {
+  position: relative;
   min-width: 48px;
   min-height: 44px;
-  border-radius: 999px;
+  border-radius: var(--radius-xs);
   color: var(--mut);
-  font-size: var(--fs-small);
-  font-weight: 550;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -.01em;
 }
-.sectionNav button:hover { color: var(--text); }
-.sectionNav button[aria-selected='true'] { color: var(--on-selection); font-weight: 600; }
+.sectionNav button:is(:hover, [aria-selected='true']) { color: var(--text); }
+.sectionNav button[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  border-radius: var(--radius-full);
+  background: var(--mint-text);
+}
 .sectionNav button:focus-visible { outline-offset: -2px; }
-@media (prefers-reduced-motion: reduce) {
-  .sectionNav:global(.segmented)[data-thumb]::before { transition: none; }
-}
 @media (forced-colors: active) {
-  .sectionNav button[aria-selected='true'] { outline: 2px solid Highlight; outline-offset: -4px; }
+  .sectionNav button[aria-selected='true']::after { border-bottom: 2px solid Highlight; }
 }
 .tabPanel { min-width: 0; border-radius: 20px; }
-.tabPanel:focus { outline: none; }
+.tabPanel:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .holdingsGrid { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
 .protocolSection, .activitySection { min-width: 0; scroll-margin-top: 24px; }
+.activitySection, .emptyState, .emptyEarn > p {
+  padding: 12px clamp(14px, 4vw, 20px);
+  border-radius: 20px;
+  background: var(--portfolio-row, var(--surface));
+}
 .protocolSection { display: grid; }
 .holdingsHeading { display: flex; min-height: 48px; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .holdingsHeading h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.035em; }
@@ -147,12 +146,33 @@
 .sectionTools > span { color: var(--mut); font-size: 12px; font-variant-numeric: tabular-nums; }
 .manageAll { display: inline-flex; min-height: 44px; align-items: center; gap: 3px; color: var(--mint-text); font-size: 12px; font-weight: 500; }
 .manageAll:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; border-radius: 8px; }
-.emptyState, .emptyEarn > p { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; padding: 10px 0; color: var(--mut); font-size: 13px; }
-.emptyEarn > p { min-height: 76px; border-radius: 20px; padding: 14px clamp(16px, 2.5vw, 22px); background: var(--portfolio-row, var(--surface)); }
-.emptyState p, .emptyEarn > p > span { display: grid; min-width: 0; flex: 1 1 130px; gap: 3px; margin: 0; }
-.emptyState p > span, .emptyEarn > p strong { color: var(--text); font-weight: 550; }
-.emptyIcon { display: grid; flex: 0 0 auto; width: 32px; height: 32px; place-items: center; color: var(--mut); }
-.emptyState a, .emptyEarn > p > :is(a, button) { display: inline-flex; min-height: 44px; flex: 0 0 auto; align-items: center; gap: 3px; margin-left: auto; color: var(--mint-text); font-size: 13px; font-weight: 500; }
+.emptyState, .emptyEarn > p {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--mut);
+  font-size: var(--fs-small);
+}
+.emptyState > svg { flex: none; }
+.emptyState strong { min-width: 0; color: var(--text); font-size: 14px; line-height: 20px; font-weight: 550; text-wrap: balance; overflow-wrap: anywhere; }
+.emptyEarn > p { flex-wrap: wrap; min-height: 76px; padding: 14px clamp(16px, 2.5vw, 22px); }
+.emptyEarn > p > span { display: grid; min-width: 0; flex: 1 1 130px; gap: 3px; }
+.emptyEarn > p strong { color: var(--text); font-weight: 550; }
+.emptyState > :is(a, button), .emptyEarn > p > :is(a, button) {
+  display: inline-flex;
+  min-height: 44px;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  border-radius: var(--radius-xs);
+  color: var(--mint-text);
+  font-weight: 550;
+}
+.emptyState > :is(a, button):hover { color: var(--text); }
+.emptyState > :is(a, button):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .earnLoading { display: flex; min-width: 0; min-height: 76px; align-items: center; gap: 12px; border-radius: 20px; padding: 14px clamp(16px, 2.5vw, 22px); background: var(--portfolio-row, var(--surface)); }
 .earnLoading > span:first-child { flex: 0 0 42px; width: 42px; height: 42px; border-radius: 50%; }
 .earnLoading > span:nth-child(2) { display: grid; flex: 1; gap: 8px; }
@@ -216,8 +236,8 @@
   .quickAction > strong { font-size: var(--fs-caption); }
 }
 @media (max-width: 374px) {
-  .sectionNav:global(.segmented) { width: calc(100% - 120px); }
-  .sectionNav button { font-size: var(--fs-caption); }
+  .sectionNav { gap: 8px; }
+  .sectionNav button { font-size: var(--fs-small); }
 }
 @media (max-width: 380px) {
   .protocolGroup > summary { padding: 14px; }

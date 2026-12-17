@@ -160,8 +160,6 @@
 .outcomeRows strong { font-weight: 500; }
 .outcomeRows :global([data-review-value] > summary) { min-height: 24px; min-block-size: 24px; min-inline-size: 24px; }
 .outcome :global([data-info-help-trigger]) { width: 24px; min-width: 24px; height: 24px; min-height: 24px; }
-.fundingHint { margin: 0; padding-block: 12px 0; color: var(--mut); font-size: 12px; line-height: 1.6; }
-.fundingHint a { display: inline-flex; align-items: center; min-height: 44px; color: var(--mint-text, var(--mint)); font-weight: 600; }
 .limitTrack { height: 4px; overflow: hidden; border-radius: 999px; background: var(--surface-3); }
 .limitTrack > span {
   display: block;
@@ -220,7 +218,6 @@
   border-radius: 0 0 var(--radius-lg) var(--radius-lg);
   background: var(--surface-2);
 }
-.editor[data-new-position] > .fundingHint { padding: 8px var(--editor-inset); }
 /* Give the four touch targets their own column. A wider fallback font can
    wrap the label inside its column without moving the presets below it. */
 .editor[data-new-position] :global(.amount-control) > :has(> label) {

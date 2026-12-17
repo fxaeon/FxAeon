@@ -59,25 +59,42 @@ const mocks: Record<string, string> = {
           globalThis.__activityFixture = undefined;
           throw Error('Older blocks unavailable');
         }
+        const recipient = '0x'+'22'.repeat(20);
         if (['sparseTransactions', 'denseTransactions'].includes(globalThis.__activityFixture)) {
           const logs = [];
-          const add = (id, offset, kind, wei, index) => {
+          const add = (id, offset, kind, wei, index, from = address, to = recipient) => {
             const hash = '0x'+String(id).padStart(64,'0');
             logs.push({transactionHash:hash,blockHash:'0x'+String(offset+1).padStart(64,'0'),logIndex:index,
-              blockNumber:head-BigInt(offset),removed:false,args:{from:kind==='Mint'?zeroAddress:address,
-              to:kind==='Burn'?zeroAddress:'0x'+'22'.repeat(20),value:wei}});
+              blockNumber:head-BigInt(offset),removed:false,args:{from:kind==='Mint'?zeroAddress:from,
+              to:kind==='Burn'?zeroAddress:to,value:wei}});
           };
-          // Ten logs in the first range but just two transactions.
-          for (let i=0;i<9;i++) add(1,0,i===0?'Mint':i===8?'Burn':'Transfer',BigInt(i+1)*10n**18n,i);
-          add(2,1800,'Transfer',7_500_123_456_789_012_345_678_901_234n,0);
+          const unit = 10n**18n;
+          // One net burn, then a routed transfer split between two recipients after a refund.
+          for (let i=0;i<9;i++) add(1,0,i===0?'Mint':i===8?'Burn':'Transfer',BigInt(i+1)*unit,i);
+          const router = '0x'+'Ab'.repeat(20);
+          const moved = 7_500_123_456_789_012_345_678_901_234n;
+          add(2,1800,'Transfer',moved+unit,0,address,router);
+          add(2,1800,'Transfer',unit,1,router.toLowerCase(),address);
+          add(2,1800,'Transfer',moved-unit,2,router,recipient);
+          add(2,1800,'Transfer',unit,3,router,'0x'+'33'.repeat(20));
           const olderOffset = globalThis.__activityFixture === 'sparseTransactions' ? 8200 : 2200;
-          for (let id=3;id<=18;id++) add(id,olderOffset+(id-3)*12,'Mint',BigInt(id)*10n**18n,0);
+          add(3,olderOffset,'Mint',moved+1n,0);
+          add(3,olderOffset,'Burn',moved,1);
+          add(3,olderOffset,'Transfer',unit,2);
+          add(4,olderOffset+12,'Transfer',unit,0);
+          add(4,olderOffset+12,'Transfer',unit,1,recipient,address);
+          add(5,olderOffset+24,'Transfer',unit,0,address,address);
+          add(6,olderOffset+36,'Mint',unit,0);
+          add(6,olderOffset+36,'Transfer',unit,1,recipient,address);
+          add(6,olderOffset+36,'Burn',unit,2);
+          add(6,olderOffset+36,'Transfer',2n*unit,3,address,router);
+          for (let id=7;id<=18;id++) add(id,olderOffset+(id-3)*12,'Mint',BigInt(id)*unit,0);
           return logs.filter(log => log.blockNumber>=fromBlock && log.blockNumber<=toBlock).reverse();
         }
         const standardLogs = Array.from({length:28}, (_,i) => {
           const hash = '0x'+String(i+1).padStart(64,'0');
           return {transactionHash:hash,blockHash:hash,logIndex:i,blockNumber:head-BigInt(i*320),removed:i===27,
-            args:{from:i%3 === 0 ? zeroAddress : address,to:i%3 === 2 ? zeroAddress : address,value:BigInt(i+1)*10n**18n}};
+            args:{from:i%3 === 0 ? zeroAddress : address,to:i%3 === 2 ? zeroAddress : recipient,value:BigInt(i+1)*10n**18n}};
         });
         if (globalThis.__newestActivity) {
           const hash = '0x' + 'fe'.repeat(32);
@@ -1586,6 +1603,10 @@ test('a returning visitor can read the public page offline and sees a newer fina
   expect(await page.evaluate(() => (window as any).__firstActivityRows)).toBe(10);
   expect(await hrefs()).toEqual(previous);
   await expect(activity.getByRole('button', { name: 'Reading share events' })).toBeDisabled();
+  const savedAmounts = activity.locator('tbody td');
+  await expect(savedAmounts.first()).toHaveAttribute('title', '+1 fxSAVE');
+  await expect(savedAmounts.nth(1)).toHaveAttribute('title', '2 fxSAVE');
+  await expect(savedAmounts.nth(1)).toHaveText('2 fxSAVE');
   await expect.poll(() => page.evaluate(() => (window as any).__activityRanges?.length)).toBe(1);
   await page.evaluate(() => (window as any).__releaseRange());
   const retry = activity.getByRole('button', { name: 'Retry vault activity' });
@@ -1594,6 +1615,7 @@ test('a returning visitor can read the public page offline and sees a newer fina
   await page.evaluate(() => { delete (window as any).__activityFailAt; });
   await retry.press('Enter');
   await expect(links.first()).toHaveAttribute('href', 'https://etherscan.io/tx/0x' + 'fe'.repeat(32));
+  await expect(savedAmounts.nth(2)).toHaveAttribute('title', '2 fxSAVE');
   await expect(activity.getByRole('button', { name: 'Next page' })).toBeEnabled();
   expect((await hrefs()).slice(1)).toEqual(previous.slice(0, 9));
 });
@@ -1637,13 +1659,23 @@ test('an older read failure keeps loaded share events and retries from the same 
   await expect(activity.locator('tbody tr:has(td)')).toHaveCount(10);
 });
 
-test('latest ten transactions include every share event and count a multi-log hash once', async ({ page }) => {
+test('vault activity shows one net outcome per hash and filters before paging', async ({ page }) => {
   await page.addInitScript(() => { (window as any).__activityFixture = 'denseTransactions'; });
   await mount(page, false);
   const activity = page.getByRole('region', { name: 'Vault share activity' });
   const links = activity.getByRole('link', { name: /View transaction/ });
   await expect(links).toHaveCount(10);
-  await expect(activity.locator('tbody tr:has(td)')).toHaveCount(18);
+  await expect(activity.locator('tbody tr')).toHaveCount(10);
+  const groups = activity.locator('tbody');
+  const first = groups.first();
+  await expect(groups.locator('button, [aria-expanded], ol')).toHaveCount(0);
+  await expect(groups.locator('th[scope=row]')).toHaveText([
+    'Burn', 'Transfer', 'Mint', 'No change', 'No change', 'Transfer', 'Mint', 'Mint', 'Mint', 'Mint',
+  ]);
+  await expect(first.getByRole('cell')).toHaveText('−8 fxSAVE');
+  await expect(first.getByRole('cell')).toHaveAttribute('title', '−8 fxSAVE');
+  await expect(groups.nth(2).getByRole('cell')).toHaveText('+<0.000001 fxSAVE');
+  await expect(groups.nth(2).getByRole('cell')).toHaveAttribute('title', '+0.000000000000000001 fxSAVE');
   for (let i = 0; i < 10; i++) {
     await expect(links.nth(i)).toHaveAttribute('href', 'https://etherscan.io/tx/0x' + String(i + 1).padStart(64, '0'));
   }
@@ -1651,6 +1683,21 @@ test('latest ten transactions include every share event and count a multi-log ha
   await expect(links).toHaveCount(8);
   await expect(links.first()).toHaveAttribute('href', /0011$/);
   expect(await page.evaluate(() => (window as any).__activityRanges.length)).toBe(2);
+  await activity.getByRole('button', { name: 'Transfer', exact: true }).press('Enter');
+  await expect(links).toHaveCount(2);
+  await expect(links.first()).toHaveAttribute('href', /0002$/);
+  await expect(links.last()).toHaveAttribute('href', /0006$/);
+  await expect(groups.last().getByRole('cell')).toHaveText('2 fxSAVE');
+  await expect(first.getByRole('cell')).toHaveText('7,500,123,456.78 fxSAVE');
+  await expect(first.getByRole('cell')).toHaveAttribute('title', '7500123456.789012345678901234 fxSAVE');
+  await expect(activity.locator('[aria-current=page]')).toHaveText('Page 1');
+  await activity.getByRole('button', { name: 'Mint', exact: true }).press('Space');
+  await expect(links.first()).toHaveAttribute('href', /0003$/);
+  const next = activity.getByRole('button', { name: 'Next page' });
+  await expect(next).toHaveAccessibleDescription('Transactions 1–10 of 13 loaded');
+  await next.press('Enter');
+  await expect(links).toHaveCount(3);
+  await expect(links.first()).toHaveAttribute('href', /0016$/);
 });
 
 test('vault pager keeps keyboard focus and the selected page when an older read completes', async ({ page }) => {
@@ -1693,8 +1740,8 @@ test('sparse ranges count transaction hashes once and open the new older page wi
   await expect(currentPage).toHaveText('Page 1');
   await expect(groups).toHaveCount(2);
   await expect(links).toHaveCount(2);
-  await expect(groups.first().locator('th[scope=row]')).toHaveText(['Mint', ...Array(7).fill('Transfer'), 'Burn']);
-  await expect(groups.first().locator('td[data-kind]')).toHaveText(['+1', '2', '3', '4', '5', '6', '7', '8', '−9'].map(n => n + ' fxSAVE'));
+  await expect(groups.locator('th[scope=row]')).toHaveText(['Burn', 'Transfer']);
+  await expect(groups.getByRole('cell')).toHaveText(['−8 fxSAVE', '7,500,123,456.78 fxSAVE']);
   expect(await page.evaluate(() => (window as any).__activityRanges.length)).toBe(4);
   const older = activity.getByRole('button', { name: 'Load older transactions' });
   await older.focus();
@@ -1726,7 +1773,8 @@ test('sparse ranges count transaction hashes once and open the new older page wi
   await activity.getByRole('button', { name: 'Burn', exact: true }).click();
   await expect(groups).toHaveCount(1);
   await expect(currentPage).toHaveText('Page 1');
-  await expect(groups.first().locator('td[data-kind]')).toHaveCount(9);
+  await expect(groups.first().locator('th[scope=row]')).toHaveText('Burn');
+  await expect(groups.first().getByRole('cell')).toHaveText('−8 fxSAVE');
 });
 
 test('populated vault activity shows ten dated transaction groups and its pager at 458px', async ({ page }, info) => {
@@ -1764,17 +1812,25 @@ test('public vault cards keep exact amounts and transaction associations across 
   for (const width of [320, 368, 458, 1280, 1456]) {
     await page.setViewportSize({ width, height: 1000 });
     await nav.getByRole('button', { name: 'Configuration' }).click();
-    await expect(details.locator('dd')).toContainText(['70,893,681.65091987654321 fxSP', '63,000,000.123456 fxSAVE', '0 fxSP', '0%']);
+    await expect(details.locator('dd')).toContainText(['1 fxSAVE ≈ 1.12529 fxSP', '70,893,681.65 fxSP', '63,000,000.12 fxSAVE', '0 fxSP', '0%']);
+    await expect(details.locator('[title="70893681.65091987654321 fxSP"]')).toBeVisible();
+    await expect(details.locator('[title="63000000.123456 fxSAVE"]')).toBeVisible();
+    const rows = details.locator('dl > div').filter({ hasText: /Exchange Rate|Total vault assets|Total Supply/ });
+    expect(await rows.evaluateAll(items => items.map(item => item.clientHeight)), `Vault rows at ${width}px`).toEqual([22, 22, 22]);
+    await details.screenshot({ path: info.outputPath(`configuration-${width}.png`), animations: 'disabled' });
     await expect(details.getByRole('link', { name: /View fxSAVE vault contract/ })).toHaveAttribute('href', `https://etherscan.io/address/${FX_SAVE_TOKEN_ADDRESS}`);
     await expect(details.getByRole('button', { name: 'Copy fxSAVE vault contract address' })).toBeVisible();
     await nav.getByRole('button', { name: 'Activity' }).click();
     const groups = activity.locator('tbody');
     await expect(groups).toHaveCount(2);
-    await expect(groups.last().getByRole('cell')).toHaveText('7,500,123,456.789012345678901234 fxSAVE');
-    await expect(activity.getByRole('columnheader')).toHaveText(['Date', 'Event', 'Amount (fxSAVE)', 'Tx']);
+    const single = groups.last();
+    await expect(single.getByRole('cell')).toHaveText('7,500,123,456.78 fxSAVE');
+    await expect(single.getByRole('cell')).toHaveAttribute('title', '7500123456.789012345678901234 fxSAVE');
+    await expect(single.getByRole('link')).toHaveAccessibleDescription('7500123456.789012345678901234 fxSAVE');
+    await expect(activity.getByRole('columnheader')).toHaveText(['Date', 'Outcome', 'Net (fxSAVE)', 'Tx']);
     await expect(activity.getByRole('columnheader', { name: 'Transaction' })).toBeVisible();
     const columns = await activity.getByRole('columnheader').evaluateAll(headers => headers.map(cell => cell.clientWidth));
-    expect(columns[2], `Exact amount column at ${width}px`).toBeGreaterThan(Math.max(columns[0], columns[1], columns[3]));
+    expect(columns[2], `Amount column at ${width}px`).toBeGreaterThan(Math.max(columns[0], columns[1], columns[3]));
     const misaligned = await activity.getByRole('table').evaluate(table =>
       Array.from(table.querySelectorAll('tbody [headers]')).filter(cell => {
         const id = cell.getAttribute('headers')!.split(' ').at(-1)!;
@@ -1802,10 +1858,8 @@ test('public vault cards keep exact amounts and transaction associations across 
       const transactionHeader = group.locator('th[scope=rowgroup]').filter({ has: page.getByRole('link') });
       const dateId = await dateHeader.getAttribute('id');
       const groupId = await transactionHeader.getAttribute('id');
-      const rowCount = String(await group.getByRole('row').count());
-      await expect(dateHeader).toHaveAttribute('rowspan', rowCount);
-      await expect(transactionHeader).toHaveAttribute('rowspan', rowCount);
-      const amountHeading = await activity.getByRole('columnheader', { name: 'Amount (fxSAVE)' }).getAttribute('id');
+      await expect(group.getByRole('row')).toHaveCount(1);
+      const amountHeading = await activity.getByRole('columnheader', { name: 'Net (fxSAVE)' }).getAttribute('id');
       for (const row of await group.locator('tr:has(td)').all()) {
         const eventId = await row.locator('th[scope=row]').getAttribute('id');
         await expect(row.getByRole('cell')).toHaveAttribute('headers', `${dateId} ${groupId} ${eventId} ${amountHeading}`);
@@ -1841,8 +1895,8 @@ test('public vault cards keep exact amounts and transaction associations across 
           el.scrollLeft = 0;
           return result;
         });
-        expect(geometry).toMatchObject({ singleLine: true, amountsVisible: true, linkVisible: true, pageOverflow: false });
-        if (width <= 368) expect(geometry.scrolled).toBe(true);
+        expect(geometry).toMatchObject({ amountsVisible: true, linkVisible: true, pageOverflow: false });
+        if (width >= 458) expect(geometry).toMatchObject({ singleLine: true, scrolled: false });
       }
       await page.mouse.move(0, 0);
       await frame.screenshot({ path: info.outputPath(`fixture-${tab.toLowerCase()}-${width}.png`), animations: 'disabled',
@@ -1907,7 +1961,7 @@ test('Earn detail navigation preserves the editor across history, terms and filt
   await expect(groupHeaders).toHaveCount(10);
   await expect(groupHeaders.first().getByRole('link', { name: /View transaction/ })).toBeVisible();
   await expect(activity.locator('tbody').first().locator('time')).toBeVisible();
-  await expect(activity.getByRole('columnheader', { name: 'Amount (fxSAVE)' })).toBeVisible();
+  await expect(activity.getByRole('columnheader', { name: 'Net (fxSAVE)' })).toBeVisible();
   await expect(activity.locator('th[scope=row]')).toHaveText(['Mint', 'Transfer', 'Burn', 'Mint', 'Transfer', 'Burn', 'Mint', 'Transfer', 'Burn', 'Mint']);
   await expect(activity.locator('tbody td[data-kind]')).toHaveText(['+1', '2', '−3', '+4', '5', '−6', '+7', '8', '−9', '+10'].map(n => n + ' fxSAVE'));
   await expect(activity.locator('time').first()).toHaveText(/UTC$/);
@@ -1932,7 +1986,7 @@ test('Earn detail navigation preserves the editor across history, terms and filt
   await expect(activity.getByRole('button', { name: 'Previous page' })).toBeDisabled();
   await activity.getByRole('button', { name: 'Transaction history' }).click();
   const sheet = page.getByRole('dialog', { name: 'Transaction history' });
-  await expect(sheet.getByText(/Mint creates shares, burn destroys shares/)).toBeVisible();
+  await expect(sheet.getByText(/Mint and Burn show the net change in supply/)).toBeVisible();
   await expect(sheet.getByRole('link', { name: 'Full transfer history on Etherscan' })).toHaveAttribute('href', `https://etherscan.io/token/${FX_SAVE_TOKEN_ADDRESS}`);
   await page.screenshot({ path: info.outputPath('earn-transactions.png'), animations: 'disabled' });
   await page.keyboard.press('Escape');

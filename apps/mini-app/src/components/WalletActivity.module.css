@@ -9,6 +9,14 @@
 .section[data-full-history] .empty { padding-block: 40px; gap: 8px; }
 .section[data-full-history] .empty > svg { box-sizing: content-box; margin-bottom: 8px; padding: 14px; border-radius: 16px; background: var(--surface-2); }
 @media (min-width: 700px) { .section[data-full-history] { padding: 22px; } }
+.previewHeader { display: flex; align-items: center; gap: 10px; }
+.previewHeader > svg { flex: none; color: var(--mut); }
+.previewHeader h2 { margin: 0; color: var(--text); font-size: 14px; font-weight: 550; line-height: 20px; }
+.previewHeader p { margin: 2px 0 0; color: var(--mut); font-size: var(--fs-small); line-height: 18px; }
+.previewHeader .toolbar { margin-left: auto; margin-right: -8px; gap: 0; }
+.previewHeader .toolbar a { border-radius: var(--radius-xs); font-weight: 550; }
+.previewHeader .toolbar a:hover { color: var(--text); }
+.previewHeader .toolbar a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .toolbar { display: flex; align-items: center; gap: 4px; }
 .toolbar a { display: inline-flex; min-height: 44px; align-items: center; gap: 2px; padding: 0 6px; color: var(--mint-text); font-size: var(--fs-small); font-weight: 600; }
 .refresh, .drafts button { min-width: 44px; min-height: 44px; display: grid; place-items: center; border-radius: 50%; color: var(--mut); transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease; }
@@ -40,7 +48,7 @@
 
 /* Token marks: one token, or two overlapping, with a small action badge.
    --activity-ring matches whatever surface the mark sits on. */
-.section { --activity-ring: var(--bg); }
+.section { --activity-ring: var(--portfolio-row, var(--bg)); }
 .sheet { --activity-ring: var(--surface); }
 .row:hover { --activity-ring: var(--surface-2); }
 .icon { position: relative; display: block; flex-shrink: 0; }

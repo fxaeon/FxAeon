@@ -547,16 +547,24 @@ test('failed reads retain visible static rows and a retry in each Portfolio tab'
   await expect(savings.getByRole('button', { name: 'Try again' })).toBeEnabled();
   await page.getByRole('tab', { name: 'Activity', exact: true }).click();
   await expectStaticPlaceholder(page.getByRole('status', { name: 'History unavailable' }));
+  await expect(page.getByText('No activity yet', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Retry', exact: true })).toBeEnabled();
 });
 
-test('a retained portfolio total is labeled after a price becomes unavailable', async ({ page }) => {
+test('only a retained portfolio balance carries a verification label', async ({ page }) => {
   await open(page, 'loaded');
-  const balance = page.getByRole('region', { name: 'Portfolio balance' });
+  const balance = page.getByRole('region', { name: 'Portfolio balance', exact: true });
+  const retained = balance.getByText('Last verified', { exact: true });
   await expect(balance.locator('[data-portfolio-value]')).toHaveText('$9,900.00');
+  await expect(balance).not.toContainText('Supported tokens + position equity');
+  await expect(retained).toHaveCount(0);
   await page.evaluate("window.__portfolioStates.transition('partial')");
-  await expect(balance).toContainText('Last verified');
+  await expect(retained).toBeVisible();
+  await expect(balance).toHaveAccessibleDescription('Last verified');
   await expect(balance.locator('[data-portfolio-value]')).toHaveText('$9,900.00');
+  await page.evaluate("window.__portfolioStates.transition('loaded')");
+  await expect(retained).toHaveCount(0);
+  await expect(balance).toHaveAccessibleDescription('');
 });
 
 test('wallet drawer preserves balance geometry through failure and retains verified holdings through a price loss', async ({ page }, info) => {
@@ -607,18 +615,43 @@ test('partial prices stay attached to the affected token and do not obscure the 
   await expect(fxUsd.getByRole('status', { name: 'Holding value unavailable', exact: true })).toBeVisible();
 });
 
-test('an empty wallet is told what is missing and how to start, never shown a placeholder', async ({ page }) => {
-  await page.setViewportSize({ width: 393, height: 1500 });
+test('empty wallet actions stay compact and keyboard accessible on a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
   await open(page, 'empty');
-  await expect(page.getByText('No supported assets yet', { exact: true })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Wallet assets' }).locator('.skeleton, .missing-value-bar')).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Receive assets' })).toBeVisible();
+  const assets = page.getByRole('region', { name: 'Wallet assets' });
+  const receive = assets.getByRole('link', { name: 'Receive assets', exact: true });
+  await expect(assets.getByText('No supported assets yet', { exact: true })).toBeVisible();
+  await expect(assets.locator('.skeleton, .missing-value-bar')).toHaveCount(0);
+  await expect(receive).toHaveAttribute('href', '/qr');
+  const network = page.getByRole('button', { name: /^Portfolio network:/ });
+  await expect(network).toBeEnabled();
+  await network.press('Tab');
+  await expect(receive).toBeFocused();
+  expect((await receive.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await assets.boundingBox())!.height).toBeLessThanOrEqual(80);
   await page.getByRole('tab', { name: 'DeFi', exact: true }).click();
   const savings = page.getByRole('region', { name: 'Savings', exact: true });
   await expect(savings.getByRole('link', { name: 'Deposit', exact: true })).toBeVisible();
-  await page.getByRole('tab', { name: 'Activity', exact: true }).click();
-  await expect(page.getByText('No activity yet', { exact: true })).toBeVisible();
-  await expect(page.getByRole('tabpanel').locator('.missing-value-bar, .skeleton')).toHaveCount(0);
+  const activity = page.getByRole('tab', { name: 'Activity', exact: true });
+  await activity.click();
+  const panel = page.getByRole('tabpanel', { name: 'Activity' });
+  const history = panel.getByRole('region', { name: 'Recent history' });
+  const viewAll = history.getByRole('link', { name: 'View all history' });
+  const refresh = history.getByRole('button', { name: 'Refresh history' });
+  await expect(history.getByText('No activity yet', { exact: true })).toBeVisible();
+  await expect(history.getByRole('heading', { name: 'History', exact: true })).toBeVisible();
+  await expect(viewAll).toHaveAttribute('href', '/history');
+  await expect(panel.locator('.missing-value-bar, .skeleton')).toHaveCount(0);
+  expect((await panel.boundingBox())!.height).toBeLessThanOrEqual(80);
+  await activity.press('Tab');
+  await expect(panel).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(viewAll).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(refresh).toBeFocused();
+  for (const action of [viewAll, refresh]) {
+    expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
   await expect(page.locator('[data-portfolio-value]')).toHaveText('$0.00');
 });
 

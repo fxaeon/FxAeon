@@ -53,13 +53,10 @@ for (const width of [320, 390, 1280]) test(`Trade supporting facts remain usable
   await expect(page.getByRole('slider', { name: 'Market change' })).toHaveCount(0);
   await expect(conditions).not.toContainText('Collateral room');
   await expect(conditions).toBeVisible();
-  await expect(exposure).toContainText('No open ETH positions.');
-  await expect(exposure).not.toContainText('Review your positions');
-  await expect(exposure.getByRole('link', { name: 'View positions' })).toHaveCount(0);
+  await expect(exposure).toHaveCount(0);
+  await expect(page.getByText('No open ETH positions.')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'View positions' })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-  const geometry = await exposure.evaluate(element => { const box=element.getBoundingClientRect(); const parent=element.parentElement!.getBoundingClientRect(); return { width:box.width, parent:parent.width, background:getComputedStyle(element).backgroundColor }; });
-  expect(geometry.background).toBe('rgba(0, 0, 0, 0)');
-  if (width >= 960) expect(Math.abs(geometry.width - geometry.parent)).toBeLessThanOrEqual(1);
   await page.screenshot({ path: info.outputPath(`trade-context-${width}.png`), fullPage: true, animations: 'disabled' });
 });
 
@@ -70,8 +67,14 @@ test('protection disclosure toggles and retains its risk warning', async ({ page
   await page.evaluate(() => { (globalThis as typeof globalThis & { __positions: number }).__positions = 1; });
   await page.addScriptTag({ content: bundle.script });
   const exposure = page.getByRole('region', { name: 'Your existing exposure' });
-  await expect(exposure).toContainText('1 open ETH position');
-  await expect(exposure.getByRole('link', { name: 'View positions' })).toHaveAttribute('href', '/positions');
+  await expect(exposure).toHaveText('View 1 open ETH position');
+  await expect(exposure.getByRole('link', { name: 'View 1 open ETH position' })).toHaveAttribute('href', '/positions');
+  await expect(exposure).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  for (const width of [320, 1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await exposure.evaluate(element => Math.abs(element.clientWidth - element.parentElement!.clientWidth))).toBeLessThanOrEqual(1);
+    expect(await exposure.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+  }
   const details = page.locator('details').filter({ has: page.locator('summary', { hasText: 'How protection works' }) });
   const summary = details.locator('summary');
   const body = details.locator('div').first();

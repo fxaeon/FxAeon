@@ -2,11 +2,9 @@
 .moveWorkspace.moveWorkspace { width: min(100%, 440px); min-height: 100%; margin-inline: auto; padding-block: 16px; }
 .moveWorkspace.moveWorkspace[data-review='true'] { width: min(100%, 480px); }
 .centerStage { min-width: 0; margin-block: auto; }
-/* Keep the amount field in place as the quote or recipient editor grows below it. */
-.moveWorkspace.moveWorkspace[data-review='false'] {
-  padding-block-start: clamp(16px, calc(65svh - 436px), 164px);
-}
-.moveWorkspace[data-review='false'] .centerStage { margin-block: 0 auto; }
+/* Auto margins split the available height and collapse when the keyboard
+   leaves less room than the ticket needs. Keep the top reachable then. */
+.moveWorkspace[data-review='false'] .centerStage { flex: none; }
 .moveWorkspace .centerStage .moveCard {
   --move-inset: 22px;
   --move-corner: 16px;
@@ -76,15 +74,7 @@
 .entryFooter button:enabled:hover { color: var(--text); }
 .entryFooter [data-unit-swap] svg { flex: none; }
 .entryFooter .balanceButton { justify-content: flex-end; margin-inline-start: auto; text-align: end; }
-.assetPicker, .receiveAsset { display: inline-flex; align-items: center; flex: none; min-height: 32px; border-radius: 14px; }
-.assetPicker { position: relative; }
-.assetPicker::before { content: ""; position: absolute; inset: 2px 0; border-radius: inherit; background: var(--surface-2); pointer-events: none; }
-.assetPicker > :first-child, .assetPicker > svg { position: absolute; pointer-events: none; }
-.assetPicker > :first-child { inset-inline-start: 8px; }
-.assetPicker > svg { inset-inline-end: 8px; color: var(--mut); }
-.assetPicker select { position: relative; appearance: none; height: 44px; padding: 0 32px 0 36px; color: var(--text); background: transparent; border: 0; border-radius: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
-.assetPicker option { color: var(--text); background: var(--surface-2); }
-@media (forced-colors: active) { .assetPicker select { appearance: auto; padding-right: 4px; } .assetPicker > svg { display: none; } }
+.receiveAsset { display: inline-flex; align-items: center; flex: none; min-height: 32px; border-radius: 14px; }
 
 .routeNode, .routeIdentity { display: inline-flex; align-items: center; gap: 8px; line-height: 16px; }
 .routeNode { color: var(--mut); font-size: var(--fs-small); font-weight: 500; }
@@ -167,7 +157,8 @@
 .recipientWell[aria-invalid='true'] { border-color: var(--danger); }
 .recipientActions { flex-wrap: wrap; gap: 0 4px; }
 .cancelRecipient { margin-inline-start: auto; }
-.recipientWell:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.recipientWell:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.recipientWell[aria-invalid='true']:focus-visible { outline-color: var(--danger); }
 .saveRecipient > span { background: var(--mint); color: var(--on-accent); }
 .saveRecipient:disabled > span { background: var(--surface-2); color: var(--mut); }
 .saveRecipient:enabled:hover > span { background: color-mix(in srgb, var(--mint) 90%, black); }
@@ -182,10 +173,6 @@
   .cardHead { margin-bottom: 16px; }
 }
 @media (max-width: 640px) {
-  /* Reserve room for the expanded recipient editor above the bottom navigation. */
-  .moveWorkspace.moveWorkspace[data-review='false'] {
-    padding-block-start: clamp(16px, calc(50svh - 390px), 64px);
-  }
   .moveWorkspace .centerStage .moveCard {
     --move-inset: 16px;
     --move-gap: 12px;
@@ -197,6 +184,35 @@
 }
 @media (max-height: 720px) and (max-width: 640px) {
   .cardHead { margin-bottom: 8px; }
+}
+/* Keep the network beside the edit actions and the full width for the
+   address. The textarea stays before Save in both reading and tab order. */
+@media (max-height: 815px) {
+  .moveWorkspace.moveWorkspace[data-review='false'] { padding-block: 0; }
+  .recipientSection:has(.recipientEditor) { margin-top: 12px; }
+  .recipientEditor {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    padding: 10px var(--move-inset) 2px;
+  }
+  .recipientEditorHead { grid-column: 1; grid-row: 3; margin: 0; }
+  .recipientEditorHead label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .recipientWell { grid-column: 1 / -1; grid-row: 1; }
+  .recipientEditor .fieldError { grid-column: 1 / -1; grid-row: 2; }
+  .recipientActions { grid-column: 2; grid-row: 3; justify-content: flex-end; }
+  .moveCard:has(.recipientEditor) .quoteSummary { margin-top: 6px; }
+  .moveCard:has(.recipientEditor) :global(.reviewTrigger) { margin-top: 0; }
+  /* Save and Cancel own the draft. Wallet access stays in the top bar. */
+  .moveCard:has(.recipientEditor) :global(.reviewTrigger > .button-primary) { display: none; }
+  .recipientEditor:has(.recipientTextAction) .recipientEditorHead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .recipientEditor:has(.recipientTextAction) .recipientActions { grid-column: 1 / -1; }
 }
 @container bridge (max-width: 360px) {
   .routeNode { gap: 4px; font-size: var(--fs-caption); }
@@ -267,6 +283,9 @@
   .quoteSummary dl > div:first-child dd { min-height: calc(1lh + 2px + 24px); }
   .quoteSummary dl > div:last-child dd { min-height: calc(2lh + 2px); }
   .quoteSummary[data-long-amount] dd [data-unit-swap] { font-size: 12px; }
+}
+@media (max-height: 720px) {
+  .moveCard .quoteSummary:not([data-long-amount]) dl > div dd { min-height: 28px; }
 }
 @container (min-width: 221px) and (max-width: 400px) {
   /* Leave space for the swap icon beside either denomination. */

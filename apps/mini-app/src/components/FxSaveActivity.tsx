@@ -3,13 +3,17 @@
 import { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, type QueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, ExternalLink, LoaderCircle, RotateCw } from 'lucide-react';
-import type { PublicClient } from 'viem';
+import { formatUnits, type PublicClient } from 'viem';
 import { getEthereumClient } from '@/lib/fx/clients';
 import { activityRangeStart, readShareRange, takeActivityStartup } from '@/lib/fxSaveActivityQuery';
 import { readFxSaveFinalizedHead } from '@/lib/fxSaveFinalizedHead';
 import { FX_SAVE_TOKEN_ADDRESS } from '@/lib/fxSaveApy';
-import { ACTIVITY_DEPLOYMENT_BLOCK as deploymentBlock, ACTIVITY_PAGE_SIZE as pageSize, firstPageWithOlder, readActivitySnapshot, saveActivitySnapshot, type VaultTransaction } from '@/lib/fxSaveActivityCache';
-import { groupDigits } from '@/lib/amount';
+import {
+  ACTIVITY_DEPLOYMENT_BLOCK as deploymentBlock, ACTIVITY_PAGE_SIZE as pageSize,
+  firstPageWithOlder, netOutcome, readActivitySnapshot, saveActivitySnapshot,
+  type TransactionOutcome, type VaultTransaction,
+} from '@/lib/fxSaveActivityCache';
+import { formatSignificantDecimal } from '@/lib/amount';
 import { VaultSheet } from '@/app/earn/VaultControls';
 import { MissingValue } from './MissingValue';
 import TokenIcon from './TokenIcon';
@@ -17,7 +21,7 @@ import styles from './SavingsWorkspace.module.css';
 
 const filters = ['All', 'Mint', 'Burn', 'Transfer'] as const;
 const maxRangesPerBatch = 4;
-const scanContext = 'Finalized Ethereum transactions involving fxSAVE shares, newest first. Each transaction lists its share events in execution order. Mint creates shares, burn destroys shares, and transfer moves existing shares between addresses.';
+const scanContext = 'Finalized Ethereum transactions involving fxSAVE shares, newest first. Mint and Burn show the net change in supply. For transfers, each recipient’s net gain counts once.';
 
 type ScanCursor = { end: bigint; ranges: number; target: number };
 
@@ -87,47 +91,49 @@ function BlockTime({ event }: { event: VaultTransaction }) {
   </time>;
 }
 
-function TransactionGroup({ tx, tableId }: { tx: VaultTransaction; tableId: string }) {
+function TransactionRow({ outcome, tableId }: { outcome: TransactionOutcome; tableId: string }) {
+  const { tx, kind, amount } = outcome;
   const groupId = `${tableId}-${tx.hash}`;
   const dateId = `${groupId}-date`;
+  const eventId = `${groupId}-event`;
+  const amountId = `${groupId}-amount`;
+  const sign = kind === 'Mint' ? '+' : kind === 'Burn' ? '−' : '';
+  const exact = amount === null ? null : formatUnits(amount, 18);
+  const label = exact === null ? 'Net transfer amount unavailable' : `${sign}${exact} fxSAVE`;
+  const [whole, fraction] = exact === null ? [] : formatSignificantDecimal(exact).split('.');
   return <tbody>
-    {tx.events.map((event, index) => {
-      const sign = event.kind === 'Mint' ? '+' : event.kind === 'Burn' ? '−' : '';
-      const [whole, fraction] = groupDigits(event.amount).split('.');
-      const eventId = `${groupId}-${event.index}`;
-      return <tr key={event.index}>
-        {index === 0 && <th id={dateId} scope="rowgroup" rowSpan={tx.events.length} headers={`${tableId}-date`} className={styles.txDate}>
-          <BlockTime event={tx} />
-        </th>}
-        <th id={eventId} scope="row" headers={`${dateId} ${groupId} ${tableId}-event`} title={event.from && event.to ? `From ${event.from} to ${event.to}` : undefined}>
-          {event.kind}
-        </th>
-        <td headers={`${dateId} ${groupId} ${eventId} ${tableId}-amount`} title={`${event.amount} fxSAVE`} data-kind={event.kind}>
+    <tr>
+      <th id={dateId} scope="rowgroup" headers={`${tableId}-date`} className={styles.txDate}>
+        <BlockTime event={tx} />
+      </th>
+      <th id={eventId} scope="row" headers={`${dateId} ${groupId} ${tableId}-event`}>{kind}</th>
+      <td id={amountId} headers={`${dateId} ${groupId} ${eventId} ${tableId}-amount`} data-kind={kind}
+        title={label} aria-label={label}>
+        {exact === null ? <MissingValue width="sm" status="unavailable" label={label} announce={false} /> :
           <span className={styles.eventAmount}>
-            <strong>
-              {sign}{whole}{fraction && <span className={styles.eventFraction}>.{fraction}</span>}
-            </strong>{' '}<span className={styles.eventUnit}><span aria-hidden="true"><TokenIcon symbol="fxSAVE" size={13} /></span>fxSAVE</span>
-          </span>
-        </td>
-        {index === 0 && <th id={groupId} scope="rowgroup" rowSpan={tx.events.length} headers={`${tableId}-tx`} className={styles.txLink}>
-          <a href={`https://etherscan.io/tx/${tx.hash}`} title={tx.hash} target="_blank" rel="noopener noreferrer"
-            aria-label={`View transaction ${tx.hash} on Etherscan (opens in a new tab)`}>
-            <span>0x{tx.hash.slice(2, 6)}…{tx.hash.slice(-4)}</span>
-            <ExternalLink size={14} aria-hidden="true" />
-          </a>
-        </th>}
-      </tr>;
-    })}
+            <strong>{sign}{whole}{fraction && <span className={styles.eventFraction}>.{fraction}</span>}</strong>{' '}
+            <span className={styles.eventUnit}><span aria-hidden="true"><TokenIcon symbol="fxSAVE" size={13} /></span>fxSAVE</span>
+          </span>}
+      </td>
+      <th id={groupId} scope="rowgroup" headers={`${tableId}-tx`} className={styles.txLink}>
+        <a href={`https://etherscan.io/tx/${tx.hash}`} title={tx.hash} target="_blank" rel="noopener noreferrer"
+          aria-describedby={amountId}
+          aria-label={`View transaction ${tx.hash} on Etherscan (opens in a new tab)`}>
+          <span>0x{tx.hash.slice(2, 6)}…{tx.hash.slice(-4)}</span>
+          <ExternalLink size={14} aria-hidden="true" />
+        </a>
+      </th>
+    </tr>
   </tbody>;
 }
 
 function ActivitySkeleton({ loading }: { loading: boolean }) {
   return <tbody aria-hidden="true">
     {[0, 1, 2, 3].map(row => <tr key={row}>
-      <th className={styles.txDate} rowSpan={1}><MissingValue width="lg" loading={loading} announce={false} /></th>
+      <th className={styles.txDate}><MissingValue width="lg" loading={loading} announce={false} /></th>
       <th><MissingValue width="sm" loading={loading} announce={false} /></th>
       <td><MissingValue width="md" loading={loading} announce={false} /></td>
-      <td className={styles.txLink} rowSpan={1}><MissingValue width="xs" loading={loading} announce={false} /></td>
+      <td className={styles.txLink}><MissingValue width="xs" loading={loading} announce={false} /></td>
     </tr>)}
   </tbody>;
 }
@@ -141,9 +147,8 @@ function TransferList({ batches, hasOlder, loadingOlder, olderFailed, loadOlder,
   const tableId = useId();
   const [filter, setFilter] = useState<typeof filters[number]>('All');
   const [navigation, setNavigation] = useState({ starts: [0], index: 0 });
-  const matches = useMemo(() => batches?.flatMap(batch => batch.transactions.filter(tx =>
-    filter === 'All' || tx.events.some(event => event.kind === filter)
-  )) ?? [], [batches, filter]);
+  const outcomes = useMemo(() => batches?.flatMap(batch => batch.transactions.map(netOutcome)) ?? [], [batches]);
+  const matches = filter === 'All' ? outcomes : outcomes.filter(outcome => outcome.kind === filter);
   // Keep both edges of a visited page. A later scan may follow a partial page.
   const starts = navigation.starts.filter(offset => offset < matches.length);
   const index = Math.max(0, Math.min(navigation.index, starts.length - 1));
@@ -156,7 +161,7 @@ function TransferList({ batches, hasOlder, loadingOlder, olderFailed, loadOlder,
     if (!canAdvance) return;
     if (!cachedNext) {
       const older = await loadOlder();
-      if (!older.some(tx => filter === 'All' || tx.events.some(event => event.kind === filter))) return;
+      if (!older.some(tx => filter === 'All' || netOutcome(tx).kind === filter)) return;
     }
     if (next === start) return;
     // A filter change or a Back press during the read owns the new position.
@@ -170,7 +175,7 @@ function TransferList({ batches, hasOlder, loadingOlder, olderFailed, loadOlder,
     : olderFailed ? [RotateCw, 'Retry older transactions'] as const
     : [ChevronRight, hasOlder ? 'Load older transactions' : 'End of history'] as const;
   return <div className={styles.eventList}>
-    <div role="group" aria-label="Transactions containing event type" className={styles.eventFilters}>{filters.map(kind =>
+    <div role="group" aria-label="Filter by net outcome" className={styles.eventFilters}>{filters.map(kind =>
       <button key={kind} type="button" aria-pressed={filter === kind} onClick={() => {
         onFilter?.(kind !== 'All');
         setFilter(kind);
@@ -183,12 +188,12 @@ function TransferList({ batches, hasOlder, loadingOlder, olderFailed, loadOlder,
         <colgroup><col className={styles.dateColumn} /><col className={styles.eventColumn} /><col /><col className={styles.txColumn} /></colgroup>
         <thead><tr>
           <th scope="col" id={`${tableId}-date`}>Date</th>
-          <th scope="col" id={`${tableId}-event`}>Event</th>
-          <th scope="col" id={`${tableId}-amount`}><span className={styles.amountHeading}>Amount (fxSAVE)</span></th>
+          <th scope="col" id={`${tableId}-event`}>Outcome</th>
+          <th scope="col" id={`${tableId}-amount`}><span className={styles.amountHeading}>Net (fxSAVE)</span></th>
           <th scope="col" id={`${tableId}-tx`} aria-label="Transaction">Tx</th>
         </tr></thead>
         {!batches && <ActivitySkeleton loading={loadingOlder} />}
-        {visible.map(tx => <TransactionGroup key={tx.hash} tx={tx} tableId={tableId} />)}
+        {visible.map(outcome => <TransactionRow key={outcome.tx.hash} outcome={outcome} tableId={tableId} />)}
       </table>
     </div>}
     {batches && !visible.length && <p className={styles.eventStatus} role="status">{filter === 'All' ? 'No share events in the scanned blocks.' : `No ${filter.toLowerCase()} transactions in the scanned blocks.`}</p>}

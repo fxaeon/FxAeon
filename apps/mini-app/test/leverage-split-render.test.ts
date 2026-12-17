@@ -101,6 +101,19 @@ test('Disconnected Trade shows pool conditions and protection for both markets a
   }
 });
 
+test('Trade only omits connected exposure for a confirmed empty market', async () => {
+  const { TradeSections } = await import('../src/components/ProductSections');
+  const render = (positionsStatus: 'ready' | 'loading' | 'unavailable', openPositions: number | null) =>
+    renderToStaticMarkup(React.createElement(TradeSections, { market: 'BTC', side: 'short', positionsStatus, openPositions }));
+  assert.doesNotMatch(render('ready', 0), /Your existing exposure|No open BTC|View positions/);
+  assert.match(render('loading', 0), /Loading existing exposure/);
+  assert.match(render('unavailable', 0), /Existing exposure unavailable/);
+  assert.match(render('ready', null), /Existing exposure unavailable/);
+  const active = render('ready', 2);
+  assert.match(active, /View 2 open BTC positions/);
+  assert.equal(active.match(/href="\/positions"/g)?.length, 1);
+});
+
 test('Trade, Earn and Borrow keep their live facts and f(x) explainer, and leave steps and questions to one Docs link', async () => {
   const { BorrowSections, EarnSections, TradeSections } = await import('../src/components/ProductSections');
   const pages = [

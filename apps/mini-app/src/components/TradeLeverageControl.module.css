@@ -1,5 +1,5 @@
 .control {
-  --scale-inset: 13px; /* LeverageSplitRange reserves this much room for each end of the thumb. */
+  --scale-inset: 13px;
   --selection-color: var(--long);
   display: grid;
   min-width: 0;
@@ -11,8 +11,33 @@
 }
 .control[data-side='short'] { --selection-color: var(--short); }
 .control [data-leverage-bounds] { display: none; }
+/* Use one inset for the range's drawing grid, readout and preset rail.
+   The end marks sit on the same grid line as the thumb at Home and End. */
+.control > :has(> input[type='range']) {
+  grid-template-columns: var(--scale-inset) minmax(0, 1fr) var(--scale-inset);
+}
+.control > :has(> input[type='range'])::before,
+.control > :has(> input[type='range'])::after {
+  content: '';
+  grid-area: 1 / 2;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.control > :has(> input[type='range'])::before {
+  justify-self: start;
+  transform: translateX(-50%);
+  background: var(--mint);
+}
+.control > :has(> input[type='range'])::after {
+  justify-self: end;
+  transform: translateX(50%);
+  background: var(--mut);
+}
 .selection {
   position: relative;
+  pointer-events: none;
   height: 16px;
   margin-inline: var(--scale-inset);
   color: var(--selection-color);
@@ -21,7 +46,11 @@
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
-.selection span { position: absolute; white-space: nowrap; }
+.selection span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
 .presets {
   position: relative;
   height: 44px;
@@ -32,6 +61,7 @@
   inset-block-start: 0;
   width: 44px;
   min-height: 44px;
+  touch-action: manipulation;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -55,6 +85,10 @@
 }
 .presets button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 @media (prefers-reduced-motion: no-preference) {
+  /* Match the thumb's keyboard glide, with immediate pointer feedback. */
+  .control:not(:has([data-pointer-focus], [data-dragging])) .selection span {
+    transition: left var(--dur-base) var(--ease-out);
+  }
   .presets button > span { transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease; }
 }
 @media (max-width: 899px) {
@@ -65,7 +99,11 @@
   .control { padding-block: 0; }
   /* Use the space above the thumb for the fractional readout. Keep the
      full slider and preset hit areas, including when the value changes. */
-  .selection { margin-block-end: -6px; pointer-events: none; }
+  .selection { margin-block-end: -9px; }
+}
+@media (max-width: 359px) {
+  /* The ticket gutters leave room for the outer halves of both 44px buttons. */
+  .control { padding-inline: 0; }
 }
 @media (hover: hover) {
   .presets button:hover > span { background: var(--surface-3); color: var(--text); }
