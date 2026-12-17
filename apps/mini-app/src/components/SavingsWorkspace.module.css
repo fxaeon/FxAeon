@@ -563,11 +563,8 @@
     reading-flow: grid-rows;
   }
 }
-/* Use the same tab position for both modes when the deposit action would
-   otherwise extend under the dock. The initial skeleton follows this grid. */
 @media (max-width: 839px) and (max-height: 719px) {
-  .vaultLayout[data-review='false'] {
-    reading-flow: grid-rows;
+  .vaultLayout[data-review='false'][data-mode='withdraw'] {
     container: vault-heading / inline-size;
     grid-template-columns: auto minmax(0, 1fr);
     grid-template-areas: 'mark title' 'action action' 'metadata metadata' 'summary summary' 'information information';
