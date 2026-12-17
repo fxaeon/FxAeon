@@ -152,7 +152,10 @@ test('sidebar keyboard toggle, active routes, focus return and preference surviv
 });
 
 test('desktop fallback shows the active destination with inert links and prefetch disabled', async ({ page }) => {
-  await open(page, { width: 840 });
+  await open(page, {
+    width: 840,
+    initScript: "Object.defineProperty(navigator, 'connection', { value: { effectiveType: '4g', saveData: false } });",
+  });
   await setLab(page, { path: '/positions', outline: true });
   const loading = page.getByRole('status', { name: 'Loading FxAeon', exact: true });
   const rail = loading.locator('[data-desktop-sidebar]');
@@ -169,10 +172,26 @@ test('desktop fallback shows the active destination with inert links and prefetc
   const box = (await trade.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(page).toHaveURL(LAB_ORIGIN + '/');
+  // Enter the hydrated link from outside the inert sidebar.
+  await page.mouse.move(800, 30);
   await setLab(page, { outline: false });
   const liveTrade = page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Trade' });
   await expect(liveTrade).toHaveAttribute('aria-current', 'page');
-  await expect(liveTrade).not.toHaveAttribute('data-lab-prefetch-disabled');
+  await expect(liveTrade).toHaveAttribute('data-lab-prefetch-disabled');
+  const prefetches = () => page.evaluate(() => {
+    const lab = (window as unknown as { __shellLab: { prefetches?: string[] } }).__shellLab;
+    return lab.prefetches ?? [];
+  });
+  expect(await prefetches()).toEqual([]);
+  await liveTrade.dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true, button: 0 });
+  expect(await prefetches()).toEqual(['/trade']);
+  await liveTrade.dispatchEvent('pointercancel', { pointerType: 'touch', isPrimary: true });
+  await liveTrade.hover();
+  expect(await prefetches()).toEqual(['/trade']);
+  await page.evaluate(() => (window as unknown as { __shellLab: { invalidate(): void } }).__shellLab.invalidate());
+  await liveTrade.dispatchEvent('pointerdown', { pointerType: 'mouse', isPrimary: true, button: 0 });
+  expect(await prefetches()).toEqual(['/trade', '/trade']);
+  await expect(liveTrade).toHaveAttribute('data-lab-prefetch-disabled');
 });
 
 test('phone menu search returns to the menu or navigates to a product', async ({ page }) => {

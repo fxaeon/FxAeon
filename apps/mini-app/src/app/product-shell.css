@@ -1,34 +1,52 @@
 /* Shared geometry and hierarchy. Route modules own layouts;
    transaction controllers own amounts, limits and execution. */
-[data-product-ui='v2'] { --product-radius: 24px; --product-gap: 20px; font-family: var(--font-sans), sans-serif; font-variant-numeric: tabular-nums; }
+[data-product-ui='v2'] { --product-radius: 24px; --product-gap: 20px; font-family: var(--font-sans), sans-serif; font-variant-numeric: lining-nums tabular-nums; }
 [data-product-ui='v2'] :where(h1, h2, h3) { font-family: inherit; }
-[data-product-ui='v2'] .brand-wordmark { font-family: Manrope, var(--font-sans), sans-serif; font-size: var(--fs-heading); font-weight: 650; letter-spacing: normal; text-shadow: none; }
+[data-product-ui='v2'] .brand-wordmark { font-family: Manrope, var(--font-sans), sans-serif; font-size: var(--fs-heading); font-weight: 700; letter-spacing: -.035em; text-shadow: none; }
 [data-product-ui='v2'] .app-topbar { min-height: 64px; padding-block: 10px; align-items: center; gap: 14px; }
 [data-product-ui='v2'] .app-topbar-actions { display: flex; align-items: center; gap: 8px; }
 [data-product-ui='v2'] .ui-card { border: 1px solid transparent; border-radius: var(--product-radius); background: var(--surface); box-shadow: none; }
-[data-product-ui='v2'] .portfolio-market-card { border: 1px solid transparent; border-radius: var(--product-radius); padding: 20px; background: var(--surface); box-shadow: none; }
-[data-product-ui='v2'] .button { border-radius: 10px; min-height: 48px; font-weight: 600; }
+[data-product-ui='v2'] .button { border-radius: var(--radius-md); min-height: 48px; font-weight: 600; }
 [data-product-ui='v2'] .button-primary { min-height: 52px; border-radius: 26px; background: var(--mint); color: var(--on-accent); box-shadow: none; }
 [data-product-ui='v2'] .button:disabled:not([aria-busy='true']),
 [data-product-ui='v2'] .button[aria-disabled='true'] { background: var(--surface-2); color: var(--mut); box-shadow: none; filter: none; }
 [data-product-ui='v2'] .page-header { margin-bottom: 12px; }
-[data-product-ui='v2'] .page-header h1 { font-size: var(--fs-display); font-weight: 550; line-height: 1.15; }
+[data-product-ui='v2'] .page-header h1 { font-size: var(--fs-display); font-weight: 700; line-height: 1.12; letter-spacing: var(--tracking-display); }
 [data-product-ui='v2'] .trade-page-heading { margin-bottom: 6px; }
-[data-product-ui='v2'] .trade-page-heading h1 { font-size: 32px; font-weight: 550; }
+[data-product-ui='v2'] .trade-page-heading h1 { font-size: var(--fs-display); font-weight: 700; letter-spacing: var(--tracking-display); }
 [data-product-ui='v2'] .app-content { scroll-padding-bottom: var(--content-bottom-clearance); }
 [data-product-ui='v2'] :is(.field-control, .range-control, .toggle-row) { border-color: var(--line); }
 [data-product-ui='v2'] .amount-control { border-radius: 12px; }
-[data-product-ui='v2'] .segmented { border-color: var(--line); box-shadow: none; }
+[data-product-ui='v2'] .segmented { border-color: transparent; box-shadow: none; }
 [data-product-ui='v2'] .segmented-option { box-shadow: none; }
-[data-product-ui='v2'] .segmented[data-thumb]:not(.segmented-sides)::before { background: var(--surface-3); }
-[data-product-ui='v2'] .segmented:not(.segmented-sides) .segmented-option-active { color: var(--text); font-weight: 600; }
+/* Neutral tabs switch text and fill together. A sliding white thumb would
+   leave the selected text dark against a dark track during the transition. */
+[data-product-ui='v2'] .segmented:not(.segmented-sides) { border-radius: var(--radius-full); }
+[data-product-ui='v2'] .segmented:not(.segmented-sides)::before { content: none; }
+[data-product-ui='v2'] .segmented:not(.segmented-sides) .segmented-option {
+  border-radius: var(--radius-full);
+  transition-property: transform;
+}
+[data-product-ui='v2'] .segmented:not(.segmented-sides) .segmented-option-active {
+  background: var(--text);
+  color: var(--on-selection);
+  font-weight: 600;
+}
+@media (forced-colors: active) {
+  [data-product-ui='v2'] .segmented .segmented-option-active { outline: 2px solid Highlight; outline-offset: -3px; }
+}
 [data-product-ui='v2'] .app-workspace[data-route='/more'] > .utility-content { --desktop-content-width: 800px; max-width: 800px; }
 [data-product-ui='v2'] .app-workspace[data-route='/settings'] > .utility-content { --desktop-content-width: 640px; max-width: 640px; }
 [data-product-ui='v2'] .app-workspace[data-route='/history'] > .utility-content { --desktop-content-width: 720px; max-width: 720px; }
-[data-product-ui='v2'] .tabbar { border-radius: 24px; border: 0; background: var(--surface); box-shadow: var(--elevation-1); }
-[data-product-ui='v2'] .tabbar::before { border-radius: 16px; box-shadow: none; background: var(--mint-dim); }
-[data-product-ui='v2'] .nav-item-mobile { font-weight: 500; color: var(--mut); }
-[data-product-ui='v2'] .nav-item-mobile:is([aria-current='page'], .nav-item-active) { color: var(--mint-text); }
+[data-product-ui='v2'] .tabbar {
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  box-shadow: inset 0 0 0 1px var(--hairline), var(--elevation-1);
+}
+[data-product-ui='v2'] .tabbar::before { border-radius: var(--radius-full); background: var(--surface-3); }
+[data-product-ui='v2'] .nav-item-mobile { font-weight: 550; color: var(--mut); }
+[data-product-ui='v2'] .nav-item-mobile:is([aria-current='page'], .nav-item-active) { color: var(--text); }
+[data-product-ui='v2'] .nav-item-mobile[aria-current='page'] .nav-icon { color: var(--mint-bright); }
 [data-product-ui='v2'] [data-flow-stage], [data-product-ui='v2'] .reviewTrigger { min-width: 0; }
 [data-product-ui='v2'] [data-trade-ticket] { min-width: 0; align-self: start; }
 @media (min-width: 840px) {
@@ -51,7 +69,6 @@
   [data-product-ui='v2'] .trade-ticket { height: auto !important; max-height: none !important; overflow: visible; }
 }
 @media (max-width: 360px), (max-height: 720px) {
-  [data-product-ui='v2'] .app-topbar { min-height: 48px; padding-block: 1px; }
   [data-product-ui='v2'] .trade-page-heading h1 { font-size: 28px; }
 }
 @media (max-width: 299px) { [data-product-ui='v2'] .app-topbar, [data-product-ui='v2'] .app-topbar-actions { gap: 4px; } }
@@ -63,30 +80,32 @@
 @media (prefers-reduced-motion: reduce) { [data-product-ui='v2'] :where(.glass-press, .button, .nav-item) { transition: none; } }
 
 @media (max-width: 760px) {
-  [data-product-ui='v2']:has(> .app-workspace:is([data-route='/earn'], [data-route='/borrow'], [data-route='/move'])) {
+  :root { --tabbar-edge-gap: max(10px, env(safe-area-inset-bottom, 0px)); }
+  [data-product-ui='v2'] {
     --shell-inline-padding: 14px;
-    --shell-top-padding: 0px;
+    --shell-inline-padding: round(nearest, clamp(10px, 3.8vw, 16px), 1px);
     --header-gap: 0px;
-    --tabbar-edge-gap: max(10px, env(safe-area-inset-bottom, 0px));
   }
-  [data-product-ui='v2'] .app-workspace:is([data-route='/earn'], [data-route='/borrow'], [data-route='/move']) .app-topbar {
-    min-height: 64px;
-    padding-block: 8px;
-  }
-  .app-workspace:is([data-route='/earn'], [data-route='/borrow'], [data-route='/move']) .mobile-brand {
+  .mobile-brand {
     display: grid;
     place-items: center;
     width: 44px;
     min-height: 44px;
     margin-inline-start: -8px;
   }
-  .app-workspace:is([data-route='/earn'], [data-route='/borrow'], [data-route='/move']) .mobile-brand .brand-wordmark { display: none; }
-  .app-workspace:is([data-route='/earn'], [data-route='/borrow'], [data-route='/move']) .mobile-brand svg { width: 26px; height: 26px; }
-  [data-product-ui='v2'] .app-topbar-actions > [data-mobile-more]:not([data-active]) {
-    background: var(--surface);
-    border-radius: 13px;
+  .mobile-brand .brand-wordmark { display: none; }
+  @media (min-width: 360px) {
+    .mobile-brand { display: flex; gap: 7px; width: auto; margin-inline-start: 0; }
+    .mobile-brand .brand-wordmark { display: inline; }
   }
-  [data-product-ui='v2'] .tabbar { border-radius: 26px; }
-  [data-product-ui='v2'] .tabbar::before { border-radius: 20px; }
-  [data-product-ui='v2'] .nav-item-mobile .nav-icon svg { width: 19px; height: 19px; }
+  .mobile-brand svg { width: 26px; height: 26px; }
+  [data-product-ui='v2'] .app-topbar-actions > [data-mobile-more]:not([data-active]) {
+    background: transparent;
+    border-radius: var(--radius-full);
+  }
+  [data-product-ui='v2'] .nav-item-mobile .nav-icon svg { width: 22px; height: 22px; }
+}
+
+@media (max-width: 760px) and (max-height: 720px) {
+  [data-product-ui='v2'] .app-topbar { min-height: 48px; padding-block: 2px; }
 }

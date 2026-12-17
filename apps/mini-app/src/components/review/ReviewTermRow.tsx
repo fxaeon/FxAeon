@@ -5,7 +5,7 @@ import { INFO_HELP_CONTENT } from '@/components/infoHelpContent';
 import { MissingValue, ValueOrSkeleton } from '@/components/MissingValue';
 import { FeeAmount, InlineAmount } from './AmountUsd';
 import { ReviewFactValue } from './ReviewFactValue';
-import { tokenAmountParts } from './transactionAmountPresentation';
+import { nativeCostAmount, tokenAmountParts } from './transactionAmountPresentation';
 import { ProtocolFeeAmount } from './ProtocolFeeAmount';
 import { reviewHelpDefinition } from './reviewHelp';
 import styles from './ActionReviewPresentation.module.css';
@@ -42,6 +42,17 @@ export function reviewTermHelp(fact: ReviewFact): string | undefined {
   const definition = reviewHelpDefinition(fact.label);
   const source = fact.title && fact.title !== fact.value ? fact.title : undefined;
   if (['Unavailable', 'Not quoted', '—'].includes(fact.value) && source) return source;
+  if (definition === 'networkFee' || definition === 'bridgeFee') {
+    const amount = nativeCostAmount(fact);
+    const quote = fact.title ?? fact.value;
+    if (amount && !quote.startsWith('≈')) {
+      const qualifier = /\bmax\b/i.test(quote) ? 'Maximum' : 'Quoted fee';
+      return `${INFO_HELP_CONTENT[definition]} ${qualifier}: ${amount} ETH.`;
+    }
+  }
+  if (fact.label === 'Loan-to-value' && source?.startsWith('From the quoted leverage')) {
+    return 'Estimated from the quoted leverage and rounded up to one decimal place. The estimate can differ from the LTV entered in the form.';
+  }
   if (fact.label === 'Minimum fxSP') return 'This minimum protects the intermediate fxSP deposit. The final fxSAVE share amount is an estimate and can change with the vault conversion.';
   if (fact.label === 'Rebalance price' || fact.label === 'Liquidation price') return `${definition ? INFO_HELP_CONTENT[definition] : ''} Uses the position’s quoted collateral, debt and pool threshold. The displayed unit is USD per stETH or WBTC.`;
   if (fact.label === 'f(x) fee' || fact.label === 'Protocol fee') {

@@ -3,7 +3,7 @@ import { FX_SAVE_MARKET_KEY } from '../../src/lib/fxSavePublicCache';
 import { FX_SAVE_APY_ENDPOINT, FX_SAVE_TOKEN_ADDRESS } from '../../src/lib/fxSaveApy';
 
 // Use the real export and its CSP, with the hosted origin and Pages Link header.
-// Holding only Next chunks separates the HTML renderer from React hydration.
+// Hold the async Next chunks to isolate the HTML renderer from React hydration.
 for (const phase of ['cold', 'pending', 'warm expiry'] as const) {
   test(`Earn static figures before hydration and through handoff: ${phase}`, async ({ page, request, baseURL }, info) => {
     test.setTimeout(90_000);
@@ -32,6 +32,10 @@ for (const phase of ['cold', 'pending', 'warm expiry'] as const) {
     expect(csp).toContain('frame-ancestors');
     let release!: () => void;
     const nextChunks = new Promise<void>(resolve => { release = resolve; });
+    // Measure the cold skeleton before its script starts the real feed deadline.
+    // A slow font or a busy test runner must not consume the five-second window.
+    let startFigures!: () => void;
+    const initialLayout = new Promise<void>(resolve => { startFigures = resolve; });
     const feed: Route[] = [];
     const official: Route[] = [];
     await page.route('**/*', async route => {
@@ -41,25 +45,37 @@ for (const phase of ['cold', 'pending', 'warm expiry'] as const) {
         return;
       }
       if (url.origin !== origin) return route.abort();
-      if (url.pathname === '/api/fxsave-apy') { feed.push(route); return; }
+      if (url.pathname === '/api/fxsave-apy') {
+        feed.push(route);
+        if (phase === 'cold') {
+          // The HTTP Link header can preload the feed before the HTML is parsed.
+          await initialLayout;
+          await route.fulfill({ headers: { 'cache-control': 'no-store' },
+            json: { apy: 6.25, tvlUsd: 12_500_000, observedAt: Date.now() } });
+        }
+        return;
+      }
       if (url.pathname.startsWith('/_next/') && url.pathname.endsWith('.js')) await nextChunks;
       const asset = await request.get(new URL(url.pathname, baseURL).href);
+      if (phase === 'cold' && url.pathname.endsWith('.js')) await initialLayout;
       await route.fulfill({ response: asset, headers: { ...asset.headers(),
         ...(url.pathname === '/earn' && { link: link!, 'content-security-policy': csp! }) } });
     });
     try {
-      await page.goto(origin + '/earn', { waitUntil: 'commit' });
+      // Wait for the static document to be parsed. The intercepted async Next
+      // chunks still cannot hydrate the page until release() below.
+      await page.goto(origin + '/earn', { waitUntil: 'domcontentloaded' });
       const apy = page.locator('fx-earn-figure[data-figure="apy"]');
       const tvl = page.locator('fx-earn-figure[data-figure="tvl"]');
       const text = (el: Element) => el.shadowRoot?.textContent;
       const row = page.locator('[class*="balanceTop"]').first();
+      await expect(row.getByText('Current APY', { exact: true })).toBeVisible();
       await expect(apy.locator('.skeleton')).toBeAttached();
-      await expect.poll(() => apy.evaluate(el => Boolean(el.shadowRoot))).toBe(true);
-      await expect.poll(() => feed.length).toBe(1);
       await page.evaluate(() => document.fonts.ready);
       const height = (await row.boundingBox())!.height;
-      const respond = () => feed[0].fulfill({ headers: { 'cache-control': 'no-store' },
-        json: { apy: 6.25, tvlUsd: 12_500_000, observedAt } });
+      startFigures();
+      await expect.poll(() => apy.evaluate(el => Boolean(el.shadowRoot))).toBe(true);
+      await expect.poll(() => feed.length).toBe(1);
       const overview = page.getByRole('region', { name: 'fxSAVE vault overview' });
       if (phase === 'pending') {
         // Hold the actual fallback response across the provider mount. The test
@@ -67,7 +83,6 @@ for (const phase of ['cold', 'pending', 'warm expiry'] as const) {
         await feed[0].fulfill({ status: 503, body: '' });
         await expect.poll(() => official.length).toBe(1);
       } else if (phase === 'cold') {
-        await respond();
         await expect.poll(() => apy.evaluate(text)).toBe('6.25%');
         await expect.poll(() => tvl.evaluate(text)).toBe('$12.5M');
         await expect(overview).toHaveCount(0);
@@ -108,6 +123,7 @@ for (const phase of ['cold', 'pending', 'warm expiry'] as const) {
       expect(feed).toHaveLength(1);
       expect(errors).toEqual([]);
     } finally {
+      startFigures();
       release();
       await page.unrouteAll({ behavior: 'ignoreErrors' });
     }

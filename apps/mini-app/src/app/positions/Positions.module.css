@@ -1,25 +1,26 @@
 /* One owned surface contains the selected position and its next action. */
 .root { min-width: 0; }
-.workspace.workspace.workspace { width: min(100%, 1040px); margin-inline: auto; padding-block: 28px; gap: 28px; }
+.workspace.workspace.workspace { width: min(100%, 1040px); margin-inline: auto; padding-block: 24px; gap: 20px; }
 .root :is(a, button):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
-.overview { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 24px; margin: 0; padding: 8px 0 28px; border-bottom: 1px solid var(--line); }
+.overview { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr)); gap: 20px; margin: 0; padding: 0; }
 .overview > div { min-width: 0; }
-.overview dt { margin-bottom: 10px; color: var(--mut); font-size: 14px; }
-.overview dd { margin: 0; color: var(--text); font-size: 26px; font-weight: 500; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.overview > div:first-child dd { font-size: clamp(32px, 3vw, 42px); }
+.overview dt { margin-bottom: 8px; color: var(--mut); font-size: var(--fs-small); line-height: 20px; font-weight: 500; }
+.overview dd { margin: 0; color: var(--text); font-size: 24px; font-weight: 650; letter-spacing: -.035em; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .estimate { color: var(--mut); font-size: .65em; }
-.listHeader.listHeader { min-height: 44px; margin-bottom: 12px; }
-.listHeader h2 { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 16px; }
-.listHeader h2 span { display: inline-flex; min-width: 24px; height: 24px; align-items: center; justify-content: center; border-radius: 7px; background: var(--surface-2); color: var(--mut); font-size: 12px; font-variant-numeric: tabular-nums; }
-.refresh { display: grid; width: 44px; height: 44px; place-items: center; border-radius: 12px; color: var(--mut); }
+.listHeader.listHeader { min-height: 44px; margin-bottom: 4px; }
+.listHeader h2 { display: flex; align-items: baseline; gap: 8px; margin: 0; font: 700 20px/24px var(--font-sans), sans-serif; letter-spacing: -.035em; }
+.listHeader h2 span { color: var(--mut); font: 500 var(--fs-small)/20px var(--font-sans), sans-serif; font-variant-numeric: tabular-nums; letter-spacing: normal; }
+.refresh { display: grid; width: 44px; height: 44px; place-items: center; border-radius: var(--radius-md); color: var(--mut); background: var(--surface); }
 .refresh:hover { background: var(--surface-2); color: var(--text); }
-.refresh:disabled { opacity: .5; }
-.positionList.positionList { gap: 10px; }
-.positionRow.positionRow { border-color: transparent; border-radius: 16px; padding: 20px; background: #1b1b1f; }
-.positionRow.positionRow[aria-current='true'] { border-color: var(--line-strong); box-shadow: none; background: #242429; }
+.refresh:disabled { color: var(--mut-2); cursor: progress; }
+@media (prefers-reduced-motion: reduce) {
+  .refresh:disabled svg { animation: none; }
+}
+.positionList.positionList { gap: 0; background: var(--surface); border-radius: var(--radius-xl); padding-inline: clamp(16px, 2vw, 22px); }
+.positionRow.positionRow { padding-block: 20px; border-radius: var(--radius-md); }
 .positionLayout.positionLayout:not([data-selection]):not([data-review]) { grid-template-columns: minmax(0, 1fr); }
 .positionLayout:not([data-selection]):not([data-review]) .desktopSlot { display: none; }
-.blankState { min-width: 0; border-block: 1px solid var(--line); }
+.blankState { min-width: 0; border-radius: var(--radius-xl); background: var(--surface); padding-inline: clamp(16px, 2vw, 22px); }
 .blankState :global(.empty-state) {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -34,15 +35,15 @@
 }
 .blankState :global(.empty-icon) { width: 24px; height: 24px; background: transparent; }
 .blankState :global(.empty-icon svg) { width: 20px; height: 20px; color: var(--mut); }
-.blankState :global(.empty-state) > p { margin: 0; font-size: var(--fs-title); font-weight: 550; line-height: 1.4; }
+.blankState :global(.empty-state) > p { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.4; letter-spacing: -.02em; }
 .blankState :global(.empty-state) > div:last-child { grid-column: 1 / -1; min-width: 0; margin: 0; }
 .entryActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .entryActions > div { min-width: 0; max-width: 100%; }
 .entryActions > div:has(:global(.wallet-connect-cta), [role='alert'], [role='status']) { flex-basis: 100%; }
 .entryActions :global(.button-primary), .retry { min-height: 52px; padding-inline: 20px; }
 .createPosition, .retry { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
-.createPosition { min-height: 44px; padding-inline: 12px; border-radius: var(--radius-full); color: var(--text); font-size: var(--fs-small); font-weight: 550; }
-.createPosition:hover { background: var(--surface-2); }
+.createPosition { min-height: 44px; padding-inline: 12px; border-radius: var(--radius-md); color: var(--text); font-size: var(--fs-small); font-weight: 550; background: var(--surface-2); }
+.createPosition:hover { background: var(--surface-3); }
 @media (min-width: 840px) {
   .workspace.workspace.workspace:has(> .blankState) { max-width: 720px; gap: 20px; }
   .blankState :global(.empty-state) { grid-template-columns: auto minmax(0, 1fr) auto; }
@@ -50,21 +51,22 @@
   .blankState :global(.empty-state):has(.entryActions [role='alert'], .entryActions [role='status'], :global(.wallet-connect-cta)) > div:last-child { grid-column: 1 / -1; }
 }
 @media (max-width: 839px) {
-  .workspace.workspace.workspace { padding-block: 16px; gap: 24px; }
-  .overview { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; padding-block: 0 24px; }
+  .workspace.workspace.workspace { padding-block: 16px; gap: 20px; }
+  .overview { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
   .overview > div:first-child { grid-column: 1 / -1; }
-  .overview > div:first-child dd { font-size: 36px; }
-  .overview dt { margin-bottom: 6px; font-size: 13px; }
-  .overview dd { font-size: 22px; }
-  .positionRow.positionRow[aria-current='true'] { border-color: transparent; background: #1b1b1f; }
-  .positionRow.positionRow { padding: 20px 16px; }
+  .overview > div:first-child dd { font-size: 24px; }
+  .overview dt { margin-bottom: 4px; }
+  .overview dd { font-size: clamp(18px, 5.5vw, 24px); }
+  .positionRow.positionRow { padding-block: 16px; }
 }
-@media (max-width: 359px) {
-  .positionRow.positionRow { padding: 14px 12px; }
+@media (max-height: 620px) and (max-width: 600px) {
+  .workspace.workspace.workspace { padding-block: 8px; gap: 12px; }
+  .overview { gap: 12px; }
+  .positionRow.positionRow { padding-block: 12px; }
 }
 .manager.manager.manager {
-  border: 1px solid var(--line);
-  border-radius: 16px;
+  border: 0;
+  border-radius: var(--radius-xl);
   padding: 16px;
   background: var(--surface);
   gap: 8px;
@@ -74,30 +76,31 @@
 .actionSelection { display: flex; min-width: 0; align-items: center; gap: 8px; margin: 0; padding: 0; border: 0; }
 .actionSelection > :first-child { min-width: 0; flex: 1; }
 .manager.manager[aria-label] { width: 100%; max-width: 440px; margin-inline: auto; }
-.manager :global(.amount-control), .manager :global(.range-control), .manager :global(.segmented) { border-radius: 12px; }
+.manager :global(.amount-control), .manager :global(.range-control), .manager :global(.segmented) { border-radius: var(--radius-md); }
 .manager :global(.amount-control) { background: var(--surface-2); --amount-ring: none; }
-.actionSelection :global(.segmented) { border: 0; padding: 4px; background: #22252b; }
-.actionSelection :global(.segmented-option) { border: 0; min-height: 44px; }
-.manager .actionSelection :global(.segmented[data-thumb]:not(.segmented-sides))::before { background: #363a43; box-shadow: none; }
-.actionSelection :global(.segmented-option-active) { box-shadow: none; }
+.actionSelection :global(.segmented) { border: 0; padding: 4px; background: var(--surface-2); }
+.actionSelection :global(.segmented-option) { border: 0; min-height: 44px; border-radius: 999px; font-weight: 550; }
+.manager .actionSelection :global(.segmented[data-thumb]:not(.segmented-sides))::before { background: #fff; box-shadow: none; border-radius: 999px; }
+.manager .actionSelection :global(.segmented-option-active) { box-shadow: none; color: var(--on-selection); font-weight: 600; }
+.manager .actionSelection :global([data-value='close'].segmented-option-active) { color: #ad213b; }
 .manager :global([data-leverage-field]) { background: transparent; box-shadow: none; padding: 12px 0 0; }
 .manager :global([data-leverage-field][data-collapsible]) { padding-top: 4px; }
 @media (min-width: 840px) {
-  .manager.manager.manager { padding: 16px 20px; gap: 4px; }
+  .manager.manager.manager { padding: 18px 22px; gap: 8px; }
   .viewBar.viewBar { display: flex; justify-content: space-between; margin-bottom: 8px; }
   .viewBar .back { display: inline-flex; }
 }
 @media (max-width: 640px) {
-  .manager.manager.manager { padding: 14px; gap: 6px; }
+  .manager.manager.manager { padding: 16px; gap: 8px; }
 }
 @media (max-width: 359px) {
   .manager.manager.manager { padding: 12px; }
 }
 
-.backdrop { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; background: var(--scrim); backdrop-filter: blur(12px) saturate(115%); animation: position-scrim-in 160ms ease both; }
-.sheet { position: relative; display: flex; width: min(100%, 480px); min-height: 0; max-height: 92dvh; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-xl) var(--radius-xl) 0 0; background: var(--surface); color: var(--text); box-shadow: var(--elevation-2); animation: position-sheet-in var(--dur-sheet) var(--ease-sheet) both; }
+.backdrop { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; background: var(--scrim); animation: position-scrim-in 160ms ease both; }
+.sheet { position: relative; display: flex; width: min(100%, 480px); min-height: 0; max-height: 92dvh; flex-direction: column; overflow: hidden; border: 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0; background: var(--surface); color: var(--text); box-shadow: var(--elevation-2); animation: position-sheet-in var(--dur-sheet) var(--ease-sheet) both; }
 .sheetControls { min-height: 76px; flex: 0 0 auto; padding: 24px 104px 8px 16px; }
-.handle { position: absolute; top: 9px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 3px; background: var(--line-strong); }
+.handle { position: absolute; top: 8px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 3px; background: var(--line-strong); }
 .close { position: absolute; z-index: 4; top: 24px; right: 8px; display: grid; width: 44px; height: 44px; place-items: center; border-radius: 50%; color: var(--mut); }
 .close:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
 .close:disabled { opacity: .45; }
@@ -120,7 +123,6 @@
 @keyframes position-sheet-out { to { transform: translateY(32px); opacity: 0; } }
 @media (max-width: 600px) {
   .desktopSlot { display: none; }
-  .root :global([data-position-key][aria-current='true']) { background: var(--surface); }
   /* The portal manager owns the mobile review. Propagate its height through
      each real wrapper, preserving a scrollable terms region and visible action. */
   .sheetBody:has([data-review-viewport]) { display: flex; flex-direction: column; overflow: hidden; }
@@ -137,6 +139,6 @@
 .sheet:has([data-review-header]) .sheetControls { min-height: 24px; height: 24px; padding: 0; }
 .sheet:has([data-review-header]) :global([data-review-header]) { position: relative; min-height: 44px; padding-inline: 44px; }
 .sheet:has([data-review-header]) :global([data-review-header]) > div { width: 100%; text-align: center; }
-.sheet:has([data-review-header]) :global([data-review-header]) h3 { font-size: 19px; }
+.sheet:has([data-review-header]) :global([data-review-header]) h3 { font-size: 19px; font-weight: 700; letter-spacing: -.035em; }
 .sheet:has([data-review-header]) :global([data-review-header]) p { justify-content: center; }
 .sheet:has([data-review-header]) :global([data-review-edit]) { position: absolute; top: 0; left: 0; width: 44px; min-width: 44px; height: 44px; margin: 0; padding: 0; font-size: 0; gap: 0; }

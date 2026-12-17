@@ -277,12 +277,9 @@ export async function buildHarness(bridgeDelivery = false): Promise<{ script: st
   const generatedGlobals = await postcss([tailwind()])
     .process(readFileSync(resolve(src, 'app/globals.css'), 'utf8'), { from: resolve(src, 'app/globals.css') });
   const productShell = readFileSync(resolve(src, 'app/product-shell.css'), 'utf8');
-  // A local production build can supply Next's compiled Inter font for exact
-  // visual comparison. Portable orchestration tests use its system fallback.
-  const interFont = process.env.FXAEON_REVIEW_INTER_FONT;
-  const bodyFont = interFont && existsSync(interFont)
-    ? `@font-face { font-family: ReviewInter; src: url('/fonts/review-inter.woff2') format('woff2'); font-weight: 100 900; font-display: swap; } :root { --font-sans: ReviewInter, ui-sans-serif, system-ui; }`
-    : ':root { --font-sans: ui-sans-serif, system-ui; }';
+  // Use the same local variable font as the app, including in about:blank.
+  const font = readFileSync(resolve(src, 'app/fonts/geist-latin.woff2')).toString('base64');
+  const bodyFont = `@font-face { font-family: Geist; src: url(data:font/woff2;base64,${font}) format('woff2'); font-weight: 100 900; font-display: block; } :root { --font-sans: Geist, ui-sans-serif, system-ui; }`;
   return {
     script: result.outputFiles.find((file) => file.path.endsWith('.js'))?.text ?? '',
     css: `${generatedGlobals.css}\n${bodyFont} body { font-family: var(--font-sans), sans-serif; }\n${productShell}\n${result.outputFiles.find((file) => file.path.endsWith('.css'))?.text ?? ''}`,
@@ -291,13 +288,19 @@ export async function buildHarness(bridgeDelivery = false): Promise<{ script: st
 
 const cachedBundles = new Map<boolean, { script: string; css: string }>();
 
+export async function prepareReviewHarness(bridgeDelivery = false) {
+  const cached = cachedBundles.get(bridgeDelivery);
+  if (cached) return cached;
+  const bundle = await buildHarness(bridgeDelivery);
+  cachedBundles.set(bridgeDelivery, bundle);
+  return bundle;
+}
+
 export async function openHarness(page: Page, options: { initialPreviewMode?: 'auto' | 'deferred'; previewDelayMs?: number; refreshDelayMs?: number; presentationMode?: boolean; bridgeDelivery?: boolean } = {}): Promise<number> {
   const errors: string[] = [];
   const collectError = (error: Error) => errors.push(error.message);
   page.on('pageerror', collectError);
-  const bridgeDelivery = options.bridgeDelivery === true;
-  let cachedBundle = cachedBundles.get(bridgeDelivery);
-  if (!cachedBundle) { cachedBundle = await buildHarness(bridgeDelivery); cachedBundles.set(bridgeDelivery, cachedBundle); }
+  const cachedBundle = await prepareReviewHarness(options.bridgeDelivery);
   const startedAt = performance.now();
   const initialOptions = { mode: options.initialPreviewMode, previewDelayMs: options.previewDelayMs ?? 0, refreshDelayMs: options.refreshDelayMs ?? 0, presentationMode: options.presentationMode ?? false };
   if (options.presentationMode) {
@@ -305,7 +308,7 @@ export async function openHarness(page: Page, options: { initialPreviewMode?: 'a
     // slots or mocked icons. Financial reads remain the deterministic fixture.
     await page.route(/\/(?:token-icons|chain-icons|fonts)\/[\w.-]+$/, async request => {
       const asset = new URL(request.request().url()).pathname;
-      const path = asset === '/fonts/review-inter.woff2' && process.env.FXAEON_REVIEW_INTER_FONT ? process.env.FXAEON_REVIEW_INTER_FONT : resolve(root, 'apps/mini-app/public', `.${asset}`);
+      const path = resolve(root, 'apps/mini-app/public', `.${asset}`);
       if (!existsSync(path)) return request.abort();
       await request.fulfill({ path });
     });

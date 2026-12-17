@@ -108,8 +108,10 @@ export function searchDocs(entries: readonly DocsEntry[], query: string): DocsEn
       // Keep both forms: people may type a method as getFxSaveBalance,
       // getfxsavebalance, GETFXSAVEBALANCE, or "get fx save balance".
       const haystack = `${normalize(original)} ${original.toLowerCase()}`;
-      const matches = terms.every((term) => haystack.includes(term));
-      const score = title === normalized ? 3 : title.includes(normalized) ? 2 : terms.every((term) => title.includes(term)) ? 1 : 0;
+      const bridgeGuide = normalized === 'bridge' && entry.page === 'Product guide' && entry.id === 'move';
+      const exactTitle = title === normalized || entry.title.toLowerCase() === normalized;
+      const matches = bridgeGuide || terms.every((term) => haystack.includes(term));
+      const score = exactTitle || bridgeGuide ? 3 : title.includes(normalized) ? 2 : terms.every((term) => title.includes(term)) ? 1 : 0;
       return { entry, order, matches, score };
     })
     .filter(({ matches }) => matches)

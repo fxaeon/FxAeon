@@ -172,7 +172,8 @@
     return m;
   };
   const translation = (x,y,z) => { const m = identity(); m[12]=x; m[13]=y; m[14]=z; return m; };
-  let visible = true, contextLost = false, frame = 0, last = 0, origin = 0;
+  const origin = performance.now();
+  let visible = true, contextLost = false, frame = 0, last = 0;
   let pointerX = 0, pointerY = 0, easedX = 0, easedY = 0;
   function resize() {
     if (contextLost) return;
@@ -183,12 +184,11 @@
     gl.viewport(0, 0, canvas.width, canvas.height);
     const aspect = canvas.width / canvas.height, f = 1 / Math.tan(10.2 * Math.PI / 360), near = .1, far = 100;
     gl.uniformMatrix4fv(projectionLocation, false, [f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)/(near-far),-1, 0,0,2*far*near/(near-far),0]);
-    draw(performance.now(), true);
+    draw(performance.now());
   }
-  function draw(now, still = false) {
+  function draw(now) {
     if (contextLost) return;
-    if (!origin) origin = now;
-    const time = reduced.matches || still ? 0 : (now - origin) / 1000;
+    const time = reduced.matches ? 0 : (now - origin) / 1000;
     easedX += (pointerX - easedX) * .05;
     easedY += (pointerY - easedY) * .05;
     const phase = time % 8;
@@ -226,7 +226,7 @@
     cancelAnimationFrame(frame);
     frame = 0;
     if (contextLost) return;
-    if (reduced.matches) { pointerX = pointerY = easedX = easedY = 0; draw(performance.now(), true); }
+    if (reduced.matches) { pointerX = pointerY = easedX = easedY = 0; draw(performance.now()); }
     else if (visible && !document.hidden) frame = requestAnimationFrame(tick);
   }
   stage.addEventListener('pointermove', event => {

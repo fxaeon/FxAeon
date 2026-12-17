@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
+import { GroupedAddress } from '@/components/GroupedAddress';
 import { copyText } from '@/lib/clipboard';
 import type { ReviewFact } from '@/lib/fx/reviewFormatting';
 import { reviewFactLabel } from './reviewHierarchy';
@@ -30,7 +31,7 @@ function Recipient({ fact }: { fact: ReviewFact }) {
   return <div data-review-fact={fact.label} className={styles.recipient}>
     <span className={styles.recipientLabel}>Recipient</span>
     <button className={styles.recipientCopy} type="button" title={fact.value} aria-label={`Copy recipient address: ${fact.value}`} disabled={copyState === 'copying'} aria-busy={copyState === 'copying'} onClick={() => void copyRecipient()}>
-      <span className={styles.recipientPreview} translate="no"><span>{fact.value.slice(0, 22)}</span><span>{fact.value.slice(22)}</span></span>
+      <GroupedAddress address={fact.value} className={styles.recipientPreview} />
       {copyState === 'copied' ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
     </button>
     <span className="sr-only" role="status">{copyState === 'copied' ? 'Recipient address copied.' : ''}</span>

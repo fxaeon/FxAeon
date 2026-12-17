@@ -198,7 +198,17 @@ test('borrow reviews state loan-to-value like the form, with leverage one tap aw
     kind: 'deposit-and-mint', poolAddress: positionPoolAddress('ETH', 'long'), positionId: 0,
     depositTokenAddress: FX_TOKENS.ETH.address, depositAmount: 244_431_136_966_270n, nativeInput: true, mintAmount: 100_000_000_000_000_000n,
   };
-  const borrow = { ...route(), operation: 'depositAndMint', policy: { walletAddress: route().walletAddress, chainId: 1, reviewedAction: intent }, details: { leverage: 1.1902 } } as unknown as PlannedRoute;
+  const routerAddress = '0xB753366082466c4B5984312f0c4Bb97554be067E';
+  const detailsForQuote = {
+    leverage: 1.1902, colls: intent.depositAmount.toString(),
+    protocolFeeQuote: { poolAddress: intent.poolAddress, routerAddress, ratios: ['0', '0', '5000000', '0'] },
+  };
+  const borrow = {
+    ...route(), operation: 'depositAndMint',
+    transactions: [{ to: routerAddress, data: '0x216d5108', value: intent.depositAmount, kind: 'action' }],
+    policy: { walletAddress: route().walletAddress, chainId: 1, reviewedAction: intent },
+    details: detailsForQuote,
+  } as unknown as PlannedRoute;
   const facts = primaryReviewFacts(borrow);
   // 1 − 1 / 1.1902 = 15.98%, rounded up so the position never reads safer than quoted.
   assert.deepEqual(facts.find((fact) => fact.label === 'Loan-to-value'), { label: 'Loan-to-value', value: '≈ 16.0%', title: 'From the quoted leverage of 1.1902×' });
@@ -210,11 +220,27 @@ test('borrow reviews state loan-to-value like the form, with leverage one tap aw
   assert.equal(consequenceSummary(facts).some((fact) => fact.label === 'Loan-to-value'), true);
   assert.equal(consequenceSummary(facts).some((fact) => fact.label === 'Quoted leverage'), false);
   // No debt reads as zero, and an unusable quote falls back to leverage alone.
-  const unleveraged = primaryReviewFacts({ ...borrow, details: { leverage: 1 } } as PlannedRoute);
+  const unleveraged = primaryReviewFacts({ ...borrow, details: { ...borrow.details, leverage: 1 } } as PlannedRoute);
   assert.equal(unleveraged.find((fact) => fact.label === 'Loan-to-value')?.value, '0%');
   const unusable = primaryReviewFacts({ ...borrow, details: { leverage: 0 } } as PlannedRoute);
   assert.equal(unusable.some((fact) => fact.label === 'Loan-to-value'), false);
   assert.equal(unusable.find((fact) => fact.label === 'Leverage')?.value, '0×');
+  for (const invalid of [
+    { protocolFeeQuote: undefined },
+    { protocolFeeQuote: { ...detailsForQuote.protocolFeeQuote, ratios: ['5000000', '0', '0', '0'] } },
+    { protocolFeeQuote: { ...detailsForQuote.protocolFeeQuote, poolAddress: positionPoolAddress('BTC', 'long') } },
+    { colls: undefined },
+    { colls: '0' },
+  ]) {
+    const unverified = primaryReviewFacts({ ...borrow, details: { ...borrow.details, ...invalid } } as PlannedRoute);
+    const ltv = unverified.find(fact => fact.label === 'Loan-to-value');
+    assert.equal(ltv?.value, 'Unavailable');
+    assert.match(ltv?.title ?? '', /after supply fees/);
+    assert.equal(unverified.some(fact => fact.label === 'Quoted leverage'), false);
+  }
+  const mintOnly = { ...intent, positionId: 1, depositAmount: 0n };
+  const existing = primaryReviewFacts({ ...borrow, policy: { ...borrow.policy, reviewedAction: mintOnly }, details: { leverage: 2 } } as PlannedRoute);
+  assert.equal(existing.find(fact => fact.label === 'Loan-to-value')?.value, '≈ 50.0%');
   // Trade keeps its leverage wording.
   const trade = { ...borrow, operation: 'increasePosition', policy: undefined, details: { leverage: 2.5 } } as unknown as PlannedRoute;
   assert.equal(primaryReviewFacts(trade).some((fact) => fact.label === 'Loan-to-value'), false);

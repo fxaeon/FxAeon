@@ -47,6 +47,25 @@ test('docs search ranks the title first and also searches actual article content
   assert.deepEqual(searchDocs(entries, 'wallet cooldown'), []);
 });
 
+test('bridge opens the Move guide while SDK searches lead to the matching reference', () => {
+  const index = [
+    ...createDocsEntries([
+      { id: 'sdk-bridge', title: 'Bridge methods', content: 'getBridgeQuote and buildBridgeTx' },
+      { id: 'getBridgeQuote', title: 'getBridgeQuote', content: 'Quote a transfer.' },
+      { id: 'buildBridgeTx', title: 'buildBridgeTx', content: 'Prepare a transfer.' },
+    ], 'SDK reference', '/docs/sdk'),
+    ...createDocsEntries([
+      { id: 'move', title: 'Move between chains', content: 'Bridge fxUSD or fxSAVE.' },
+    ], 'Product guide', '/docs/guide'),
+  ];
+  assert.equal(searchDocs(index, 'bridge')[0].id, 'move');
+  assert.equal(searchDocs(index, ' Bridge! ')[0].id, 'move');
+  assert.equal(searchDocs(index, 'Bridge methods')[0].id, 'sdk-bridge');
+  assert.equal(searchDocs(index, 'getBridgeQuote')[0].id, 'getBridgeQuote');
+  assert.equal(searchDocs(index, 'getbridgequote')[0].id, 'getBridgeQuote');
+  assert.equal(searchDocs(index, 'buildBridgeTx')[0].id, 'buildBridgeTx');
+});
+
 test('docs search handles punctuation, empty input and unknown terms without losing the source index', () => {
   assert.equal(searchDocs(entries, 'fees & slippage')[0].id, 'fees');
   assert.deepEqual(searchDocs(entries, '  '), []);

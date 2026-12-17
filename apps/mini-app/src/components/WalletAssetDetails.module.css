@@ -1,34 +1,34 @@
 .backdrop { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: rgb(0 0 0 / 62%); padding: 16px; }
-.modal { display: flex; width: min(100%, 480px); max-height: min(880px, calc(100dvh - 32px)); min-height: 0; flex-direction: column; overflow: hidden; border: 0; border-radius: 26px; background: #131416; color: var(--text); box-shadow: 0 20px 56px rgb(0 0 0 / 30%); }
-.modalHeader { display: flex; flex: 0 0 auto; min-height: 72px; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; }
-.modalHeader h2 { min-width: 0; margin: 0; font-size: 20px; font-weight: 550; overflow-wrap: anywhere; }
+.modal { display: flex; width: min(100%, 480px); max-height: min(880px, calc(100dvh - 32px)); min-height: 0; flex-direction: column; overflow: hidden; border: 0; border-radius: 24px; background: var(--surface); color: var(--text); box-shadow: 0 20px 56px rgb(0 0 0 / 30%); }
+.modalHeader { display: flex; flex: 0 0 auto; min-height: 72px; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px 10px 22px; }
+.modalHeader h2 { min-width: 0; margin: 0; font-size: 20px; font-weight: 700; overflow-wrap: anywhere; letter-spacing: -.035em; }
 .modalHeader button { display: grid; flex: 0 0 48px; width: 48px; height: 48px; place-items: center; border-radius: 50%; color: var(--mut); }
-.modalHeader button:hover { background: #29292e; color: var(--text); }
+.modalHeader button:hover { background: var(--surface-2); color: var(--text); }
 .modalHeader button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -3px; }
-.modalBody { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 20px calc(20px + env(safe-area-inset-bottom, 0px)); }
-.details { display: flex; min-width: 0; flex-direction: column; gap: 12px; }
+.modalBody { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 22px calc(22px + env(safe-area-inset-bottom, 0px)); }
+.details { display: flex; min-width: 0; flex-direction: column; gap: 16px; }
 .hero { display: flex; min-width: 0; align-items: center; gap: 16px; padding: 4px 0 8px; }
 .heroValue { display: grid; min-width: 0; gap: 4px; }
-.holdingValue { color: var(--text); font-size: clamp(32px, 9vw, 42px); font-variant-numeric: tabular-nums; font-weight: 600; line-height: 1.12; overflow-wrap: anywhere; }
+.holdingValue { color: var(--text); font-size: 24px; font-variant-numeric: tabular-nums; font-weight: 650; line-height: 1.12; overflow-wrap: anywhere; letter-spacing: -.035em; }
 .unitSwitch { display: inline-flex; justify-self: start; align-items: center; gap: 6px; min-height: 44px; margin-block: -8px; color: var(--mut); font-size: 13px; }
 .unitSwitch:hover { color: var(--text); }
-.holdingQuantity { min-width: 0; color: var(--mut); font-size: 15px; line-height: 1.45; font-weight: 400; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.holdingQuantity { min-width: 0; color: var(--mut); font-size: 14px; line-height: 1.45; font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .addressPanel { display: grid; gap: 6px; padding: 4px 0 12px; }
 .addressHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .addressPanel h3 { margin: 0; color: var(--mut); font-size: 13px; font-weight: 500; }
 .address { min-width: 0; margin: 0; color: var(--text); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; user-select: all; }
 .copyStatus:empty { display: none; }
 .copyButton { display: inline-flex; min-height: 44px; width: fit-content; align-items: center; gap: 8px; border-radius: 10px; color: var(--mint-text); font-size: 13px; font-weight: 600; }
-.copyStatus { margin: -6px 0 0; color: var(--mut); font-size: 11px; }
-.facts { display: flex; min-width: 0; flex-direction: column; gap: 0; }
-.facts > div { display: flex; min-width: 0; min-height: 24px; align-items: center; justify-content: space-between; gap: 8px; border-radius: 8px; padding: 2px 8px; background: #1b1b1f; font-size: 14px; line-height: 1.4; }
+.copyStatus { margin: -6px 0 0; color: var(--mut); font-size: 12px; }
+.facts { display: flex; min-width: 0; flex-direction: column; gap: 6px; border-radius: var(--radius-md); background: var(--surface-2); padding: 10px 14px; }
+.facts > div { display: flex; min-width: 0; min-height: 24px; align-items: center; justify-content: space-between; gap: 8px; padding: 0; font-size: 14px; line-height: 1.4; }
 .facts dt { min-width: 0; color: var(--mut); }
-.facts dd { min-width: 0; margin: 0; color: var(--text); text-align: right; overflow-wrap: anywhere; }
+.facts dd { min-width: 0; margin: 0; color: var(--text); text-align: right; overflow-wrap: anywhere; font-weight: 550; font-variant-numeric: tabular-nums; }
 .chain { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 /* The wallet sheet's tonal actions: raised tone, no outline, a press that gives. */
-.actions a { display: inline-flex; flex: 1 0 42%; min-width: 0; min-height: 52px; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 14px; background: #25252b; color: var(--text); padding: 10px; text-align: center; font-size: 14px; font-weight: 500; transition: background-color var(--dur-fast) ease, transform var(--dur-slow) var(--ease-spring); }
-.actions a:hover { background: #303036; }
+.actions a { display: inline-flex; flex: 1 0 42%; min-width: 0; min-height: 52px; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 14px; background: var(--surface-2); color: var(--text); padding: 10px; text-align: center; font-size: 14px; font-weight: 600; transition: background-color var(--dur-fast) ease, transform var(--dur-slow) var(--ease-spring); }
+.actions a:hover { background: var(--surface-3); }
 .actions a:active { transform: scale(0.97); transition-duration: var(--dur-press); }
 .actions a > svg { flex: 0 0 auto; color: var(--mint-text); }
 .explorer { display: flex; min-height: 44px; align-items: center; justify-content: center; gap: 7px; border-radius: 11px; color: var(--mut); font-size: 12px; }
@@ -36,8 +36,8 @@
 .details :where(a,button):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 @media (max-width: 600px) {
   .backdrop { align-items: end; padding: 0; }
-  .modal { width: 100%; max-height: 92dvh; border-radius: 26px 26px 0 0; }
-  .modalHeader { padding-top: 12px; }
-  .modalBody { padding-inline: 18px; }
+  .modal { width: 100%; max-height: 92dvh; border-radius: 24px 24px 0 0; }
+  .modalHeader { padding-top: 12px; padding-left: 16px; }
+  .modalBody { padding-inline: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .actions a { transition: none; } .actions a:active { transform: none; } }

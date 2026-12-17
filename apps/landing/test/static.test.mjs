@@ -60,17 +60,19 @@ function referenceQr(value, level, boostLevel) {
 }
 
 test('brand metadata, product artwork, and the official protocol mark stay in sync', async () => {
-  for (const asset of ['assets/fxaeon-mark.svg', 'assets/social-preview.png', 'assets/inter-latin.woff2', 'assets/Inter-LICENSE.txt', 'assets/manrope-variable.ttf', 'assets/Manrope-LICENSE.txt', 'assets/tokens/eth.svg', 'assets/tokens/fxusd.svg', 'assets/tokens/fxsave.svg']) {
+  for (const asset of ['assets/fxaeon-mark.svg', 'assets/social-preview.png', 'assets/geist-latin.woff2', 'assets/geist-OFL.txt', 'assets/manrope-en.woff2', 'assets/Manrope-LICENSE.txt', 'assets/tokens/eth.svg', 'assets/tokens/fxusd.svg', 'assets/tokens/fxsave.svg']) {
     await access(resolve(root, asset));
   }
-  assert.match(html, /<html lang="en" data-theme="light">/);
+  assert.match(html, /<html lang="en" data-theme="dark">/);
   assert.match(html, /rel="canonical" href="https:\/\/fxaeon\.xyz\//);
   assert.match(html, /property="og:image"/);
   assert.match(html, /name="twitter:image"/);
-  assert.match(html, /assets\/manrope-variable\.ttf/);
-  assert.match(css, /font-family:\s*Inter;[\s\S]*?src:\s*url\("assets\/inter-latin\.woff2"\)/);
-  assert.match(css, /font-family:\s*Manrope;[\s\S]*?src:\s*url\("assets\/manrope-variable\.ttf"\)/);
+  assert.match(html, /assets\/geist-latin\.woff2/);
+  assert.match(html, /assets\/manrope-en\.woff2/);
+  assert.match(css, /font-family:\s*Geist;[\s\S]*?src:\s*url\("assets\/geist-latin\.woff2"\)/);
+  assert.match(css, /font-family:\s*Manrope;[\s\S]*?src:\s*url\("assets\/manrope-en\.woff2"\)/);
   assert.doesNotMatch(css, /Poppins|poppins-/, 'The footer reuses the product font instead of requesting another family');
+  assert.match(await readFile(resolve(root, 'assets/geist-OFL.txt'), 'utf8'), /SIL OPEN FONT LICENSE Version 1\.1/i);
   assert.match(await readFile(resolve(root, 'assets/Manrope-LICENSE.txt'), 'utf8'), /SIL OPEN FONT LICENSE Version 1\.1/);
   for (const asset of ['poppins-regular.ttf', 'poppins-medium.ttf', 'Poppins-LICENSE.txt']) {
     await assert.rejects(access(resolve(root, 'assets', asset)), `${asset} is retired`);
@@ -104,7 +106,7 @@ test('the four product cards link to their web routes and the three-use calculat
   assert.match(html, /<section class="outcomes section" id="outcomes"/);
   const calculator = elementSource(html, /<section class="outcomes section" id="outcomes"/, 'section');
   assert.deepEqual([...calculator.matchAll(/<button\b[^>]*data-outcome-tab="([^"]+)"/g)].map(([, tab]) => tab), ['earn', 'borrow', 'trade'], 'The real calculator retains its Earn, Borrow, and Trade tabs');
-  assert.match(textOf(html), /Find your next move/);
+  assert.match(textOf(html), /Explore FxAeon/);
   assert.ok(html.indexOf('class="hero"') < html.indexOf('id="products"') && html.indexOf('id="products"') < html.indexOf('id="outcomes"'), 'Products follow the hero and lead directly into the calculator');
   const telegramSource = await readFile(resolve(root, '../mini-app/src/lib/telegram.ts'), 'utf8');
   const routeTable = telegramSource.match(/const START_PARAM_ROUTES[^=]*=\s*new Map\(\[([\s\S]*?)\]\);/)?.[1];
@@ -132,7 +134,7 @@ test('calculator figures start blank where live data is required, use concise la
   assert.match(dollarOutcomes, /metric\.fetchedAt/);
   assert.match(html, /data-earn-projection hidden>—</);
   assert.match(html, /data-borrow-output>\$500\.00</);
-  assert.match(html, /data-earn-caption hidden>Waiting for a fresh APY</);
+  assert.match(html, /data-earn-caption hidden><\/span>/);
   assert.match(outcomes, /<h2 id="outcomes-title">What your crypto can do\.<\/h2>/);
   assert.match(outcomes, /<label id="amount-context" for="dollar-amount">Starting value<\/label>/);
   assert.match(outcomes, /<span class="amount-currency">USD<\/span>/);
@@ -140,7 +142,7 @@ test('calculator figures start blank where live data is required, use concise la
   for (const amount of ['100', '1000', '10000']) assert.match(outcomes, new RegExp(`data-dollar-preset="${amount}"`));
   assert.match(outcomes, /<dt>Scenario loan-to-value<\/dt><dd>50%<\/dd>/);
   assert.match(html, /<label for="example-leverage">Leverage<\/label>/);
-  assert.match(html, /class="visual-label" data-earn-result hidden>After 1 year<\/span>/);
+  assert.match(html, /class="visual-label" data-earn-result hidden>Estimated after 1 year<\/span>/);
   assert.match(html, /<dt>Earnings<\/dt>/);
   assert.match(outcomes, /<dt>Borrowing asset<\/dt><dd>fxUSD<\/dd>/);
   assert.match(html, /±10% ETH price move/);
@@ -150,10 +152,11 @@ test('calculator figures start blank where live data is required, use concise la
   assert.match(outcomes, /rebalancing and liquidation can change the outcome/);
   assert.match(outcomes, /Scenario loan-to-value/);
   assert.match(dollarOutcomes, /unchanged for 1 year/, 'The earn scenario discloses its constant-APY assumption');
-  assert.match(dollarOutcomes, /amount \* \(1 \+ apy \/ 100\)/);
+  assert.match(dollarOutcomes, /Math\.round\(depositCents \* apy \/ 100\)/);
+  assert.match(dollarOutcomes, /\(depositCents \+ gainCents\) \/ 100/);
   assert.match(dollarOutcomes, /amount \* \.5/);
   assert.match(dollarOutcomes, /exposure \* \.1/);
-  assert.match(dollarOutcomes, /Fresh APY unavailable/);
+  assert.match(dollarOutcomes, /Live APY unavailable/);
   assert.match(dollarOutcomes, /fresh ETH price unavailable/);
 });
 
@@ -193,7 +196,7 @@ test('hero credit, market metadata, and retry affordance stay quiet until needed
   assert.doesNotMatch(dollarOutcomes, /Variable yield|variable APY/i);
 });
 
-test('the menu stays keyboard accessible and the page enforces its single light theme', () => {
+test('the menu stays keyboard accessible and the page enforces its single dark theme', () => {
   assert.equal(html.match(/<dialog\b/g)?.length, 1);
   const menu = elementSource(html, /<dialog\b/, 'dialog');
   assert.match(menu, /aria-label="[^"]+"/);
@@ -209,11 +212,10 @@ test('the menu stays keyboard accessible and the page enforces its single light 
   assert.ok(scriptCompact.includes('menu.querySelectorAll("a").forEach((link)=>link.addEventListener("click",close))'));
   assert.ok(scriptCompact.includes('menu.addEventListener("close",()=>'));
   assert.ok(scriptCompact.includes('opener.setAttribute("aria-expanded","false")'));
-  assert.match(html, /<html lang="en" data-theme="light">/);
+  assert.match(html, /<html lang="en" data-theme="dark">/);
   assert.doesNotMatch(html, /theme-toggle|data-theme-label|Light mode|Dark mode/);
-  assert.doesNotMatch(css, /data-theme\s*=\s*["']dark["']/);
-  assert.match(html, /name="theme-color" content="#f5f4ef"/);
-  assert.ok(scriptCompact.includes('root.dataset.theme="light"'));
+  assert.doesNotMatch(css, /data-theme\s*=\s*["']light["']/);
+  assert.match(html, /name="theme-color" content="#000000"/);
   assert.ok(scriptCompact.includes('localStorage.removeItem("fxaeon-theme")'));
   assert.doesNotMatch(script, /setItem\("fxaeon-theme"|data-theme="light"/);
   assert.ok(scriptCompact.includes('localStorage.removeItem("fxaeon-motion")'));
@@ -249,13 +251,20 @@ test('markup, local assets, and built headers meet accessibility and CSP require
     }
   }
   assert.match(html, /<script type="module" src="dollar-outcomes\.js"><\/script>/);
-  assert.match(html, /<script src="script\.js"><\/script>/);
+  assert.match(html, /<script defer src="script\.js"><\/script>/);
   assert.doesNotMatch(html, /aurora\.js/);
   assert.doesNotMatch(script, /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts)\b|\bimport\(|\beval\(|new Function/);
 
   for (const [, value] of builtHtml.matchAll(/\b(?:src|href)="([^"]+)"/g)) {
     if (/^(?:https?:|#|mailto:|data:)/.test(value) || value === '/') continue;
     await access(resolve(root, 'dist', value.replace(/^\//, '').split(/[?#]/)[0]));
+  }
+  for (const [, candidates] of builtHtml.matchAll(/\bsrcset="([^"]+)"/g)) {
+    for (const candidate of candidates.split(',')) {
+      const [path] = candidate.trim().split(/\s+/);
+      assert.ok(path.startsWith('assets/'));
+      await access(resolve(root, 'dist', path));
+    }
   }
   assert.match(headers, /Content-Security-Policy: default-src 'self'/);
   assert.match(headers, /script-src 'self'/);
@@ -270,11 +279,14 @@ test('built output includes safe Telegram routes, the exact QR, font licenses, c
   assert.ok(builtHtml.includes(`href="${escapeAttribute(launcher)}"`));
   for (const route of ['trade', 'earn', 'borrow', 'move']) assert.ok(builtHtml.includes(`href="https://fxaeon.com/${route}"`), `${route} web route`);
   assert.equal(await readFile(resolve(root, 'dist/assets/telegram-qr.svg'), 'utf8'), qrSvg(launcher));
-  for (const file of ['script.js', 'dollar-outcomes.js', 'market-data-client.mjs', 'market-data.mjs', '_routes.json', 'styles.css', 'assets/manrope-variable.ttf', 'assets/Manrope-LICENSE.txt', 'assets/Inter-LICENSE.txt', 'assets/tokens/eth.svg', 'assets/tokens/fxusd.svg', 'assets/tokens/fxsave.svg']) await access(resolve(root, 'dist', file));
+  for (const file of ['script.js', 'dollar-outcomes.js', 'market-data-client.mjs', 'market-data.mjs', '_routes.json', 'styles.css', 'assets/manrope-en.woff2', 'assets/Manrope-LICENSE.txt', 'assets/geist-latin.woff2', 'assets/geist-OFL.txt', 'assets/tokens/eth.svg', 'assets/tokens/fxusd.svg', 'assets/tokens/fxsave.svg']) await access(resolve(root, 'dist', file));
   assert.deepEqual(JSON.parse(await readFile(resolve(root, 'dist/_routes.json'), 'utf8')), { version: 1, include: ['/api/market-data'], exclude: [] });
   await assert.rejects(access(resolve(root, 'dist/functions')));
+  for (const font of ['manrope-variable.ttf', 'inter-latin.woff2', 'inter-en.woff2']) {
+    await assert.rejects(access(resolve(root, 'dist/assets', font)), 'Only the landing font subsets ship');
+  }
   await assert.rejects(access(resolve(root, 'dist/hero-field.js')), 'The retired field renderer is not shipped');
-  for (const license of ['Inter-LICENSE.txt', 'Manrope-LICENSE.txt']) assert.deepEqual(await readFile(resolve(root, 'assets', license)), await readFile(resolve(root, 'dist/assets', license)));
+  for (const license of ['geist-OFL.txt', 'Manrope-LICENSE.txt']) assert.deepEqual(await readFile(resolve(root, 'assets', license)), await readFile(resolve(root, 'dist/assets', license)));
   await assert.rejects(access(resolve(root, 'dist/assets/tokens/usdc.png')));
   await assert.rejects(access(resolve(root, 'dist/assets/tokens/wbtc.png')), 'the product cards no longer draw a WBTC chip');
   const robots = await readFile(resolve(root, 'dist/robots.txt'), 'utf8');
@@ -340,7 +352,7 @@ test('the standalone build needs no node_modules and ships only referenced asset
     execFileSync(process.execPath, ['build.mjs'], { cwd: tempLanding, stdio: 'pipe', env: { ...process.env, NEXT_PUBLIC_TELEGRAM_APP_URL: launcher } });
     await assert.rejects(access(resolve(tempRoot, 'node_modules')));
     await assert.rejects(access(resolve(tempLanding, 'node_modules')));
-    for (const file of ['script.js', 'styles.css', 'assets/manrope-variable.ttf', 'assets/Manrope-LICENSE.txt', 'assets/Inter-LICENSE.txt', 'assets/telegram-qr.svg', 'assets/tokens/eth.svg', 'assets/tokens/fxusd.svg', 'assets/tokens/fxsave.svg']) await access(resolve(tempLanding, 'dist', file));
+    for (const file of ['script.js', 'styles.css', 'assets/manrope-en.woff2', 'assets/Manrope-LICENSE.txt', 'assets/geist-latin.woff2', 'assets/geist-OFL.txt', 'assets/telegram-qr.svg', 'assets/tokens/eth.svg', 'assets/tokens/fxusd.svg', 'assets/tokens/fxsave.svg']) await access(resolve(tempLanding, 'dist', file));
     await assert.rejects(access(resolve(tempLanding, 'dist/hero-field.js')));
     await assert.rejects(access(resolve(tempLanding, 'dist/assets/tokens/usdc.png')));
     await assert.rejects(access(resolve(tempLanding, 'dist/aurora.js')));
@@ -355,7 +367,7 @@ test('the standalone build needs no node_modules and ships only referenced asset
     const files = await readdir(resolve(tempLanding, 'dist/assets'), { recursive: true, withFileTypes: true });
     for (const entry of files.filter((item) => item.isFile())) {
       const file = relative(resolve(tempLanding, 'dist'), resolve(entry.parentPath, entry.name)).split(sep).join('/');
-      if (/LICENSE\.txt$/.test(file)) continue;
+      if (file === 'assets/Manrope-LICENSE.txt' || file === 'assets/geist-OFL.txt') continue;
       assert.ok(site.some((source) => source.includes(file)), `${file} ships but no page, style, script, or metadata references it`);
     }
 

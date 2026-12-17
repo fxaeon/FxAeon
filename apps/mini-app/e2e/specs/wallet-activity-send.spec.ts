@@ -36,6 +36,7 @@ mocks['./ui'] = mocks['@/components/ui'];
 mocks['@/lib/walletSend'] += `export async function prepareWalletSendMax(input,balanceWei) { window.H.maxInputs ??= []; window.H.maxInputs.push(input); if (window.H.deferMax) return new Promise((resolve,reject)=>(window.H.maxResolvers??=[]).push({resolve:(amountWei)=>resolve({amountWei,validUntil:Date.now()+30000}),reject})); return {amountWei:balanceWei-600000000000000n,validUntil:Date.now()+30000}; }`;
 mocks['./BridgeTracker'] = mocks['@/components/BridgeTracker'];
 const entry = `import React from 'react'; import {createRoot} from 'react-dom/client'; import { PriceContext } from '@/components/PriceContext'; import Activity from '@/components/WalletActivity'; import Send from '@/app/send/page';
+import { priceDemandRegistry } from '@/lib/priceDemand';
 const address='0x1111111111111111111111111111111111111111', other='0x2222222222222222222222222222222222222222';
 const hash='0x'+'a'.repeat(64);
 window.H={prepares:0,sends:[],records:[],mode:'history',activity:{isPending:false,isFetching:false,hasMore:false,data:{views:[],protocol:{items:[]},drafts:[],partial:false,transfers:[{id:'incoming',chainId:1,hash,timestamp:1791000000000,from:other,to:address,amountRaw:123000000000000000n,symbol:'ETH',decimals:18,tokenAddress:null}]}},wallet:{address,ready:true,authenticated:true,connectionVersion:1,isEmbedded:true,sendTransaction:async(req)=>{window.H.sends.push(req);await new Promise(r=>setTimeout(r,100));return {hash};}},assets:{status:'ready',refresh:async()=>{},data:{assets:[{id:'eth',chainId:1,tokenAddress:null,symbol:'ETH',decimals:18,balanceWei:1000000000000000000n,balance:'1'}]}}};
@@ -48,7 +49,9 @@ function App() {
     [...document.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Confirm')?.click();
   });
   const history = window.H.mode === 'history';
-  const quote = history
+  // A direct History visit has no other consumer to start the price feed.
+  const demand = React.useSyncExternalStore(priceDemandRegistry.subscribe, priceDemandRegistry.isActive);
+  const quote = history && demand
     ? { prices: window.H.prices ?? { ETH: 2000 }, updatedAt: Date.now(), status: 'ready' }
     : { prices: {}, updatedAt: null, status: window.H.sendPriceStatus ?? 'loading' };
   return <div style={{maxWidth:900,margin:'auto',padding:16}}>
@@ -561,6 +564,7 @@ test('receipt failure reserves status and cost in the detail sheet and Retry res
   await dialog.getByRole('button', { name: 'Retry receipt' }).click();
   await expect(facts).toContainText('Confirmed');
   await expect(facts).toContainText('0.000021 ETH');
+  expect([await height(facts), await height(footer)]).toEqual(pending);
   await expect(dialog.getByRole('region', { name: 'You received' })).toContainText('+0.123 ETH');
   await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toBeInViewport();
 });
@@ -635,13 +639,19 @@ test('send reviews recipient first, submits once, and applies gas tiers only to 
   await page.getByLabel('Amount',{exact:true}).fill('0.1'); await page.getByLabel('Recipient address').fill('0x2222222222222222222222222222222222222222'); await page.getByRole('button',{name:'Review',exact:true}).click(); await page.getByRole('button',{name:'Confirm',exact:true}).click(); await expect(page.getByRole('heading',{name:'Submitted'})).toBeVisible();
   expect(await page.evaluate(()=>Object.keys((window as unknown as {H:{sends:object[]}}).H.sends[0]))).not.toContain('maxFeePerGas');
 });
-test('send reviews the exact amount it signs, rounds its cost up, and opens on Enter',async({page})=>{
+test('send reviews the exact amount it signs, rounds its cost up, and opens on Enter',async({page}, info)=>{
   await mount(page); await page.setViewportSize({width:320,height:640});
   await page.evaluate(()=>{(window as unknown as {H:{fee:bigint}}).H.fee=252000000000001n;});
   await page.getByRole('button',{name:'Test send'}).click();
   await expect(page.getByText('Available: 1 ETH')).toBeVisible();
   const amount=page.getByLabel('Amount',{exact:true});
   await amount.fill('0.123456789012345678');
+  const picker = page.getByRole('button', { name: 'Asset to send: ETH on Ethereum', exact: true });
+  const network = picker.getByText('Ethereum', { exact: true });
+  await expect(network).toBeVisible();
+  expect(await network.evaluate(label => label.scrollWidth - label.clientWidth)).toBeLessThanOrEqual(1);
+  const [fieldBox, pickerBox] = await Promise.all([amount.boundingBox(), picker.boundingBox()]);
+  expect(Math.abs(fieldBox!.y + fieldBox!.height / 2 - pickerBox!.y - pickerBox!.height / 2)).toBeLessThan(2);
   // The recipient is still missing: Enter does nothing and the action names what is needed.
   await amount.press('Enter');
   await expect(page.getByRole('button',{name:'Enter a recipient',exact:true})).toBeDisabled();
@@ -661,6 +671,14 @@ test('send reviews the exact amount it signs, rounds its cost up, and opens on E
   // 0.000252000000000001 ETH is an estimate: rounded up to three significant digits, never down.
   const networkCost = page.getByTitle('0.000252000000000001 ETH', { exact: true });
   await expect(networkCost).toBeVisible();
+  // At phone width the estimate and its token must fit on one line above the USD value.
+  const feeLines = await networkCost.evaluate(element => {
+    const range = document.createRange();
+    range.setStart(element, 0);
+    range.setEndBefore(element.querySelector('[data-usd-state]')!);
+    return new Set(Array.from(range.getClientRects(), rect => rect.top)).size;
+  });
+  expect(feeLines).toBe(1);
   expect(await networkCost.evaluate((element) => [...element.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent).join('').trim())).toBe('≈ 0.000253 ETH');
   const loadingUsd = networkCost.getByRole('status', { name: 'Loading USD value', exact: true });
   await expect(loadingUsd).toBeVisible();
@@ -676,4 +694,5 @@ test('send reviews the exact amount it signs, rounds its cost up, and opens on E
   await expect(bar).toHaveCSS('animation-name', 'none');
   expect(await unavailableUsd.boundingBox()).toEqual(pendingBox);
   await expect(networkCost).toHaveText('≈ 0.000253 ETH');
+  await page.screenshot({ path: info.outputPath('send-review-320.png'), animations: 'disabled' });
 });

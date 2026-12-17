@@ -54,8 +54,8 @@ function legacyBrowserProvider(): Eip1193Provider | undefined {
   } catch { return undefined; }
 }
 
-function legacyBrowserProviders() {
-  return readLegacyWalletProviderSnapshot(providerSnapshot(), typeof window === 'undefined' ? undefined : window);
+function legacyBrowserProviders(providers: ReturnType<typeof providerSnapshot>) {
+  return readLegacyWalletProviderSnapshot(providers, typeof window === 'undefined' ? undefined : window);
 }
 
 const BROWSER_ADDRESS_KEY = 'fxaeon:browser-wallet-address';
@@ -255,7 +255,7 @@ export function BrowserWalletProvider({ children }: {
       // An unrelated announcement does not interrupt an accepted signer. A
       // conflicting/replaced exact identity is fenced synchronously by owner.
       if (owner.getActiveConfig() && !owner.hasCurrentIdentity()) owner.invalidateForDiscovery();
-      setProviderVersion((version) => version + 1);
+      if (connection.getState().status !== 'closed') setProviderVersion((version) => version + 1);
       void restore();
     });
     void restore();
@@ -302,10 +302,10 @@ export function BrowserWalletProvider({ children }: {
     // Namespace/global assignments have no standard event. Observe identities
     // only while the picker is visible; selection always takes a fresh read.
     let previous = providerSnapshot();
-    let legacy = legacyBrowserProviders();
+    let legacy = legacyBrowserProviders(previous);
     const timer = window.setInterval(() => {
       const next = providerSnapshot();
-      const nextLegacy = legacyBrowserProviders();
+      const nextLegacy = legacyBrowserProviders(next);
       if (nextLegacy.length === legacy.length && nextLegacy.every((item, index) => item.provider === legacy[index].provider && item.name === legacy[index].name)
         && next.length === previous.length
         && next.every((item, index) => item.provider === previous[index].provider && item.rdns === previous[index].rdns && item.icon === previous[index].icon)) return;
@@ -362,13 +362,13 @@ export function BrowserWalletProvider({ children }: {
     chainId: session?.chainId,
     address: session?.address,
     isEmbedded: false,
-    promptOpen: connectionState.status !== 'closed',
+    promptOpen: chooserOpen,
     connect,
     disconnect,
     selectWallet: () => undefined,
     switchChain,
     sendTransaction,
-  }), [session, connectionState, connect, connectionVersion, disconnect, ready, selectedWallet, sendTransaction, switchChain]);
+  }), [session, chooserOpen, connect, connectionVersion, disconnect, ready, selectedWallet, sendTransaction, switchChain]);
   const chooseWallet = useCallback((choice: WalletChoice) => {
     chosenWalletRef.current = choice;
     const environment = resolveWalletEnvironment({
@@ -377,15 +377,18 @@ export function BrowserWalletProvider({ children }: {
       userAgentData: (navigator as Navigator & { userAgentData?: { mobile?: boolean } }).userAgentData,
     });
     let accepted = false;
-    const resolve = () => resolveWalletConnectionRoute(choice, {
-      providers: providerSnapshot(),
-      // An explicitly chosen legacy object remains pinned after promotion;
-      // a different global must neither replace it nor become its signer.
-      legacyProvider: accepted && choice.source === 'legacy' ? choice.provider : legacyBrowserProvider(),
-      legacyProviders: accepted && choice.source === 'legacy' && choice.provider ? [choice.provider] : legacyBrowserProviders().map(item => item.provider),
-      environment, pathname: window.location.pathname,
-      location: { href: window.location.href, origin: window.location.origin },
-    });
+    const resolve = () => {
+      const providers = providerSnapshot();
+      // After promotion, pin a legacy signer to the exact object the user selected.
+      const pinned = accepted && choice.source === 'legacy' ? choice.provider : undefined;
+      return resolveWalletConnectionRoute(choice, {
+        providers,
+        legacyProvider: pinned ?? legacyBrowserProvider(),
+        legacyProviders: pinned ? [pinned] : legacyBrowserProviders(providers).map(item => item.provider),
+        environment, pathname: window.location.pathname,
+        location: { href: window.location.href, origin: window.location.origin },
+      });
+    };
     const route = resolve();
     if (route.kind === 'browser' || route.kind === 'install' || route.kind === 'download') {
       connection.handoff(choice, route.message, () => {
@@ -426,7 +429,9 @@ export function BrowserWalletProvider({ children }: {
     if (owner.cancelDisconnectedSession()) savePreference(BROWSER_DISCONNECTED_KEY, '1');
     connection.back();
   }, [connection, owner]);
-  const choices = buildWalletChoices(providerSnapshot(), legacyBrowserProviders());
+  // Extension getters can run arbitrary work. Read once per open picker render.
+  const providers = chooserOpen ? providerSnapshot() : null;
+  const choices = providers ? buildWalletChoices(providers, legacyBrowserProviders(providers)) : [];
   const pendingState = connectionState.status === 'pending' || connectionState.status === 'error' || connectionState.status === 'handoff' ? connectionState : null;
   // A legacy object may announce EIP-6963 while approval is pending. Its
   // canonical row replaces the neutral row, but retry still selects only that
@@ -437,13 +442,12 @@ export function BrowserWalletProvider({ children }: {
   return createElement(
     FxWalletContext.Provider,
     { value: wallet },
-    createElement(ReactFragment, null, children, connectionState.status !== 'closed'
+    children,
+    chooserOpen
       ? createElement(ExternalWalletDialog, { choices, pending, onChoose: chooseWallet, onBack: backConnection, onCancel: cancelConnection })
-      : null),
+      : null,
   );
 }
-
-function ReactFragment({ children }: { children: ReactNode }) { return children; }
 
 /** Backwards-compatible name for builds that intentionally omit Privy. */
 export function UnavailableWalletProvider({ children }: { children: ReactNode }) {

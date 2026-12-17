@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test';
 
+// The app can still be prefetching sibling routes when the chart becomes interactive.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: 'wait' });
+});
+
 for (const [market, search] of [['ETH', ''], ['BTC', '?collateral=WBTC']]) {
   test(`the exported Borrow route reuses its in-flight ${market} preload`, async ({ page, baseURL }) => {
     const origin = 'https://fxaeon.pages.dev';

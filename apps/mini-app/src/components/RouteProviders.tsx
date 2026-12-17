@@ -3,16 +3,23 @@
 import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
-import { ProviderLoadingState } from '@/components/ProviderLoadingState';
 
-const ProductProviders = dynamic(() => {
-  // Discover wallet chunks alongside the product wrapper, rather than after
-  // its download/evaluation. The existing boundary still owns mounting and
-  // auth selection; a failed warm load must not become an unhandled rejection.
-  void import('@/components/ClientWalletProvider').catch(() => {});
-  return import('@/components/ProductProviders');
+// Only app routes need the product silhouettes and their styles on first paint.
+const ProviderLoadingState = dynamic(() => import('@/components/ProviderLoadingState')
+  .then(({ ProviderLoadingState }) => ({ default: ProviderLoadingState })));
+
+// Fetch both branches in parallel and reveal them together. Nesting another
+// dynamic boundary inside this one mounted a second loading shell on startup.
+const ProductProviders = dynamic(async () => {
+  const [{ default: RoutePriceProvider }, { default: ClientWalletProvider }] = await Promise.all([
+    import('@/components/RoutePriceProvider'),
+    import('@/components/ClientWalletProvider'),
+  ]);
+  function ProductRoot({ children }: { children: React.ReactNode }) {
+    return <RoutePriceProvider><ClientWalletProvider>{children}</ClientWalletProvider></RoutePriceProvider>;
+  }
+  return { default: ProductRoot };
 }, {
-  // Export one full loading shell; nested wallet boundaries mount in the browser.
   ssr: false,
   loading: () => <ProviderLoadingState />,
 });

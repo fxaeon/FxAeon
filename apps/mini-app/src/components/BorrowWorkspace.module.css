@@ -12,9 +12,9 @@
 .layout { display: grid; grid-template-areas: 'identity' 'overview' 'action' 'details'; gap: 14px; align-items: start; }
 .layout[data-review='true'] { width: min(100%, 480px); min-width: 0; max-width: 480px; margin-inline: auto; grid-template-areas: 'action'; grid-template-columns: minmax(0, 1fr); }
 .overview { grid-area: overview; min-width: 0; container-type: inline-size; }
-.vaultIdentity { grid-area: identity; display: grid; gap: 2px; min-width: 0; }
+.vaultIdentity { container: market-identity / inline-size; grid-area: identity; display: grid; gap: 2px; min-width: 0; }
 .identityRow, .marketTitle, .network, .marketContext, .addressRow { display: flex; align-items: center; }
-.marketTitle { gap: 10px; min-width: 0; margin: 0; color: var(--text); font: 650 clamp(24px, 6vw, 32px)/1.1 var(--font-sans), sans-serif; letter-spacing: var(--tracking-figure); }
+.marketTitle { gap: 10px; min-width: 0; margin: 0; color: var(--text); font: 700 30px/1.1 var(--font-sans), sans-serif; letter-spacing: -.045em; }
 .marketMarks { display: inline-flex; flex: none; align-items: center; }
 .marketMarks > :last-child { margin-inline-start: -9px; border-radius: 50%; box-shadow: 0 0 0 2px var(--bg); }
 .pairSeparator { color: var(--mut); font-weight: 400; }
@@ -22,36 +22,51 @@
 .marketContext { justify-content: space-between; column-gap: 8px; }
 .addressRow { min-width: 0; color: var(--mut); font-size: 12px; overflow-wrap: anywhere; }
 .addressRow a, .addressRow button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; }
-.addressRow button { min-width: 44px; min-height: 44px; }
+.addressRow a { min-width: 44px; }
 .network { gap: 4px; margin-inline-start: 6px; }
 .positionsAction {
   display: inline-flex; align-items: center; justify-content: center; gap: 5px;
   min-height: 44px; padding-inline: 12px 8px; margin-inline-start: auto;
-  border-radius: 12px; background: var(--surface-2); color: var(--text);
+  border-radius: var(--radius-full); background: var(--surface-2); color: var(--text);
   font-size: 13px; font-weight: 550; line-height: 1.3;
 }
 .positionsAction svg { flex: none; color: var(--mut); }
 .positionsAction:hover { background: var(--surface-3); }
 .positionsAction:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.metrics { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); column-gap: 10px; margin: 0; padding-block: 2px 4px; }
+.metrics { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.22fr); column-gap: 16px; margin: 0; padding-block: 8px 16px; }
 /* Both metrics share label, value and note baselines, including wrapped values. */
 .metrics > div { min-width: 0; display: grid; grid-row: span 3; grid-template-rows: subgrid; align-items: center; }
 .metrics > :last-child { text-align: end; }
+.metrics dt :global([data-info-help-trigger]) {
+  min-width: 30px;
+  width: 30px;
+  height: 36px;
+  min-height: 36px;
+}
+.metrics dt { letter-spacing: -.01em; }
 .metrics > :last-child dt > span { flex-direction: row-reverse; }
+.metrics dt > span { gap: 0; }
 .metrics dt, .metrics small { color: var(--mut); font-size: 12px; line-height: 1.4; }
-.metrics dd { align-self: baseline; margin: 0; color: var(--text); font-size: clamp(23px, 7.5cqi, 32px); font-weight: 500; line-height: 1.15; letter-spacing: var(--tracking-figure); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.metrics > :first-child dd { font-size: clamp(26px, 8.8cqi, 40px); font-weight: 600; }
-.metrics .fundingValue { font-size: clamp(1.125rem, 5.8cqi, 1.625rem); font-weight: 600; }
+.metrics dd { align-self: baseline; margin: 0; color: var(--text); font-size: 24px; font-weight: 650; line-height: 1.2; letter-spacing: -.035em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.metrics > :first-child dd { font-size: 24px; font-weight: 650; }
+/* Keep both help targets between the labels as the overview scrolls past the header actions. */
+@container (max-width: 320px) {
+  .metrics { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: 8px; }
+  .metrics dd, .metrics > :first-child dd { font-size: clamp(18px, 6.4cqi, 21px); }
+  /* The status is the only item on the third line. It can use the space under both values. */
+  .metrics small { width: max-content; max-width: 100cqi; }
+  .metrics > :last-child dt > span { width: 100%; justify-content: space-between; }
+}
 @container (min-width: 480px) {
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .metrics > :last-child { text-align: start; }
   .metrics > :last-child dt > span { flex-direction: row; }
-  .metrics dd, .metrics > :first-child dd { font-size: 34px; font-weight: 550; }
+  .metrics dd, .metrics > :first-child dd { font-size: 28px; }
 }
 .unavailableMetric { color: var(--mut); font-size: 14px; }
 .metrics small { display: block; align-self: start; min-block-size: 1lh; margin-block-start: 4px; }
 /* The bar occupies the same line box as a verified figure. */
-.metrics :global(.missing-value), .riskFacts dd :global(.missing-value) { height: 1lh; vertical-align: top; }
+.metrics :global(.missing-value), .riskFacts dd :global(.missing-value) { line-height: inherit; height: 1lh; vertical-align: top; }
 .fundingStatusOn { color: var(--danger); }
 .fundingStatusOff { color: var(--success); }
 .retryLimit { display: inline-grid; place-items: center; width: 44px; height: 44px; color: var(--mut); }
@@ -74,21 +89,25 @@
 /* Keep room for both overview metrics before placing the editor beside them. */
 @container borrow (min-width: 678px) {
   .layout:not([data-review='true']) {
-    grid-template-columns: minmax(320px, 1fr) minmax(330px, 400px);
+    grid-template-columns: minmax(320px, 1fr) minmax(330px, 38%);
     grid-template-areas: 'identity .' 'overview action' 'details action';
     grid-template-rows: auto max-content auto; column-gap: 28px; row-gap: 16px;
   }
   .layout[data-review='false'] .card { position: sticky; top: 16px; }
 }
-.termsCard { min-width: 0; padding: 15px; border-radius: 16px; background: var(--surface); }
+.termsCard { min-width: 0; padding: 22px; border-radius: 24px; background: var(--surface); }
 .termsCard > :global([aria-label='Borrowing details']) { margin: 0; width: 100%; }
 .editor { display: flex; min-width: 0; flex-direction: column; gap: 8px; }
 .helper { margin: 0; color: var(--mut); font-size: var(--fs-small); line-height: 1.5; }
 .editor > .helper { max-width: 54ch; }
 .card :global([data-amount-field='unified']) { padding: 0; }
 .workspace .card :global(.amount-control button[aria-haspopup="dialog"]) { background: var(--surface-2); }
-.workspace .card :global(.amount-control) { padding: 6px 14px; border-radius: 16px; background: var(--surface); --amount-ring: none; --amount-max-size: 32px; }
-.card :global(.reviewTrigger .button-primary) { min-height: 52px; border-radius: 26px; overflow-wrap: anywhere; }
+.workspace .card :global(.amount-control) {
+  padding: 8px var(--editor-inset, 16px);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  --amount-ring: none;
+}
 .combined { min-height: 44px; color: var(--mint-text, var(--mint)); font-size: var(--fs-caption); font-weight: 500; text-align: left; }
 
 /* Four concise actions stay on one line inside the compact manager. */
@@ -144,7 +163,15 @@
 .fundingHint { margin: 0; padding-block: 12px 0; color: var(--mut); font-size: 12px; line-height: 1.6; }
 .fundingHint a { display: inline-flex; align-items: center; min-height: 44px; color: var(--mint-text, var(--mint)); font-weight: 600; }
 .limitTrack { height: 4px; overflow: hidden; border-radius: 999px; background: var(--surface-3); }
-.limitTrack > span { display: block; width: var(--fill, 0%); height: 100%; border-radius: inherit; background: var(--mint); transition: width var(--dur-slow) var(--ease-spring), background-color var(--dur-base) ease; }
+.limitTrack > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--mint);
+  transform-origin: left;
+  transform: scaleX(var(--fill, 0%));
+  transition: transform var(--dur-base) var(--ease-out), background-color var(--dur-press) ease;
+}
 .limitMeter[data-tone='near'] .limitTrack > span { background: var(--warn); }
 .limitMeter[data-tone='over'] .limitTrack > span { background: var(--danger); }
 .limitMeter[data-tone='over'] .limitMeterRow strong { color: var(--danger); }
@@ -167,43 +194,42 @@
 .layout .outcome { padding: 8px 15px; border-radius: 16px; background: var(--surface); }
 
 /* Borrow overview, ticket and market facts */
-.detailNav { margin-block-end: 8px; }
-.detailPanel { display: grid; gap: 12px; }
+.detailNav { margin-block-end: 16px; }
+.detailPanel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+/* The cost card sizes placeholders in lh, so use the same line box as the resolved figures. */
+.detailPanel [aria-label='Borrowing cost breakdown'] :global(.missing-value) { line-height: inherit; }
 .editor[data-new-position] {
+  --editor-inset: 16px;
   gap: 0;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line);
 }
-.editor[data-new-position] > :global([data-amount-field]) + :global([data-amount-field]) {
+.editor[data-new-position] > :global([data-amount-field]) + :global([data-amount-field])::before {
+  display: block;
+  margin-inline: var(--editor-inset);
   border-top: 1px solid var(--line);
+  content: '';
 }
 .card .editor[data-new-position] :global(.amount-control) {
+  padding: 12px var(--editor-inset);
+  border-radius: var(--radius-md);
   background: transparent;
-  border-radius: 0;
-  --amount-ring: none;
-}
-.card .editor[data-new-position] > :first-child :global(.amount-control) {
-  border-start-start-radius: 14px;
-  border-start-end-radius: 14px;
 }
 .editor[data-new-position] > .riskSummary {
-  padding-inline: 14px;
-  border-top: 1px solid var(--line);
-  border-radius: 0 0 14px 14px;
-  background: var(--bg-raised);
-  box-shadow: inset 0 -1px 0 var(--line), inset 1px 0 0 var(--line), inset -1px 0 0 var(--line);
+  padding: 10px var(--editor-inset) 14px;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background: var(--surface-2);
 }
-.editor[data-new-position] > .fundingHint { padding: 8px 14px; }
+.editor[data-new-position] > .fundingHint { padding: 8px var(--editor-inset); }
 /* Give the four touch targets their own column. A wider fallback font can
    wrap the label inside its column without moving the presets below it. */
 .editor[data-new-position] :global(.amount-control) > :has(> label) {
   flex-wrap: nowrap;
-  column-gap: 2px;
+  column-gap: 4px;
 }
 .editor[data-new-position] :global(.amount-control) label { flex: 1 1 0; white-space: normal; overflow-wrap: anywhere; }
 .riskSummary { min-width: 0; padding: 9px 14px; border-radius: 16px; background: var(--surface); }
-.riskBody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 8px; --risk-color: var(--text); }
+.riskBody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; --risk-color: var(--text); }
 .riskBody[data-tone='ok'] { --risk-color: var(--success); }
 .riskBody[data-tone='near'] { --risk-color: var(--warn); }
 .riskBody[data-tone='over'] { --risk-color: var(--danger); }
@@ -214,24 +240,36 @@
 .riskFacts dt, .riskCaption { color: var(--mut); font-size: 12px; line-height: 1.35; }
 .riskFacts dd { margin: 0; color: var(--text); font-size: 15px; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .riskFacts dd small { color: var(--mut); font-size: 12px; }
-.riskFacts > :first-child dd { color: var(--risk-color); font-weight: 600; }
+.riskFacts > :first-child dd { color: var(--risk-color); font-weight: 550; }
+.riskBody .limitTrack { position: relative; overflow: visible; }
+.riskBody .limitTrack::after {
+  content: '';
+  position: absolute;
+  inset-block: -2px;
+  left: var(--form-limit);
+  width: 2px;
+  transform: translateX(-50%);
+  border-radius: 1px;
+  background: var(--text);
+  box-shadow: 0 0 0 1px var(--surface-2);
+  pointer-events: none;
+}
 .riskBody .limitTrack > span { background: var(--risk-color); }
-.riskBody .limitTrack, .awaitingTrack { grid-column: 1 / -1; }
-.awaitingTrack { align-self: center; height: 4px; background: repeating-linear-gradient(to right, var(--surface-3) 0 5px, transparent 5px 9px) left center / 100% 2px no-repeat; }
+.riskBody .limitTrack, .awaitingTrack { grid-column: 1 / -1; margin-top: 4px; height: 6px; }
+.awaitingTrack { align-self: center; background: repeating-linear-gradient(to right, var(--surface-3) 0 5px, transparent 5px 9px) left center / 100% 2px no-repeat; }
 .riskCaption { grid-column: 1 / -1; margin: 0; }
 .riskCaption strong { color: var(--risk-color); font-weight: 550; }
-.riskCaption:empty { display: none; }
 .riskSummary :global([data-info-help-trigger]) { min-width: 24px; width: 24px; min-height: 24px; height: 24px; }
-.termsCard { padding: 17px 18px; }
+@media (max-width: 600px) { .termsCard { padding: 16px; border-radius: 22px; } }
 .detailHeading { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
-.detailHeading h3 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
+.detailHeading h3 { margin: 0; color: var(--text); font: 700 20px/1.25 var(--font-sans), sans-serif; letter-spacing: -.035em; }
 .feeHeading { position: relative; padding-inline-end: 44px; }
 .feeHeading .retryLimit { position: absolute; inset-inline-end: 0; top: 50%; transform: translateY(-50%); }
 .detailHeading a { font-size: 12px; color: var(--mut); }
 .detailHeading a, .factRows a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; }
-.factRows { margin: 6px 0 0; }
-.factRows + .factRows { margin-top: 12px; border-block-start: 1px solid var(--line); padding-block-start: 10px; }
-.factRows > div { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: baseline; gap: 12px; min-height: 30px; padding-block: 4px; font-size: 13px; line-height: 1.45; }
+.factRows { margin: 16px 0 0; }
+.factRows + .factRows { margin-top: 16px; border-block-start: 0; padding-block-start: 4px; }
+.factRows > div { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: baseline; gap: 16px; min-height: 40px; padding-block: 8px; font-size: 14px; line-height: 1.45; }
 .factRows dt { color: var(--mut); }
 .factRows dd { display: flex; align-items: center; flex-wrap: wrap; justify-content: end; gap: 4px; margin: 0; min-width: 0; font-weight: 550; text-align: end; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .factRows button { display: inline-grid; place-items: center; min-height: 44px; min-width: 44px; color: var(--mut); }
@@ -239,19 +277,31 @@
 .factRows > .collateralRow { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 6px; }
 .collateralRow dd { max-width: 100%; margin-inline-start: auto; }
 .termsCard :is(button, a):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
-@media (max-width: 360px) {
+@container market-identity (max-width: 425px) {
   .identityRow { column-gap: 4px; }
-  .marketTitle { font-size: 22px; gap: 6px; }
-  .marketMarks > * { max-width: 27px; max-height: 27px; }
-  .positionsAction { gap: 2px; padding-inline: 7px 5px; font-size: 12px; }
-  .card .editor[data-new-position] :global(.amount-control) { padding-inline: 8px; }
-  .termsCard { padding-inline: 12px; }
+  .marketTitle { font-size: clamp(21px, 7.55cqi, 30px); gap: 6px; }
+  .marketTitle[data-long-symbol] { font-size: clamp(20px, 6.6cqi, 28px); }
+  .marketMarks > * { max-width: 1.04em; max-height: 1.04em; }
+  .positionsAction { gap: 2px; padding-inline: 10px 6px; font-size: 12px; }
 }
-@media (max-height: 620px) and (max-width: 640px) {
+@container market-identity (max-width: 335px) {
+  .positionsAction { padding-inline: 9px; }
+  .positionsAction svg { display: none; }
+}
+@media (max-width: 360px) {
+  .editor[data-new-position] { --editor-inset: 12px; }
+  .termsCard { padding-inline: 16px; }
+}
+@media (max-height: 720px) and (max-width: 640px) {
+  .card .editor[data-new-position] :global(.amount-control) { padding-block: 8px; }
+  .editor[data-new-position] > .riskSummary { padding-block: 6px 10px; }
+  .metrics { padding-block: 0; }
+  .metrics small { margin-block-start: 0; }
+  .metrics dt :global([data-info-help-trigger]) { min-height: 28px; height: 28px; }
   .workspace[data-view='new'] { padding-top: 0; }
-  .layout { row-gap: 8px; }
+  .layout { row-gap: 6px; }
 }
 
-.termsCard[aria-label='Borrowing cost breakdown'] { min-height: 201px; padding-block: 15px; }
-.termsCard[aria-label='Borrowing cost breakdown'] .factRows > div { min-height: 25px; padding-block: 2px; }
-.termsCard[aria-label='Borrowing cost breakdown'] .factRows + .factRows { margin-block-start: 4px; padding-block-start: 4px; }
+.termsCard[aria-label='Borrowing cost breakdown'] { min-height: 201px; }
+.termsCard[aria-label='Borrowing cost breakdown'] .factRows > div { min-height: 40px; padding-block: 8px; }
+.termsCard[aria-label='Borrowing cost breakdown'] .factRows + .factRows { margin-block-start: 12px; padding-block-start: 4px; }

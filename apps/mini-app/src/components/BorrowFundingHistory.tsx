@@ -5,30 +5,22 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink, RefreshCw } from 'lucide-react';
 import { formatUnits } from 'viem';
 import { BORROW_HISTORY_MAX_INDEX_AGE_SECONDS, readBorrowFundingHistory, readBorrowFundingSnapshot, type BorrowFundingHistoryRange } from '@/lib/fx/borrowFundingHistory';
-import { BORROW_FUNDING_PERIODS_PER_YEAR, formatBorrowFundingApr, formatBorrowFundingEightHour } from '@/lib/fx/borrowFunding';
+import { BORROW_FUNDING_PERIODS_PER_YEAR, formatBorrowOverviewApr, formatBorrowFundingApr, formatBorrowFundingEightHour } from '@/lib/fx/borrowFunding';
 import type { FxSdkMarket } from '@/lib/fx/tokens';
 import { MetricLabel } from './InfoHelp';
 import { MissingValue } from './MissingValue';
 import { useChartWidth } from './useChartWidth';
-import { useChartInspection } from './useChartInspection';
 import { ChartIndicator } from './ChartIndicator';
 import { chartStepObservations } from '@/lib/chartObservation';
-import { HistoryAverage, HistoryPlot } from './HistoryPlot';
+import { HistoryInspector, HistoryPlot } from './HistoryPlot';
 import { ChartExport } from './ChartExport';
 import plot from './HistoryPlot.module.css';
 import controls from './HistoryControls.module.css';
 
-const date = (timestamp: number, year = false) => new Date(timestamp * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC', ...(year ? { year: 'numeric' as const } : {}) });
+const observationDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const dayTick = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const monthTick = new Intl.DateTimeFormat('en-US', { month: 'short', year: '2-digit', timeZone: 'UTC' });
 const ranges: BorrowFundingHistoryRange[] = ['1M', '3M', '6M', '1Y', 'All'];
-
-/** Round the overview headline in integer hundredths of a percent. */
-function overviewApr(ratio: bigint): string {
-  const hundredth = 10n ** 14n;
-  if (ratio > 0n && ratio < hundredth) return formatBorrowFundingApr(ratio);
-  const rounded = (ratio + hundredth / 2n) / hundredth;
-  const prefix = rounded * hundredth === ratio ? '' : '≈ ';
-  return `${prefix}${rounded / 100n}.${String(rounded % 100n).padStart(2, '0')}%`;
-}
 
 /** Round the axis in the selected unit. Observation readouts still use the
  * original bigint ratio and protocol formatter. */
@@ -98,100 +90,121 @@ export function BorrowFundingHistory({ market, overview = false }: { market: FxS
   const [annualUnits, setAnnual] = useState(true);
   const annual = overview || annualUnits;
   const { data, history, online, foreground, loading } = useBorrowHistoryWindow(market, range);
-  // Preserve the effective baseline's real date; the last equal-time row wins.
-  const points = data ? chartStepObservations(data.snapshots, data.startAt) : [];
+  const start = data?.startAt ?? 0;
+  const end = data?.endAt ?? 0;
+  const averageRatio = data?.averageRatio;
+  const snapshots = data?.snapshots;
+  // Keep the effective baseline's real date and the last row at each timestamp.
+  const points = useMemo(() => snapshots ? chartStepObservations(snapshots, start) : [], [snapshots, start]);
   const last = points.at(-1);
-  const inspection = useChartInspection({ points, start: data?.startAt ?? 0, end: data?.endAt ?? 0, width, scope: `${market}:${range}`, mode: 'step' });
-  const activeIndex = inspection.index;
-  const active = activeIndex === null ? undefined : points[activeIndex];
   const formatRate = annual ? formatBorrowFundingApr : formatBorrowFundingEightHour;
   const averageLabel = annual ? 'Avg Funding Cost' : 'Avg Funding Cost / 8h';
   const unit = annual ? 'APR' : 'per eight hours';
-  const peak = points.reduce((max, point) => point.ratio > max ? point.ratio : max, 0n);
-  const axis = fundingAxis(peak, annual);
-  const x = (timestamp: number) => 8 + Math.max(0, timestamp - (data?.startAt ?? 0)) / Math.max(1, (data?.endAt ?? 0) - (data?.startAt ?? 0)) * (width - 16);
-  const y = (ratio: bigint) => 126 - 112 * Number(ratio) / axis.ceilingRatio;
-  const line = points.map((point, index) => `${index === 0 ? 'M' : 'H'}${x(point.timestamp).toFixed(2)}${index === 0 ? ',' : ' V'}${y(point.ratio).toFixed(2)}`).join(' ') + (data && last ? ` H${x(data.endAt).toFixed(2)}` : '');
-  const observation = active ?? last;
-  const observedAt = observation ? new Date(observation.timestamp * 1000).toISOString() : undefined;
-  const observedDate = observation ? date(observation.timestamp, true) : undefined;
-  // Equal-time snapshots already share one keyboard stop. Expose seconds only
-  // where two distinct neighboring observations would read as the same minute.
-  const sharesMinute = active && activeIndex !== null && [points[activeIndex - 1], points[activeIndex + 1]].some(
-    neighbor => neighbor && Math.floor(neighbor.timestamp / 60) === Math.floor(active.timestamp / 60),
-  );
-  const observedLabel = active && observedAt ? `${observedDate} · ${observedAt.slice(11, sharesMinute ? 19 : 16)} UTC` : observedDate;
-  const averageRatio = data?.averageRatio;
+  const exactAverage = annual && averageRatio != null ? formatUnits(averageRatio, 16) + '%' : undefined;
+
+  // A selection only moves the marker. Keep the full-resolution paths and their
+  // scale together so even subpixel steps survive resizing and unit changes.
+  const series = useMemo(() => {
+    if (!points.length) return null;
+    const peak = points.reduce((max, point) => point.ratio > max ? point.ratio : max, 0n);
+    const { ticks, ceilingRatio } = fundingAxis(peak, annual);
+    const x = (timestamp: number) => 8 + Math.max(0, timestamp - start) / Math.max(1, end - start) * (width - 16);
+    const y = (ratio: bigint) => 126 - 112 * Number(ratio) / ceilingRatio;
+    const line = points.map(({ timestamp, ratio }, index) => {
+      const left = x(timestamp).toFixed(2);
+      const top = y(ratio).toFixed(2);
+      return index === 0 ? `M${left},${top}` : `H${left} V${top}`;
+    }).join(' ') + ` H${x(end).toFixed(2)}`;
+    const guide = averageRatio == null ? null : y(averageRatio);
+    const drawing = <>
+      <path d={`${line} V126 H${x(points[0].timestamp).toFixed(2)} Z`} fill={`url(#${id}-fill)`} aria-hidden="true" />
+      {guide !== null && <line aria-hidden="true" className={plot.averageGuide} x1={8} x2={width - 8} y1={guide} y2={guide} />}
+      <path d={line} className={plot.trace} vectorEffect="non-scaling-stroke" />
+    </>;
+    return { x, y, ticks, drawing };
+  }, [points, start, end, annual, width, averageRatio, id]);
+
+  const download = <ChartExport above getData={data && last ? () => ({
+    title: `${market} gross funding`, slug: `borrow-${market.toLowerCase()}-funding-${annual ? 'apr' : '8h'}`,
+    range, unit: annual ? '% APR' : '% / 8h',
+    start: data.startAt * 1000, end: data.endAt * 1000, source: 'f(x) Protocol · Funding index',
+    series: { kind: 'step', points: points.map(p => ({
+      timestamp: p.timestamp * 1000,
+      value: annual ? formatUnits(p.ratio, 16) : formatUnits(p.ratio * 100000000n / BORROW_FUNDING_PERIODS_PER_YEAR, 24),
+    })) },
+  }) : null} />;
   const plotPending = loading || (history.isFetching && foreground);
   const plotLabel = plotPending ? 'Loading funding history' : online === false ? 'Offline · funding history unavailable' : 'Funding history unavailable';
   return <section className={`${plot.card} ${controls.card} ${controls.funding}`} data-overview={overview || undefined} aria-label={`${market} borrow funding history`}>
     <header className={controls.header}>
       <div className={controls.summary}>
-        <h3><MetricLabel minimalHelp label={`${averageLabel} (${range})`}
-          help={<>{`Time-weighted gross funding cost on the whole collateral over the covered dates, before any short-pool offset. Shown as ${annual ? 'annualized APR' : 'a charge per 8 hours'}. Each step holds the observed rate until the next snapshot or verified index block.`}{annual && averageRatio != null && <span> {formatUnits(averageRatio, 16)}% APR</span>}</>} /></h3>
+        <h3><MetricLabel minimalHelp label={`${averageLabel} (${range})`} visualLabel={`Avg Funding Cost (${range})`}
+          help={<>{`Time-weighted gross funding cost on all collateral before any short-pool offset, shown as ${annual ? 'annualized APR' : 'a charge per 8 hours'}. Each rate holds until the next snapshot or verified index block.`}{exactAverage && <span> {exactAverage} APR</span>}</>} /></h3>
+        <div className={controls.mean}>
+          <b title={exactAverage}>
+            {averageRatio != null ? (overview ? formatBorrowOverviewApr(averageRatio) : formatRate(averageRatio)) :
+              <MissingValue width="sm" loading={plotPending} label="Average gross funding" announce={false} />}
+          </b>
+          <small>{annual ? 'APR' : '/ 8h'}</small>
+        </div>
       </div>
       <div className={controls.toolbar} role="group" aria-label="Funding chart controls">
-        <div className={controls.choices} role="group" aria-label="Funding history period">
+        <div className={controls.choices} role="group" aria-label="Funding history period" data-equal-width="">
           {ranges.map(value => <button key={value} type="button" aria-pressed={range === value} onClick={() => setRange(value)}>{value}</button>)}
         </div>
-        {!overview && <div className={controls.choices} role="group" aria-label="Funding chart units">
+        {!overview && <div className={controls.choices} role="group" aria-label="Funding chart units" data-equal-width="">
           <button type="button" aria-pressed={annual} onClick={() => setAnnual(true)}>APR</button>
           <button type="button" aria-pressed={!annual} onClick={() => setAnnual(false)}>8h</button>
         </div>}
       </div>
     </header>
-    <div className={controls.well}>
-      {data && last && observation ? <>
-        <HistoryPlot plotRef={ref} width={width} ticks={axis.ticks}
-          dates={[0, .25, .5, .75, 1].map(fraction => new Date((data.startAt + (data.endAt - data.startAt) * fraction) * 1000).toLocaleDateString('en-US', { month: 'short', ...(range === '1M' || range === '3M' ? { day: 'numeric' as const } : { year: '2-digit' as const }), timeZone: 'UTC' }))}
-          slider={{ 'aria-label': 'Explore historical gross funding', 'aria-valuemin': 0, 'aria-valuemax': points.length - 1,
-            'aria-valuenow': activeIndex ?? points.length - 1, 'aria-describedby': id + '-hint',
-            'aria-valuetext': `${observedAt}: ${formatRate(observation.ratio)} ${unit}`, ...inspection.handlers }}>
-          <defs>
-            <linearGradient id={id + '-wash'} x1="0" y1="14" x2="0" y2="126" gradientUnits="userSpaceOnUse">
-              <stop stopColor="currentColor" stopOpacity=".16" />
-              <stop offset="1" stopColor="currentColor" stopOpacity="0" />
-            </linearGradient>
-          </defs>
-          <path d={`${line} V126 H${x(points[0].timestamp).toFixed(2)} Z`} fill={`url(#${id}-wash)`} aria-hidden="true" />
-          {averageRatio != null && <line aria-hidden="true" className={plot.averageGuide} x1={8} x2={width - 8} y1={y(averageRatio)} y2={y(averageRatio)} />}
-          <path d={line} className={plot.trace} vectorEffect="non-scaling-stroke" />
-          <ChartIndicator key={market + range} x={x(active ? active.timestamp : data.endAt)} y={y(observation.ratio)} active={Boolean(active)} immediate={inspection.dragging} step />
-        </HistoryPlot>
-        <span id={id + '-hint'} className="sr-only">Drag or use arrow keys to inspect snapshots. Home and End select the first and last observation. Escape clears inspection. Dates are UTC.</span>
-      </> : <div className={plot.axes}>
-        <div className={plot.pendingTrack}>
-          <div className={`skeleton ${plot.plotShape}`} data-state={plotPending ? 'loading' : 'unavailable'} role="img" aria-label={plotLabel} />
-          {!plotPending && <button type="button" aria-label="Retry funding history" title="Retry funding history" disabled={!foreground} onClick={() => void history.refetch()}><RefreshCw size={16} aria-hidden="true" /></button>}
-        </div>
-        <div className={plot.scale} aria-hidden="true">{[0, 1, 2].map(i => <MissingValue key={i} width="xs" loading={plotPending} announce={false} />)}</div>
-        <div className={plot.dates} aria-hidden="true"><div className={plot.datePlaceholders}>
-          <MissingValue width="sm" loading={plotPending} announce={false} /><MissingValue width="sm" loading={plotPending} announce={false} />
-        </div></div>
-      </div>}
-      <HistoryAverage y={averageRatio != null && !active ? y(averageRatio) : undefined}>
-        Avg <b title={annual && averageRatio != null ? formatUnits(averageRatio, 16) + '%' : undefined}>
-          {averageRatio != null ? (overview ? overviewApr(averageRatio) : formatRate(averageRatio)) : <MissingValue width="sm" loading={plotPending} label="Average gross funding" announce={false} />}</b> {annual ? 'APR' : '/ 8h'}
-      </HistoryAverage>
-    </div>
-    <div className={controls.footer}>
-      <div className={controls.snapshot} data-active={Boolean(active)}>
-        <span>{active ? 'Selected rate' : 'Latest rate'}</span>
-        <strong>{observation ? <>{formatRate(observation.ratio)} <small>{annual ? 'APR' : '/ 8h'}</small></>
-          : <MissingValue width="md" loading={plotPending} label="Funding observation" announce={false} />}</strong>
-        {observedAt && (active || !overview) ? <time dateTime={observedAt} title={observedAt}>{observedLabel}</time>
-          : null}
-      </div>
-      <ChartExport above getData={data && last ? () => ({
-        title: `${market} gross funding`, slug: `borrow-${market.toLowerCase()}-funding-${annual ? 'apr' : '8h'}`,
-        range, unit: annual ? '% APR' : '% / 8h',
-        start: data.startAt * 1000, end: data.endAt * 1000, source: 'f(x) Protocol · Funding index',
-        series: { kind: 'step', points: points.map(p => ({
-          timestamp: p.timestamp * 1000,
-          value: annual ? formatUnits(p.ratio, 16) : formatUnits(p.ratio * 100000000n / BORROW_FUNDING_PERIODS_PER_YEAR, 24),
-        })) },
-      }) : null} />
-    </div>
+    <HistoryInspector points={points} start={start} end={end} width={width} scope={`${market}:${range}`} mode="step">
+      {inspection => {
+        const activeIndex = inspection.index;
+        const active = activeIndex === null ? undefined : points[activeIndex];
+        const observation = active ?? last;
+        const observedAt = observation ? new Date(observation.timestamp * 1000).toISOString() : undefined;
+        const observedDate = observation ? observationDate.format(observation.timestamp * 1000) : undefined;
+        const observedRate = observation ? formatRate(observation.ratio) : undefined;
+        // Equal-time snapshots already share one keyboard stop. Expose seconds only
+        // where two distinct neighboring observations would read as the same minute.
+        const sharesMinute = active && activeIndex !== null && [points[activeIndex - 1], points[activeIndex + 1]].some(
+          neighbor => neighbor && Math.floor(neighbor.timestamp / 60) === Math.floor(active.timestamp / 60),
+        );
+        const observedLabel = active && observedAt ? `${observedDate} · ${observedAt.slice(11, sharesMinute ? 19 : 16)} UTC` : observedDate;
+        return <>
+          {series && observation ?
+            <HistoryPlot id={id} plotRef={ref} width={width} ticks={series.ticks} startMs={start * 1000} endMs={end * 1000}
+              dateFormat={range === '1M' || range === '3M' ? dayTick : monthTick}
+              slider={{ 'aria-label': 'Explore historical gross funding', 'aria-valuemin': 0, 'aria-valuemax': points.length - 1,
+                'aria-valuenow': activeIndex ?? points.length - 1, 'aria-valuetext': `${observedAt}: ${observedRate} ${unit}`, ...inspection.handlers }}>
+              {series.drawing}
+              <ChartIndicator key={market + range} x={series.x(active ? active.timestamp : end)} y={series.y(observation.ratio)}
+                active={Boolean(active)} immediate={inspection.dragging} />
+            </HistoryPlot>
+            : <div className={plot.axes}>
+              <div ref={ref} className={plot.pendingTrack}>
+                <div className={`skeleton ${plot.plotShape}`} data-state={plotPending ? 'loading' : 'unavailable'} role="img" aria-label={plotLabel} />
+                {!plotPending && <button type="button" aria-label="Retry funding history" title="Retry funding history" disabled={!foreground} onClick={() => void history.refetch()}><RefreshCw size={16} aria-hidden="true" /></button>}
+              </div>
+              <div className={plot.scale} aria-hidden="true">{[0, 1, 2].map(i => <MissingValue key={i} width="xs" loading={plotPending} announce={false} />)}</div>
+              <div className={plot.dates} aria-hidden="true"><div className={plot.datePlaceholders}>
+                <MissingValue width="sm" loading={plotPending} announce={false} /><MissingValue width="sm" loading={plotPending} announce={false} />
+              </div></div>
+            </div>}
+          <div className={controls.footer}>
+            <div className={controls.snapshot} data-active={Boolean(active)}>
+              <span>{active ? 'Selected rate' : 'Latest rate'}</span>
+              <strong>{observedRate ? <>{observedRate} <small>{annual ? 'APR' : '/ 8h'}</small></>
+                : <MissingValue width="md" loading={plotPending} label="Funding observation" announce={false} />}</strong>
+              {observedAt && (active || !overview) ? <time dateTime={observedAt} title={observedAt}>{observedLabel}</time>
+                : null}
+            </div>
+            {download}
+          </div>
+        </>;
+      }}
+    </HistoryInspector>
     {!overview && <div className={plot.meta}><span>{market === 'ETH' ? 'stETH collateral' : 'WBTC collateral'}</span><a href="https://fx.aladdin.club/v2/fxmint" target="_blank" rel="noopener noreferrer">f(x) Advanced<ExternalLink size={11} aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span></a></div>}
   </section>;
 }

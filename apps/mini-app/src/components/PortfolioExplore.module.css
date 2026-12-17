@@ -1,54 +1,119 @@
 .explore {
   container: discovery / inline-size;
   display: grid;
-  gap: clamp(24px, 4vw, 36px);
+  gap: 22px;
   color: var(--text);
 }
-.intro { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
-.intro h1 { margin: 0; font-size: clamp(30px, 4vw, 42px); font-weight: 650; line-height: 1.15; }
-.walletState { display: inline-flex; align-items: center; gap: 6px; color: var(--mut); font-size: var(--fs-small); }
-.discoveryBody { display: grid; align-items: start; gap: 26px; }
-.markets, .products { min-width: 0; }
-.explore h2 { margin: 0 0 12px 2px; font-size: var(--fs-title); font-weight: 600; line-height: 1.35; }
-.quotes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.destinations { display: grid; background: var(--surface); padding: 2px 6px; border-radius: var(--radius-lg); }
-.product {
-  position: relative;
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) auto 14px;
+
+.intro, .marketHeading {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
-  min-height: 66px;
-  padding: 10px;
-  border-radius: var(--radius-sm);
+  justify-content: space-between;
+  gap: 8px;
+}
+.intro h1, .explore h2 {
+  margin: 0;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.intro h1 { font-size: var(--fs-display); letter-spacing: var(--tracking-display); }
+.explore h2 { font-size: 19px; letter-spacing: -.035em; }
+.walletState, .marketHeading > span {
+  color: var(--mut);
+  font-size: var(--fs-small);
+  line-height: 20px;
+}
+.walletState { display: inline-flex; align-items: center; gap: 8px; }
+.discoveryBody { display: grid; min-width: 0; gap: 16px; }
+.markets, .products {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-width: 0;
+  gap: 12px;
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  padding: 20px 8px 8px;
+}
+.marketHeading, .products > h2 { margin-inline: 8px; }
+.quotes, .destinations { display: grid; grid-auto-rows: 1fr; min-width: 0; }
+
+.product {
+  container: product / inline-size;
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 10px;
+  min-height: 72px;
+  padding: 12px 8px;
+  border-radius: var(--radius-md);
   background-color: var(--explore-link-surface, transparent);
+  overflow-wrap: anywhere;
 }
-.product + .product::before {
-  content: '';
+.identity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 3px 8px;
+}
+.productName {
+  font-size: var(--fs-title);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -.015em;
+  color: var(--explore-link-ink, var(--text));
+}
+.identity > small { grid-column: 1 / -1; }
+.identity small { color: var(--mut); font-size: var(--fs-small); line-height: 1.35; font-weight: 400; }
+.identity:has(.metric) > small { grid-column: 1; }
+.metric {
+  grid-area: 1 / 2 / 3 / 3;
+  font-size: var(--fs-title);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  letter-spacing: var(--tracking-figure);
+}
+.metric small { letter-spacing: normal; }
+.arrow { color: var(--explore-link-ink, var(--mut-2)); }
+.networkPair { position: relative; display: block; width: 38px; height: 38px; }
+.networkPair > :last-child {
   position: absolute;
-  inset: 0 10px auto 54px;
-  height: 1px;
-  background: var(--line);
-  pointer-events: none;
+  right: 0;
+  bottom: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--explore-link-surface, var(--surface));
 }
-.identity { display: grid; min-width: 0; gap: 3px; }
-.identity strong { font-size: var(--fs-body); line-height: 1.25; font-weight: 650; color: var(--explore-link-ink, inherit); }
-.identity small, .metric { color: var(--mut); font-size: var(--fs-small); line-height: 1.4; }
-.metric { justify-self: end; text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
-.arrow { grid-column: 4; color: var(--explore-link-ink, var(--mut)); }
-.networkPair { position: relative; display: block; width: 34px; height: 32px; }
-.networkPair > :last-child { position: absolute; right: 0; bottom: 0; box-shadow: 0 0 0 2px var(--explore-link-surface, var(--surface)); border-radius: 50%; }
+
+@container product (max-width: 14em) {
+  .identity { grid-template-columns: minmax(0, 1fr); }
+  .metric { grid-area: auto; text-align: start; }
+}
+@container discovery (max-width: 336px) {
+  .walletState { gap: 4px; font-size: var(--fs-caption); }
+  .product { column-gap: 8px; }
+  .metric { font-size: var(--fs-body); }
+}
+@container discovery (min-width: 560px) {
+  .markets, .products { padding: 22px 14px 14px; gap: 16px; }
+  .product { min-height: 78px; }
+  .identity small { font-size: 14px; }
+  .productName { font-size: 18px; }
+}
+@container discovery (min-width: 824px) {
+  .discoveryBody { grid-template-columns: minmax(0, 1.45fr) minmax(330px, 1fr); gap: 24px; }
+}
 
 @media (hover: hover) and (pointer: fine) {
-  .explore a:hover { --explore-link-surface: var(--surface-2); --explore-link-ink: var(--mint-text); }
+  .explore a:hover { --explore-link-surface: var(--surface-2); --explore-link-ink: var(--text); }
 }
 .explore a:focus-visible {
   --explore-link-surface: var(--surface-2);
-  --explore-link-ink: var(--mint-text);
+  --explore-link-ink: var(--text);
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
-.explore a:is(:active, [data-touch-press]) { --explore-link-surface: var(--surface-3); --explore-link-ink: var(--mint-text); }
+.explore a:is(:active, [data-touch-press]) { --explore-link-surface: var(--surface-3); --explore-link-ink: var(--text); }
 @media (prefers-reduced-motion: no-preference) {
   .explore a { transition: background-color var(--dur-fast) var(--ease-out); }
   .explore a:is(:active, [data-touch-press]) { transition-duration: 0s; }
@@ -59,13 +124,4 @@
 }
 @media (forced-colors: active) and (hover: hover) and (pointer: fine) {
   .explore a:hover:not(:focus-visible):not(:active) { outline: 1px solid LinkText; outline-offset: -1px; }
-}
-@container discovery (min-width: 800px) {
-  .discoveryBody { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 24px; }
-  .quotes { gap: 10px; }
-}
-@container discovery (max-width: 320px) {
-  .product { grid-template-columns: 32px minmax(0, 1fr) auto 12px; column-gap: 6px; padding-inline: 8px; }
-  .product + .product::before { inset-inline-start: 46px; }
-  .metric { font-size: var(--fs-caption); }
 }

@@ -335,7 +335,6 @@ async function transactionCaptures(browser: Browser): Promise<void> {
       });
     }
   }
-  process.env.FXAEON_REVIEW_INTER_FONT ??= resolve(appRoot, 'e2e/harness/assets/inter-latin.woff2');
   for (const viewport of viewports) await collect(browser, viewport, `trade-approval-${viewport.id}`, async (page, capture) => {
     capture.provenance = 'Actual ActionReview orchestration · mocked planner, executor and wallet';
     capture.state = 'approval required then wallet signature';

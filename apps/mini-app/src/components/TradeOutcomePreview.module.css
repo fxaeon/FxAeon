@@ -6,13 +6,13 @@
   display: grid;
   grid-template-rows: 1fr;
   min-width: 0;
-  padding: 0 2px;
+  padding: 2px 4px;
   container-type: inline-size;
 }
 .facts {
   display: grid;
   min-height: 0;
-  gap: 4px;
+  gap: 8px;
   margin: 0;
   overflow: hidden;
 }
@@ -21,12 +21,12 @@
   flex-wrap: wrap;
   align-items: center;
   column-gap: 8px;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.35;
 }
 .row dt { flex: 1 0 auto; min-width: 0; color: var(--mut); font-weight: 500; }
 .row dt > :global(span) { display: flex; flex-wrap: nowrap; align-items: center; }
-.row dt > :global(span) > :global(span) { min-width: 0; overflow-wrap: anywhere; }
+.row dt > :global(span) > :global(span) { min-width: 0; }
 .row dt :global([data-info-help-trigger]) {
   width: 24px;
   min-width: 24px;
@@ -39,12 +39,14 @@
   max-width: 100%;
   margin: 0 0 0 auto;
   color: var(--text);
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 550;
+  letter-spacing: -.015em;
   font-variant-numeric: tabular-nums;
   text-align: right;
   overflow-wrap: anywhere;
 }
-.row dd > :global(span) { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.row dd > :global(span) { min-width: 0; max-width: 100%; }
 .row[data-outcome-fact='Execution price'] dt,
 .row[data-outcome-fact='Execution price'] dt :global(span) { overflow-wrap: normal; word-break: normal; }
 .row[data-outcome-fact='Execution price'] dd,
@@ -54,8 +56,10 @@
   min-height: 24px;
   min-block-size: 24px;
 }
-@media (max-width: 640px) {
-  .outcome { padding-inline: 2px; }
+@media (max-width: 899px) {
+  .outcome { padding: 0 2px; }
+  .facts { gap: 4px; }
+  .row { font-size: 12px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

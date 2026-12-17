@@ -14,10 +14,12 @@ const origin = `http://127.0.0.1:${port}`;
 const TELEGRAM = 'https://t.me/FxAeonBot?startapp=';
 const WEB = 'https://fxaeon.com/';
 const routes = ['trade', 'earn', 'borrow', 'move'];
-const captures = resolve(root, 'artifacts/landing-review');
+const captures = resolve(root, process.env.LANDING_CAPTURE_DIR || 'artifacts/landing-review');
 
+// Leave enough time to finish a cold reload before advancing the browser clock.
+const expiryWindowMs = 15_000;
 function marketFixture(mode = 'ready') {
-  const now = Date.now() - (mode === 'stale' ? 360_000 : mode === 'expiring' ? 299_000 : 0);
+  const now = Date.now() - (mode === 'stale' ? 360_000 : mode === 'expiring' ? 300_000 - expiryWindowMs : 0);
   // Every metric comes from f(x)'s feeds and is as current as its fetch.
   const metric = (value, sourceUrl) => ({ value, status: 'fresh', fetchedAt: now, source: 'aladdin', sourceUrl });
   const result = { status: 'ready',
@@ -68,8 +70,7 @@ async function assertTextContrast(page, selector, label) {
     const label = `${element.tagName.toLowerCase()}.${typeof element.className === 'string' ? element.className : ''} ${element.textContent.trim().slice(0, 40)}`;
     for (let background = element; background; background = background.parentElement) {
       const color = getComputedStyle(background).backgroundColor;
-      if (!/rgba?\([^)]*[, /] *0(?:\.0+)?\s*\)/.test(color)) return [{ foreground, background: color, label }];
-      if (background === document.body) break;
+      if (!/^rgba\([^)]*[, /] *0(?:\.0+)?\s*\)$/.test(color)) return [{ foreground, background: color, label }];
     }
     return [];
   }));
@@ -107,6 +108,52 @@ async function checkNoOverflow(page, width) {
     `Horizontal overflow at ${width}px: ${JSON.stringify(dimensions)}`);
 }
 
+async function checkProductSelection(page) {
+  const rail = page.locator('.product-grid');
+  const pressed = page.locator('[data-product][aria-pressed="true"]');
+  const step = await rail.evaluate(node => node.children[1].offsetLeft - node.children[0].offsetLeft);
+  const position = () => rail.evaluate(node => node.scrollLeft);
+  const select = async index => {
+    const selected = await page.locator(`[data-product="${index}"]`).evaluate(button => {
+      button.click();
+      return button.getAttribute('aria-pressed');
+    });
+    assert.equal(selected, 'true', 'Product selection is synchronous');
+  };
+
+  // Control the frame clock so interruption always falls inside a move, even on slow CI.
+  await rail.evaluate(node => node.scrollTo({ left: 0, behavior: 'instant' }));
+  await expect(pressed).toHaveText('Trade');
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 5_000)));
+  await select(3);
+  await page.clock.runFor(32);
+  const intermediate = await position();
+  assert.ok(intermediate > 0 && intermediate < 3 * step, 'The rail is between cards');
+  await expect(pressed).toHaveText('Move');
+  await select(1);
+  await page.clock.runFor(300);
+  assert.equal(await position(), step, 'The latest tap wins');
+  await expect(pressed).toHaveText('Earn');
+
+  await select(3);
+  await rail.dispatchEvent('pointerdown');
+  await page.clock.runFor(300);
+  assert.equal(await position(), step, 'Pointer input cancels the pending move');
+  await expect(pressed).toHaveText('Earn');
+  await expect(rail).toHaveCSS('scroll-snap-type', 'x mandatory');
+
+  await select(3);
+  await page.clock.runFor(32);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(page.locator('html')).toHaveAttribute('data-motion', 'off');
+  assert.equal(await position(), 3 * step, 'Switching to reduced motion completes the selection immediately');
+  await select(0);
+  assert.equal(await position(), 0, 'Reduced motion jumps directly to the selected card');
+  await page.clock.runFor(300);
+  assert.equal(await position(), 0, 'Cancelled frames cannot move the rail later');
+  await page.clock.resume();
+}
+
 try {
   let ready = false;
   for (let attempt = 0; attempt < 100; attempt += 1) {
@@ -128,9 +175,12 @@ try {
   const failedResponses = [];
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
   let feedMode = 'ready';
-  await context.route('**/api/market-data', route => feedMode === 'offline'
-    ? route.fulfill({ status: 503, contentType: 'application/json', body: '{}' })
-    : route.fulfill({ json: marketFixture(feedMode) }));
+  const firstFeed = Promise.withResolvers();
+  await context.route('**/api/market-data', async route => {
+    await firstFeed.promise;
+    if (feedMode === 'offline') return route.fulfill({ status: 503, contentType: 'application/json', body: '{}' });
+    return route.fulfill({ json: marketFixture(feedMode) });
+  });
   const page = await context.newPage();
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('request', (request) => {
@@ -139,12 +189,25 @@ try {
     if (request.resourceType() === 'font') fontRequests.add(url.pathname);
   });
   page.on('response', response => { if (response.status() >= 400 && !response.url().endsWith('/api/market-data')) failedResponses.push(response.url()); });
-  await page.goto(origin, { waitUntil: 'networkidle' });
+  await page.goto(origin, { waitUntil: 'domcontentloaded' });
   await page.evaluate(() => document.fonts.ready);
-  assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
+  const projection = page.locator('[data-earn-projection]');
+  const earnVisual = page.locator('.earn-visual');
+  const placeholder = page.locator('[data-earn-status]');
+  await expect(projection).toBeHidden();
+  await expect(placeholder).toHaveRole('status');
+  await expect(placeholder).toHaveText('Loading current APY…');
+  await expect(placeholder).toHaveCSS('font-size', '0px');
+  assert.ok((await placeholder.boundingBox()).height >= 36, 'The loading placeholder retains its space');
+  const earnHeight = await earnVisual.evaluate(node => node.offsetHeight);
+  firstFeed.resolve();
+  await page.waitForLoadState('networkidle');
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
   assert.equal(await page.locator('.outcome-panel').count(), 3);
+  assert.match(await page.locator('body').evaluate(node => getComputedStyle(node).fontFamily), /^Geist/);
+  assert.match(await page.locator('.site-header .brand').evaluate(node => getComputedStyle(node).fontFamily), /^Manrope/);
   assert.equal(await page.locator('.site-header a[href="https://fxaeon.com/"]').count(), 0, 'The header does not duplicate the hero launch action');
-  const footerApp = page.locator('.footer-invite .footer-launch');
+  const footerApp = page.locator('.footer-about .footer-launch');
   await expect(footerApp).toHaveAttribute('href', WEB);
   const footerAppBox = await footerApp.boundingBox();
   assert.ok(footerAppBox?.width >= 44 && footerAppBox?.height >= 44, 'The footer app action remains touch-sized');
@@ -172,35 +235,56 @@ try {
     ], `${route} opens the real web app on a phone`);
   }
   assert.ok(await page.locator('a[href="https://fxaeon.com/move"]').count());
-  await assertTextContrast(page, 'main h1, summary, footer .footer-invite h2', 'light theme');
-  await assertTextContrast(page, '.hero .lede, .hero-credit, .card-copy h3, .card-copy p, .product-caption', 'hero and product text');
-  const heroMarks = await page.locator('.hero-emblem path').evaluateAll(elements =>
-    elements.map(element => ({ name: element.getAttribute('class'), fill: getComputedStyle(element).fill })));
-  assert.ok(heroMarks.length > 0, 'Expected moving hero marks');
-  for (const { name, fill } of heroMarks) {
-    const rgb = parseRgb(fill);
-    assert.ok(rgb, `Could not resolve the fill of ${name}: ${fill}`);
-    const contrast = 1.05 / (luminance(rgb) + 0.05);
-    assert.ok(contrast >= 4.5, `White text on ${name} (${fill}) has contrast ${contrast.toFixed(2)}:1, below 4.5:1`);
+  await assertTextContrast(page, 'main h1, summary, footer .footer-launch', 'dark theme');
+  await assertTextContrast(page, '.hero .lede, .hero-credit, .card-copy h3, .card-copy p', 'hero and product text');
+  await assertTextContrast(page, '.hero .button, .outcome-cta, .amount-presets button, .visual-label, .trade-scenarios strong', 'actions and calculator');
+  const ribbons = page.locator('.hero-emblem img');
+  await expect(ribbons).toHaveCount(2);
+  for (const ribbon of await ribbons.all()) {
+    await expect(ribbon).toBeVisible();
+    const { pixels, required } = await ribbon.evaluate(async image => {
+      await image.decode();
+      const bitmap = await createImageBitmap(image);
+      const pixels = bitmap.width;
+      bitmap.close();
+      return { pixels, required: Math.min(1280, Math.ceil(image.clientWidth * devicePixelRatio)) };
+    });
+    assert.ok(pixels >= required, 'The selected ribbon covers the display at its device pixel ratio');
   }
 
   await checkNoOverflow(page, 390);
 
   const amount = page.getByRole('textbox', { name: 'Amount in US dollars' });
   await page.getByRole('tab', { name: 'Earn', exact: true }).click();
-  await expect(page.locator('[data-earn-projection]')).toHaveText('$1,065.00');
+  await expect(projection).toHaveText('$1,065.00');
+  assert.equal(await earnVisual.evaluate(node => node.offsetHeight), earnHeight, 'Loading reserves the Earn result footprint');
   await expect(page.locator('[data-earn-gain]')).toHaveText('+$65.00');
   await expect(page.locator('[data-earn-checked]')).toHaveText(/APY checked \d{2}:\d{2} UTC/);
   await expect(page.locator('#outcome-earn .market-provenance a')).toBeVisible();
   await expect(page.locator('[data-earn-availability]')).toBeHidden();
   await expect(amount).toHaveAttribute('aria-describedby', 'amount-context');
+  await amount.fill('1');
+  await expect(page.locator('[data-earn-gain]')).toHaveText('+$0.07');
+  await expect(projection).toHaveText('$1.07');
+  await page.getByRole('button', { name: '$1,000', exact: true }).click();
+  await amount.focus();
+  await expect(amount).toHaveValue('1,000');
+  await amount.press('End');
+  await amount.press('Backspace');
+  await expect(amount).toHaveValue('100');
+  await expect(projection).toHaveText('$106.50');
+  await amount.press('0');
+  await amount.press('0');
+  await expect(projection).toHaveText('$10,650.00');
+  await amount.blur();
+  await expect(amount).toHaveValue('10,000');
   await amount.focus();
   assert.equal(await page.locator('.amount-entry').evaluate(element => getComputedStyle(element).outlineStyle), 'solid', 'The amount input has one container focus ring');
   assert.equal(await amount.evaluate(element => getComputedStyle(element).outlineStyle), 'none', 'The input does not add a second ring');
   await page.getByRole('button', { name: '$100', exact: true }).focus();
   assert.equal(await page.locator('.amount-entry').evaluate(element => getComputedStyle(element).outlineStyle), 'none', 'Preset focus does not also outline the amount container');
   await page.getByRole('button', { name: '$10,000', exact: true }).click();
-  await expect(page.locator('[data-earn-projection]')).toHaveText('$10,650.00');
+  await expect(projection).toHaveText('$10,650.00');
   await page.getByRole('tab', { name: 'Earn', exact: true }).focus();
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('tab', { name: 'Borrow', exact: true })).toBeFocused();
@@ -214,7 +298,15 @@ try {
   await page.getByRole('slider', { name: 'Leverage' }).fill('5');
   await expect(page.locator('[data-trade-exposure]')).toHaveText('$5,000.00');
   await expect(page.locator('[data-trade-down]')).toHaveText('−$500.00');
-  for (const invalid of ['', '0', '-1', '1e6', '1000001', '12.345', '12,34']) {
+  for (const draft of ['', '0', '0.']) {
+    await amount.fill(draft);
+    await expect(page.locator('#amount-error')).toBeHidden();
+    await expect(page.locator('[data-trade-exposure]')).toHaveText('—');
+    await amount.blur();
+    await expect(page.locator('#amount-error')).toBeVisible();
+    await expect(amount).toHaveAttribute('aria-invalid', 'true');
+  }
+  for (const invalid of ['-1', '1e6', '1000001', '12.345', '12,34']) {
     await amount.fill(invalid);
     await expect(amount).toHaveAttribute('aria-invalid', 'true');
     await expect(page.locator('#amount-error')).toBeVisible();
@@ -226,20 +318,30 @@ try {
   await page.getByRole('button', { name: '$1,000', exact: true }).click();
 
   const refresh = page.locator('[data-market-refresh]');
+  const checkUnavailableEarn = async () => {
+    await expect(projection).toBeVisible();
+    await expect(projection).toHaveRole('status');
+    await expect(projection).toHaveAccessibleName('Live APY unavailable');
+    await expect(projection).toHaveText('—');
+    await expect(page.locator('[data-earn-gain]')).toHaveText('—');
+    await expect(page.locator('[data-earn-caption]')).toBeEmpty();
+    await expect(page.locator('[data-earn-checked]')).toBeHidden();
+    await expect(page.locator('[data-earn-availability]')).toBeHidden();
+    assert.equal(await earnVisual.evaluate(node => node.offsetHeight), earnHeight, 'Unavailable APY keeps the Earn result footprint');
+  };
   await expect(refresh).toBeHidden();
   for (const mode of ['partial', 'stale', 'offline', 'ready']) {
     feedMode = mode;
     await page.reload({ waitUntil: 'networkidle' });
     await expect(page.locator('[data-market-value="fxSaveApy"]')).toHaveText(mode === 'ready' ? '6.5%' : '—');
-    await expect(page.locator('[data-earn-projection]')).toHaveText(mode === 'ready' ? '$1,065.00' : '—');
     if (mode === 'ready') {
-      await expect(page.locator('[data-earn-projection]')).toBeVisible();
+      await expect(projection).toBeVisible();
+      await expect(projection).toHaveText('$1,065.00');
+      await expect(projection).not.toHaveAttribute('aria-label');
       await expect(page.locator('[data-earn-availability]')).toBeHidden();
     } else {
-      await expect(page.locator('[data-earn-projection]')).toBeHidden();
-      await expect(page.locator('[data-earn-status]')).toHaveText('Live APY unavailable');
-      await expect(page.locator('[data-earn-availability]')).toBeVisible();
-      await expect(page.locator('[data-earn-checked]')).toHaveText('Live APY unavailable');
+      await checkUnavailableEarn();
+      await expect(refresh).toBeVisible();
     }
     if (mode === 'partial') {
       await page.getByRole('tab', { name: 'Trade', exact: true }).click();
@@ -254,14 +356,27 @@ try {
   feedMode = 'expiring';
   await page.reload({ waitUntil: 'networkidle' });
   await expect(page.locator('[data-market-value="fxSaveApy"]')).toHaveText('6.5%');
-  await page.clock.fastForward(2_000);
+  await page.clock.fastForward(expiryWindowMs + 1_000);
   await expect(page.locator('[data-market-value="fxSaveApy"]')).toHaveText('—');
-  await expect(page.locator('[data-earn-projection]')).toHaveText('—');
+  await checkUnavailableEarn();
   await page.getByRole('tab', { name: 'Trade', exact: true }).click();
-  await expect(page.locator('[data-trade-units]')).toContainText('unavailable');
+  const conversion = page.locator('[data-trade-units]');
+  await expect(conversion).toHaveText('2× on $1,000.00');
+  await expect(conversion).toHaveAccessibleName(/fresh ETH price unavailable/);
+  await expect(conversion).not.toHaveAttribute('data-missing');
+  await expect(page.locator('#outcome-trade .market-provenance')).toBeHidden();
+  await page.getByRole('slider', { name: 'Leverage' }).fill('3');
+  await expect(conversion).toHaveText('3× on $1,000.00');
+  await expect(page.locator('[data-trade-checked]')).toBeHidden();
   feedMode = 'ready';
   await refresh.click();
+  await expect(conversion).toHaveText('≈ 1.2 ETH at $2,500.00 / ETH');
+  await expect(conversion).not.toHaveAttribute('aria-label');
+  await expect(page.locator('#outcome-trade .market-provenance')).toBeVisible();
   await expect(page.locator('[data-market-value="fxSaveApy"]')).toHaveText('6.5%');
+  await expect(projection).toHaveText('$1,065.00');
+  await expect(projection).not.toHaveAttribute('aria-label');
+  await expect(page.locator('[data-earn-gain]')).toHaveText('+$65.00');
   await expect(refresh).toBeHidden();
   await expect(page.locator('[data-market-value="fxSaveApy"]')).toHaveAttribute('title', /Aladdin.*Checked.*UTC/);
   await amount.focus();
@@ -275,7 +390,7 @@ try {
   const dialog = page.locator('dialog[open]');
   assert.equal(await dialog.count(), 1);
   assert.ok(await dialog.getAttribute('aria-label'));
-  await assertTextContrast(page, 'dialog a', 'light menu');
+  await assertTextContrast(page, 'dialog a', 'dark menu');
   assert.equal(await dialog.evaluate((element) => element.open), true);
   assert.equal(await opener.getAttribute('aria-expanded'), 'true');
   assert.equal(await page.evaluate(() => getComputedStyle(document.body).overflow), 'hidden');
@@ -326,13 +441,13 @@ try {
   await expect(page.locator('.nav-links a').first()).toBeFocused();
   await page.setViewportSize({ width: 390, height: 844 });
 
-  // Old light-theme preferences are cleared and the landing stays light-only.
+  // Old light-theme preferences are cleared and the landing stays dark-only.
   assert.equal(await page.locator('.theme-toggle').count(), 0);
-  assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'), '#f5f4ef');
+  assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'), '#000000');
   await page.evaluate(() => localStorage.setItem('fxaeon-theme', 'light'));
   await page.reload({ waitUntil: 'networkidle' });
-  assert.equal(await page.locator('html').getAttribute('data-theme'), 'light', 'The landing remains light-only after reload');
-  assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'), '#f5f4ef');
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark', 'The landing remains dark-only after reload');
+  assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'), '#000000');
   assert.equal(await page.evaluate(() => localStorage.getItem('fxaeon-theme')), null, 'Legacy theme preference is removed');
 
   // Device routing depends on CSS capability, and narrow screens remain usable.
@@ -340,6 +455,18 @@ try {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(origin, { waitUntil: 'networkidle' });
     await checkNoOverflow(page, width);
+    assert.ok(await page.locator('.calculator-controls').evaluate(controls => controls.scrollWidth <= controls.clientWidth),
+      `Calculator controls fit within the panel at ${width}px`);
+    const heroFits = await page.locator('.hero').evaluate(hero => {
+      const copy = hero.querySelector('.hero-copy');
+      const art = hero.querySelector('.hero-emblem');
+      // Check layout boxes independently of the entrance transforms.
+      return (copy.offsetLeft + copy.offsetWidth <= art.offsetLeft + 1
+          || copy.offsetTop + copy.offsetHeight <= art.offsetTop + 1)
+        && [...copy.querySelectorAll('.hero-line')].every(line =>
+          line.scrollWidth <= line.clientWidth + 1 && line.clientHeight < 2 * parseFloat(getComputedStyle(line).lineHeight));
+    });
+    assert.ok(heroFits, 'The headline and mark have separate space at ' + width + 'px');
     assert.equal(await page.locator('.site-header a[href="https://fxaeon.com/"]').count(), 0, `The header remains free of a duplicate app action at ${width}px`);
     assert.deepEqual(await visibleRoutes(page, '.hero .actions a'), [WEB, TELEGRAM], `Web app and Mini App remain visible at ${width}px`);
     assert.equal(await page.locator('.site-header button[aria-haspopup="dialog"]').isVisible(), width <= 760, `Menu breakpoint at ${width}px`);
@@ -357,11 +484,18 @@ try {
     await page.getByRole('tab', { name: 'Trade', exact: true }).click();
     await page.getByRole('slider', { name: 'Leverage' }).fill('5');
     await expect(page.locator('[data-trade-exposure]')).toHaveText('$5,000,000.00');
+    const brokenAmounts = await page.locator('#outcome-trade .outcome-figure, .trade-scenarios strong').evaluateAll(nodes =>
+      nodes.filter(node => {
+        const text = document.createRange();
+        text.selectNodeContents(node);
+        return text.getClientRects().length > 1 || node.scrollWidth > node.clientWidth + 1;
+      }).map(node => node.textContent));
+    assert.deepEqual(brokenAmounts, [], 'All currency digits fit on one line at ' + width + 'px');
     await checkNoOverflow(page, width);
     await amount.fill('1000');
     assert.deepEqual((await visibleRoutes(page, '#products .product-link')).sort(), routes.map(route => `https://fxaeon.com/${route}`).sort(), `All four product links remain reachable at ${width}px`);
     const smallTargets = await page.locator('button:visible, .actions a:visible, .outcome-cta:visible, .footer-launch:visible, .footer-directory a:visible, summary').evaluateAll(nodes => nodes.filter(node => node.getBoundingClientRect().height < 44).map(node => node.textContent));
-    assert.deepEqual(smallTargets, [], `Touch targets remain44px at ${width}px`);
+    assert.deepEqual(smallTargets, [], `Touch targets remain 44px at ${width}px`);
   }
 
   // A narrow phone must show the complete usable form in the first viewport,
@@ -403,13 +537,12 @@ try {
     await link.focus();
     await expect(link).toBeFocused();
     assert.equal(await card.evaluate(element => getComputedStyle(element).outlineStyle), 'solid', 'Product focus outlines the full tile');
-    for (const icon of await card.locator('img').all()) assert.ok(await icon.evaluate(image => image.complete && image.naturalWidth > 0));
+    await card.locator('img').evaluate(image => image.decode());
   }
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.waitForFunction(() => document.documentElement.dataset.motion === 'off');
+  await checkProductSelection(page);
   assert.equal(await page.locator('.hero-line > span').first().evaluate(element => getComputedStyle(element).animationName), 'none');
   assert.equal(await page.evaluate(() => document.getAnimations().length), 0, 'Reduced motion stops entrance animation');
-  assert.equal(await page.locator('.site-header').evaluate(element => getComputedStyle(element).backgroundColor), 'rgb(245, 244, 239)', 'Scrolled navigation stays opaque over the page');
+  assert.equal(await page.locator('.site-header').evaluate(element => getComputedStyle(element).backgroundColor), 'rgb(0, 0, 0)', 'Scrolled navigation stays opaque over the page');
   assert.equal(await page.locator('.motion-toggle').count(), 0);
   await page.reload({ waitUntil: 'networkidle' });
   assert.equal(await page.locator('html').getAttribute('data-motion'), 'off', 'Reduced motion is respected after reload');
@@ -434,7 +567,7 @@ try {
   assert.deepEqual(errors, [], 'Landing threw browser errors');
   assert.deepEqual(failedResponses, [], 'No missing page assets');
   assert.deepEqual(externalRequests, [], 'Landing requested no external services');
-  assert.deepEqual([...fontRequests].sort(), ['/assets/inter-latin.woff2', '/assets/manrope-variable.ttf'], 'Body and footer share Inter; display text uses Manrope');
+  assert.deepEqual([...fontRequests].sort(), ['/assets/geist-latin.woff2', '/assets/manrope-en.woff2'], 'Geist for the interface and Manrope for the brand');
 
   const staticContext = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 320, height: 700 } });
   const staticPage = await staticContext.newPage();
@@ -456,6 +589,11 @@ try {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(origin, { waitUntil: 'networkidle' });
     await page.evaluate(() => document.fonts.ready);
+    for (const card of await page.locator('.product-card').all()) {
+      await card.scrollIntoViewIfNeeded();
+      await card.locator('img').evaluate(image => image.decode());
+    }
+    await page.locator('.product-grid').evaluate(rail => rail.scrollLeft = 0);
     await page.locator('#telegram').scrollIntoViewIfNeeded();
     await page.waitForFunction(() => [...document.images].every(image => !image.checkVisibility() || (image.complete && image.naturalWidth > 0)));
     await page.locator('.hero').scrollIntoViewIfNeeded();
@@ -472,7 +610,7 @@ try {
   }
   await writeFile(resolve(captures, 'fixture-note.txt'), 'Screenshots use deterministic test data: TVL$12,345,678, APY6.5%, ETH$2,500, BTC$80,000. These are test fixtures, not current market claims.\n');
 
-console.log('Landing browser checks passed: USD scenarios, feed freshness/recovery, keyboard tabs/menu, routes,44px targets, contrast, responsive overflow, product artwork and reduced-motion/no-JavaScript fallbacks and local-only requests.');
+console.log('Landing browser checks passed: USD scenarios, feed freshness/recovery, keyboard tabs/menu, routes, 44px targets, contrast, responsive overflow, product artwork and reduced-motion/no-JavaScript fallbacks and local-only requests.');
 } finally {
   await browser?.close();
   server.kill();

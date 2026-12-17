@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openHarness, metric } from '../harness/action-review-measurement-support';
+import { openHarness, metric, prepareReviewHarness } from '../harness/action-review-measurement-support';
 import { FX_TOKENS } from '../../src/lib/fx/tokens';
 
 // The live components render deterministic local receipts. No wallet or RPC
@@ -13,9 +13,13 @@ const scenarios = [
   { width: 1280, height: 900, theme: 'dark', reduced: false, missingUsd: false },
 ] as const;
 
+test.beforeAll(async () => {
+  // Compile once per worker, outside the wallet and receipt timing budget.
+  test.setTimeout(120_000);
+  await prepareReviewHarness();
+});
+
 for (const scenario of scenarios) test(`amounts stay truthful through wallet and receipt at ${scenario.width}px ${scenario.theme}${scenario.reduced ? ' reduced motion' : ''}`, async ({ page }, info) => {
-  // A fresh worker first compiles the real component harness. Keep that
-  // startup cost separate from the unchanged 5s UI assertion deadlines.
   test.setTimeout(60_000);
   await page.setViewportSize(scenario);
   await page.emulateMedia({ reducedMotion: scenario.reduced ? 'reduce' : 'no-preference' });
@@ -59,15 +63,17 @@ for (const scenario of scenarios) test(`amounts stay truthful through wallet and
     await expect(usd).toHaveText('');
     await expect(usd.getByRole('status', { name: 'USD value unavailable' })).toBeAttached();
     await expect(network).toHaveText('Ethereum');
+    await expect(viewport.locator('[data-amount-provenance="review"] [data-usd-state="unavailable"] .missing-value-bar')).toHaveCount(0);
     expect(await usd.evaluate(element => getComputedStyle(element.previousElementSibling!).display), 'no separator is left before a missing USD value').toBe('none');
   }
   const debt = viewport.getByRole('region', { name: 'Estimated position', exact: true }).locator('dl > div').filter({ hasText: 'Total debt' });
   await expect(debt).toContainText('50 fxUSD');
   await expect(viewport.locator('[data-review-fact="Liquidation price"]')).toContainText('$1,388.89');
   await page.evaluate(async () => {
-    await document.fonts.load('600 28px Manrope');
+    await document.fonts.ready;
     await Promise.all([...document.images].map(image => image.decode().catch(() => undefined)));
   });
+  expect(await page.evaluate(() => [...document.fonts].some(font => font.family === 'Geist' && font.status === 'loaded'))).toBe(true);
   expect(await page.locator('[data-review-viewport] img').evaluateAll(images => images.every(image => (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
   await page.screenshot({ path: info.outputPath('review.png'), animations: 'disabled' });
   if (scenario.width === 390 && !scenario.reduced) {
@@ -142,9 +148,24 @@ for (const scenario of scenarios) test(`amounts stay truthful through wallet and
     const usd = received.locator('[data-usd-state="unavailable"]');
     await expect(usd).toHaveText('');
     await expect(usd.getByRole('status', { name: 'USD value unavailable' })).toBeAttached();
-    await expect(received.locator('[data-network]')).toHaveCount(0);
-    await expect(received.locator('.flowSubline > span[aria-hidden="true"]')).toBeHidden();
+    await expect(received.locator('[data-hero-caption]')).toHaveText('Ethereum');
+    await expect(actual.locator('[data-usd-state="unavailable"] .missing-value-bar')).toHaveCount(0);
+    const fee = viewport.locator('[data-fee-state="price-unavailable"]');
+    await expect(fee).toHaveText('0.000021 ETH');
+    await expect(fee.getByRole('status', { name: 'Fee value in USD unavailable' })).toBeAttached();
+    await expect(fee.locator('.missing-value-bar')).toHaveCount(0);
   }
+  const position = viewport.getByRole('region', { name: 'Latest position read' });
+  await expect(position.getByRole('status', { name: 'Position values unavailable' })).toBeAttached();
+  await expect(position.getByRole('heading', { name: 'Position', exact: true })).toBeVisible();
+  const marks = position.locator('dd .missing-value-unavailable .missing-value-bar');
+  await expect(marks).toHaveCount(3);
+  const offsets = await marks.evaluateAll(bars => bars.map(bar => {
+    const mark = bar.getBoundingClientRect();
+    const label = bar.closest('dd')!.previousElementSibling!.getBoundingClientRect();
+    return Math.abs(mark.y + mark.height / 2 - label.y - label.height / 2);
+  }));
+  expect(Math.max(...offsets), 'missing position values align with their labels').toBeLessThanOrEqual(2);
   await expect(actual).not.toContainText('49.75');
   await expect(page.getByRole('region', { name: 'Confirmed transaction receipt', exact: true })).toContainText('Network fee');
   await expect(cta).toBeInViewport({ ratio: 1 });

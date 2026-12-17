@@ -10,9 +10,9 @@ import { LocaleProvider } from '@/lib/i18n';
 import { SHELL_INITIALIZER } from './shellInitializer';
 import { BRAND_DESCRIPTION, BRAND_TITLE, DEFAULT_ROBOTS, pageMetadata } from './routeMetadata';
 
-// The complete interface is English. Keep its licensed variable Inter font
+// The complete interface is English. Keep its licensed variable Geist font
 // local so every production build emits the same bytes without a font API.
-const inter = localFont({ src: './fonts/inter-latin.woff2', weight: '100 900', style: 'normal', display: 'swap', variable: '--font-sans' });
+const geist = localFont({ src: './fonts/geist-latin.woff2', weight: '100 900', style: 'normal', display: 'swap', variable: '--font-sans' });
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://fxaeon.com'),
@@ -43,7 +43,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" data-theme="dark" className={inter.variable} suppressHydrationWarning>
+    <html lang="en" data-theme="dark" className={geist.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: SHELL_INITIALIZER }} />
         {/* Same-origin, pinned official bridge: initialize launch parameters
@@ -53,7 +53,7 @@ export default function RootLayout({
           strategy="beforeInteractive"
         />
       </head>
-      <body className={inter.className}>
+      <body className={geist.className}>
         <ErrorBoundary>
           <LocaleProvider>
             <TelegramProvider><RouteProviders>{children}</RouteProviders></TelegramProvider>

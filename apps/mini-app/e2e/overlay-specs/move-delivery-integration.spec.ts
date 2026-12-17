@@ -50,6 +50,8 @@ test('Move source confirmation remains pending for a mismatched event until matc
   const bridge = page.locator('[data-bridge-state]');
   await expect(bridge).toHaveAttribute('data-bridge-state', 'source_confirmed');
   await expect(bridge).toContainText('Bridge in progress');
+  await expect(bridge.getByRole('link', { name: /Ethereum: Confirmed/ })).toHaveAttribute('href', `https://etherscan.io/tx/${SOURCE_HASH}`);
+  await expect(bridge.getByText('Pending', { exact: true })).toBeVisible();
   await expect(bridge).toContainText('Estimated');
   await expect.poll(() => page.evaluate(() => (globalThis as any).__actionReviewHarness.bridgeRpc.queries.length)).toBeGreaterThan(0);
   await expect(bridge).not.toContainText('fxUSD received on Base');
@@ -58,7 +60,14 @@ test('Move source confirmation remains pending for a mismatched event until matc
   await expect(bridge).toHaveAttribute('data-bridge-state', 'destination_verified');
   await expect(bridge).toContainText('fxUSD received on Base');
   await expect(bridge).toContainText('0.9999');
+  await expect(bridge.locator('[data-review-fact="Received"]')).toContainText('Ethereum → Base');
+  await expect(bridge.getByText('Received', { exact: true })).toHaveCount(0);
   await expect(bridge).not.toContainText('Estimated');
+  const receipt = bridge.getByRole('region', { name: 'Confirmed transaction receipt' });
+  await expect(receipt.getByText('Receipts', { exact: true })).toBeVisible();
+  await expect(receipt.getByRole('link', { name: /confirmed action/ })).toHaveAttribute('href', `https://etherscan.io/tx/${SOURCE_HASH}`);
+  await expect(receipt.getByRole('link', { name: /confirmed destination/ })).toHaveAttribute('href', `https://basescan.org/tx/${DESTINATION_HASH}`);
+  await expect(receipt).not.toContainText('Transaction confirmed');
   const evidence = await page.evaluate(() => (globalThis as any).__actionReviewHarness.bridgeRpc);
   expect(evidence.sourceReads).toBeGreaterThan(0);
   expect(evidence.queries.filter((q: {from:number;to:number}) => q.from === 101 && q.to === 101).length).toBeGreaterThanOrEqual(2);

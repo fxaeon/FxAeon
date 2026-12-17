@@ -1,9 +1,9 @@
 /* Shared product primitives. Colors come exclusively from the active FxAeon
    theme; this file never introduces another palette. */
-:where(.surface) { min-width: 0; border: 0; border-radius: var(--radius-lg); background: var(--surface); box-shadow: none; padding: 16px; }
+:where(.surface) { min-width: 0; border: 0; border-radius: var(--radius-xl); background: var(--surface); box-shadow: none; padding: 16px; }
 .heading { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .heading > div { display: flex; min-width: 0; align-items: center; gap: 8px; }
-.heading h1 { margin: 0; font-family: Manrope, var(--font-sans), sans-serif; font-size: var(--fs-display); font-weight: 600; line-height: 1.12; }
+.heading h1 { margin: 0; font-family: var(--font-sans), sans-serif; font-size: var(--fs-display); font-weight: 700; letter-spacing: var(--tracking-display); line-height: 1.12; }
 .iconButton { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; flex: 0 0 44px; margin-left: -10px; border-radius: 50%; color: var(--mut); transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease; }
 .iconButton:hover { background: var(--surface-2); color: var(--text); }
 
@@ -69,15 +69,15 @@
 
 .group { min-width: 0; }
 .group > h2 { margin: 0 4px 10px; color: var(--mut); font-size: var(--fs-small); font-weight: 600; letter-spacing: 0; }
-.rowGroup { overflow: hidden; border: 0; border-radius: var(--radius-lg); background: var(--surface); box-shadow: none; }
-.actionRow { display: flex; min-width: 0; min-height: 60px; width: 100%; align-items: center; gap: 14px; padding: 12px 16px; text-align: left; color: var(--text); background: transparent; border: 0; transition: background-color var(--dur-fast) ease; }
+.rowGroup { overflow: hidden; }
+.actionRow { display: flex; min-width: 0; width: 100%; align-items: center; gap: 14px; text-align: left; color: var(--text); background: transparent; border: 0; transition: background-color var(--dur-fast) ease; }
 .actionRow:hover:not(:disabled) { background: var(--surface-2); }
 .actionRow:active:not(:disabled) { background: var(--surface-3); }
 .actionRow:disabled { cursor: not-allowed; color: var(--mut); }
 .actionRow:disabled .rowIcon { background: var(--surface-2); color: var(--mut-2); }
-.rowIcon { display: block; box-sizing: content-box; flex: 0 0 18px; width: 18px; height: 18px; padding: 9px; border-radius: 12px; background: var(--mint-dim); color: var(--mint-text); }
+.rowIcon { display: block; box-sizing: content-box; flex: 0 0 18px; width: 18px; height: 18px; padding: 9px; color: var(--mint-text); }
 .rowCopy { min-width: 0; flex: 1; }
-.rowCopy strong { display: block; font-size: var(--fs-body); font-weight: 600; line-height: 1.4; }
+.rowCopy strong { display: block; font-size: var(--fs-body); line-height: 1.4; }
 .rowCopy small { display: block; margin-top: 2px; color: var(--mut); font-size: var(--fs-caption); line-height: 1.45; }
 .rowValue { color: var(--mut); font-size: var(--fs-small); text-align: right; }
 .actionRow > svg:last-child { flex-shrink: 0; color: var(--mut-2); transition: transform var(--dur-slow) var(--ease-spring); }
@@ -99,14 +99,10 @@
 }
 :global([data-utility-directory]) .rowGroup {
   border-color: var(--hairline);
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--surface) 97%, var(--mint) 3%);
   box-shadow: none;
 }
 :global([data-utility-directory]) .actionRow {
-  min-height: 64px;
   gap: 12px;
-  padding: 11px 14px;
 }
 :global([data-utility-directory]) .actionRow + .actionRow {
   border-color: color-mix(in srgb, var(--line) 76%, transparent);

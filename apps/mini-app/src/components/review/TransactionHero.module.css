@@ -3,7 +3,7 @@
  * tone for everything secondary. */
 .hero { min-width: 0; }
 .head { display: grid; justify-items: center; min-width: 0; padding-top: 4px; text-align: center; }
-.marks { display: flex; margin-bottom: 14px; }
+.marks { display: flex; margin-bottom: 12px; }
 .mark { position: relative; display: grid; flex: 0 0 48px; width: 48px; height: 48px; border-radius: 50%; }
 .mark > img, .mark > svg { width: 48px !important; height: 48px !important; border-radius: 50%; }
 .mark + .mark { margin-left: -14px; box-shadow: 0 0 0 3px var(--surface); }
@@ -14,22 +14,22 @@
 .hero[data-hero-tone='success'] :is(.badge, .outcome) { background: var(--success); }
 .hero[data-hero-tone='danger'] :is(.badge, .outcome) { background: var(--danger); }
 .hero[data-hero-tone='warning'] :is(.badge, .outcome) { background: var(--warn); }
-.title { min-width: 0; max-width: 100%; margin: 0; color: var(--text); font-size: 17px; font-weight: 600; line-height: 1.3; outline: none; overflow-wrap: anywhere; }
+.title { min-width: 0; max-width: 100%; margin: 0; color: var(--text); font: 600 var(--fs-title)/24px var(--font-sans), sans-serif; letter-spacing: -.015em; text-wrap: balance; outline: none; overflow-wrap: anywhere; }
 .title > span { display: block; }
 /* An outcome is a headline; a review's title only labels its amount. */
-.hero:not([data-hero-tone='review']) .title { font-size: 20px; }
+.hero:not([data-hero-tone='review']) .title { font-size: 20px; line-height: 1.3; font-weight: 600; }
 .lead { display: grid; justify-items: center; min-width: 0; max-width: 100%; }
-.amount { max-width: 100%; margin: 4px 0 0; font-size: clamp(32px, 10.5vw, 42px); font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.amount { max-width: 100%; margin: 4px 0 0; font-size: clamp(32px, 11vw, var(--fs-hero)); font-weight: 550; letter-spacing: var(--tracking-figure); line-height: 1.15; text-wrap: balance; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .amount[data-long] { font-size: clamp(28px, 8.6vw, 36px); }
 .amount[data-extended] { font-size: clamp(20px, 6vw, 26px); }
-.unit, .approx { color: var(--mut); font-size: .72em; font-weight: 500; }
-.meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 6px; max-width: 100%; margin: 6px 0 0; color: var(--mut); font-size: 15px; line-height: 1.35; }
+.unit, .approx { color: var(--mut); font-size: .65em; font-weight: 500; letter-spacing: -.01em; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; max-width: 100%; margin: 8px 0 0; color: var(--mut); font-size: var(--fs-small); line-height: 20px; font-variant-numeric: tabular-nums; }
 .meta :global([data-usd-state]) { color: inherit; font-size: inherit; }
 .meta > [aria-hidden='true']:has(+ :global([data-usd-state='unavailable'])) { display: none; }
-.caption { max-width: 100%; margin: 2px 0 0; color: var(--mut); font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+.caption { max-width: 100%; margin: 8px 0 0; color: var(--mut); font-size: var(--fs-small); line-height: 20px; text-wrap: balance; overflow-wrap: anywhere; }
 .meta > .caption { flex-basis: 100%; margin: 0; }
 .captionSeparator { display: none; }
-.legs { display: grid; min-width: 0; margin-top: 22px; }
+.legs { display: grid; min-width: 0; margin-top: 20px; }
 
 /* Shorter sheets keep every term above the action: smaller marks, a smaller
  * figure, and the context on the value's line. The shortest drop the marks
@@ -42,7 +42,7 @@
   .amount[data-long] { font-size: clamp(24px, 7.6vw, 30px); }
   .meta > .caption { flex-basis: auto; }
   .captionSeparator { display: inline; }
-  .legs { margin-top: 14px; }
+  .legs { margin-top: 12px; }
 }
 @media (max-height: 620px) {
   .mark, .mark > img, .mark > svg { width: 32px !important; height: 32px !important; flex-basis: 32px; }
@@ -53,23 +53,23 @@
   .title { font-size: 16px; }
   .amount { font-size: 28px; }
   .amount[data-long] { font-size: 24px; }
-  .meta, .caption { font-size: 14px; }
+  .meta, .caption { margin-top: 4px; }
   .legs { margin-top: 8px; }
 }
 
 /* Motion follows the transaction. The title swaps when its step changes. A
  * proven receipt gathers what left into what arrived, then checks it; a
  * stopped request shakes once; an unknown outcome only marks itself. */
-.title > span { animation: hero-swap 380ms var(--ease-out) both; }
-.badge { animation: badge-pop 520ms var(--ease-spring) 380ms both; }
-.hero[data-hero-tone='success'] .mark:first-child:not(:last-child) { animation: mark-gather 560ms var(--ease-out) 60ms both; }
-.hero[data-hero-tone='success'] .mark + .mark { animation: mark-center 560ms var(--ease-out) 60ms both; }
-.hero[data-hero-tone='success'] .badge svg { stroke-dasharray: 24; stroke-dashoffset: 24; animation: badge-draw 300ms var(--ease-out) 640ms forwards; }
-.hero[data-hero-tone='success'] .mark:last-child::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; box-shadow: 0 0 0 2px var(--success); opacity: 0; animation: mark-ring 900ms var(--ease-out) 560ms both; }
-.hero[data-hero-tone='danger'] .marks { animation: marks-shake 420ms var(--ease-out) 260ms both; }
-.hero[data-hero-tone='success'] .lead, .hero[data-hero-tone='success'] .legs { animation: hero-settle 460ms var(--ease-out) 180ms both; }
-@keyframes hero-swap { from { opacity: 0; transform: translateY(6px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
-@keyframes hero-settle { from { opacity: 0; filter: blur(6px); } to { opacity: 1; filter: none; } }
+.title > span { animation: hero-swap var(--dur-base) var(--ease-out) both; }
+.badge { animation: badge-pop 200ms var(--ease-spring) 140ms both; }
+.hero[data-hero-tone='success'] .mark:first-child:not(:last-child) { animation: mark-gather 220ms var(--ease-out) 20ms both; }
+.hero[data-hero-tone='success'] .mark + .mark { animation: mark-center 220ms var(--ease-out) 20ms both; }
+.hero[data-hero-tone='success'] .badge svg { stroke-dasharray: 24; stroke-dashoffset: 24; animation: badge-draw 160ms var(--ease-out) 260ms forwards; }
+.hero[data-hero-tone='success'] .mark:last-child::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; box-shadow: 0 0 0 2px var(--success); opacity: 0; animation: mark-ring 280ms var(--ease-out) 220ms both; }
+.hero[data-hero-tone='danger'] .marks { animation: marks-shake 320ms var(--ease-out) 100ms both; }
+.hero[data-hero-tone='success'] .lead, .hero[data-hero-tone='success'] .legs { animation: hero-settle var(--dur-base) var(--ease-out) both; }
+@keyframes hero-swap { from { opacity: 0; transform: translateY(4px); } }
+@keyframes hero-settle { from { opacity: 0; } }
 @keyframes badge-pop { from { opacity: 0; transform: scale(.3); } to { opacity: 1; transform: none; } }
 @keyframes badge-draw { to { stroke-dashoffset: 0; } }
 @keyframes mark-gather { to { opacity: 0; transform: translateX(17px) scale(.84); } }

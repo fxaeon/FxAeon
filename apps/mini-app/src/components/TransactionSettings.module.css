@@ -12,11 +12,10 @@
 .context img, .context svg { flex-shrink: 0; }
 .section { display: grid; gap: 10px; padding: 16px 0; }
 .heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
-.heading h3 { display: flex; min-width: 0; align-items: center; gap: 8px; color: var(--text); font-size: 15px; font-weight: 550; }
+.heading h3 { display: flex; min-width: 0; align-items: center; gap: 8px; color: var(--text); font-size: 16px; font-weight: 600; letter-spacing: -.02em; }
 .heading h3 svg { flex-shrink: 0; color: var(--mut); }
-.value { color: var(--mint-bright); font-size: var(--fs-small); font-weight: 550; font-variant-numeric: tabular-nums; }
+.value { color: var(--text); font-size: var(--fs-small); font-weight: 600; font-variant-numeric: tabular-nums; }
 .help { color: var(--mut); font-size: var(--fs-caption); line-height: 1.5; }
-.walletFeeNote { padding: 8px 10px; border-radius: var(--radius-sm); background: var(--surface-2); }
 
 .choices,
 .speeds {
@@ -26,7 +25,7 @@
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
   padding: 4px;
-  border-radius: var(--radius-md);
+  border-radius: 999px;
   background: var(--surface-2);
 }
 .choices[data-thumb]::before,
@@ -38,31 +37,30 @@
   bottom: 4px;
   left: 4px;
   width: calc((100% - 8px) / var(--seg-count, 4));
-  border-radius: calc(var(--radius-md) - 4px);
-  background: var(--surface-3);
-  box-shadow: var(--ring-inset), 0 1px 3px rgba(0, 0, 0, 0.16);
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: none;
   transform: translateX(calc(var(--seg-index, 0) * 100%));
-  transition: transform var(--dur-slow) var(--ease-spring);
+  transition: transform var(--dur-fast) ease-out;
 }
 .choices button,
 .speeds button {
   min-height: 44px;
-  border-radius: calc(var(--radius-md) - 4px);
+  border-radius: 999px;
   color: var(--mut);
   font-size: var(--fs-small);
   font-weight: 550;
   font-variant-numeric: tabular-nums;
-  transition: color var(--dur-fast) ease, transform var(--dur-slow) var(--ease-spring);
+  transition: color var(--dur-fast) ease, transform var(--dur-fast) ease;
 }
 .speeds button { display: flex; min-height: 52px; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
-.speeds small { color: var(--mut-2); font-size: var(--fs-micro); font-weight: 500; }
-.choices button[aria-checked='true'],
-.speeds button[aria-checked='true'],
-.choices button:hover,
-.speeds button:hover { color: var(--text); }
-.speeds button[aria-checked='true'] small { color: var(--mut); }
+.speeds small { color: var(--mut); font-size: 12px; font-weight: 500; }
+.choices button:hover, .speeds button:hover { color: var(--text); }
+.choices button[aria-checked='true'], .speeds button[aria-checked='true'] { color: var(--on-selection); font-weight: 600; }
+.speeds button[aria-checked='true'] small { color: #50555e; }
+@media (forced-colors: active) { .choices button[aria-checked='true'], .speeds button[aria-checked='true'] { outline: 2px solid Highlight; outline-offset: -4px; } }
 .choices button:active,
-.speeds button:active { transform: scale(0.95); transition-duration: var(--dur-press); }
+.speeds button:active { transform: scale(.98); transition-duration: var(--dur-press); }
 .choices button:focus-visible,
 .speeds button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 
@@ -79,11 +77,12 @@
   transition: box-shadow var(--dur-fast) ease;
 }
 .custom[data-active] { background: var(--surface-3); color: var(--text); }
+.custom:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .custom[data-invalid] { box-shadow: inset 0 0 0 1.5px var(--danger); }
 .custom input { width: 0; min-width: 0; min-height: 44px; flex: 1; background: transparent; color: var(--text); font-size: 16px; font-weight: 550; font-variant-numeric: tabular-nums; text-align: right; outline: none; }
 .custom input::placeholder { color: var(--mut-2); font-weight: 500; }
 .error { color: var(--danger); font-size: var(--fs-caption); line-height: 1.4; }
-.preferenceFooter { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding-top: 2px; font-size: 11px; color: var(--mut); }
+.preferenceFooter { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding-top: 2px; font-size: 12px; color: var(--mut); }
 .preferenceFooter button { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; color: var(--mint-text, var(--mint)); font-size: 12px; }
 .preferenceFooter button:disabled { color: var(--mut-2); cursor: default; }
 

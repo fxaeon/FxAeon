@@ -170,11 +170,16 @@ test('expired or missing thresholds refresh, while malformed or mismatched fresh
   assert.match(html, /aria-label="Rebalance price unavailable"/);
 });
 
-test('a route without review facts or a reviewed action produces no preview', async () => {
+test('incomplete routes reserve the preview rows without displaying unverified figures', async () => {
   const { TradeOutcomePreview } = await import('../src/components/TradeOutcomePreview');
-  const route = opened('ETH', 'long', {});
-  assert.equal(renderToStaticMarkup(React.createElement(TradeOutcomePreview, { market: 'ETH', side: 'long', route })), '');
-  assert.equal(renderToStaticMarkup(React.createElement(TradeOutcomePreview, { market: 'ETH', side: 'long', route: { ...route, policy: undefined } })), '');
+  const incomplete = opened('ETH', 'long', {});
+  for (const route of [incomplete, { ...incomplete, policy: undefined }]) {
+    const html = renderToStaticMarkup(React.createElement(TradeOutcomePreview, { market: 'ETH', side: 'long', route }));
+    assert.match(html, /data-trade-outcome="unavailable"/);
+    assert.doesNotMatch(html, /aria-busy="true"/);
+    assert.deepEqual(rows(html), [['Execution price', ''], ['Rebalance price', ''], ['f(x) fee', '']]);
+    assert.equal((html.match(/missing-value-unavailable/g) ?? []).length, 3);
+  }
 });
 
 test('a failed quote read keeps the three unavailable rows for the requested position', async () => {

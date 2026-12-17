@@ -11,7 +11,7 @@ const esbuild = createRequire(appRequire.resolve('tsx/package.json'))('esbuild')
 };
 const outdir = resolve(app, 'e2e/.route-provider-memory');
 let files: Map<string, string>;
-let productPath: string;
+let pricePath: string;
 let walletPath: string;
 
 // Keep the real route/product/wallet boundaries and their asynchronous imports.
@@ -82,9 +82,9 @@ test.beforeAll(async () => {
     } }],
   });
   files = new Map(result.outputFiles.map(file => [`/${relative(outdir, file.path).replaceAll('\\', '/')}`, file.text]));
-  productPath = [...files.keys()].find(path => /\/ProductProviders-/.test(path))!;
+  pricePath = [...files.keys()].find(path => /\/RoutePriceProvider-/.test(path))!;
   walletPath = [...files.keys()].find(path => /\/ClientWalletProvider-/.test(path))!;
-  expect(productPath).toBeTruthy();
+  expect(pricePath).toBeTruthy();
   expect(walletPath).toBeTruthy();
 });
 
@@ -98,7 +98,7 @@ async function open(page: Page, path = '/') {
     const path = new URL(route.request().url()).pathname;
     if (!path.endsWith('.js')) return route.fulfill({ contentType: 'text/html', body: '<div id="root"></div><script type="module" src="/entry.js"></script>' });
     requests.push(path);
-    if (path === productPath) await gate;
+    if (path === pricePath) await gate;
     return route.fulfill({ contentType: 'text/javascript', body: files.get(path) ?? '' });
   });
   await page.goto(`http://route-provider.test${path}`, { waitUntil: 'domcontentloaded' });
@@ -110,10 +110,10 @@ const state = (page: Page) => page.evaluate(() => (globalThis as unknown as { __
   priceMounts: number; priceUnmounts: number;
 } }).__routeLoading);
 
-test('wallet code loads while product response is withheld, without mounting either provider early', async ({ page }) => {
+test('wallet code loads while the price wrapper is withheld, without mounting either provider early', async ({ page }) => {
   const run = await open(page);
   try {
-    await expect.poll(() => run.requests.includes(productPath)).toBe(true);
+    await expect.poll(() => run.requests.includes(pricePath)).toBe(true);
     await expect.poll(() => run.requests.includes(walletPath)).toBe(true);
     await expect.poll(async () => (await state(page)).walletEvaluations).toBe(1);
     expect((await state(page)).walletMounts).toBe(0);
@@ -133,10 +133,10 @@ test('a cold docs visit loads no wallet code; entering a product route starts bo
   const run = await open(page, '/docs');
   try {
     await expect(page.getByRole('textbox', { name: 'Draft' })).toBeVisible();
-    expect(run.requests).not.toContain(productPath);
+    expect(run.requests).not.toContain(pricePath);
     expect(run.requests).not.toContain(walletPath);
     await page.evaluate(`window.__routeLoading.navigate('/trade')`);
-    await expect.poll(() => run.requests.includes(productPath)).toBe(true);
+    await expect.poll(() => run.requests.includes(pricePath)).toBe(true);
     await expect.poll(() => run.requests.includes(walletPath)).toBe(true);
     expect((await state(page)).walletMounts).toBe(0);
     run.release();

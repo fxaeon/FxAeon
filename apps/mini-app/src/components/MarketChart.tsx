@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react';
 import Link from 'next/link';
 import { BarChart3, ChartCandlestick, ChartLine, ChevronDown, RefreshCw } from 'lucide-react';
 import TokenIcon from '@/components/TokenIcon';
@@ -14,7 +14,6 @@ import { createCoalescedReadCache } from '@/lib/coalescedRead';
 import { formatScrubTime, type ChartScrubReading } from '@/lib/chartTime';
 import { Segmented } from '@/components/ProtocolForm';
 import { ValueOrSkeleton } from '@/components/MissingValue';
-import { RollingFigure } from '@/components/RollingFigure';
 import styles from './TradeMarketChart.module.css';
 import { useTradeDayQuote } from './useTradeDayQuote';
 import { TradeMarketPlot, barMinutes, tradeChartExport } from './TradeMarketPlot';
@@ -142,17 +141,20 @@ function useLiveCandles(market: MarketSymbol, range: LiveMarketRange, enabled: b
   return { ...state, snapshot: enabled ? displayedSnapshot : null, retry: () => setAttempt((value) => value + 1) };
 }
 
-export function TradeMarketChart({ market, onMarketChange }: { market: MarketSymbol; onMarketChange?: (market: MarketSymbol) => void }) {
+export function TradeMarketChart({ market, onMarketChange, layoutRef }: {
+  market: MarketSymbol;
+  onMarketChange?: (market: MarketSymbol) => void;
+  layoutRef: RefObject<HTMLDivElement | null>;
+}) {
   const [range, setRange] = useState<LiveMarketRange>('1D');
   const [chartStyle, setChartStyle] = useChartStyle();
   const [plotReady, setPlotReady] = useState(false);
-  // Unknown is intentionally distinct from desktop: on a mobile first paint,
-  // matchMedia has not resolved yet and the collapsed chart must stay cold.
-  const [isMobile, setIsMobile] = useState<boolean | null>(null);
-  const [mobileExpanded, setMobileExpanded] = useState(false);
+  // Keep candle reads off until the workspace has resolved its layout.
+  const [isCompact, setIsCompact] = useState<boolean | null>(null);
+  const [compactExpanded, setCompactExpanded] = useState(false);
   const [desktopExpanded, setDesktopExpanded] = useState(true);
   const chartId = useId();
-  const expanded = isMobile === false ? desktopExpanded : isMobile === true && mobileExpanded;
+  const expanded = isCompact !== null && (isCompact ? compactExpanded : desktopExpanded);
   const history = useLiveCandles(market, range, expanded);
   const usdPrices = useUsdPrices();
   const priceStatus = usdPrices.status;
@@ -166,7 +168,7 @@ export function TradeMarketChart({ market, onMarketChange }: { market: MarketSym
   const candles = historyStats?.candles;
   const fullWindow = candles?.length && candles.at(-1)!.time - candles[0].time >= durationHours * 3600 - barMinutes[range] * 60
     ? historyStats : null;
-  const day = useTradeDayQuote(market, isMobile !== null && statsPeriod === '24h' && !live.isFresh && !fullWindow);
+  const day = useTradeDayQuote(market, isCompact !== null && statsPeriod === '24h' && !live.isFresh && !fullWindow);
   const dailyTicker = statsPeriod === '24h' ? (live.isFresh ? live.quote : day.quote) : undefined;
   const statsPeriodLabel = statsPeriod === '24h' ? '24 hour' : statsPeriod === '1H' ? '1 hour' : statsPeriod === '7D' ? '7 day' : '30 day';
   const quotePrice = live.isFresh ? live.quote?.price : day.quote?.price ?? fallbackPrice;
@@ -186,24 +188,19 @@ export function TradeMarketChart({ market, onMarketChange }: { market: MarketSym
   useEffect(() => setScrub(null), [market, range, expanded]);
   const scrubRising = scrub?.changePercent != null && scrub.changePercent >= 0;
   useEffect(() => {
-    // Treat compact tablets as mobile-first as well. The chart stays cold
-    // until explicitly expanded below the desktop two-column breakpoint.
-    const media = window.matchMedia('(max-width: 899px)');
+    const layout = layoutRef.current;
+    const workspace = layout?.closest('[data-trade-workspace]');
+    if (!layout || !workspace) return;
+    // The sidebar can change the grid without resizing the viewport. Use the
+    // same container query as the ticket and keep each layout's disclosure.
     const update = () => {
-      // Read the viewport directly: resize can fire before matchMedia has
-      // delivered its change event, and the stale value would collapse a
-      // chart that should remain expanded when returning from desktop.
-      const next = window.innerWidth < 900;
-      setIsMobile(next);
+      setIsCompact(getComputedStyle(layout).getPropertyValue('--trade-side-by-side').trim() !== '1');
     };
     update();
-    media.addEventListener('change', update);
-    window.addEventListener('resize', update);
-    return () => {
-      media.removeEventListener('change', update);
-      window.removeEventListener('resize', update);
-    };
-  }, []);
+    const observer = new ResizeObserver(update);
+    observer.observe(workspace);
+    return () => observer.disconnect();
+  }, [layoutRef]);
   return <section className={`${styles.marketChart} market-chart-panel`} data-mobile-expanded={expanded} data-scrubbing={scrub ? true : undefined} aria-label={`${market} market chart`}>
     <header className="market-chart-header">
       <div className="flex min-w-0 items-center gap-3">
@@ -213,7 +210,7 @@ export function TradeMarketChart({ market, onMarketChange }: { market: MarketSym
       <div className={styles.quote}>
         <p className="text-display tabular-nums" data-scrub-price={scrub ? true : undefined}>
           {scrub ? formatUsdPrice(scrub.price) : <ValueOrSkeleton
-            value={formatUsdPrice(price) === '—' ? '—' : <RollingFigure value={formatUsdPrice(price)} />}
+            value={formatUsdPrice(price)}
             width="lg" status={priceValueStatus} label={priceValueStatus === 'loading' ? 'Market price loading' : 'Market price unavailable'} />}
         </p>
         {scrub ? <p className={`${styles.quoteDetail} mt-1 text-[11px] font-semibold ${scrub.changePercent === null ? 'text-mut' : scrubRising ? 'text-success' : 'text-danger'}`} data-scrub-time>
@@ -230,7 +227,7 @@ export function TradeMarketChart({ market, onMarketChange }: { market: MarketSym
       <dl className="market-chart-stats"><div><dt>{statsPeriod} high</dt><dd><ValueOrSkeleton value={formatUsdPrice(high)} width="lg" status={changeStatus} label={`${statsPeriodLabel} high ${changeStatus === 'loading' ? 'loading' : 'unavailable'}`} /></dd></div><div><dt>{statsPeriod} low</dt><dd><ValueOrSkeleton value={formatUsdPrice(low)} width="lg" status={changeStatus} label={`${statsPeriodLabel} low ${changeStatus === 'loading' ? 'loading' : 'unavailable'}`} /></dd></div></dl>
     </div>
     {onMarketChange && <div className="market-chart-market-switch"><Segmented value={market} onChange={onMarketChange} ariaLabel="Market" options={[{ value: 'ETH', label: 'ETH', sub: 'Ethereum', ariaLabel: 'ETH', icon: <TokenIcon symbol="ETH" size={20} /> }, { value: 'BTC', label: 'BTC', sub: 'Wrapped BTC', ariaLabel: 'BTC', icon: <TokenIcon symbol="WBTC" size={20} /> }]} /></div>}
-    <button type="button" className="market-chart-toggle" aria-expanded={expanded} aria-controls={chartId} aria-disabled={isMobile === null || undefined} disabled={isMobile === null} onClick={() => { (isMobile ? setMobileExpanded : setDesktopExpanded)(value => !value); haptic('selection'); }}><BarChart3 className="h-4 w-4" aria-hidden="true" /><span>{expanded ? 'Hide chart' : 'Show chart'}</span><ChevronDown className={`h-4 w-4 transition-transform ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" /></button>
+    <button type="button" className="market-chart-toggle" aria-expanded={expanded} aria-controls={chartId} aria-disabled={isCompact === null || undefined} disabled={isCompact === null} onClick={() => { (isCompact ? setCompactExpanded : setDesktopExpanded)(value => !value); haptic('selection'); }}><BarChart3 className="h-4 w-4" aria-hidden="true" /><span>{expanded ? 'Hide chart' : 'Show chart'}</span><ChevronDown className={`h-4 w-4 transition-transform ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" /></button>
     <div id={chartId} className="market-chart-content" hidden={!expanded}><div className="market-chart-frame">
       {history.status !== 'ready' && <div className="market-chart-skeleton" role="status" data-state={history.status}
         aria-label={history.status === 'loading' ? 'Loading market chart' : 'Market chart unavailable'} />}
@@ -261,28 +258,76 @@ export function MarketMiniCard({ market }: { market: MarketSymbol }) {
   const changeStatus = liveQuotePending(live.status) || history.status === 'loading' ? 'loading' : 'unavailable';
   const priceValueStatus = changeStatus === 'loading' || priceStatus === 'loading' ? 'loading' : 'unavailable';
   const id = useId();
-  return <Link href={`/trade?market=${market}`} aria-label={`Trade ${market}`} aria-describedby={`${id}-price ${id}-change`} className={`${miniCard.marketMiniCard} portfolio-market-card`}>
-    <span className={miniCard.asset}><TokenIcon symbol={market === 'BTC' ? 'WBTC' : 'ETH'} size={32} /><strong>{market}</strong></span>
-    <p id={`${id}-price`} className={miniCard.price}><ValueOrSkeleton value={formatUsdPrice(price) === '—' ? '—' : <RollingFigure value={formatUsdPrice(price)} />} width="md" status={priceValueStatus} label={priceValueStatus === 'loading' ? 'Market price loading' : 'Market price unavailable'} /></p>
-    <div className={miniCard.day}>
-      <span id={`${id}-change`} title="24-hour price change" className={change === undefined ? 'text-mut' : positive ? 'text-success' : 'text-danger'}>
-        <ValueOrSkeleton value={change === undefined ? '—' : `${positive ? '+' : ''}${change.toFixed(2)}%`} width="sm" status={changeStatus} label={changeStatus === 'loading' ? '24 hour change loading' : '24 hour change unavailable'} />
-        {change !== undefined && <span className="sr-only"> over 24 hours</span>}
-      </span>
-      <div className={`${miniCard.trace} market-chart-compact`}>{history.status === 'ready' && history.snapshot
-        ? <Sparkline snapshot={history.snapshot} rising={change === undefined ? undefined : positive} />
-        : <div role="status" className="market-chart-skeleton h-full" data-state={history.status}
-            aria-label={history.status === 'loading' ? 'Loading market history' : 'Market history unavailable'} />}</div>
-    </div>
-  </Link>;
+  const formattedPrice = formatUsdPrice(price);
+  const name = market === 'BTC' ? 'Bitcoin' : 'Ethereum';
+  return (
+    <Link
+      prefetch={false}
+      href={`/trade?market=${market}`}
+      aria-label={`Trade ${market}`}
+      aria-describedby={`${id}-price ${id}-change`}
+      className={`${miniCard.marketMiniCard} portfolio-market-card`}
+    >
+      <div className={miniCard.row}>
+        <span className={miniCard.asset}>
+          <TokenIcon symbol={market === 'BTC' ? 'WBTC' : 'ETH'} size={38} />
+          <span><strong>{market}</strong><small>{name}</small></span>
+        </span>
+        <div className={`${miniCard.trace} market-chart-compact`}>
+          {history.status === 'ready' && history.snapshot
+            ? <Sparkline snapshot={history.snapshot} rising={change === undefined ? undefined : positive} />
+            : <div role="status" className="market-chart-skeleton" data-state={history.status}
+                aria-label={history.status === 'loading' ? 'Loading market history' : 'Market history unavailable'} />}
+        </div>
+        <div className={miniCard.quote}>
+          <p id={`${id}-price`} className={miniCard.price}>
+            <ValueOrSkeleton
+              value={formattedPrice}
+              width="md"
+              status={priceValueStatus}
+              label={priceValueStatus === 'loading' ? 'Market price loading' : 'Market price unavailable'}
+            />
+          </p>
+          <span id={`${id}-change`} title="24-hour price change" className={change === undefined ? 'text-mut' : positive ? 'text-success' : 'text-danger'}>
+            <ValueOrSkeleton
+              value={change === undefined ? '—' : `${positive ? '+' : ''}${change.toFixed(2)}%`}
+              width="sm"
+              status={changeStatus}
+              label={changeStatus === 'loading' ? '24 hour change loading' : '24 hour change unavailable'}
+            />
+            {change !== undefined && <span className="sr-only"> over 24 hours</span>}
+          </span>
+        </div>
+      </div>
+    </Link>
+  );
 }
 
-/** `rising` is the change printed beside the line, so color and label never disagree. */
-function Sparkline({ snapshot, rising }: { snapshot: MarketHistorySnapshot; rising?: boolean }) {
+/** Quotes tick independently of the historical points. Only redraw the trace
+ * when the snapshot or the direction printed next to it actually changes. */
+const Sparkline = memo(function Sparkline({ snapshot, rising }: { snapshot: MarketHistorySnapshot; rising?: boolean }) {
   const fillId = useId();
-  const values = snapshot.points.map((point) => point.price);
-  const min = Math.min(...values); const max = Math.max(...values); const span = Math.max(max - min, max * 0.002, 1e-8);
-  const coordinates = values.map((value, index) => `${((index / Math.max(1, values.length - 1)) * 100).toFixed(2)},${(8 + ((max - value) / span) * 84).toFixed(2)}`).join(' ');
+  const values = snapshot.points.map(point => point.price);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = Math.max(max - min, max * 0.002, 1e-8);
+  const step = 100 / Math.max(1, values.length - 1);
+  const coordinates = values.map((value, index) => {
+    const y = 8 + ((max - value) / span) * 84;
+    return `${(index * step).toFixed(2)},${y.toFixed(2)}`;
+  }).join(' ');
   const color = (rising ?? snapshot.percentChange >= 0) ? 'var(--success)' : 'var(--danger)';
-  return <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-full w-full" role="img" aria-label={`${snapshot.market} 24 hour trend`}><defs><linearGradient id={fillId} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor={color} stopOpacity="0.2" /><stop offset="1" stopColor={color} stopOpacity="0" /></linearGradient></defs><polygon className="sparkline-fill" points={`0,100 ${coordinates} 100,100`} fill={`url(#${fillId})`} /><polyline className="sparkline-line" pathLength={1} points={coordinates} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" /><title>{snapshot.market} trend</title></svg>;
-}
+  return (
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={`${snapshot.market} 24 hour trend`}>
+      <defs>
+        <linearGradient id={fillId} x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor={color} stopOpacity="0.16" />
+          <stop offset="1" stopColor={color} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <polygon points={`0,100 ${coordinates} 100,100`} fill={`url(#${fillId})`} />
+      <polyline points={coordinates} fill="none" stroke={color} strokeWidth="1.8"
+        strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+});

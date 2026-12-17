@@ -8,29 +8,15 @@
 .formSegmented :global(.segmented-option:active) { transform: scale(0.97); transition-duration: var(--dur-press); }
 
 .formField,
-.amountField,
 .rangeField {
   transition: border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease, background-color var(--dur-base) ease;
 }
 /* The full leverage field is one input-toned surface; the split slider cuts its ticks to match. */
 .rangeField { --lever-ground: var(--input); }
 
-.amountInput {
-  font-family: var(--font-sans, Inter), ui-sans-serif, system-ui, sans-serif;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: var(--tracking-figure);
-  font-size: clamp(16px, calc(80vw / var(--amount-entry-length, 10)), 25px);
-  font-size: clamp(16px, calc(65cqi / var(--amount-entry-length, 10)), 25px);
-}
-
-.amountField { container-type: inline-size; }
-
-
-
 /* The financial wrapper owns the focus ring. Remove the browser's second
  * inner outline while keeping a clear keyboard indicator on the wrapper. */
 .formField :global(input:focus-visible),
-.amountField :global(input:focus-visible),
 .rangeField :global(input:focus-visible) {
   outline: none;
   outline-offset: 0;
@@ -52,7 +38,7 @@
 .tradeCompactLeverageHeader { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 10px; }
 .tradeCompactLeverageHeader > :first-child { min-width: 0; margin-bottom: 0; }
 .tradeCompactLeverageHeader :global(label) { color: var(--mut); font-size: var(--fs-small); font-weight: 500; }
-.tradeCompactLeverageValue { display: flex; width: 104px; height: 44px; min-height: 44px; flex: 0 0 104px; align-items: center; gap: 2px; border-radius: var(--radius-sm); padding: 0 10px 0 4px; background: var(--surface-3); }
+.tradeCompactLeverageValue { display: flex; border-radius: 14px; background: var(--surface-2); width: 104px; height: 44px; min-height: 44px; flex: 0 0 104px; align-items: center; gap: 2px; padding: 0 10px 0 4px; }
 .tradeCompactLeverageValue :global(.field-control) { height: 44px; min-height: 44px; padding-inline: 4px; text-align: right; font-size: 20px; font-weight: 600; letter-spacing: var(--tracking-figure); }
 .tradeCompactLeverageSlider { min-width: 0; }
 .tradeCompactLeverageSlider :global(.lever) { min-width: 0; width: 100%; }
@@ -118,7 +104,6 @@
 }
 
 .tokenPickerTitle { font-size: var(--fs-title); line-height: 1.25; font-weight: 650; }
-.tokenPickerSubtitle { margin-top: 4px; color: var(--mut); font-size: var(--fs-small); }
 .tokenPickerClose {
   display: inline-flex;
   min-height: 44px;
@@ -234,10 +219,6 @@
   }
 }
 
-/* Market panel */
-.marketChart { min-width: 0; }
-
-.tradeRoot,
 .positionsRoot { display: block; color: var(--text); }
 
 .positionsWorkspace {
@@ -246,36 +227,15 @@
   flex-direction: column;
   gap: 14px;
 }
-.tradeRoot :global([data-product-layout='action']).tradeWorkspace { gap: 14px; }
-
-.positionsEmpty { width: 100%; padding-block: clamp(32px, 6vh, 64px); }
-.positionsEntry { align-self: center; width: min(100%, 360px); padding-block: 32px; }
-.positionsEmpty :global(.empty-state) { padding: 20px; background: transparent; border: 0; box-shadow: none; }
-.positionsEmpty :global(.empty-icon) { width: 36px; height: 36px; background: transparent; }
-.positionsEmpty :global(.empty-icon svg) { color: var(--mut); }
-.positionsEmpty :global(.empty-state) > :last-child { width: auto; }
-
-.positionsHeading { margin: 0; color: var(--text); font-size: var(--fs-display); font-weight: 650; letter-spacing: var(--tracking-display); line-height: 1.1; }
-
-.tradePageHeading {
-  align-items: center;
-  margin-bottom: 0;
-}
-/* The title never gives way: its lit text is painted only inside its own box,
-   so a squeezed "Trade" lost its last letter. The settings chip yields instead. */
-.tradePageHeading > :first-child { flex-shrink: 0; }
-
-.tradePageHeading h1 {
-  font-size: var(--fs-display);
-  font-weight: 650;
-  letter-spacing: var(--tracking-display);
-}
 
 .positionsShortcut {
   flex: 0 0 auto;
   white-space: nowrap;
-  border-radius: var(--radius-sm);
-  padding-inline: 10px;
+  border-radius: 14px;
+  padding-inline: 12px;
+  font-size: 14px;
+  font-weight: 550;
+  letter-spacing: -.015em;
   color: var(--mut);
 }
 /* Positions and the ticket's settings gear share the heading row. Both keep
@@ -298,19 +258,26 @@
   font-size: var(--fs-small);
 }
 
-.tradeLayout {
-  display: grid;
+.marketColumn { min-width: 0; }
+
+/* The review shares the ticket's outer edge. Its content owns the inset. */
+.tradeTicket:global(.trade-ticket[data-result-container]) {
+  --ticket-gap: 16px;
+  display: flex;
   min-width: 0;
-  gap: 12px;
+  flex-direction: column;
+  gap: var(--ticket-gap);
+  border: 0;
+  border-radius: 24px;
+  padding: 22px;
+  background: var(--surface);
+  box-shadow: none;
 }
+.tradeTicket.tradeTicketReview:global(.trade-ticket) { display: block; overflow: hidden; padding: 0; }
+.tradeTicketReview :global(.reviewInlineContent) { padding: 22px; }
+.tradeTicketReview :global(.reviewTrigger) { margin-inline: 0; }
+.tradeTicket > :global(.sticky-action-sentinel) { margin-top: calc(-1 * var(--ticket-gap)); }
 
-.marketColumn,
-.ticketColumn { min-width: 0; }
-.marketColumn { display: flex; flex-direction: column; gap: 16px; }
-.ticketColumn { display: flex; min-width: 0; flex-direction: column; gap: 12px; }
-
-/* The editor has no outer chrome: the ticket is a column of surfaces. */
-.tradeTicket,
 .actionPanel {
   display: flex;
   min-width: 0;
@@ -323,58 +290,38 @@
   padding: 0 !important;
 }
 
-/* Review replaces the editor in place inside one card. */
-.tradeTicketReview {
-  display: block;
-  overflow: hidden;
-  border: 1px solid var(--hairline) !important;
-  border-radius: var(--radius-lg);
-  background: var(--surface) !important;
-  box-shadow: var(--ring-inset) !important;
-  padding: 0 !important;
+.sideControl { min-width: 0; }
+.sideControl :global(.segmented) {
+  padding: 4px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--bg-raised);
 }
-.tradeTicketReview :global(.reviewInlineContent) { padding: 16px; }
-.tradeTicketReview :global(.reviewTrigger) { margin-inline: 0; }
-
-/* StickyAction's sentinel marks where the action ends, so the ticket's gap
- * before it must not count as part of the action's place. */
-.tradeTicket > :global(.sticky-action-sentinel) { margin-top: -10px; }
-
-.sideControl { min-width: 0; margin-bottom: 4px; }
-.sideControl :global(.segmented) { padding: 4px; }
-.sideControl :global(.segmented-option) { min-height: 56px; padding-block: 6px; }
-.sideControl :global(.segmented-option > span:first-child) { font-size: var(--fs-body); }
-
+.sideControl :global(.segmented-option) {
+  min-height: 44px;
+  padding: 5px 6px;
+  border-radius: var(--radius-full);
+  line-height: 1.25;
+  color: var(--mut);
+}
+.tradeTicket .sideControl :global(.segmented[data-active='long']) { --side-ink: var(--long); }
+.tradeTicket .sideControl :global(.segmented[data-active='short']) { --side-ink: var(--short); }
+.tradeTicket .sideControl :global(.segmented-sides[data-thumb])::before {
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--side-ink) 12%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--side-ink) 18%, transparent);
+}
+.tradeTicket .sideControl :global(.segmented-option[aria-checked='true']) {
+  color: color-mix(in srgb, var(--side-ink) 86%, white);
+}
+.tradeTicket .sideControl :global(.segmented-option:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
 .fieldStack { display: flex; flex-direction: column; gap: 4px; }
-.tradeRoot .rangeField,
-.tradeRoot .rangeField:focus-within { border-color: transparent; box-shadow: none; }
-.tradeRoot .rangeField .leverageInput,
-.tradeRoot .rangeField .leverageInput:focus { border-color: transparent; background: transparent; box-shadow: none; }
+.tradeTicket .fieldStack { gap: 12px; }
 
 .tradeTicket :global(details > summary) { min-height: 44px; }
-
-.marketColumn :global(.market-chart-panel) {
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-lg);
-  background:
-    radial-gradient(120% 70% at 100% 0%, color-mix(in srgb, var(--mint) 7%, transparent), transparent 60%),
-    var(--surface);
-  box-shadow: var(--ring-inset);
-}
-.marketColumn :global(.market-chart-panel)::before { display: none; }
-.marketColumn :global(.market-chart-header) { padding: 18px 20px 8px; border-bottom: 0; }
-.marketColumn :global(.market-chart-token) { width: 36px; height: 36px; background: transparent; border: 0; }
-.marketColumn :global(.market-chart-header h2) { font-size: var(--fs-title); }
-.marketColumn :global(.market-chart-header .micro-label) { display: none; }
-.marketColumn :global(.market-chart-header .text-display) { font-size: 28px; font-weight: 600; letter-spacing: var(--tracking-figure); }
-.marketColumn :global(.market-chart-market-switch) { border-bottom: 0; padding: 4px 16px 12px; }
-.marketColumn :global(.market-chart-market-switch .segmented) { width: fit-content; }
-.marketColumn :global(.market-chart-market-switch .segmented-option) { min-height: 44px; min-width: 88px; padding: 6px 14px; }
-.marketColumn :global(.market-chart-market-switch .segmented-option > span:last-child) { display: none; }
-.marketColumn :global(.market-chart-market-switch .market-option-icon) { display: inline-flex; }
-.marketColumn :global(.market-chart-instrument-meta) { display: none; }
-.marketColumn :global(.market-chart-frame) { background: transparent; }
-.marketColumn :global(.market-chart-footer) { padding: 8px 16px 16px; }
 
 .positionManagerGrid {
   display: grid;
@@ -390,13 +337,11 @@
 }
 .positionManagerGrid[data-review='true'] .positionsColumn { display: none; }
 .positionManagerGrid[data-review='true'] .positionManageColumn { max-width: none; position: static; }
-.positionsCompactRoot[data-position-stage]:not([data-position-stage='input']) .positionsHeading { display: none; }
 
 .positionsColumn,
 .positionManageColumn { min-width: 0; }
 
-.positionSectionHeader,
-.manageHeading {
+.positionSectionHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -404,8 +349,7 @@
 }
 
 .positionSectionHeader { margin-bottom: 12px; }
-.positionSectionHeader h2,
-.manageHeading h2 { margin-top: 3px; font-size: var(--fs-title); font-weight: 650; }
+.positionSectionHeader h2 { margin-top: 3px; font-size: var(--fs-title); font-weight: 650; }
 .positionSectionHeader > span { color: var(--mut); font-size: var(--fs-small); font-weight: 500; font-variant-numeric: tabular-nums; }
 .positionManageColumn { display: flex; flex-direction: column; gap: 12px; scroll-margin-top: 16px; }
 /* One position's view: back to the list and its settings, then the position
@@ -448,14 +392,6 @@
 @media (max-width: 839px) {
   .positionsRoot[data-position-view='list'] .positionManageColumn,
   .positionsRoot[data-position-view='position'] .positionsColumn { display: none; }
-  .positionsRoot[data-position-view='position'] .positionsHeading {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
   /* A row is only shown as selected beside the position it selects. */
   .positionsColumn [aria-current='true'] { background: transparent; box-shadow: none; }
 }
@@ -472,27 +408,16 @@
 .closeNotice span { color: var(--text); font-size: var(--fs-caption); font-weight: 650; text-align: right; }
 .closeNotice small { grid-column: 1 / -1; color: var(--mut); font-size: var(--fs-caption); line-height: 1.5; }
 
-.tradeRoot :global(.field-control),
-.tradeRoot :global(.range-control) {
-  border-radius: var(--radius-sm);
-  transition: border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease, background-color var(--dur-base) ease;
-}
-
 .positionsRoot :global(.field-control),
 .positionsRoot :global(.range-control) { border-radius: var(--radius-sm); }
 
 .positionsRoot :global(.amount-control) { min-height: 84px; }
-.tradeRoot :global(.field-control),
 .positionsRoot :global(.field-control) { min-height: 48px; }
-.tradeRoot :global(label),
 .positionsRoot :global(label) { font-size: var(--fs-small); }
 .positionsRoot :global(.fraction-button) { border-radius: var(--radius-sm); }
 
 @media (min-width: 840px) {
-  .tradeWorkspace { max-width: 1040px; margin-inline: auto; }
-  .tradeLayout { grid-template-columns: minmax(0, 1fr) minmax(380px, 420px); align-items: start; gap: 28px; }
-  .ticketColumn { max-width: none; }
-  .tradeTicket :global([data-amount-field]) { --amount-max-size: 44px; }
+  .tradeTicket :global([data-amount-field]) { --amount-max-size: 34px; }
   /* The chart begins level with the first ticket decision (Position side). */
   .marketColumn :global(.market-chart-panel) { position: sticky; top: 24px; }
   .positionManagerGrid { grid-template-columns: minmax(0, 1fr) minmax(380px, 420px); align-items: start; gap: 24px; }
@@ -500,98 +425,38 @@
   .positionsWorkspace { max-width: 1040px; margin-inline: auto; }
 }
 
-/* Compact tablets keep the chart and ticket side by side while retaining the
-   mobile-first collapsed chart behavior. This prevents a cold chart from
-   creating a tall, scroll-bound Trade route at 768px. */
-@media (min-width: 641px) and (max-width: 839px) {
-  .tradeLayout { grid-template-columns: minmax(0, 1fr) minmax(300px, .95fr); align-items: start; }
-  .marketColumn,
-  .ticketColumn { gap: 10px; }
-  .marketColumn :global(.market-chart-header) { padding: 14px; }
-  .marketColumn :global(.market-chart-market-switch) { padding: 8px 12px; }
-  .marketColumn :global(.market-chart-toggle) { display: flex; width: fit-content; min-height: 44px; margin: 0 10px 10px; }
-}
-
 @media (max-width: 640px) {
-  .tradeRoot :global([data-product-layout='action']).tradeWorkspace { gap: 10px; }
   .positionsWorkspace { gap: 10px; }
-
-  /* Like a swap screen, the ticket and its action share the first phone
-   * screen: the same parts at a smaller size, every target still 44px. */
-  .tradeTicket { gap: 8px; }
-  .tradeTicket > :global(.sticky-action-sentinel) { margin-top: -8px; }
-  .fieldStack { gap: 4px; }
-  .sideControl :global(.segmented) { padding: 3px; }
-  .sideControl :global(.segmented-option) { min-height: 46px; padding-block: 4px; }
-  .sideControl :global(.segmented-option > span) { line-height: 1.25; }
-  .sideControl :global(.segmented-option > span + span) { margin-top: 1px; }
-  .tradeRoot .tradeTicket :global(.amount-control) { padding-block: 10px; }
+  .tradeTicket:global(.trade-ticket[data-result-container]) {
+    --ticket-gap: 12px;
+    border-radius: 20px;
+  }
+  .tradeTicket:global(.trade-ticket):not(.tradeTicketReview) { padding: 16px; }
+  .tradeTicket .fieldStack { gap: 10px; }
   .tradeCompactLeverage { padding: 8px 14px 4px; }
   /* The bounds sit in the slider's empty lower band; taps pass through to it. */
   .tradeCompactLeverageSlider > [data-leverage-bounds] { position: relative; margin-top: -8px; pointer-events: none; }
 
-  /* The market panel is a compact two-row strip while the ticket owns the
-   * phone viewport. The header remains the single price authority. */
-  .marketChart {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .marketColumn :global(.market-chart-header) {
-    grid-column: 1 / -1;
-    display: flex !important;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 14px 2px;
-  }
-  .marketColumn :global(.market-chart-token) { width: 32px; height: 32px; border-radius: 10px; }
-  .marketColumn :global(.market-chart-header h2) { font-size: var(--fs-body); }
-  .marketColumn :global(.market-chart-header .text-display) { font-size: 20px; line-height: 1.2; }
-  .marketColumn :global(.market-chart-header p:last-child) { margin-top: 2px; }
-  .marketColumn :global(.market-chart-market-switch) {
-    min-width: 0;
-    border: 0;
-    padding: 2px 6px 6px 12px;
-  }
-  .marketColumn :global(.market-chart-market-switch .segmented) { padding: 3px; }
-  .marketColumn :global(.market-chart-market-switch .segmented-option) { min-height: 44px; min-width: 76px; padding-inline: 10px; }
-  .marketColumn :global(.market-chart-market-switch .segmented-option > span:first-child) { gap: 6px; white-space: nowrap; }
-  .marketColumn :global(.market-chart-market-switch .segmented-option .market-option-icon svg) { width: 18px; height: 18px; }
-  .marketColumn :global(.market-chart-toggle) {
-    width: auto;
-    min-height: 44px;
-    align-self: center;
-    margin: 0 10px 2px 0;
-    padding-inline: 12px;
-    font-size: var(--fs-caption);
-    white-space: nowrap;
-  }
-  .marketColumn :global(.market-chart-content) { grid-column: 1 / -1; }
-
-  .tradeTicketReview :global(.reviewInlineContent) { padding: 14px; }
+  .tradeTicketReview :global(.reviewInlineContent) { padding: 16px; }
   .tradeTicketReview :global(.reviewInlineContent .reviewInlineActions) { margin-top: 10px; padding-top: 8px; }
   .tradeTicketReview :global(.reviewInlineContent .reviewStep) { padding: 9px; }
   .tradeTicket :global(.reviewTrigger) { width: 100%; margin: 0; padding-top: 4px; }
-  .tradeTicket :global(.reviewTrigger) .button,
-  .tradeTicket :global(.reviewTrigger) .primaryAction { width: 100%; }
-  .ticketColumn :global(.wallet-connect-cta-compact) { padding: 7px 9px !important; border-radius: var(--radius-md); }
   .positionActions :global(.segmented-option) { min-height: 44px; padding-inline: 4px; }
   .positionActions :global(.segmented-option) span { font-size: var(--fs-caption); }
 }
 
 @media (max-width: 359px) {
-  .tradeRoot .compactTokenSelect > button { max-width: none; width: auto; }
   .tradeCompactLeverageValue { width: 92px; flex-basis: 92px; }
-  /* The market switch and the chart toggle share one row without overlapping. */
-  .marketColumn :global(.market-chart-market-switch) { padding-left: 8px; }
-  .marketColumn :global(.market-chart-market-switch .segmented-option) { min-width: 60px; padding-inline: 6px; }
-  .marketColumn :global(.market-chart-toggle) { margin-right: 8px; padding-inline: 8px; }
-  .marketColumn :global(.market-chart-toggle > svg:last-child) { display: none; }
 }
 
-/* Below 300px the chart toggle takes its own row. */
-@media (max-width: 300px) {
-  .marketChart { grid-template-columns: minmax(0, 1fr); }
-  .marketColumn :global(.market-chart-toggle) { justify-self: start; margin: 0 0 8px 8px; }
+@media (min-width: 641px) and (max-width: 899px) {
+  .tradeTicket:global(.trade-ticket):not(.tradeTicketReview) { --ticket-gap: 10px; padding: 14px 16px; }
+  .tradeTicket .fieldStack { gap: 8px; }
+  .tradeTicket :global(.reviewTrigger) { margin: 0; padding-top: 4px; }
+}
+@media (max-width: 640px) and (max-height: 740px) {
+  .tradeTicket:global(.trade-ticket):not(.tradeTicketReview) { --ticket-gap: 6px; padding-block: 8px; }
+  .tradeTicket .fieldStack { gap: 6px; }
 }
 
 /* Positions uses the trade form primitives without the market chart. Keep
@@ -600,24 +465,13 @@
 .positionsCompactRoot .positionsWorkspace { gap: 10px; }
 .positionsCompactRoot .positionEditor { min-width: 0; }
 .positionsCompactRoot .positionActions { margin-top: 0; padding-top: 0; border-top: 0; }
-.positionActionLabel { margin: 0 0 8px; color: var(--mut); font-size: var(--fs-caption); font-weight: 600; }
 .positionsCompactRoot .borrowAgainst { margin-top: 0; border-top: 1px solid var(--line); border-bottom: 0; color: var(--mut); }
 .positionsCompactRoot .borrowAgainst:hover { color: var(--mint-text); }
 .positionsCompactRoot .positionSectionHeader > span { padding: 4px 8px; border-radius: var(--radius-full); background: var(--surface-2); white-space: nowrap; font-size: var(--fs-caption); }
-.positionReadState { display: flex; align-items: center; gap: 16px; min-width: 0; padding: 18px; border: 1px solid color-mix(in srgb, var(--warn) 24%, var(--line)); border-radius: var(--radius-lg); background: var(--warn-dim); }
-.positionReadState > div { flex: 1; min-width: 0; }
-.positionReadState strong { color: var(--text); font-size: var(--fs-small); font-weight: 650; }
-.positionReadState p { margin: 5px 0 0; color: var(--mut); font-size: var(--fs-caption); line-height: 1.5; }
-.positionReadState button { display: inline-flex; flex: 0 0 auto; min-height: 44px; align-items: center; gap: 6px; border-radius: var(--radius-sm); padding: 0 10px; color: var(--mint-text); font-size: var(--fs-caption); font-weight: 600; }
-.positionReadState button:disabled { color: var(--mut); }
 .positionsCompactRoot .closeNotice { grid-template-columns: minmax(0, 1fr); background: color-mix(in srgb, var(--danger) 6%, var(--surface)); }
 .positionsCompactRoot .closeNotice span { text-align: left; }
 @media (min-width: 840px) {
   .positionsCompactRoot .positionManageColumn:not([aria-label]) { padding-left: 24px; border-left: 1px solid var(--line); }
-}
-@media (max-width: 359px) {
-  .positionReadState { flex-wrap: wrap; gap: 8px; padding: 14px; }
-  .positionReadState > div { flex-basis: 100%; }
 }
 .positionsCompactRoot .positionActionCard { min-width: 0; }
 .positionsCompactRoot .positionActionCard:not(.positionActionCardReview) { gap: 8px; }
@@ -666,85 +520,13 @@
   .positionsCompactRoot .fieldStack { gap: 8px; }
   .positionsCompactRoot :global(.field-control) { min-height: 48px; padding-inline: 10px; }
   .positionsCompactRoot :global(.amount-control) { min-height: 64px; }
-  .positionsCompactRoot .advancedDetails { margin-top: 8px !important; }
-  .positionsCompactRoot .advancedDetails summary { min-height: 44px; }
-  .positionsCompactRoot .manageHeading h2 { font-size: var(--fs-body); }
   .positionsCompactRoot .positionActionCard { padding: 0; }
   .positionsCompactRoot .positionActionCardReview { padding: 0; }
   .positionsCompactRoot .positionActions :global(.segmented-option) { min-height: 44px; }
-  .positionsCompactRoot .reviewInlineCard { padding: 0 !important; border-radius: var(--radius-md); box-shadow: none; }
-  .positionsCompactRoot .reviewInlineContent { padding: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .formSegmented :global(.segmented-option), .tradeRoot :global(.field-control), .tradeRoot :global(.range-control) { transition: none; }
+  .formSegmented :global(.segmented-option) { transition: none; }
   .formSegmented :global(.segmented-option:active) { transform: none; }
   .slippageHelpPopup, .slippageHelpInline { animation: none; }
 }
-
-.tradeLayout[data-review='true'] { display: block; width: 100%; max-width: 480px; margin-inline: auto; }
-
-/* Short viewports (a Telegram Mini App under its own header): the same parts
-   in the same order, a little tighter, so the leverage slider clears the
-   action on the first screen. Every target keeps 44px. */
-@media (max-width: 640px) and (max-height: 720px) {
-  .tradeRoot :global([data-product-layout='action']).tradeWorkspace, .tradeLayout { gap: 8px; }
-  .tradeRoot .sideControl :global(.segmented) { padding: 2px; }
-  .tradeRoot .sideControl :global(.segmented-option) { min-height: 44px; padding-block: 2px; }
-  .tradeRoot .marketColumn :global(.market-chart-market-switch) { padding: 0 6px 0 12px; }
-  .tradeRoot .marketColumn :global(.market-chart-market-switch .segmented) { padding: 2px; }
-}
-
-/* Editorial market overview and one soft trading surface. */
-.tradePageHeading h1 { font-family: Manrope, var(--font-sans), sans-serif; font-weight: 500; }
-.marketColumn :global(.market-chart-panel) { overflow: hidden; border: 0; border-radius: 20px; box-shadow: none; background: var(--surface); }
-.marketColumn :global(.market-chart-header) {
-  color: var(--text);
-  padding: 26px 24px 16px;
-  background: transparent;
-  align-items: flex-start;
-  flex-direction: column;
-  gap: 14px;
-}
-.marketColumn :global(.market-chart-header > div:last-child) { text-align: left; }
-.marketColumn :global(.market-chart-header .text-display) { font-family: Manrope, sans-serif; font-size: clamp(32px, 4vw, 46px); font-weight: 500; line-height: 1.12; }
-.marketColumn :global(.market-chart-header h2) { font-weight: 500; }
-.marketColumn :global(.market-chart-market-switch) { padding: 0 24px 18px; }
-.marketColumn :global(.market-chart-market-switch .segmented) { border-radius: 999px; padding: 4px; background: var(--surface-2); }
-.marketColumn :global(.market-chart-market-switch .segmented)::before { border-radius: 999px; background: var(--surface); box-shadow: none; }
-.tradeTicket:not(.tradeTicketReview) {
-  border-radius: 20px;
-  background: var(--surface) !important;
-  padding: 16px 20px !important;
-  gap: 8px;
-}
-.tradeTicket:not(.tradeTicketReview) :global(.amount-control) { background: var(--surface-2); border-radius: 14px; --amount-ring: none; }
-.tradeTicket:not(.tradeTicketReview) :global(.range-control) { background: var(--surface-2); }
-.tradeTicket:not(.tradeTicketReview) .tradeCompactLeverage { background: transparent; box-shadow: none; padding-block: 4px 0; gap: 0; }
-.tradeTicket:not(.tradeTicketReview) .sideControl :global(.segmented) { background: var(--bg); border-radius: 999px; padding: 4px; }
-.tradeTicket:not(.tradeTicketReview) .sideControl :global(.segmented)::before { border-radius: 999px; background: var(--surface-2); box-shadow: none; }
-.tradeTicket:not(.tradeTicketReview) .sideControl :global(.segmented-option) { border-radius: 999px; }
-.tradeCompactLeverageValue { border-radius: 999px; background: var(--surface); }
-@media (max-width: 640px) {
-  .marketColumn :global(.market-chart-panel) { border-radius: 20px; background: var(--surface); padding: 8px; }
-  .marketColumn :global(.market-chart-header) { padding: 4px 4px 6px; flex-direction: row; align-items: center; gap: 10px; }
-  .marketColumn :global(.market-chart-header > div:last-child) { text-align: right; }
-  .marketColumn :global(.market-chart-header .text-display) { font-size: clamp(27px, 8vw, 34px); }
-  .marketColumn :global(.market-chart-header h2) { font-size: 15px; }
-  .marketColumn :global(.market-chart-market-switch) { padding: 0; }
-  .marketColumn :global(.market-chart-market-switch .segmented) { padding: 2px; }
-  .marketColumn :global(.market-chart-toggle) { align-self: start; margin: 0; border-radius: 999px; background: var(--surface); }
-  /* Keep the editable value and slider at 44px; trim only the surrounding
-     air so the estimate rows sit higher in the existing ticket. */
-  .tradeRoot .tradeCompactLeverage { padding-block: 0; gap: 0; }
-  .tradeTicket:not(.tradeTicketReview) { padding: 14px 16px !important; gap: 8px; }
-  .tradeLayout { gap: 16px; }
-}
-@media (max-width: 640px) and (max-height: 720px) {
-  .marketColumn :global(.market-chart-panel) { padding-block: 6px; }
-  .marketColumn :global(.market-chart-header) { padding: 4px 2px 6px; }
-  .marketColumn :global(.market-chart-header .text-display) { font-size: 26px; }
-  .tradeTicket:not(.tradeTicketReview) { padding: 12px !important; gap: 8px; }
-  .tradeLayout { gap: 8px; }
-}
-@media (max-width: 360px) { .marketColumn :global(.market-chart-header .text-display) { font-size: 25px; } }

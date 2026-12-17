@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import type { DeepPartial, IChartApi, ISeriesApi, TimeChartOptions, UTCTimestamp } from 'lightweight-charts';
+import type { DeepPartial, IChartApi, ISeriesApi, TickMarkType, Time, TimeChartOptions, UTCTimestamp } from 'lightweight-charts';
 import type { MarketCandleSnapshot, MarketCandle, LiveMarketRange } from '@/lib/liveMarket';
 import type { ChartExportData } from '@/lib/chartExport';
 import { formatScrubTime, RANGE_GRANULARITY_SECONDS, scrubChangePercent, type ChartScrubReading } from '@/lib/chartTime';
@@ -57,9 +57,10 @@ function withAlpha(color: string, alpha: number): string {
   return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
 }
 
+const axisDay = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' });
 const priceCents = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const priceWhole = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
-/** Exact readings (crosshair and last price) always keep cents, grouped. */
+/** The crosshair keeps the exact price, including cents. */
 function formatPrice(price: number) { return priceCents.format(price); }
 /** Omit cents on large whole-dollar scales. A tight BTC range still needs its cents. */
 function formatTickmarks(prices: number[]) {
@@ -71,10 +72,14 @@ function chartOptions(theme: ChartTheme, module: ChartModule): DeepPartial<TimeC
   return {
     layout: { background: { color: 'transparent' }, textColor: theme.axis, fontFamily: theme.font, fontSize: 11, attributionLogo: true },
     localization: { priceFormatter: formatPrice, tickmarksPriceFormatter: formatTickmarks },
-    grid: { vertLines: { visible: false }, horzLines: { color: theme.grid, style: module.LineStyle.Dotted } },
+    grid: { vertLines: { visible: false }, horzLines: { color: withAlpha(theme.grid, 0.72), style: module.LineStyle.Solid } },
     // The bottom margin keeps the line clear of the attribution mark; the fill fades beneath it.
-    rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.14, bottom: 0.24 } },
-    timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false, fixLeftEdge: true, fixRightEdge: true, lockVisibleTimeRangeOnResize: true },
+    rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.17, bottom: 0.23 } },
+    timeScale: {
+      borderVisible: false, timeVisible: true, secondsVisible: false, fixLeftEdge: true, fixRightEdge: true, lockVisibleTimeRangeOnResize: true,
+      tickMarkFormatter: (time: Time, type: TickMarkType) => typeof time === 'number' && type === module.TickMarkType.DayOfMonth
+        ? axisDay.format(time * 1000) : null,
+    },
     crosshair: {
       mode: module.CrosshairMode.Magnet,
       vertLine: { color: theme.axis, width: 1, style: module.LineStyle.Dashed, labelBackgroundColor: theme.label },
@@ -93,10 +98,11 @@ function lineOptions(theme: ChartTheme) {
     lineColor: theme.accent,
     lineWidth: 2 as const,
     relativeGradient: true,
-    topColor: withAlpha(theme.accent, 0.22),
+    topColor: withAlpha(theme.accent, 0.26),
     bottomColor: withAlpha(theme.accent, 0),
     priceLineVisible: false,
-    crosshairMarkerRadius: 5,
+    lastValueVisible: false,
+    crosshairMarkerRadius: 4,
     crosshairMarkerBorderWidth: 2,
     crosshairMarkerBorderColor: theme.surface,
     crosshairMarkerBackgroundColor: theme.accent,
@@ -104,7 +110,11 @@ function lineOptions(theme: ChartTheme) {
 }
 
 function candleOptions(theme: ChartTheme) {
-  return { upColor: theme.up, downColor: theme.down, borderVisible: false, wickUpColor: theme.up, wickDownColor: theme.down };
+  return {
+    upColor: theme.up, downColor: theme.down, borderVisible: false,
+    wickUpColor: theme.up, wickDownColor: theme.down,
+    priceLineVisible: false, lastValueVisible: false,
+  };
 }
 
 function addPriceSeries(chart: IChartApi, module: ChartModule, style: ChartStyle, theme: ChartTheme): SeriesEntry {
@@ -145,6 +155,7 @@ export function TradeMarketPlot({ snapshot, chartStyle, onScrub, onReady }: {
   const host = useRef<HTMLDivElement>(null);
   const plot = useRef<Plot | null>(null);
   const bars = useMemo(() => tradeChartBars(snapshot, chartStyle), [snapshot, chartStyle]);
+  const indexByTime = useMemo(() => new Map(bars.map((bar, index) => [bar.timestamp, index])), [bars]);
 
   useEffect(() => {
     let active = true;
@@ -189,7 +200,7 @@ export function TradeMarketPlot({ snapshot, chartStyle, onScrub, onReady }: {
     if (replace) state.chart.timeScale().fitContent();
   }, [engine, chartStyle, bars]);
 
-  const index = selectedTime == null ? -1 : bars.findIndex(bar => bar.timestamp === selectedTime);
+  const index = selectedTime == null ? -1 : indexByTime.get(selectedTime) ?? -1;
   const selected = bars[index];
   const readout = selected ?? bars[bars.length - 1];
   const firstOpen = bars[0].open;

@@ -564,12 +564,19 @@ export default function EarnPage() {
     return () => window.cancelAnimationFrame(frame);
   }, [inputStage, viewEarningsRequested]);
 
+  const currentQuote = fxSaveApyStatus === 'ready' && fxSaveApyObservationIsCurrent(fxSaveApy) ? fxSaveApy : null;
   // Editing an amount or switching the form should not rebuild the history plot.
   const historyChart = useMemo(() => <FxSaveHistory currentApy={<div className={presentation.quotedApy}>
     <MetricLabel minimalHelp label="Current APY" definition="fxSaveApy" />
-    {fxSaveApy && fxSaveApyStatus === 'ready' ? <strong>{fxSaveApy.apy.toFixed(2)}%</strong>
+    {currentQuote ? <strong>{currentQuote.apy.toFixed(2)}%</strong>
       : <strong><MissingValue width="sm" status={fxSaveApyStatus === 'loading' ? 'loading' : 'unavailable'} label={fxSaveApyStatus === 'loading' ? 'Loading current vault APY' : 'Current vault APY unavailable'} /></strong>}
-  </div>} />, [fxSaveApy, fxSaveApyStatus]);
+  </div>} />, [currentQuote, fxSaveApyStatus]);
+  const canRetryConfig = !readPending.config && readWarnings.includes('vault configuration')
+    && (mode !== 'withdraw' || detail === 'Configuration');
+  const vaultConfiguration = useMemo(() => (
+    <VaultDetails loading={readPending.config} config={displayConfig}
+      retry={canRetryConfig ? () => void load(true) : undefined} />
+  ), [readPending.config, displayConfig, canRetryConfig, load]);
 
   return (
     <AppShell>
@@ -602,7 +609,7 @@ export default function EarnPage() {
         </header>}
         {(inputStage || mode === 'claim') && <div ref={vaultOverviewRef} tabIndex={-1} role="region" aria-label="fxSAVE vault overview" className={presentation.summarySlot} data-claim-background={mode === 'claim'}>
           <SavingsSummary configLoading={readPending.config}
-            config={displayConfig} fxSaveApy={fxSaveApy} fxSaveApyStatus={fxSaveApyStatus} onHistory={openHistory} />
+            config={displayConfig} fxSaveApy={currentQuote} fxSaveApyStatus={fxSaveApyStatus} onHistory={openHistory} />
         </div>}
         <div className={presentation.actionColumn}>
         <EarnClaimSheet mode={mode} stage={reviewStage} onClose={() => changeMode('withdraw')} triggerRef={claimTriggerRef}>
@@ -667,10 +674,7 @@ export default function EarnPage() {
               {historyChart}
             </div>
             {(detail === 'Overview' || detail === 'Configuration') &&
-            <div className={presentation.termsCard}>
-              <VaultDetails loading={readPending.config} config={displayConfig}
-                retry={!readPending.config && readWarnings.includes('vault configuration') && (mode !== 'withdraw' || detail === 'Configuration') ? () => void load(true) : undefined} />
-            </div>}
+              <div className={presentation.termsCard}>{vaultConfiguration}</div>}
             {(detail === 'Overview' || detail === 'Activity') && <FxSaveActivity />}
           </div>
         </div>}
@@ -713,7 +717,7 @@ function SavingsSummary({ configLoading, config, fxSaveApy, fxSaveApyStatus, onH
   return <div className={presentation.overview}>
     <div className={presentation.balanceTop}>
       <div className={presentation.rate}>
-        <small><button type="button" onClick={onHistory} aria-label="View yield history" aria-controls="earn-performance">APY</button><InfoHelp label="APY" definition="fxSaveApy" minimal /></small>
+        <small><button type="button" onClick={onHistory} aria-label="View yield history" aria-controls="earn-performance">Current APY</button><InfoHelp label="APY" definition="fxSaveApy" minimal /></small>
         <strong>{currentApy
           ? <ValueOrSkeleton value={`${currentApy.apy.toFixed(2)}%`} width="sm" label="fxSAVE APY" />
           : <MissingValue width="sm" status={fxSaveApyStatus === 'loading' ? 'loading' : 'unavailable'} label={fxSaveApyStatus === 'loading' ? 'Loading fxSAVE APY' : 'fxSAVE APY unavailable'} />}</strong>
@@ -865,9 +869,15 @@ function directFxSaveEstimate(
   return undefined;
 }
 
-function VaultAmount({ value, symbol, decimals = 18 }: { value: bigint; symbol: string; decimals?: number }) {
+function VaultAmount({ value, symbol, decimals = 18, estimate = false }: { value: bigint; symbol: string; decimals?: number; estimate?: boolean }) {
   const { usd, showUsd, toggle } = useAmountInUnit(formatUnits(value, decimals), symbol);
-  const token = `${formatDisplayAmount(value, decimals, decimals)} ${symbol}`;
+  const fullAmount = formatDisplayAmount(value, decimals, decimals);
+  const exact = `${fullAmount} ${symbol}`;
+  const amount = estimate ? formatDisplayAmount(value, decimals, 5) : fullAmount;
+  const token = amount !== fullAmount ? <span title={exact}>
+    <span className="sr-only">{exact}</span>
+    <span aria-hidden="true">{value > 0n && amount === '0' ? '< 0.00001' : amount} {symbol}</span>
+  </span> : exact;
   if (usd === null) return <>{token}</>;
   const dollars = <span title="Estimated USD value"><span className="sr-only">Estimated USD value </span>{formatUsd(usd)}</span>;
   return <>
@@ -881,7 +891,7 @@ function VaultAmount({ value, symbol, decimals = 18 }: { value: bigint; symbol: 
 function EstimateRow({ label, amount, symbol, note, loading }: { label: string; amount?: bigint; loading?: boolean; symbol: 'fxSP' | 'fxSAVE'; note?: string }) {
   return <div className={presentation.estimateRow}>
     <div><span><TokenIcon symbol={symbol} size={15} /><MetricLabel minimalHelp label={label} help={note} /></span>
-      <strong>{amount !== undefined ? <VaultAmount value={amount} symbol={symbol} /> : <MissingValue width="lg" status={loading ? 'loading' : 'unavailable'} label={label + (loading ? ' loading' : ' unavailable')} />}</strong></div>
+      <strong>{amount !== undefined ? <VaultAmount estimate value={amount} symbol={symbol} /> : <MissingValue width="lg" status={loading ? 'loading' : 'unavailable'} label={label + (loading ? ' loading' : ' unavailable')} />}</strong></div>
   </div>;
 }
 
@@ -937,7 +947,7 @@ function VaultDetails({ config, loading, retry }: { config: SaveConfig | null; l
       <div className={presentation.termsActions}>
         {retry && <VaultTermsRetry label="Retry vault configuration" onRetry={retry} />}
         <a href={`https://etherscan.io/address/${FX_SAVE_TOKEN_ADDRESS}`} target="_blank" rel="noopener noreferrer"
-          aria-label="View fxSAVE vault contract on Etherscan (opens in a new tab)">Etherscan <ExternalLink size={12} aria-hidden="true" /></a>
+          aria-label="View fxSAVE vault contract on Etherscan (opens in a new tab)"><span>Etherscan</span><ExternalLink size={12} aria-hidden="true" /></a>
       </div>
     </header>
     <div className={presentation.configGroups}>

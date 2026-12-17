@@ -8,7 +8,7 @@ const { chromium, expect } = require('@playwright/test');
 const url = process.env.LANDING_URL || 'http://127.0.0.1:4355/';
 const captures = resolve(import.meta.dirname, '../review/motion');
 await mkdir(captures, { recursive: true });
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, channel: process.env.E2E_BROWSER_CHANNEL || undefined });
 try {
   for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [820, 1180], [1024, 768], [1440, 900]]) {
     const context = await browser.newContext({ viewport: { width, height }, hasTouch: true,
@@ -34,16 +34,17 @@ try {
       return {
         copy: rectangle(document.querySelector('.hero-copy')),
         hero: rectangle(document.querySelector('.hero')),
-        markIsBackground: getComputedStyle(document.querySelector('.hero-emblem')).zIndex === '-1',
+        markIsDecorative: getComputedStyle(document.querySelector('.hero-emblem')).pointerEvents === 'none',
         controls: [...document.querySelectorAll('.hero .button')].map(node => ({
-          radius: getComputedStyle(node).borderRadius,
+          radius: parseFloat(getComputedStyle(node).borderRadius),
+          height: node.offsetHeight,
         })),
       };
     });
-    assert.ok(heroGeometry.markIsBackground, 'The emblem stays behind hero content');
+    assert.ok(heroGeometry.markIsDecorative, 'The emblem is transparent to pointer input');
     assert.ok(heroGeometry.copy.left >= heroGeometry.hero.left && heroGeometry.copy.right <= heroGeometry.hero.right,
       `${width}px: hero copy fits within the opening`);
-    assert.ok(heroGeometry.controls.every(control => control.radius === '2px'), 'Keep the approved square action shape');
+    assert.ok(heroGeometry.controls.every(control => control.radius >= control.height / 2), 'Hero actions stay fully rounded');
     // The complete hero is taller than the shortest phone viewport.
     await page.locator('.hero .actions').scrollIntoViewIfNeeded();
     assert.ok(await page.locator('.hero .button').evaluateAll(nodes => nodes.every(node => {
@@ -98,11 +99,31 @@ try {
     await page.locator('.move-card .product-link').focus();
     assert.equal(await page.locator('.product-grid').evaluate(node => getComputedStyle(node).opacity), '1');
     await page.locator('#tab-borrow').click();
-    await page.locator('#tab-trade').click();
+    await page.keyboard.press('ArrowRight');
+    for (const control of ['#tab-trade', '#outcome-trade .outcome-cta']) {
+      const item = page.locator(control);
+      await item.focus();
+      assert.equal(await item.evaluate(node => getComputedStyle(node).outlineColor), 'rgb(36, 89, 232)');
+    }
+    assert.equal(await page.locator('.calculator-controls').getAttribute('data-reveal'), null);
+    assert.equal(await page.locator('.calculator-controls').evaluate(node => node.getAnimations().length), 0);
     await page.locator('#tab-earn').click();
     await expect(page.locator('#tab-earn')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('.outcome-panel:visible')).toHaveCount(1);
     await expect.poll(() => page.locator('.outcome-frame').evaluate(node => node.getAnimations({ subtree: true }).filter(animation => animation.playState === 'running').length)).toBe(0);
+    await expect(page.locator('[data-market-refresh]')).toBeEnabled();
+    await expect(page.locator('[data-earn-availability]')).toBeHidden();
+    await expect(page.locator('[data-earn-projection]')).toHaveAccessibleName('Live APY unavailable');
+    await expect(page.locator('[data-earn-projection]')).toHaveText('—');
+    // Repeat the tap within the same frame so this covers interruption even on slow devices.
+    const keptTransition = await page.locator('#tab-trade').evaluate(tab => {
+      const frame = document.querySelector('.outcome-frame');
+      tab.click();
+      const transition = frame.getAnimations()[0];
+      tab.click();
+      return Boolean(transition) && frame.getAnimations().includes(transition);
+    });
+    assert.ok(keptTransition, 'Reselecting Trade preserves the active height transition');
     await page.locator('#tab-borrow').click();
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
@@ -125,6 +146,7 @@ try {
     console.log(`${width}px: menu, focus, interruption, reduced motion${width < 760 ? ', rail and native touch' : ''} passed`);
   }
   const page = await browser.newPage();
+  await page.route('**/api/market-data', route => route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }));
   await page.addInitScript(() => { window.IntersectionObserver = undefined; });
   await page.goto(url, { waitUntil: 'networkidle' });
   await expect(page.locator('[data-reveal="waiting"]')).toHaveCount(0);

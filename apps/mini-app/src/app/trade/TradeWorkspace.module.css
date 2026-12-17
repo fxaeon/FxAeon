@@ -1,8 +1,16 @@
-.root { min-width: 0; color: var(--text); }
-.workspace { width: min(100%, 1056px); margin-inline: auto; gap: 12px; }
-.heading { align-items: center; margin: 0; }
+.root { min-width: 0; color: var(--text); font-family: var(--font-sans), sans-serif; }
+.workspace { width: min(100%, 1056px); margin-inline: auto; gap: 16px; }
+.root .workspace .heading { display: flex; align-items: center; justify-content: space-between; margin: 0; }
+.root .workspace .heading h1 {
+  font-family: var(--font-sans), sans-serif;
+  font-size: 30px;
+  line-height: 1.12;
+  font-weight: 700;
+  letter-spacing: -.045em;
+}
+.workspace > section > div > h2 { font-size: 20px; font-weight: 700; letter-spacing: -.035em; }
 .heading > :first-child { flex-shrink: 0; }
-.layout { display: grid; min-width: 0; gap: 14px 12px; align-items: start; }
+.layout { display: grid; min-width: 0; gap: 14px; align-items: start; }
 .market, .order, .context { min-width: 0; }
 .market { grid-area: market; }
 .order { grid-area: order; }
@@ -14,11 +22,32 @@
   align-items: baseline;
   align-content: center;
   justify-content: center;
-  gap: 0 6px;
+  gap: 2px 6px;
   min-height: 44px;
 }
-.order .ticketHead :global(.segmented-option > span + span) { margin-top: 0; }
-.order :global(.trade-ticket .amount-control) { padding-block: 8px; }
+.order .ticketHead :global(.segmented-option > span + span) {
+  margin-top: 0;
+  color: var(--mut);
+  opacity: 1;
+  font-size: 12px;
+  font-weight: 500;
+}
+.order .ticketHead :global(.segmented-option-active > span + span) {
+  color: color-mix(in srgb, currentColor 70%, var(--text));
+}
+.order .ticketHead :global(.segmented-option > span:first-child) { font-size: 15px; font-weight: 650; letter-spacing: -.02em; }
+@media (max-width: 899px) {
+  .root .workspace .heading h1 { font-size: 29px; }
+  .workspace { gap: 10px; width: min(100%, 568px); }
+  .order :global(.trade-ticket .amount-control) { padding-block: 8px; }
+}
+@media (max-width: 760px) {
+  .workspace .layout { gap: 10px; }
+}
+@media (max-width: 359px) {
+  .order .ticketHead :global(.segmented-option) { column-gap: 4px; padding-inline: 3px; }
+  .order .ticketHead :global(.segmented-option > span:first-child) { font-size: 14px; }
+}
 .layout:not([data-review]) { grid-template-areas: 'market' 'order' 'context'; }
 .layout[data-review] { grid-template-areas: 'order'; width: min(100%, 480px); margin-inline: auto; }
 @media (min-width: 900px) {
@@ -26,9 +55,15 @@
 }
 /* Allow for the market switch and chart toggle, the gap, and the ticket. */
 @container trade (min-width: 772px) {
-  .layout:not([data-review]) { grid-template-columns: minmax(384px, 1fr) minmax(360px, 400px); grid-template-areas: 'market order' 'context order'; gap: 14px 28px; }
+  .layout:not([data-review]) {
+    --trade-side-by-side: 1;
+    grid-template-columns: minmax(384px, 1fr) minmax(360px, 400px);
+    grid-template-areas: 'market order' 'context order';
+    gap: 20px;
+  }
   .order { position: sticky; top: 0; }
 }
-@media (max-width: 899px) {
-  .workspace { width: min(100%, 568px); }
+@container trade (width < 772px) {
+  .root .workspace .heading,
+  .layout:not([data-review]) { width: min(100%, 568px); margin-inline: auto; }
 }

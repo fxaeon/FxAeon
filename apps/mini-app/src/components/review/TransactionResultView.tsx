@@ -128,10 +128,12 @@ export function TransactionResultView({
       ? <TransactionHashLink key={`${step.index}-${step.hash}`} step={step} chainId={result.chainId} /> : null)}
   </div>;
   const readbackState = positionReadback ? 'verified' : refreshing ? 'refreshing' : 'unavailable';
+  const positionTitle = simulated ? 'Simulated position' : 'Position';
   const readbackFacts = positionReadback?.facts ?? ['Collateral', 'Debt', 'Leverage'].map(label => ({ label, value: refreshing ? '—' : 'Unavailable' }));
   const readbackSection = <section className={receiptStyles.position} aria-label="Latest position read" data-position-readback={readbackState}>
-    <p>{positionReadback ? <span role="status">{simulated ? 'Simulated position' : 'Position'} #{positionReadback.key.split(':')[2]} · updated</span>
-      : <MissingValue width="lg" loading={refreshing} label={refreshing ? 'Position updating' : 'Position values unavailable'} />}</p>
+    <h4>{positionReadback ? <span role="status">{positionTitle} #{positionReadback.key.split(':')[2]} · updated</span>
+      : refreshing ? <MissingValue width="lg" loading label="Position updating" /> : positionTitle}</h4>
+    {readbackState === 'unavailable' && <span className="sr-only" role="status" aria-label="Position values unavailable" />}
     <dl>{readbackFacts.map(fact => {
       const parts = tokenAmountParts(fact);
       const token = <ReviewFactValue fact={fact} />;
@@ -164,7 +166,10 @@ export function TransactionResultView({
             <CompactTransactionFooter result={result} receipts={receipts} embedded />
             </div>
           </>}
-          {bridgeTracker?.(provenSuccess ? destinationTxHash => <CompactTransactionFooter result={result} receipts={receipts} headingRef={headingRef} destinationReceipt={{ chainId: result.chainId === 1 ? 8453 : 1, hash: destinationTxHash }} /> : undefined)}
+          {bridgeTracker?.(provenSuccess ? destinationTxHash => (
+            <CompactTransactionFooter result={result} receipts={receipts} embedded={!simulated}
+              destinationReceipt={{ chainId: result.chainId === 1 ? 8453 : 1, hash: destinationTxHash }} />
+          ) : undefined)}
           {!bridgeTracker && !conciseSuccess && <section className={styles.resultRecovery} aria-label="Transaction status">
             <TransactionHero tone={safePresentation.tone === 'danger' ? 'danger' : safePresentation.tone === 'success' ? 'success' : 'warning'}
               title={safePresentation.title} headingRef={headingRef} caption={reviewIdentity?.name && recoveryWarning ? <><span>{reviewIdentity.name}</span> · <span>{recoveryWarning}</span></> : reviewIdentity?.name ?? recoveryWarning} legs={[]} tokens={reviewIdentity?.symbol ? [{ symbol: reviewIdentity.symbol }] : []} />

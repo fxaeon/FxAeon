@@ -38,6 +38,11 @@ export function BridgeResultCard({
   const destinationAmount = delivered ? receivedAmount : estimatedAmount || undefined;
   const sourceKnown = sourceAmount !== undefined;
   const sourceDisplay = sourceKnown ? sourceAmount : requestedAmount || undefined;
+  const route = `${sourceChain} → ${destinationChain}`;
+  // The delivery heading already names the received amount. Use its label for
+  // the route only when the verified amount actually leads the receipt.
+  const routeUnderAmount = delivered && !simulated && Boolean(receivedAmount);
+  const caption = failed ? sourceReverted ? 'Source reverted' : 'Delivery unverified · do not repeat' : route;
   const title = delivered ? simulated ? 'Bridge complete' : `${token} received on ${destinationChain}`
     : failed ? sourceReverted ? 'Bridge not completed' : 'Bridge needs attention'
     : sourceConfirmed ? 'Bridge in progress' : sourceTxHash ? 'Bridge submitted' : 'Bridge not submitted';
@@ -51,12 +56,22 @@ export function BridgeResultCard({
     <TransactionHero tone={delivered ? 'success' : failed ? 'danger' : 'review'} title={title} headingRef={headingRef} live
       headingLabel={delivered && simulated ? `Simulated result: ${title}` : undefined}
       legs={legs} lead={delivered && destinationAmount ? 1 : 0}
-      labels={{ 'Requested amount': 'Requested', 'Received amount': 'Received', 'Destination amount': `On ${destinationChain}` }}
+      labels={{
+        'Requested amount': 'Requested',
+        'Received amount': 'Received',
+        'Destination amount': `On ${destinationChain}`,
+        Received: routeUnderAmount ? route : 'Received',
+      }}
       tokens={[{ symbol: token, chainId: chainId(sourceChain) }, { symbol: token, chainId: chainId(destinationChain) }]}
-      caption={failed ? sourceReverted ? 'Source reverted' : 'Delivery unverified · do not repeat' : `${sourceChain} → ${destinationChain}`}
+      caption={routeUnderAmount ? undefined : caption}
       ariaLabel="Bridge outcome" provenance={simulated ? 'simulation' : delivered ? 'receipt' : 'mixed'} />
     {simulated && !conciseComplete && <p className={styles.simulation}>Simulation · no real funds moved</p>}
-    {!conciseComplete && <div className={styles.timeline} aria-label="Bridge progress"><BridgeReceiptRow label={sourceConfirmed ? 'Source confirmed' : 'Source transaction'} chain={sourceChain} hash={sourceTxHash} simulated={simulated} status={sourceReverted ? 'Reverted' : sourceConfirmed ? 'Confirmed' : sourceTxHash ? 'Pending' : 'Not submitted'} /><BridgeReceiptRow label={`Delivering to ${destinationChain}`} chain={destinationChain} hash={destinationTxHash} simulated={simulated} status={delivered ? 'Confirmed' : destinationTxHash ? 'Confirming' : 'Pending'} /></div>}
+    {!conciseComplete && <div className={styles.timeline} aria-label="Bridge progress">
+      <BridgeReceiptRow chain={sourceChain} hash={sourceTxHash} simulated={simulated}
+        status={sourceReverted ? 'Reverted' : sourceConfirmed ? 'Confirmed' : sourceTxHash ? 'Pending' : 'Not submitted'} />
+      <BridgeReceiptRow chain={destinationChain} hash={destinationTxHash} simulated={simulated}
+        status={delivered ? 'Confirmed' : destinationTxHash ? 'Confirming' : 'Pending'} />
+    </div>}
     {recipient && <div className={styles.recipient}><span>Recipient</span><span title={recipient}>{compactAddress(recipient)}</span></div>}
     {retryAction}
 
@@ -65,13 +80,17 @@ export function BridgeResultCard({
 }
 
 /** One step of the transfer as a quiet row: what it is, its state, and its receipt once a hash exists. */
-export function BridgeReceiptRow({ label, chain, hash, status, simulated }: { label: string; chain: Chain; hash?: string | null; status: string; simulated: boolean }) {
+function BridgeReceiptRow({ chain, hash, status, simulated }: { chain: Chain; hash?: string | null; status: string; simulated: boolean }) {
   const confirmed = status === 'Confirmed';
   // Only a step actually under way turns; one not yet submitted holds still.
-  const Icon = confirmed ? CheckCircle2 : status === 'Reverted' ? XCircle : ['Pending', 'Confirming'].includes(status) && hash !== null ? LoaderCircle : Clock3;
-  const content = <><Icon size={17} aria-hidden="true" /><span><span>{label}</span><small>{simulated ? `Simulated · ${status.toLowerCase()}` : status}</small></span>{!simulated && hash && <ExternalLink size={15} aria-hidden="true" />}</>;
   const url = hash && /^0x[0-9a-f]{64}$/i.test(hash) ? `${chain === 'Base' ? 'https://basescan.org' : 'https://etherscan.io'}/tx/${hash}` : undefined;
-  return !simulated && url ? <a className={styles.receipt} data-status={status} href={url} target="_blank" rel="noopener noreferrer" aria-label={`${label}: ${status}. View receipt on ${chain} (opens in a new tab)`} onClick={event => {
+  const Icon = confirmed ? CheckCircle2 : status === 'Reverted' ? XCircle : url ? LoaderCircle : Clock3;
+  const content = <>
+    <Icon size={17} aria-hidden="true" />
+    <span><span>{chain}</span><small>{simulated ? `Simulated · ${status.toLowerCase()}` : status}</small></span>
+    {!simulated && url && <ExternalLink size={15} aria-hidden="true" />}
+  </>;
+  return !simulated && url ? <a className={styles.receipt} data-status={status} href={url} target="_blank" rel="noopener noreferrer" aria-label={`${chain}: ${status}. View receipt (opens in a new tab)`} onClick={event => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (openExternalLink(url)) event.preventDefault();
   }}>{content}</a> : <div className={styles.receipt} data-status={status}>{content}</div>;

@@ -134,6 +134,31 @@ test('CoinGecko history rate limits fall back to validated Coinbase candles for 
   assert.ok(requests[1]?.includes('/products/ETH-USD/candles'));
 });
 
+test('compact history tries each provider once when both fail', async () => {
+  const requests: string[] = [];
+  const request: typeof fetch = async input => {
+    const url = String(input);
+    requests.push(url);
+    return Response.json({}, { status: isCoinbaseCandlesRequest(url) ? 503 : 429 });
+  };
+  await assert.rejects(fetchMarketHistoryWithCoinbaseFallback('BTC', '1D', request), /Coinbase candle service returned 503/);
+  assert.equal(requests.length, 2);
+  assert.match(requests[0]!, /\/coins\/bitcoin\/market_chart/);
+  assert.match(requests[1]!, /\/products\/BTC-USD\/candles/);
+});
+
+test('cancelled compact history skips the fallback', async () => {
+  const controller = new AbortController();
+  let calls = 0;
+  const request: typeof fetch = async () => {
+    calls++;
+    controller.abort();
+    throw controller.signal.reason;
+  };
+  await assert.rejects(fetchMarketHistoryWithCoinbaseFallback('ETH', '1D', request, controller.signal), { name: 'AbortError' });
+  assert.equal(calls, 1);
+});
+
 test('reconnect delay is bounded and the controller tears down when paused', () => {
   assert.ok(liveMarketReconnectDelay(0, () => 0) >= 640);
   assert.ok(liveMarketReconnectDelay(100, () => 1) <= 36_000);

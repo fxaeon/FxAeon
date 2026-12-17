@@ -60,7 +60,9 @@ test.beforeAll(async () => {
       import RoutePriceProvider from '@/components/RoutePriceProvider';
       import {useUsdPrices} from '@/components/PriceContext';
       import {priceDemandRegistry} from '@/lib/priceDemand';
+      import {liveMarketStore} from '@/lib/liveMarketStore';
       const h = globalThis.__priceBoundary = {mounts:0,unmounts:0,reads:0,activeReads:0,controllers:0,activeSockets:0,maxSockets:0,refreshes:0};
+      h.watch = () => liveMarketStore.subscribe(() => {});
       function Child() {
         const snapshot = useUsdPrices();
         const [draft,setDraft] = useState('');
@@ -126,7 +128,7 @@ async function open(page: Page, { demand = true, cached = false, fail = false } 
 
 async function state(page: Page) {
   return page.evaluate(() => (globalThis as unknown as { __priceBoundary: {
-    mounts: number; unmounts: number; reads: number; activeReads: number; activeSockets: number; maxSockets: number;
+    mounts: number; unmounts: number; reads: number; activeReads: number; controllers: number; activeSockets: number; maxSockets: number;
     refreshes: number; snapshot: { status: string; prices: Record<string, number>; updatedAt: number | null };
   } }).__priceBoundary);
 }
@@ -138,6 +140,7 @@ test('wallet children mount before price loading and retain their DOM, draft and
   expect((await state(page)).snapshot.status).toBe('loading');
   expect((await state(page)).refreshes).toBe(0);
   expect((await state(page)).reads).toBe(0);
+  await page.evaluate(`window.stopQuote = window.__priceBoundary.watch();`);
   release();
   await expect.poll(async () => (await state(page)).reads).toBe(1);
   await page.evaluate(`window.__priceBoundary.finishRead()`);
@@ -155,8 +158,9 @@ test('late demand restores cache as stale, keeps timestamps, then publishes veri
   const release = await open(page, { demand: false, cached: true });
   release();
   await expect.poll(async () => (await state(page)).activeSockets).toBe(0);
-  // Wait for runtime publication, not just for the initial context default.
-  await expect.poll(() => page.evaluate(`window.__priceBoundary.controllers`)).toBeGreaterThan(0);
+  // A queued refresh settles after publication even when demand is off.
+  await page.evaluate(`window.__priceBoundary.refresh()`);
+  expect((await state(page)).controllers).toBe(0);
   expect((await state(page)).reads).toBe(0);
   await page.evaluate(`window.__priceBoundary.setDemand(true)`);
   await expect.poll(async () => (await state(page)).snapshot.status).toBe('stale');
@@ -168,9 +172,56 @@ test('late demand restores cache as stale, keeps timestamps, then publishes veri
   await expect.poll(async () => (await state(page)).snapshot.status).toBe('ready');
   expect((await state(page)).snapshot.prices.ETH).toBe(100);
   expect((await state(page)).snapshot.updatedAt!).toBeGreaterThan(cached.updatedAt!);
+  expect((await state(page)).controllers).toBe(0);
   await page.evaluate(`window.__priceBoundary.setDemand(false)`);
   await expect.poll(async () => (await state(page)).activeSockets).toBe(0);
-  expect((await state(page)).maxSockets).toBe(1);
+  expect((await state(page)).maxSockets).toBe(0);
+});
+
+test('quote consumers share one foreground ticker while HTTP prices keep polling independently', async ({ page }) => {
+  await page.clock.install();
+  const release = await open(page);
+  release();
+  await expect.poll(async () => (await state(page)).reads).toBe(1);
+  await page.evaluate(`window.__priceBoundary.finishRead()`);
+  await expect.poll(async () => (await state(page)).snapshot.status).toBe('ready');
+  await page.clock.fastForward(31_000);
+  await expect.poll(async () => (await state(page)).reads).toBe(2);
+  expect((await state(page)).controllers).toBe(0);
+
+  await page.evaluate(`window.stopFirst = window.__priceBoundary.watch();`);
+  await expect.poll(async () => (await state(page)).activeSockets).toBe(1);
+  await page.evaluate(`window.stopSecond = window.__priceBoundary.watch(); window.stopFirst();`);
+  expect((await state(page)).activeSockets).toBe(1);
+  expect((await state(page)).reads).toBe(2);
+  expect((await state(page)).activeReads).toBe(1);
+
+  const visibility = (value: 'hidden' | 'visible') => page.evaluate(next => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: next });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, value);
+  await visibility('hidden');
+  await expect.poll(async () => (await state(page)).activeReads).toBe(0);
+  expect((await state(page)).activeSockets).toBe(0);
+  await page.clock.fastForward(31_000);
+  expect((await state(page)).reads).toBe(2);
+  await visibility('visible');
+  await expect.poll(async () => (await state(page)).reads).toBe(3);
+  expect((await state(page)).activeSockets).toBe(1);
+  await page.context().setOffline(true);
+  await expect.poll(async () => (await state(page)).activeSockets).toBe(0);
+  await page.context().setOffline(false);
+  await expect.poll(async () => (await state(page)).activeSockets).toBe(1);
+  expect((await state(page)).controllers).toBe(1);
+
+  await page.evaluate(`window.stopSecond();`);
+  await expect.poll(async () => (await state(page)).activeSockets).toBe(0);
+  expect((await state(page)).activeReads).toBe(1);
+  await page.evaluate(`window.__priceBoundary.finishRead()`);
+  await expect.poll(async () => (await state(page)).activeReads).toBe(0);
+  await page.clock.fastForward(31_000);
+  await expect.poll(async () => (await state(page)).reads).toBe(5);
+  expect((await state(page)).controllers).toBe(1);
 });
 
 test('unmount before the runtime arrives releases refresh waiters and starts no price reads', async ({ page }) => {

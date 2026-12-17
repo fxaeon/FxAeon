@@ -97,3 +97,12 @@ export function formatBorrowFundingEightHour(ratio: bigint): string {
   const fraction = (shown % 10_000n).toString().padStart(4, '0').replace(/0+$/, '');
   return `${shown * unit === ratio ? '' : '≈ '}${shown / 10_000n}${fraction ? `.${fraction}` : ''}%`;
 }
+
+/** Round the overview headline in integer hundredths of a percent. */
+export function formatBorrowOverviewApr(ratio: bigint): string {
+  const hundredth = 10n ** 14n;
+  if (ratio > 0n && ratio < hundredth) return formatBorrowFundingApr(ratio);
+  const rounded = (ratio + hundredth / 2n) / hundredth;
+  const prefix = rounded * hundredth === ratio ? '' : '≈ ';
+  return `${prefix}${rounded / 100n}.${String(rounded % 100n).padStart(2, '0')}%`;
+}

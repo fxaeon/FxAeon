@@ -56,10 +56,15 @@ export function CompactTransactionFooter({ result, receipts, destinationReceipt,
       <dd className={styles.fee} data-fee-state={model.feeState} title={model.feeDescription} aria-label={model.feeDescription} tabIndex={0}>
         {model.feeState === 'incomplete' ? <MissingValue width="md" status="unavailable" label="Fee data incomplete" /> : <>
           <span>{model.feeValue}</span>
-          {model.feeNote && <MissingValue width="xs" loading={quote.status === 'loading'} announce={false} label={quote.status === 'loading' ? 'Loading fee value in USD' : 'Fee value in USD unavailable'} />}
+          {model.feeState === 'price-unavailable' && (quote.status === 'loading'
+            ? <MissingValue width="xs" loading announce={false} label="Loading fee value in USD" />
+            : <span className="sr-only" role="status" aria-live="off" aria-label="Fee value in USD unavailable" />)}
         </>}
       </dd>
     </dl>
-    {embedded && model.explorerUrl && <div className={styles.row}><span className={styles.receiptLabel}>Transaction</span>{links}</div>}
+    {embedded && model.explorerUrl && <div className={styles.row}>
+      <span className={styles.receiptLabel}>{model.destinationExplorerUrl ? 'Receipts' : 'Transaction'}</span>
+      {links}
+    </div>}
   </section>;
 }

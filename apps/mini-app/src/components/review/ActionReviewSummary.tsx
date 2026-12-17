@@ -1,5 +1,6 @@
 import { ReviewFactValue } from './ReviewFactValue';
 import { MetricLabel } from '../InfoHelp';
+import { reviewTermHelp } from './ReviewTermRow';
 import { reviewHelpDefinition } from './reviewHelp';
 import { AmountUsd, FeeUsd } from './AmountUsd';
 import { reviewFactLabel } from './reviewHierarchy';
@@ -82,7 +83,8 @@ export function PositionOutcomeSummary({ facts, newPosition = false }: { facts: 
     <section className={presentationStyles.positionOutcome} data-new-position={newPosition || undefined} aria-label={newPosition ? 'Estimated position' : 'Current and expected position values'}>
       {!newPosition && <div className={presentationStyles.positionOutcomeHeading}><span>Current → estimated</span></div>}
       <dl>{facts.map((fact) => <div key={fact.label}>
-        <dt><MetricLabel minimalHelp label={fact.label === 'Debt' ? 'Total debt' : fact.label === 'Loan-to-value' ? 'LTV' : fact.label} definition={reviewHelpDefinition(fact.label)} /></dt>
+        <dt><MetricLabel minimalHelp label={fact.label === 'Debt' ? 'Total debt' : fact.label === 'Loan-to-value' ? 'LTV' : fact.label} definition={reviewHelpDefinition(fact.label)}
+          help={reviewTermHelp({ label: fact.label, value: fact.after, title: fact.afterTitle })} /></dt>
         <dd><span className={presentationStyles.positionPair}>
           {!newPosition && <><ReviewFactValue fact={{ label: fact.label, value: fact.before }} /><span aria-hidden="true">→</span></>}<strong><ReviewFactValue fact={{ label: fact.label, value: fact.after }} /></strong>
         </span></dd>

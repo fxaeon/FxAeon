@@ -1,7 +1,10 @@
 /** Pure, display-only performance math. Never a quote or transaction input. */
+export const HISTORY_DEADLINE_MS = 30_000;
 export const HISTORY_DAY_MS = 86_400_000;
 export const RETURN_WINDOW_MS = 30 * HISTORY_DAY_MS;
 export const HISTORY_TARGET_TOLERANCE_MS = 60_000;
+/** An archive scan already ran. Only an explicit new read should start another. */
+export class NavArchiveUnavailableError extends Error {}
 export type SharePricePoint = { timestamp: number; price: number };
 export type NavHistoryPoint = SharePricePoint & { windowStart?: SharePricePoint };
 export type ReturnPoint = { timestamp: number; value: number };

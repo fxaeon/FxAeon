@@ -7,20 +7,19 @@
 
 .hero :where(button, a):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 :global([data-product-ui='v2']) .hero summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -3px; border-radius: 10px; }
-
-/* The landing's headline scale: a large, tight figure that stands on the
-   canvas without a card. */
 .value {
   /* Flex avoids inline baseline/descender space changing between skeletons
-     and rolling digits; both occupy the same figure line. */
+     and balances; both occupy the same figure line. */
   display: flex;
   align-items: center;
   min-height: 1.125em;
-  font-size: clamp(40px, 12.4vw, 56px);
+  font-size: 24px;
   line-height: 1.12;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
+  letter-spacing: -.035em;
+  color: var(--text);
 }
 
 /* Cents carry real value even when the whole-dollar amount is zero. */

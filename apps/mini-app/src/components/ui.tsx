@@ -24,7 +24,7 @@ import navigation from '@/components/ShellNavigation.module.css';
 import { routeScrollMemory } from '@/lib/routeScroll';
 import { consumeHistoryFocus, rememberHistoryOrigin } from '@/lib/historyReturn';
 import { DesktopSidebar } from '@/components/DesktopSidebar';
-import { destinationTouchFeedback, isTabActive, MORE_TAB, TABS } from '@/components/WorkspaceNavigation';
+import { canPrefetch, DestinationLink, isTabActive, MORE_TAB, TABS } from '@/components/WorkspaceNavigation';
 import { WorkspaceSearch } from '@/components/WorkspaceSearch';
 import WorkspaceDirectory from '@/components/WorkspaceDirectory';
 
@@ -109,52 +109,53 @@ export function AppShell({
     const schedule = () => {
       if (restoring && !frame) frame = window.requestAnimationFrame(apply);
     };
+    const shell = shellRef.current;
     const save = () => {
       if (content.hidden) return;
-      routeScrollMemory.save(pathname, restoring ? position : { top: content.scrollTop, left: content.scrollLeft });
+      const top = content.scrollTop;
+      const scrolled = top > 4 ? 'true' : 'false';
+      if (shell && shell.dataset.scrolled !== scrolled) shell.dataset.scrolled = scrolled;
+      routeScrollMemory.save(pathname, restoring ? position : { top, left: content.scrollLeft });
     };
+    const inputs = restoring ? new AbortController() : null;
     const mutations = restoring ? new MutationObserver(schedule) : null;
     const resize = restoring && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedule) : null;
-    const stop = () => {
-      restoring = false;
-      window.clearTimeout(timer);
-      content.style.overflowAnchor = originalAnchor;
+    const release = () => {
+      inputs?.abort();
       mutations?.disconnect();
       resize?.disconnect();
+      window.clearTimeout(timer);
       if (frame) window.cancelAnimationFrame(frame);
-      frame = 0;
+      content.style.overflowAnchor = originalAnchor;
+    };
+    const stop = () => {
+      restoring = false;
+      release();
       save();
     };
-    const stopForKey = (event: KeyboardEvent) => {
-      if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', 'Tab', ' '].includes(event.key)) stop();
-    };
     apply();
-    if (restoring) {
+    if (inputs) {
       mutations?.observe(content, { childList: true, subtree: true });
       Array.from(content.children).forEach(child => resize?.observe(child));
       schedule();
-      // Stop after initial hydration and retained-input layout settle.
+      // A gesture takes over from restoration once. Ordinary taps and scrolls
+      // should never restart this work or synchronously remeasure the page.
+      const options = { passive: true, signal: inputs.signal };
+      content.addEventListener('pointerdown', stop, options);
+      content.addEventListener('touchstart', stop, options);
+      content.addEventListener('wheel', stop, options);
+      content.addEventListener('keydown', event => {
+        if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', 'Tab', ' '].includes(event.key)) stop();
+      }, options);
       timer = window.setTimeout(stop, 2000);
     }
     content.addEventListener('scroll', save, { passive: true });
-    content.addEventListener('pointerdown', stop, { passive: true });
-    content.addEventListener('touchstart', stop, { passive: true });
-    content.addEventListener('wheel', stop, { passive: true });
-    content.addEventListener('keydown', stopForKey);
     window.addEventListener('pagehide', save);
     return () => {
       save();
-      mutations?.disconnect();
-      resize?.disconnect();
+      release();
       content.removeEventListener('scroll', save);
-      content.removeEventListener('pointerdown', stop);
-      content.removeEventListener('touchstart', stop);
-      content.removeEventListener('wheel', stop);
-      content.removeEventListener('keydown', stopForKey);
       window.removeEventListener('pagehide', save);
-      window.clearTimeout(timer);
-      if (frame) window.cancelAnimationFrame(frame);
-      content.style.overflowAnchor = originalAnchor;
     };
   }, [pathname]);
 
@@ -171,27 +172,6 @@ export function AppShell({
   useEffect(() => {
     if (documentTitle) document.title = `${documentTitle} · FxAeon`;
   }, [documentTitle]);
-
-  // The top bar earns a hairline only once content scrolls beneath it.
-  useEffect(() => {
-    const content = contentRef.current;
-    const shell = shellRef.current;
-    if (!content || !shell) return;
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      shell.dataset.scrolled = content.scrollTop > 4 ? 'true' : 'false';
-    };
-    const onScroll = () => {
-      if (!frame) frame = window.requestAnimationFrame(update);
-    };
-    update();
-    content.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      content.removeEventListener('scroll', onScroll);
-      if (frame) window.cancelAnimationFrame(frame);
-    };
-  }, [shellRef]);
 
   return (
     <>
@@ -213,7 +193,7 @@ export function AppShell({
       <div className="app-workspace" data-route={pathname ?? ''}>
         {tabs && (
           <header className="app-topbar">
-            <Link href="/" aria-label="FxAeon portfolio" className="mobile-brand flex items-center gap-2.5">
+            <Link href="/" prefetch={false} aria-label="FxAeon portfolio" className="mobile-brand flex items-center gap-2.5">
               <FxLogo size={32} />
               <span className="brand-wordmark">FxAeon</span>
             </Link>
@@ -310,45 +290,65 @@ export function TabBar() {
   const barRef = useRef<HTMLDivElement>(null);
   const activeIndex = TABS.findIndex(({ href, also }) => isTabActive(pathname, href, also));
 
-  // Enlarged text can wrap dock labels. Reserve its actual height so content
-  // and actions still end above navigation when the dock grows.
-  useLayoutEffect(() => {
-    const dock = barRef.current?.closest<HTMLElement>('.mobile-tabbar');
-    const shell = dock?.closest<HTMLElement>('.app-shell');
-    if (!dock || !shell) return;
-    const update = () => {
-      const height = dock.getBoundingClientRect().height;
-      if (height > 0) shell.style.setProperty('--tabbar-reserve', `${height + 8}px`);
-      else shell.style.removeProperty('--tabbar-reserve');
+  // A touch screen has no hover lead time. Keep first paint clear, then let
+  // Next prepare the visible product links while the browser is idle.
+  const [warmDock, setWarmDock] = useState(false);
+  useEffect(() => {
+    if (activeIndex < 0 || !window.matchMedia('(pointer: coarse)').matches || !canPrefetch()) return;
+    const warm = () => {
+      if (document.visibilityState === 'visible' && barRef.current?.offsetWidth && canPrefetch()) setWarmDock(true);
     };
-    update();
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
-    observer?.observe(dock);
-    window.addEventListener('resize', update);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener('resize', update);
-      shell.style.removeProperty('--tabbar-reserve');
-    };
-  }, []);
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(warm);
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = window.setTimeout(warm, 800);
+    return () => window.clearTimeout(timer);
+  }, [activeIndex]);
 
   useLayoutEffect(() => {
     const bar = barRef.current;
+    const shell = bar?.closest<HTMLElement>('.app-shell');
+    if (!bar || !shell) return;
+
+    // Measuring the panel also commits the highlight's starting position.
     const from = lastActiveTabIndex;
     lastActiveTabIndex = activeIndex;
-    if (!bar || from === null || from < 0 || activeIndex < 0 || from === activeIndex) return;
-    bar.style.setProperty('--tab-index', String(from));
-    // Commit the starting position before travelling to the current tab.
-    void window.getComputedStyle(bar, '::before').transform;
-    bar.style.setProperty('--tab-index', String(activeIndex));
+    const travel = from !== null && from >= 0 && activeIndex >= 0 && from !== activeIndex;
+    if (travel) bar.style.setProperty('--tab-index', String(from));
+    const reserve = (height: number) => {
+      // CSS already reserves the standard panel and safe area. Only override
+      // it for taller labels, avoiding a shell-wide style change on each tap.
+      if (height > parseFloat(getComputedStyle(bar).minHeight)) {
+        shell.style.setProperty('--tabbar-reserve', `calc(${height + 8}px + var(--tabbar-edge-gap))`);
+      } else {
+        shell.style.removeProperty('--tabbar-reserve');
+      }
+    };
+    const measure = () => reserve(bar.getBoundingClientRect().height);
+    measure();
+    if (travel) bar.style.setProperty('--tab-index', String(activeIndex));
+
+    // Text zoom can grow the dock without resizing the viewport.
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(([entry]) => {
+      reserve(entry.borderBoxSize?.[0]?.blockSize ?? bar.getBoundingClientRect().height);
+    });
+    if (observer) observer.observe(bar, { box: 'border-box' });
+    else window.addEventListener('resize', measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', measure);
+      shell.style.removeProperty('--tabbar-reserve');
+    };
   }, [activeIndex]);
   const links = TABS.map(({ href, labelKey, icon: Icon, also }) => {
     const active = isTabActive(pathname, href, also);
     return (
-      <Link
+      <DestinationLink
         key={href}
         href={href}
-        {...destinationTouchFeedback}
+        prefetch={pathname === href ? false : undefined}
+        idle={warmDock && activeIndex >= 0}
         onClick={() => haptic('selection')}
         aria-current={active ? 'page' : undefined}
         className={`nav-item nav-item-mobile ${
@@ -359,7 +359,7 @@ export function TabBar() {
           <Icon aria-hidden="true" className="h-5 w-5" strokeWidth={active ? 2.2 : 1.8} />
         </span>
         <span className="nav-label">{t(labelKey)}</span>
-      </Link>
+      </DestinationLink>
     );
   });
 

@@ -12,7 +12,7 @@ import { productHref, productNavigation } from './productNavigation';
 import { sdkHref, sdkNavigation } from './sdkNavigation';
 
 type Page = 'Product guide' | 'SDK reference';
-const PAGE_ICONS: Record<string, DocsIconName> = { overview: 'Globe', 'getting-started': 'Rocket', access: 'MessageCircle', wallets: 'Wallet', trade: 'CandlestickChart', positions: 'List', earn: 'Sprout', borrow: 'Landmark', move: 'ArrowLeftRight', fees: 'Settings2', history: 'History', privacy: 'ShieldCheck', troubleshooting: 'CircleHelp' };
+const PAGE_ICONS: Record<string, DocsIconName> = { overview: 'Globe', 'getting-started': 'Rocket', access: 'MessageCircle', wallets: 'Wallet', trade: 'CandlestickChart', positions: 'List', earn: 'PiggyBank', borrow: 'CircleDollarSign', move: 'ArrowLeftRight', fees: 'Settings2', history: 'History', privacy: 'ShieldCheck', troubleshooting: 'CircleHelp' };
 
 export default function DocsShell({ page, children, home = false, articleId }: { page: Page; children: ReactNode; home?: boolean; articleId?: string }) {
   const [query, setQuery] = useState('');
@@ -185,7 +185,7 @@ export default function DocsShell({ page, children, home = false, articleId }: {
         <header ref={chromeRef} className={styles.docsChrome}>
           <div className={styles.docsTopbar}>
             <div className={styles.mobileMenu}><button ref={mobileMenuRef} type="button" aria-label={contentsOpen ? 'Close documentation menu' : 'Open documentation menu'} aria-expanded={contentsOpen} aria-controls="docs-contents" onClick={() => { panelOpenerRef.current = mobileMenuRef.current; setContentsOpen(!contentsOpen); setMobileSearchOpen(false); setMobileLinksOpen(false); setQuery(''); }}><DocsIcon name="Menu" size={18} /></button></div>
-            <Link href="/docs" className={styles.docsBrand} aria-label="FxAeon docs home">
+            <Link prefetch={false} href="/docs" className={styles.docsBrand} aria-label="FxAeon docs home">
               <FxLogo size={29} />
               <span>FxAeon Docs</span>
             </Link>
@@ -226,10 +226,10 @@ export default function DocsShell({ page, children, home = false, articleId }: {
               <div ref={pagesRef} className={styles.navLinks} id="docs-contents" onClick={event => {
                 if (mobile && (event.target as HTMLElement).closest('a[href]')) { setContentsOpen(false); setMobileSearchOpen(false); }
               }}>
-                {!searching && <Link href="/docs" className={styles.navLink} aria-current={home ? 'location' : undefined}>FxAeon Documentation</Link>}
+                {!searching && <Link prefetch={false} href="/docs" className={styles.navLink} aria-current={home ? 'location' : undefined}>FxAeon Documentation</Link>}
                 {searching ? <>
                   <p className={styles.navGroupLabel}>Search all documentation</p>
-                  {results.map((entry) => <Link key={entry.href} href={entry.href}
+                  {results.map((entry) => <Link prefetch={false} key={entry.href} href={entry.href}
                     className={styles.searchResult} onClick={() => { setQuery(''); setMobileSearchOpen(false); if (mobile) setContentsOpen(false); }}>
                     <span className={styles.resultTitle}>{entry.title}<DocsIcon name="ArrowRight" size={13} /></span>
                     <span className={styles.resultPage}>{entry.page}</span>
@@ -252,7 +252,7 @@ export default function DocsShell({ page, children, home = false, articleId }: {
                     {group.ids.map((id) => {
                       const entry = navigation.find((item) => item.id === id);
                       const icon = PAGE_ICONS[id] ?? 'BookOpen';
-                      return entry && <Link key={id} href={articleHref(id)} className={styles.navLink}
+                      return entry && <Link prefetch={false} key={id} href={articleHref(id)} className={styles.navLink}
                         aria-current={article?.id === id ? 'location' : undefined}>
                         <DocsIcon name={icon} />{entry.title}
                       </Link>;
@@ -266,13 +266,18 @@ export default function DocsShell({ page, children, home = false, articleId }: {
           <main id="main-content" tabIndex={-1} className={styles.docsContent} inert={mobilePanelOpen || undefined}>
           <article className={styles.readingArticle}>
             <header className={styles.docsIntro}>
-              {!home && <p className={styles.breadcrumb}><Link href="/docs">Docs</Link><span aria-hidden="true">/</span><span>{article ? article.group : page}</span></p>}
+              {!home && <p className={styles.breadcrumb}><Link prefetch={false} href="/docs">Docs</Link><span aria-hidden="true">/</span><span>{article ? article.group : page}</span></p>}
               <h1 id="docs-page-heading" tabIndex={-1}>{article?.title ?? (home ? 'FxAeon Documentation' : page === 'Product guide' ? 'Product guide' : 'The f(x) SDK in FxAeon')}</h1>
-              {article ? <p className={styles.lead}>{article.description}</p> : home ? <p className={styles.lead}>Understand the products, use the app, and know what you are signing.</p> : page === 'Product guide'
-                ? <p className={styles.lead}>Your guide to Trade, Earn, Borrow, and Move. Understand the action before you sign.</p>
+              {article ? <p className={styles.lead}>{article.description}</p> : home ? null : page === 'Product guide'
+                ? <p className={styles.lead}>Check amounts, fees and risks before you sign.</p>
                 : <>
-                  <p className={styles.lead}>The methods, units, and safeguards behind the app. Start with a read, then explore how a reviewed transaction reaches the chain.</p>
-                  <p className={styles.versionLine}><span className={styles.versionBadge}>SDK 1.0.5</span>15 supported methods<span aria-hidden="true">·</span>Local patches documented</p>
+                  <p className={styles.lead}>Read protocol data, preview a transaction and verify its receipt.</p>
+                  <p className={styles.versionLine}>
+                    <span className={styles.versionBadge}>SDK 1.0.5</span>
+                    <span>15 supported methods</span>
+                    <span aria-hidden="true">·</span>
+                    <span>Local patches documented</span>
+                  </p>
                 </>}
             </header>
             <div data-docs-article className={styles.articleBody}>{children}</div>
@@ -286,11 +291,11 @@ export default function DocsShell({ page, children, home = false, articleId }: {
               <DocsIcon name="ArrowRight" size={21} />
             </Link>}
             <footer className={styles.docsFooter}>
-              <p>FxAeon is an independent interface. These docs describe its supported integration, not the full f(x) Protocol.</p>
+              <p>FxAeon is an independent interface for f(x) Protocol.</p>
               <div className={styles.footerLinks}>
                 <ExternalLink href="https://fxprotocol.gitbook.io/fx-docs">f(x) Protocol docs</ExternalLink>
 
-                <Link href="/">Open FxAeon <DocsIcon name="ArrowRight" size={13} /></Link>
+                <Link prefetch={false} href="/">Open FxAeon <DocsIcon name="ArrowRight" size={13} /></Link>
               </div>
             </footer></>
           </article>

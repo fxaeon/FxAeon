@@ -399,6 +399,24 @@ export function marketHistoryToCandles(
   return candleSnapshot(history.market, range, candles, 'coingecko', nowMs);
 }
 
+async function fetchCoinbaseCandles(
+  market: MarketSymbol,
+  range: LiveMarketRange,
+  request: typeof fetch,
+  signal?: AbortSignal,
+): Promise<MarketCandleSnapshot> {
+  const candleSignal = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(12_000)]);
+  const requestedAt = Date.now();
+  const response = await request(coinbaseCandlesEndpoint(market, range, requestedAt), {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    cache: 'no-store',
+    signal: candleSignal,
+  });
+  if (!response.ok) throw new Error(`Coinbase candle service returned ${response.status}`);
+  return parseCoinbaseCandlesResponse(await response.json(), market, range, requestedAt);
+}
+
 export async function fetchMarketCandles(
   market: MarketSymbol,
   range: LiveMarketRange,
@@ -406,16 +424,7 @@ export async function fetchMarketCandles(
   signal?: AbortSignal,
 ): Promise<MarketCandleSnapshot> {
   try {
-    const candleSignal = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(12_000)]);
-    const requestedAt = Date.now();
-    const response = await request(coinbaseCandlesEndpoint(market, range, requestedAt), {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      cache: 'no-store',
-      signal: candleSignal,
-    });
-    if (!response.ok) throw new Error(`Coinbase candle service returned ${response.status}`);
-    return parseCoinbaseCandlesResponse(await response.json(), market, range, requestedAt);
+    return await fetchCoinbaseCandles(market, range, request, signal);
   } catch (cause) {
     if (signal?.aborted || (cause instanceof DOMException && cause.name === 'AbortError')) throw cause;
   }
@@ -443,7 +452,8 @@ export async function fetchMarketHistoryWithCoinbaseFallback(
     return await fetchMarketHistory(market, range, request, signal);
   } catch (cause) {
     if (signal?.aborted) throw cause;
-    const candles = await fetchMarketCandles(market, range, request, signal);
+    // The chart's two-source reader would retry the failed CoinGecko request.
+    const candles = await fetchCoinbaseCandles(market, range, request, signal);
     return {
       market,
       range,

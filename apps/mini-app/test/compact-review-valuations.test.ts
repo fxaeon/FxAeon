@@ -55,6 +55,15 @@ test('protocol fee renders its USD estimate without a numeric source disclosure'
   assert.doesNotMatch(html, /<details|<summary|1 fxUSD|2 USDC|gross redemption legs/);
   assert.equal(protocolFeeUsdValue(fact, snapshot), 3.02);
 });
+test('a verified rate survives a missing fee base without a price or a zero estimate', () => {
+  snapshot = { prices: {}, updatedAt: null, status: 'unavailable' };
+  for (const value of ['0.5%', '0.1% of supplied collateral + 0.3% of borrowed debt']) {
+    const fact = { label: 'f(x) fee', value };
+    const html = render(React.createElement(ProtocolFeeAmount, { fact }));
+    assert.equal(visible(html).trim(), value);
+    assert.doesNotMatch(html, /missing-value|\$/);
+  }
+});
 test('protocol fee requires all charged-leg prices and rejects missing amount bases without guessing a peg', () => {
   const fact = { label: 'f(x) fee', value: '5%', feeAmounts: [{ amount: '1', symbol: 'fxUSD' }, { amount: '2', symbol: 'USDC' }] };
   for (const invalid of [

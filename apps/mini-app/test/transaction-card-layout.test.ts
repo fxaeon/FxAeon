@@ -44,7 +44,8 @@ test('mobile review is content-height and keeps scrollable information separate 
   assert.match(sheet, /border-radius: 29px 29px 0 0/);
   assert.match(source('components/review/TransactionHero.module.css'), /\.head \{ display: grid; justify-items: center/);
   assert.doesNotMatch(css, /\.transactionIdentity|\.identityAmount/);
-  assert.match(css, /\.actions > button \{ min-height: 48px/);
+  assert.match(css, /^\.actions > button \{ min-height: 54px;/m);
+  assert.match(css, /\.reviewViewport\[data-review-phase='review'\] \.actions > button \{ min-height: 52px;/);
   assert.match(css, /\.reviewScrollBody \{ overflow-y: auto/);
   assert.match(css, /\.reviewScrollBody \{[^}]*padding-block-end: 2px;/, 'fractional scroll ranges leave the last disclosure fully reachable');
   assert.match(css, /\.editButton \{ min-width: 44px; width: 44px; margin: -6px 0 -6px 0;/, 'the end-aligned edit target remains inside the review width');

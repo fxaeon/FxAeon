@@ -4,16 +4,16 @@ import { RefreshCw } from 'lucide-react';
 import type { FxSdkMarket } from '@/lib/fx/tokens';
 import { readBorrowMarketFees } from './borrowMarketFees';
 import { averageBorrowFundingRatio, type BorrowFundingHistory } from '@/lib/fx/borrowFundingHistory';
-import { formatBorrowFundingApr, formatBorrowFundingEightHour, type BorrowFundingRate } from '@/lib/fx/borrowFunding';
+import { formatBorrowOverviewApr, formatBorrowFundingApr, formatBorrowFundingEightHour, type BorrowFundingRate } from '@/lib/fx/borrowFunding';
 import { MissingValue } from '@/components/MissingValue';
 import styles from './BorrowMarketDetails.module.css';
 
 type HistoryProps = { data: BorrowFundingHistory | null; loading: boolean };
 
-export function BorrowMean({ days, data, loading }: HistoryProps & { days: number }) {
+export function BorrowMean({ days, data, loading, overview }: HistoryProps & { days: number; overview?: boolean }) {
   // An indexed interval needs an effective observation at or before its start.
   const mean = data ? averageBorrowFundingRatio(data.snapshots, data.endAt - days * 86400, data.endAt) : null;
-  if (mean !== null) return <span title={formatUnits(mean, 16) + '% gross APR'}>{formatBorrowFundingApr(mean)}</span>;
+  if (mean !== null) return <span title={formatUnits(mean, 16) + '% gross APR'}>{overview ? formatBorrowOverviewApr(mean) : formatBorrowFundingApr(mean)}</span>;
   return <MissingValue width="sm" loading={loading} label={`${days}-day mean funding cost ${loading ? 'loading' : 'unavailable'}`} announce={false} />;
 }
 

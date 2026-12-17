@@ -1,15 +1,24 @@
-.frame { position: relative; min-width: 0; }
+.frame { display: grid; min-width: 0; }
+.placeholder, .retry { grid-area: 1 / 1; }
+.placeholder { min-width: 0; }
+.placeholder:has(+ .retry) { opacity: .45; }
 .placeholder :global(.skeleton) { animation: none; background-image: none; }
 .retry {
-  position: absolute;
-  inset-inline-end: 6px;
-  bottom: 4px;
+  position: relative;
+  place-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
   min-width: 44px;
   min-height: 44px;
   padding-inline: 12px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 5px var(--surface);
   background: var(--surface-2);
-  color: var(--mint-text);
-  font-size: var(--fs-caption);
+  color: var(--text);
+  font-size: 13px;
   font-weight: 600;
 }
+.retry:hover { background: var(--surface-3); }
+.retry:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }

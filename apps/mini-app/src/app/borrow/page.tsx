@@ -830,7 +830,7 @@ export default function BorrowPage() {
       <div className={presentation.layout} data-review={!inputStage}>
       {inputStage && <header className={presentation.vaultIdentity}>
         <div className={presentation.identityRow}>
-          <h2 className={presentation.marketTitle} ref={overviewHeadingRef} tabIndex={-1} aria-label={`Borrow fxUSD / ${symbol}`}>
+          <h2 className={presentation.marketTitle} data-long-symbol={symbol.length > 4 || undefined} ref={overviewHeadingRef} tabIndex={-1} aria-label={`Borrow fxUSD / ${symbol}`}>
             <span className={presentation.marketMarks} aria-hidden="true"><TokenIcon symbol="fxUSD" size={32} /><TokenIcon symbol={symbol} size={32} /></span>
             <span>fxUSD <span className={presentation.pairSeparator}>/</span> {symbol}</span>
           </h2>
@@ -840,10 +840,10 @@ export default function BorrowPage() {
         </div>
         <div className={presentation.marketContext}>
           <div className={presentation.addressRow}>
-            <a href={`https://etherscan.io/address/${poolAddress}`} target="_blank" rel="noopener noreferrer"
-              aria-label={`View ${limitMarket} borrowing pool contract on Etherscan (opens in a new tab)`} title={poolAddress}>{poolAddress.slice(0, 6)}…{poolAddress.slice(-4)} <ExternalLink size={12} aria-hidden="true" /></a>
             <button type="button" aria-label={`Copy ${limitMarket} borrowing pool contract address`} title={`Copy ${limitMarket} borrowing pool contract address`}
-              onClick={async () => setPoolCopy({ address: poolAddress, copied: await copyText(poolAddress) })}><PoolCopyIcon size={13} aria-hidden="true" /></button>
+              onClick={async () => setPoolCopy({ address: poolAddress, copied: await copyText(poolAddress) })}>{poolAddress.slice(0, 6)}…{poolAddress.slice(-4)} <PoolCopyIcon size={13} aria-hidden="true" /></button>
+            <a href={`https://etherscan.io/address/${poolAddress}`} target="_blank" rel="noopener noreferrer"
+              aria-label={`View ${limitMarket} borrowing pool contract on Etherscan (opens in a new tab)`} title={poolAddress}><ExternalLink size={13} aria-hidden="true" /></a>
             <span className="sr-only" role="status">{poolCopyResult && (poolCopyResult.copied ? 'Copied' : 'Copy failed')}</span>
             <span className={presentation.network}><ChainIcon chainId={1} size={14} />Ethereum</span>
           </div>
@@ -856,7 +856,7 @@ export default function BorrowPage() {
             <dd>{funding.rate ? formatBorrowFundingEightHour(funding.rate.netRatio ?? funding.rate.ratio) : <MissingValue announce={false} width="sm" status={funding.status === 'loading' ? 'loading' : 'unavailable'} label={funding.status === 'loading' ? 'Loading funding rate' : 'Funding rate unavailable'} />}</dd>
             <small>{fundingDisplay ? <><span className={fundingDisplay.status === 'Off' ? presentation.fundingStatusOff : presentation.fundingStatusOn}>{funding.rate?.netRatio === undefined ? 'Gross funding' : 'Net funding'} {fundingDisplay.status.toUpperCase()}</span> · 8h</> : <MissingValue width="xl" status={funding.status === 'loading' ? 'loading' : 'unavailable'} label="Funding status" announce={false} />}</small></div>
           <div><dt><MetricLabel minimalHelp label="Avg Funding Cost (1Y)" help="Time-weighted gross funding APR over 365 days. This annualized cost applies to the whole collateral before any short-pool offset." /></dt>
-            <dd><BorrowMean days={365} data={yearly.data} loading={yearly.loading} /></dd></div>
+            <dd><BorrowMean overview days={365} data={yearly.data} loading={yearly.loading} /></dd></div>
         </dl>
       </section>}
       <ProductSurface className={presentation.card} data-testid="borrow-workspace-card">

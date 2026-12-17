@@ -6,19 +6,18 @@
   width: 100%;
   flex-direction: column;
   gap: 12px;
-  margin: 4px auto 0;
+  margin-inline: auto;
   padding: 16px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   background: var(--surface);
-  box-shadow: var(--ring-inset);
+  min-width: 0;
 }
-.card h2 { color: var(--text); font-size: var(--fs-heading); font-weight: 650; line-height: 1.15; }
+.card h2 { color: var(--text); font-size: 20px; font-family: var(--font-sans), sans-serif; font-weight: 700; line-height: 1.25; letter-spacing: -.035em; }
 /* Text fields show focus through their panel ring; controls keep an outline. */
 .card :where(button, a):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 .card :where(input, textarea):focus-visible { outline: none; }
-.cardHead { display: flex; min-height: 44px; align-items: center; justify-content: space-between; gap: 12px; margin: -8px -6px -4px 2px; }
-.cardHead h2 { color: var(--mut); font-size: var(--fs-small); font-weight: 600; letter-spacing: 0; line-height: 1.3; }
 .retry { display: grid; place-items: center; width: 44px; height: 44px; flex: none; margin-inline-start: auto; border-radius: 50%; }
+.retry:is(:hover, :active):not(:disabled) { background: var(--surface-2); }
 .fieldLabel,
 .panelHead label { color: var(--mut); font-size: var(--fs-small); font-weight: 500; line-height: 1.4; }
 
@@ -29,35 +28,35 @@
   background: var(--surface-2);
   transition: box-shadow var(--dur-fast) ease;
 }
-.amountPanel { padding: 12px 16px 14px; }
+.amountPanel:has(input:focus-visible), .recipientPanel:has(textarea:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.amountPanel { padding: 12px 16px 16px; }
 
-.panelHead { display: flex; flex-wrap: wrap; min-height: 30px; align-items: center; justify-content: space-between; gap: 12px; }
-/* The amount keeps a readable width; on the narrowest phones the asset pill
- * wraps below it. The figure sizes to its own width, like every amount field. */
-.amountRow { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 6px; }
-.amountFit { display: flex; min-width: 0; flex: 1 1 7rem; container-type: inline-size; }
+.panelHead { display: flex; flex-wrap: wrap; min-height: 32px; align-items: center; justify-content: space-between; gap: 12px; }
+/* Reserve the network picker’s width while the amount sizes to the space left. */
+.amountRow { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.amountFit { display: flex; min-width: 0; flex: 1 1 5rem; container-type: inline-size; }
 .amountInput {
   width: 100%;
   min-width: 0;
   min-height: 44px;
   background: transparent;
   color: var(--text);
-  font-size: clamp(14px, calc(100cqi / (var(--amount-length, 1) * 0.62 + 0.4)), var(--fs-amount));
+  font-size: clamp(16px, calc(100cqi / (var(--amount-length, 1) * 0.62 + 0.4)), var(--fs-amount));
   transition: font-size var(--dur-base) var(--ease-out);
-  font-weight: 500;
-  letter-spacing: var(--tracking-figure);
+  font-weight: 650;
+  letter-spacing: -.035em;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
   outline: none;
 }
 .amountInput::placeholder { color: var(--mut-2); }
-.balance { display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; min-height: 1lh; margin-top: 6px; color: var(--mut); font-size: var(--fs-small); line-height: 1.45; font-variant-numeric: tabular-nums; }
-.balance > span:first-of-type { color: var(--text); font-weight: 500; }
+.balance { display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; min-height: 1lh; margin-top: 8px; color: var(--mut); font-size: var(--fs-small); line-height: 1.45; font-variant-numeric: tabular-nums; }
+.balance > span:first-of-type { color: var(--text); font-weight: 550; }
 .balanceUsd { margin-left: auto; }
 
 /* Recipient: an avatar appears once the address is complete. */
-.recipientPanel { padding: 12px 16px 10px; }
-.recipientRow { display: flex; min-width: 0; align-items: flex-start; gap: 10px; margin-top: 6px; }
+.recipientPanel { padding: 12px 16px; }
+.recipientRow { display: flex; min-width: 0; align-items: flex-start; gap: 12px; margin-top: 4px; }
 .recipientRow > svg { flex: 0 0 auto; margin-top: 8px; }
 .recipientEmpty {
   display: inline-flex;
@@ -79,7 +78,8 @@
   min-width: 0;
   min-height: 44px;
   flex: 1 1 auto;
-  padding: 10px 0;
+  padding: 12px 0;
+  border: 0;
   resize: none;
   overflow: hidden;
   background: transparent;
@@ -91,57 +91,61 @@
   field-sizing: content;
   outline: none;
 }
-.recipientRow textarea::placeholder { color: var(--mut-2); font-family: var(--font-sans, inherit); }
-.hint { margin-top: 2px; color: var(--warn); font-size: var(--fs-caption); line-height: 1.4; }
+.recipientRow textarea::placeholder { color: var(--mut-2); font-family: var(--font-sans), sans-serif; }
+.hint { margin-top: 4px; color: var(--warn); font-size: var(--fs-caption); line-height: 1.4; }
 
-.error { margin: 2px 4px 0; color: var(--danger); font-size: var(--fs-small); line-height: 1.5; }
+.error { margin: 4px 0 0; color: var(--danger); font-size: var(--fs-small); line-height: 1.5; }
 .action {
   display: flex;
   width: 100%;
   min-height: 52px;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
   margin-top: 4px;
   font-weight: 600;
+  border-radius: var(--radius-md);
 }
 .action svg { width: 18px; height: 18px; }
 
 /* Review: the amount leads, then the full recipient, then the costs. */
-.reviewHeader { display: flex; min-width: 0; align-items: center; gap: 6px; margin: -4px 0 0 -8px; }
-.back {
-  display: grid;
-  min-width: 44px;
+.edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 8px;
   min-height: 44px;
-  place-items: center;
-  border-radius: 50%;
-  color: var(--text);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-small);
+  font-weight: 550;
+  color: var(--mut);
   transition: background-color var(--dur-fast) ease;
 }
-.back:hover:not(:disabled) { background: var(--surface-2); }
-.back svg { width: 20px; height: 20px; }
+.edit:hover:not(:disabled) { color: var(--text); background: var(--surface); }
+.card :global(.sticky-action-sentinel) { display: none; }
 /* The hero is the type's container: an exact amount of any length steps the
- * figure down to fit beside the 48px token mark (62px with its gap). */
-.reviewHero { display: flex; min-width: 0; align-items: center; gap: 14px; padding: 6px 2px 4px; container-type: inline-size; }
+ * figure down to fit beside the 48px token mark (60px with its gap). */
+.reviewHero { display: flex; min-width: 0; align-items: center; gap: 12px; padding: 8px 0; container-type: inline-size; }
 .reviewAmount {
   min-width: 0;
   color: var(--text);
-  font-size: clamp(16px, calc((100cqi - 66px) / (var(--amount-length, 8) * 0.6 + 0.4)), var(--fs-display));
-  font-weight: 600;
-  letter-spacing: var(--tracking-figure);
+  font-size: clamp(16px, calc((100cqi - 60px) / (var(--amount-length, 8) * 0.6 + 0.4)), var(--fs-display));
+  font-weight: 650;
+  letter-spacing: -.035em;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 .reviewAmount span { color: var(--mut); font-weight: 500; }
-.recipientReview { border-radius: var(--radius-md); padding: 12px 14px; background: var(--surface-2); }
-.recipientIdentity { display: flex; min-width: 0; align-items: center; gap: 12px; margin-top: 6px; }
+.recipientReview { border-radius: var(--radius-md); padding: 12px 16px; background: var(--surface-2); }
+.recipientIdentity { display: flex; min-width: 0; align-items: center; gap: 12px; margin-top: 8px; }
 .recipientIdentity > svg { flex: 0 0 auto; }
 .recipientIdentity > span { font-size: var(--fs-small); }
-.facts { display: grid; gap: 10px; padding: 4px 4px 0; font-size: var(--fs-small); }
-.facts > div { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 14px; }
-.facts dt { flex-shrink: 0; color: var(--mut); }
-.facts dd { display: flex; min-width: 0; align-items: center; gap: 6px; color: var(--text); font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.facts { display: grid; gap: 12px; padding-block: 4px; font-size: 14px; }
+.facts > div { display: flex; flex-wrap: wrap; min-width: 0; align-items: baseline; gap: 4px 12px; }
+.facts dt { color: var(--mut); }
+.facts dd { display: flex; margin-inline-start: auto; align-items: center; gap: 8px; color: var(--text); font-weight: 550; text-align: right; font-variant-numeric: tabular-nums; }
+.facts dd > span { white-space: nowrap; }
 
 /* Submitted: honest about being unconfirmed, with History one tap away. */
 .done { align-items: center; padding: 28px 20px 20px; text-align: center; }
@@ -166,8 +170,12 @@
 .doneNote { margin-bottom: 8px; color: var(--mut-2); font-size: var(--fs-small); line-height: 1.45; }
 .done .action { margin-top: 0; }
 
-@media (max-width: 600px) {
-  .card { margin-top: 0; }
+@media (min-width: 600px) {
+  .card { padding: 22px; gap: 16px; }
+}
+@media (max-width: 359px) {
+  .panelHead { gap: 4px; }
+  .amountPanel, .recipientPanel, .recipientReview { padding-inline: 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

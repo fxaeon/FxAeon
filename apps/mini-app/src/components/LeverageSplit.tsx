@@ -51,7 +51,6 @@ const DETENT_QUIET_MS = 120;
 
 type SliderGesture = {
   pointerId: number;
-  touch: boolean;
   startX: number;
   startY: number;
   /** Offset from the thumb's centre when the press began on it; null makes the thumb jump to the pointer. */
@@ -137,45 +136,58 @@ export function LeverageSplitRange({ id, label, side, value, min, max, onChange 
     setDragging(true);
     focusFromPointer();
   };
-  const endGesture = () => {
+  const endGesture = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (gestureRef.current?.pointerId !== event.pointerId) return;
     gestureRef.current = null;
     setDragging(false);
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    if (gestureRef.current || !event.isPrimary || event.button !== 0) return;
     const bar = barRef.current?.getBoundingClientRect();
-    if (!bar || bar.width <= 0) return;
-    const thumbX = bar.left + leverageTrackPosition(valueRef.current, min, max) * bar.width;
-    const thumbRadius = (thumbRef.current?.getBoundingClientRect().width ?? 0) / 2;
+    const thumb = thumbRef.current?.getBoundingClientRect();
+    if (!bar || bar.width <= 0 || !thumb) return;
+    // A preset may still be gliding. Grab the thumb where it is drawn.
+    const offset = event.clientX - (thumb.left + thumb.width / 2);
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // The pointer ended before capture. There will be no drag to release.
+      return;
+    }
     const gesture: SliderGesture = {
       pointerId: event.pointerId,
-      touch: event.pointerType === 'touch',
       startX: event.clientX,
       startY: event.clientY,
-      grab: Math.abs(event.clientX - thumbX) <= thumbRadius + THUMB_GRAB_SLOP_PX ? event.clientX - thumbX : null,
+      grab: Math.abs(offset) <= thumb.width / 2 + THUMB_GRAB_SLOP_PX ? offset : null,
       dragging: false,
       lastDetentAt: 0,
     };
     gestureRef.current = gesture;
-    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* The pointer has already gone. */ }
-    if (gesture.touch) return;
+    if (event.pointerType === 'touch') return;
     // A mouse or pen press is already a decision: hold the thumb, or jump it here.
     event.preventDefault();
     beginDrag(gesture);
     choose(event.clientX, gesture.grab ?? 0);
   };
-  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+  const followDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
     const gesture = gestureRef.current;
     if (!gesture || gesture.pointerId !== event.pointerId) return;
     if (!gesture.dragging) {
-      const travel = event.clientX - gesture.startX;
-      if (Math.abs(travel) < TOUCH_DRAG_SLOP_PX || Math.abs(travel) <= Math.abs(event.clientY - gesture.startY)) return;
+      const dx = Math.abs(event.clientX - gesture.startX);
+      const dy = Math.abs(event.clientY - gesture.startY);
+      if (dy >= TAP_SLOP_PX && dy >= dx) {
+        endGesture(event);
+        return;
+      }
+      if (dx < TOUCH_DRAG_SLOP_PX || dx <= dy) return;
       beginDrag(gesture);
     }
     choose(event.clientX, gesture.grab ?? 0);
   };
   const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    // A quick swipe can release beyond the last move, or before any move.
+    followDrag(event);
     const gesture = gestureRef.current;
     if (!gesture || gesture.pointerId !== event.pointerId) return;
     const tapped = !gesture.dragging
@@ -186,7 +198,7 @@ export function LeverageSplitRange({ id, label, side, value, min, max, onChange 
       choose(event.clientX, 0);
     }
     if ((gesture.dragging || tapped) && performance.now() - gesture.lastDetentAt > DETENT_QUIET_MS) haptic('selection');
-    endGesture();
+    endGesture(event);
   };
 
   return <>
@@ -196,11 +208,11 @@ export function LeverageSplitRange({ id, label, side, value, min, max, onChange 
       data-dragging={dragging || undefined}
       style={shares}
       onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
+      onPointerMove={followDrag}
       onPointerUp={onPointerUp}
       // A page scroll took the touch, or the press was interrupted: nothing changes.
       onPointerCancel={endGesture}
-      onLostPointerCapture={(event) => { if (gestureRef.current?.pointerId === event.pointerId) endGesture(); }}
+      onLostPointerCapture={endGesture}
     >
       <div ref={barRef} className={styles.sliderBar} aria-hidden="true">
         <i className={styles.sliderSelected} /><i className={styles.sliderRemaining} />

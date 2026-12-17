@@ -10,9 +10,10 @@
 
 .walletTrigger, .walletConnect { background: var(--surface); color: var(--text); }
 .walletTrigger, .walletConnect { min-height: 44px; border-radius: 14px; padding: 0 13px; }
-.walletConnect { display: inline-flex; align-items: center; gap: 8px; color: var(--mint-text); font-size: 12px; font-weight: 650; }
+.walletConnect { display: inline-flex; align-items: center; gap: 8px; color: var(--on-accent); font-size: 13px; font-weight: 600; background: var(--mint); }
+.walletConnect:hover { background: color-mix(in srgb, var(--mint) 90%, white); }
 
-.activitySection { display: flex; flex-direction: column; gap: 14px; }
+.activitySection { display: flex; flex-direction: column; gap: 16px; }
 
 .walletBackdrop { position: fixed; z-index: 60; inset: 0; display: flex; align-items: center; justify-content: flex-end; background: rgba(0, 0, 0, .48); backdrop-filter: blur(12px) saturate(115%); padding: 16px; }
 
@@ -22,12 +23,12 @@
 }
 
 /* Preserve the live History feed and its initial loading silhouette. */
-.activityCompactWorkspace { gap: 8px; }
-.activityCompactWorkspace :global(.ui-card) { padding: 12px !important; border-radius: 18px; }
+.activityCompactWorkspace { gap: 16px; }
+.activityCompactWorkspace :global(.ui-card) { padding: 22px !important; border-radius: 24px; }
 
 @media (max-width: 600px) {
-  .activityCompactWorkspace { gap: 8px; }
-  .activityCompactWorkspace :global(.ui-card) { padding: 10px !important; }
+  .activityCompactWorkspace { gap: 16px; }
+  .activityCompactWorkspace :global(.ui-card) { padding: 16px !important; border-radius: 20px; }
 }
 
 .workspace { min-width: 0; }

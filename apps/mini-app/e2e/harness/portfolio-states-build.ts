@@ -241,7 +241,7 @@ export async function buildPortfolioStatesLab(): Promise<PortfolioStatesLab> {
   return { script, css: `${await buildLabGlobalCss()}\n${modules}` };
 }
 
-/** The app's real global and shell CSS (with Tailwind) and its Inter face, for harness pages. */
+/** The app's real global and shell CSS (with Tailwind) and its Geist face, for harness pages. */
 export async function buildLabGlobalCss(): Promise<string> {
   const postcss = appRequire('postcss');
   const tailwindcss = appRequire('@tailwindcss/postcss');
@@ -250,7 +250,7 @@ export async function buildLabGlobalCss(): Promise<string> {
     readFile(resolve(src, 'app/product-shell.css'), 'utf8'),
   ]);
   const globals = await postcss([tailwindcss()]).process(`${globalSource}\n${productSource}`, { from: resolve(src, 'app/globals.css') });
-  const font = await readFile(resolve(__dirname, 'assets/inter-latin.woff2'));
-  const fontCss = `@font-face{font-family:Inter;src:url(data:font/woff2;base64,${font.toString('base64')}) format('woff2');font-style:normal;font-weight:100 900;font-display:block}:root{--font-sans:Inter}`;
+  const font = await readFile(resolve(src, 'app/fonts/geist-latin.woff2'));
+  const fontCss = `@font-face{font-family:Geist;src:url(data:font/woff2;base64,${font.toString('base64')}) format('woff2');font-style:normal;font-weight:100 900;font-display:block}:root{--font-sans:Geist}`;
   return `${fontCss}\n${globals.css}`;
 }

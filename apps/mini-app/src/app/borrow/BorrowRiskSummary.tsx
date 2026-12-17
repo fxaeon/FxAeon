@@ -9,19 +9,28 @@ import styles from '@/components/BorrowWorkspace.module.css';
 // The scale can end at the pool maximum while the form enforces its lower, guarded limit.
 function meterScale(debt: bigint, collateralUsd: bigint, poolMaxRatio: bigint, maximumRatio: bigint) {
   const maximum = formatUnits(maximumRatio, 16);
-  const used = Number(debt * 10n ** 21n / (collateralUsd * maximumRatio)) / 10;
   const guardedDebt = maxBorrowDebt(collateralUsd, poolMaxRatio);
   const nearFormLimit = debt * 100n >= guardedDebt * 85n;
   const tone = debt > guardedDebt ? 'over' : nearFormLimit ? 'near' : 'ok';
+  // Project both amounts onto the same rail only after comparing the exact debts.
+  function trackPercent(amount: bigint) {
+    return Math.min(100, Number(amount * 10n ** 21n / (collateralUsd * maximumRatio)) / 10);
+  }
   return {
     maximum, tone,
-    fill: Math.min(used, 100),
+    fill: trackPercent(debt),
+    marker: maximumRatio === poolMaxRatio ? {
+      position: trackPercent(guardedDebt),
+      description: `Form limit: ${borrowLtvCeiling(guardedDebt, collateralUsd)}`,
+    } : null,
     now: Math.min(Number(loanToValueBps(debt, collateralUsd)) / 100, Number(maximum)),
   };
 }
 
 function LimitTrack({ scale, label, current }: { scale: ReturnType<typeof meterScale>; label: string; current: string }) {
   return <div className={styles.limitTrack} role="meter" aria-label={label}
+    aria-description={scale.marker?.description}
+    style={scale.marker ? { '--form-limit': `${scale.marker.position}%` } as CSSProperties : undefined}
     aria-valuemin={0} aria-valuemax={Number(scale.maximum)} aria-valuenow={scale.now}
     aria-valuetext={`${current} of a ${scale.maximum}% limit`}>
     <span style={{ '--fill': `${scale.fill}%` } as CSSProperties} />
@@ -77,10 +86,9 @@ export function BorrowRiskSummary({ hasCollateral, collateralUsd, debt, poolMaxR
       {scale && current
         ? <LimitTrack scale={scale} label="Loan-to-value against the pool maximum" current={current} />
         : <div className={styles.awaitingTrack} aria-hidden="true" />}
-      <p className={styles.riskCaption}>
-        {scale?.tone === 'over' && <strong>Above form limit</strong>}
-        {caption()}
-      </p>
+      {scale?.tone === 'over'
+        ? <p className={styles.riskCaption}><strong>Above form limit</strong></p>
+        : <span className="sr-only">{caption()}</span>}
     </div>
   </section>;
 }

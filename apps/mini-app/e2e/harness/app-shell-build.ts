@@ -59,7 +59,17 @@ const mocks: Record<string, string> = {
   'next/navigation': `import { useSyncExternalStore } from 'react'; ${store}
     export function usePathname() { return useSyncExternalStore(lab.subscribe, () => lab.state.path); }
     export function useSearchParams() { return new URLSearchParams(useSyncExternalStore(lab.subscribe, () => window.location.search)); }
-    export function useRouter() { return { push(href) { lab.navigate(href); }, replace(href) { lab.navigate(href, true); }, back() { window.history.back(); } }; }`,
+    export function useRouter() {
+      return {
+        push(href) { lab.navigate(href); },
+        replace(href) { lab.navigate(href, true); },
+        back() { window.history.back(); },
+        prefetch(href, options) {
+          (lab.prefetches ??= []).push(href);
+          lab.invalidate = options.onInvalidate;
+        },
+      };
+    }`,
   'next/link': `import React from 'react'; ${store}
     export default function Link({ href, children, onClick, prefetch, ...props }) {
       return React.createElement('a', { href, ...props, 'data-lab-prefetch-disabled': prefetch === false ? '' : undefined, onClick(event) {

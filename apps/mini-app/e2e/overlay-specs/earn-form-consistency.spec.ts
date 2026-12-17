@@ -135,11 +135,15 @@ const mocks: Record<string, string> = {
 };
 let script = '';
 let css = '';
+let globalCss = '';
 
 test.beforeAll(async () => {
   test.setTimeout(120_000);
+  globalCss = await buildLabGlobalCss();
   const result = await esbuild.build({
     stdin: {contents:`import React from 'react';import {createRoot,hydrateRoot} from 'react-dom/client';import {renderToString} from 'react-dom/server';import {QueryClient,QueryClientProvider} from '@tanstack/react-query';import EarnPage from './src/app/earn/page';import {TransactionSettings} from './src/components/TransactionSettings';import {WalletProviderModeContext} from './src/lib/wallet/providerMode';
+      import { warmEarnActivity } from './src/lib/fxSaveActivityQuery';
+      if (globalThis.__preloadActivity) warmEarnActivity(new AbortController().signal);
       import {EarnSilhouette} from './src/components/ProviderRouteSilhouettes';
       const container = document.getElementById('root');
       let root;
@@ -189,7 +193,7 @@ async function mount(page:Page,resume=true,slippage='2',mode:'withdraw'|'deposit
   await page.evaluate(() => localStorage.setItem('fxaeon.settings.v1',JSON.stringify({slippageBps:50,gasTier:'standard'})));
   const font = readFileSync(resolve(root, 'src/app/fonts/inter-latin.woff2')).toString('base64');
   if (fixture.productStyles) {
-    await page.addStyleTag({ content: (await buildLabGlobalCss()) + '\n' + css });
+    await page.addStyleTag({ content: globalCss + '\n' + css });
   } else {
     await page.addStyleTag({content:`@font-face{font-family:Inter;src:url(data:font/woff2;base64,${font}) format('woff2');font-weight:100 900;font-display:swap}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}*{box-sizing:border-box}body{margin:0;background:#0b0d10;color:#f5f6f8;font-family:Inter,Arial,sans-serif;--font-sans:Inter,Arial,sans-serif;--fs-small:14px;--fs-caption:12px;--text:#f5f6f8;--mut:#a6a9b0;--surface:#16181d;--surface-2:#20232a;--surface-3:#242832;--line:#2b2e36;--bg:#0b0d10;--success:#44c592;--accent:#4f86ff;--mint:#4f86ff;--mint-text:#7aa3ff;--focus-ring:#9abaff;--radius-sm:8px;--dur-fast:0ms}button{font:inherit;border:0;padding:0;cursor:pointer;background:transparent;color:inherit}.amount-control{background:#16181d;border:1px solid #2b2e36;border-radius:18px;padding:12px}.amount-control input{display:block;width:100%;min-height:44px;background:transparent;color:inherit;border:0;font-size:26px}.amount-control small{display:block;margin-top:8px;color:#a6a9b0}.segmented{display:flex;min-height:44px;flex:1;border-radius:14px;background:#16181d}.segmented-option{flex:1;min-height:44px;border-radius:12px;color:inherit}${css}`});
   }
@@ -255,7 +259,7 @@ for (const phase of ['cold', 'pending at handoff', 'warm'] as const) {
       (window as any).__earnStartup = true;
       if (warm) localStorage.setItem(key, JSON.stringify({ apy: 0, tvlUsd: 0, observedAt: observedAt - 10_000 }));
     }, { warm: phase === 'warm', observedAt, key: FX_SAVE_MARKET_KEY });
-    await page.addStyleTag({ content: await buildLabGlobalCss() + '\n' + css });
+    await page.addStyleTag({ content: globalCss + '\n' + css });
     await page.addScriptTag({ content: script });
     const figures = page.locator('[class*="balanceTop"]');
     const apy = figures.locator('strong');
@@ -387,7 +391,6 @@ test('failed revalidation never extends cached Earn figures or enables review', 
 for (const mode of ['deposit', 'withdraw'] as const) {
   test(`Pending and failed vault reads keep ${mode} controls anchored and block planning`, async ({ page }, info) => {
     await page.setViewportSize({ width: 393, height: 900 });
-    const globalCss = await buildLabGlobalCss();
     await page.addInitScript(() => { (window as any).__earnRpc = true; });
     const calls: import('@playwright/test').Route[] = [];
     await page.route('**/fixture-rpc', route => { calls.push(route); });
@@ -927,8 +930,8 @@ test('Earn keeps the decision before its detail tabs on phones and beside the su
       const switcher = form.locator('.segmented');
       const segments = await switcher.locator('.segmented-option').evaluateAll(nodes => nodes.map(el => el.getBoundingClientRect().width));
       expect(Math.abs(segments[0] - segments[1])).toBeLessThan(1);
-      expect((await switcher.boundingBox())!.height).toBeCloseTo(38, 0);
-      expect((await form.getByRole('region', { name: 'Deposit outcome' }).boundingBox())!.height).toBeCloseTo(41, 0);
+      expect((await switcher.boundingBox())!.height).toBeCloseTo(44, 0);
+      expect((await form.getByRole('region', { name: 'Deposit outcome' }).boundingBox())!.height).toBeCloseTo(40, 0);
     }
     const history = page.getByRole('region', { name: 'fxSAVE performance' });
     const [summaryBox, formBox, historyBox] = await Promise.all([summary.boundingBox(), form.boundingBox(), history.boundingBox()]);
@@ -1464,14 +1467,17 @@ test('vault activity moves from loading to a retryable failure and an empty conf
   await mount(page, false, '2', 'deposit', { productStyles: true });
   const activity = page.getByRole('region', { name: 'Vault share activity' });
   const list = activity.getByRole('status', { name: 'Reading share events' });
-  await expect(list.locator('.missing-value-bar')).toHaveCount(9);
+  await expect(list.locator('tbody tr')).toHaveCount(4);
+  await expect(list.locator('.missing-value-bar')).toHaveCount(16);
+  await expect(list.locator('thead th')).toHaveCount(4);
+  expect(await list.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await expect(activity.getByText('Reading share events', { exact: true })).toHaveCount(0);
   const reserved = (await activity.boundingBox())!.height;
   const height = (await list.boundingBox())!.height;
   await activity.screenshot({ path: info.outputPath('fixture-activity-loading-368.png'), animations: 'disabled' });
   await page.evaluate(() => (window as any).__releaseActivity());
   const failed = activity.getByRole('status', { name: 'Vault activity unavailable' });
-  await expect(failed.locator('.missing-value-unavailable .missing-value-bar')).toHaveCount(9);
+  await expect(failed.locator('.missing-value-unavailable .missing-value-bar')).toHaveCount(16);
   await expect(activity.getByText('Vault activity unavailable', { exact: true })).toHaveCount(0);
   expect((await activity.boundingBox())!.height).toBe(reserved);
   expect((await failed.boundingBox())!.height).toBe(height);
@@ -1506,6 +1512,26 @@ test('leaving vault activity stops the scan after its in-flight finalized interv
     return (window as any).__activityRanges;
   });
   expect(ranges).toEqual([[22_078_001, 22_080_000]]);
+});
+
+test('a remounted vault can consume the same pending finalized range', async ({ page }) => {
+  await page.addInitScript(() => {
+    const fixture = window as any;
+    fixture.__preloadActivity = true;
+    fixture.__activityGateAt = 22_080_000n;
+    fixture.__activityRangeGate = new Promise<void>(resolve => { fixture.__releaseRange = resolve; });
+  });
+  await mount(page, false);
+  const activity = page.getByRole('region', { name: 'Vault share activity' });
+  await expect(activity.getByRole('status', { name: 'Reading share events' })).toBeVisible();
+  await page.getByRole('button', { name: 'Performance', exact: true }).click();
+  await expect(activity).toHaveCount(0);
+  await page.getByRole('button', { name: 'Overview', exact: true }).click();
+  await expect(activity.getByRole('status', { name: 'Reading share events' })).toBeVisible();
+  await page.evaluate(() => (window as any).__releaseRange());
+  await expect(activity.getByRole('table')).toBeVisible();
+  const heads = await page.evaluate(() => (window as any).__activityRanges.map((range: number[]) => range[1]));
+  expect(heads.filter((head: number) => head === 22_080_000)).toHaveLength(1);
 });
 
 test('confirmed activity renders before the first page fills and survives a failed fill', async ({ page }) => {
@@ -1546,6 +1572,10 @@ test('a returning visitor can read the public page offline and sees a newer fina
   // A second document and QueryClient share only the browser's public snapshot.
   await page.addInitScript(() => {
     const f = window as any;
+    new MutationObserver(() => {
+      const activity = document.querySelector('[aria-label="Vault share activity"]');
+      if (activity) f.__firstActivityRows ??= activity.querySelectorAll('tbody').length;
+    }).observe(document, { subtree: true, childList: true });
     f.__newestActivity = true;
     f.__activityHeadDelta = 1n;
     f.__activityGateAt = f.__activityFailAt = 22_080_001n;
@@ -1553,6 +1583,7 @@ test('a returning visitor can read the public page offline and sees a newer fina
   });
   await mount(page, false);
   await expect(links).toHaveCount(10);
+  expect(await page.evaluate(() => (window as any).__firstActivityRows)).toBe(10);
   expect(await hrefs()).toEqual(previous);
   await expect(activity.getByRole('button', { name: 'Reading share events' })).toBeDisabled();
   await expect.poll(() => page.evaluate(() => (window as any).__activityRanges?.length)).toBe(1);
@@ -1797,15 +1828,20 @@ test('public vault cards keep exact amounts and transaction associations across 
         const geometry = await viewport.evaluate(el => {
           const date = el.querySelector('time')!;
           const singleLine = new Set(Array.from(date.children, span => span.getBoundingClientRect().top)).size === 1;
+          const box = el.getBoundingClientRect();
+          const amounts = el.querySelectorAll('thead th:nth-child(3) > span, tbody:first-of-type td strong');
+          const amountsVisible = Array.from(amounts).every(amount => {
+            const rect = amount.getBoundingClientRect();
+            return rect.left >= box.left && rect.right <= box.right;
+          });
           el.scrollLeft = el.scrollWidth;
           const link = el.querySelector('tbody a')!.getBoundingClientRect();
-          const box = el.getBoundingClientRect();
-          const result = { singleLine, linkVisible: link.left >= box.left && link.right <= box.right,
+          const result = { singleLine, amountsVisible, linkVisible: link.left >= box.left && link.right <= box.right,
             scrolled: el.scrollLeft > 0, pageOverflow: document.documentElement.scrollWidth > innerWidth };
           el.scrollLeft = 0;
           return result;
         });
-        expect(geometry).toMatchObject({ singleLine: true, linkVisible: true, pageOverflow: false });
+        expect(geometry).toMatchObject({ singleLine: true, amountsVisible: true, linkVisible: true, pageOverflow: false });
         if (width <= 368) expect(geometry.scrolled).toBe(true);
       }
       await page.mouse.move(0, 0);

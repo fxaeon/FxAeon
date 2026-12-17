@@ -829,17 +829,20 @@ function MoveRecipient({ walletAddress, savedAddress, draft, error, destinationC
   }
 
   return <section className={moveStyles.recipientSection} aria-label="Transfer recipient">
-    {!editing && <div className={moveStyles.recipientHeading}>
+    {!editing && !selectedAddress && <button ref={trigger} type="button"
+      className={`${moveStyles.recipientHeading} ${moveStyles.emptyRecipient}`}
+      aria-expanded={false} aria-controls="move-recipient-address" onClick={() => onEdit('')}>
+      <UserRound size={16} aria-hidden="true" />Set recipient<Pencil size={14} aria-hidden="true" />
+    </button>}
+    {!editing && selectedAddress && <div className={moveStyles.recipientHeading}>
       <span className={moveStyles.recipientMark}><UserRound size={16} aria-hidden="true" /></span>
       <div className={moveStyles.recipientIdentity}>
         <span>Recipient</span><span aria-hidden="true">·</span>
         <strong title={selectedAddress}>
-          {selectedAddress ? <>
-            <bdi aria-hidden="true">{walletName ?? compactAddress(selectedAddress)}</bdi>
-            <span id={externalAddress ? 'move-saved-recipient' : undefined} className="sr-only">
-              {externalAddress ? selectedAddress : [walletName, 'Your wallet', selectedAddress].filter(Boolean).join(', ')}
-            </span>
-          </> : 'Not connected'}
+          <bdi aria-hidden="true">{walletName ?? compactAddress(selectedAddress)}</bdi>
+          <span id={externalAddress ? 'move-saved-recipient' : undefined} className="sr-only">
+            {externalAddress ? selectedAddress : [walletName, 'Your wallet', selectedAddress].filter(Boolean).join(', ')}
+          </span>
         </strong>
       </div>
       <button ref={trigger} type="button" className={moveStyles.recipientChange}

@@ -115,8 +115,7 @@ test('the recipient row is a status, and the developer disclosure reads as exper
     harness.wallet = { ...harness.wallet, address: undefined, authenticated: false };
     harness.rerender?.();
   });
-  await expect(recipient.getByText('Not connected', { exact: true })).toBeVisible();
-  await expect(page.getByText('Recipient', { exact: true })).toBeVisible();
+  await expect(recipient).toHaveText('Set recipient');
   await expect(page.getByText('Connect wallet', { exact: true })).toHaveCount(0);
   const setRecipient = page.getByRole('button', { name: 'Set recipient', exact: true });
   await expect(setRecipient).toBeVisible();

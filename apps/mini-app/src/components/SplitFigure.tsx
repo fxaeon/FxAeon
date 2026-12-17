@@ -1,11 +1,8 @@
-import { RollingFigure } from './RollingFigure';
 import styles from './SplitFigure.module.css';
 
-/**
- * A formatted figure whose fractional part recedes so whole units lead, and
- * whose digits roll when it changes. The text content stays the exact
- * formatted string.
- */
+/** Keep the formatted value selectable as one number, with quieter cents. */
 export function SplitFigure({ value, fractionClassName = styles.fraction }: { value: string; fractionClassName?: string }) {
-  return <RollingFigure value={value} fractionClassName={fractionClassName} />;
+  const decimal = value.lastIndexOf('.');
+  if (decimal < 0) return <span>{value}</span>;
+  return <span>{value.slice(0, decimal)}<span className={fractionClassName}>{value.slice(decimal)}</span></span>;
 }

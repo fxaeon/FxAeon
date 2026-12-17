@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowUpFromLine,
@@ -324,8 +324,8 @@ function PortfolioTabs({ value, onChange }: { value: PortfolioTab; onChange: (va
   const tabs: { id: PortfolioTab; label: string }[] = [
     { id: 'tokens', label: 'Tokens' }, { id: 'defi', label: 'DeFi' }, { id: 'activity', label: 'Activity' },
   ];
+  const currentIndex = tabs.findIndex((tab) => tab.id === value);
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const currentIndex = tabs.findIndex((tab) => tab.id === value);
     const nextIndex = event.key === 'ArrowRight' ? (currentIndex + 1) % tabs.length
       : event.key === 'ArrowLeft' ? (currentIndex - 1 + tabs.length) % tabs.length
         : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : -1;
@@ -334,7 +334,8 @@ function PortfolioTabs({ value, onChange }: { value: PortfolioTab; onChange: (va
     onChange(tabs[nextIndex].id);
     document.getElementById(`portfolio-tab-${tabs[nextIndex].id}`)?.focus();
   };
-  return <div className={presentation.sectionNav} role="tablist" aria-label="Portfolio views" onKeyDown={onKeyDown}>
+  return <div className={`${presentation.sectionNav} segmented`} role="tablist" aria-label="Portfolio views" onKeyDown={onKeyDown}
+    data-thumb="" style={{ '--seg-count': tabs.length, '--seg-index': currentIndex } as CSSProperties}>
     {tabs.map((tab) => <button key={tab.id} id={`portfolio-tab-${tab.id}`} type="button" role="tab"
       disabled={!hydrated}
       aria-selected={value === tab.id} aria-controls="portfolio-tab-panel" tabIndex={value === tab.id ? 0 : -1}
@@ -394,7 +395,7 @@ function SupportedValueCard({ displayTotalUsd, retained, loading, refreshing, on
       <div className={presentation.balance}>
         <p id="portfolio-balance-label" className={presentation.valueLabel}>Portfolio balance</p>
         <p className={`${presentation.valueNumber} ${balancePresentation.value}`} data-portfolio-value data-value-size={formattedTotal && formattedTotal.length > 16 ? 'extended' : formattedTotal && formattedTotal.length > 12 ? 'long' : undefined}>{formattedTotal !== null
-          ? <SplitFigure value={formattedTotal} fractionClassName={balancePresentation.fraction} />
+          ? <SplitFigure value={formattedTotal} fractionClassName={presentation.cents} />
           : loading ? <MissingValue width="xl" status="loading" label="Loading portfolio value" />
             : <MissingValue width="xl" status="unavailable" label="Portfolio value unavailable" />}</p>
         <p className={presentation.valueScope}>{retained && 'Last verified · '}Supported tokens + position equity</p>

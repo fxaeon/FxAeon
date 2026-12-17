@@ -2,6 +2,7 @@
 
 import { useState, type CSSProperties } from 'react';
 import { collateralScenarioLtv } from '@/lib/borrowSensitivity';
+import { formatBorrowBasisPoints } from './review/borrowLimitPresentation';
 import { MetricLabel } from './InfoHelp';
 import { useChartWidth } from './useChartWidth';
 import styles from './ProductAnalytics.module.css';
@@ -29,7 +30,7 @@ export function BorrowSensitivity({ debt, collateralUsd, limitBps }: { debt: big
     <div ref={ref}>
     <svg className={styles.plot} viewBox={`0 0 ${width} 148`} role="img" aria-label={`Illustrated loan-to-value: ${current.toFixed(2)}% now, ${stressed.toFixed(2)}% with ${scenario.toLowerCase()}`}>
       <line x1="8" x2={width - 8} y1={y(limit)} y2={y(limit)} className={styles.cursor} />
-      <text x={width - 8} y={y(limit) - 7} textAnchor="end" className={styles.axis}>Form limit {limit.toFixed(1)}%</text>
+      <text x={width - 8} y={y(limit) - 7} textAnchor="end" className={styles.axis}>Form limit {formatBorrowBasisPoints(limitBps)}</text>
       <line x1="8" x2={width - 8} y1="130" y2="130" className={styles.guide} />
       <line x1={x(change)} x2={x(change)} y1="18" y2="130" className={styles.guide} />
       <path d={curve} className={styles.trace} vectorEffect="non-scaling-stroke" />
