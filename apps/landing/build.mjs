@@ -40,7 +40,7 @@ for (const file of ['index.html', '404.html', ...browserFiles]) {
 const sources = await Promise.all(['index.html', 'styles.css', 'script.js', 'dollar-outcomes.js', '404.html', 'document.css']
   .map(file => readFile(resolve(root, file), 'utf8')));
 const assets = new Set(sources.flatMap(source => [...source.matchAll(/assets\/[\w./-]+/g)].map(match => match[0])));
-assets.add('assets/Inter-LICENSE.txt');
+assets.add('assets/geist-OFL.txt');
 assets.add('assets/Manrope-LICENSE.txt');
 for (const asset of assets) {
   if (asset === 'assets/telegram-qr.svg') continue;

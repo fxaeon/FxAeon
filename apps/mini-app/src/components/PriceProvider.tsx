@@ -5,11 +5,13 @@ import type { FxTokenKey } from '@/lib/fx/tokens';
 import {
   createCoinbaseTickerController,
   isLiveQuoteFresh,
+  type CoinbaseTickerController,
   type LiveMarketStatus,
   type LiveQuote,
 } from '@/lib/liveMarket';
 import type { MarketSymbol } from '@/lib/marketData';
 import { liveMarketStore } from '@/lib/liveMarketStore';
+import { isForegroundOnline } from '@/lib/foreground';
 import { priceDemandRegistry } from '@/lib/priceDemand';
 import {
   fetchUsdPrices,
@@ -89,6 +91,7 @@ function usePriceRuntimeValue(): PriceContextValue {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [foreground, setForeground] = useState(false);
   const priceDemandActive = useSyncExternalStore(priceDemandRegistry.subscribe, priceDemandRegistry.isActive, () => false);
+  const hasQuoteSubscribers = useSyncExternalStore(liveMarketStore.subscribeDemand, liveMarketStore.hasSubscribers, () => false);
   const snapshotRef = useRef(snapshot);
   snapshotRef.current = snapshot;
   const refreshCoordinator = useRef<ReturnType<typeof createPriceRefreshCoordinator> | null>(null);
@@ -130,7 +133,9 @@ function usePriceRuntimeValue(): PriceContextValue {
     const onVisibility = () => {
       controller?.abort();
       controller = null;
-      if (document.visibilityState === 'visible' && navigator.onLine) {
+      const active = isForegroundOnline();
+      setForeground(active);
+      if (active) {
         controller = new AbortController();
         void refresh(controller.signal);
       }
@@ -152,30 +157,27 @@ function usePriceRuntimeValue(): PriceContextValue {
     return startPriceRefreshLoop({
       refresh,
       getStatus: () => snapshotRef.current.status,
-      isActive: () => document.visibilityState === 'visible' && navigator.onLine !== false,
+      isActive: isForegroundOnline,
       schedule: (callback, delay) => window.setTimeout(callback, delay),
       cancel: (timer) => window.clearTimeout(timer),
     });
     // Quote progress must not dispose the request publishing that progress.
   }, [foreground, priceDemandActive, refresh]);
 
-  // One public Coinbase socket serves both instruments. It is foreground-only
-  // so a Telegram WebView or background browser tab never holds a live stream
-  // open. The validated HTTP snapshot remains the anchor and fallback.
+  // Quote subscriptions can come and go without restarting the HTTP anchor reads.
   useEffect(() => {
-    const active = () => priceDemandActive && document.visibilityState === 'visible' && navigator.onLine !== false;
-    const onQuote = (quote: LiveQuote) => {
-      liveMarketStore.acceptQuote(quote);
-    };
-    const liveController = createCoinbaseTickerController({
-      getAnchors: () => ({ ETH: snapshotRef.current.prices.ETH, BTC: snapshotRef.current.prices.WBTC }),
-      onQuote,
-      onStatus: (status) => liveMarketStore.setStatus(status),
-    });
+    if (!priceDemandActive || !hasQuoteSubscribers) return;
+    let liveController: CoinbaseTickerController | undefined;
     const sync = () => {
-      const isActive = active();
-      setForeground(isActive);
-      liveController.setActive(isActive);
+      const active = isForegroundOnline();
+      if (active && !liveController) {
+        liveController = createCoinbaseTickerController({
+          getAnchors: () => ({ ETH: snapshotRef.current.prices.ETH, BTC: snapshotRef.current.prices.WBTC }),
+          onQuote: liveMarketStore.acceptQuote,
+          onStatus: liveMarketStore.setStatus,
+        });
+      }
+      liveController?.setActive(active);
     };
     sync();
     document.addEventListener('visibilitychange', sync);
@@ -185,9 +187,9 @@ function usePriceRuntimeValue(): PriceContextValue {
       document.removeEventListener('visibilitychange', sync);
       window.removeEventListener('online', sync);
       window.removeEventListener('offline', sync);
-      liveController.stop();
+      liveController?.stop();
     };
-  }, [priceDemandActive]);
+  }, [priceDemandActive, hasQuoteSubscribers]);
 
   const retry = useCallback(async () => { await refresh(); }, [refresh]);
   const value = useMemo(() => ({ ...snapshot, refreshing: isRefreshing, refresh: retry }), [isRefreshing, retry, snapshot]);

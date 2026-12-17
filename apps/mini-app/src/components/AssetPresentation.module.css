@@ -10,7 +10,6 @@
 .worth > strong { color: var(--text); font-size: var(--fs-body); font-weight: 600; }
 .worth .quantity { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .quantity { min-width: 0; color: var(--mut); font-size: var(--fs-caption); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.unavailable { color: var(--mut); font-size: 11px; font-weight: 400; }
 /* Loading rows match the ledger rows they stand in for: Portfolio's rows
    (68px, 14px gap; 72px and 10px on phones) and the wallet sheet's (64px). */
 .loadingList { min-width: 0; }

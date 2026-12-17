@@ -13,10 +13,7 @@
   .utilityWorkspace { max-width: 920px; }
 }
 
-.loginPanel { width: 100%; max-width: 460px; height: 100dvh; min-height: 0 !important; overflow-y: auto; overscroll-behavior: contain; }
-
-/* Sign-in and wallet setup: one centered column on the canvas. The brand mark
- * rests in a soft halo, then a title, one line of context, and the actions. */
+/* Sign-in and wallet setup share the centered brand mark. */
 .authStage {
   display: flex;
   min-height: var(--tg-viewport-stable-height, 100dvh);
@@ -26,35 +23,23 @@
   text-align: center;
 }
 .authHalo {
-  position: relative;
-  isolation: isolate;
   display: grid;
   width: 72px;
   height: 72px;
   place-items: center;
   align-self: center;
   margin-bottom: 24px;
-  border-radius: 22px;
-  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--mint) 24%, var(--surface-2)), var(--surface-2) 72%);
-  box-shadow: inset 0 0 0 1px var(--hairline), 0 18px 48px color-mix(in srgb, var(--mint) 20%, transparent);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
   animation: auth-rise var(--dur-slow) var(--ease-out) both;
 }
-.authHalo::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: -56px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--mint) 14%, transparent), transparent);
-  pointer-events: none;
-}
-.authHalo :where(svg) { filter: drop-shadow(0 4px 12px color-mix(in srgb, var(--mint) 35%, transparent)); }
 .authTitle {
   color: var(--text);
-  font-size: var(--fs-display);
-  font-weight: 650;
-  line-height: 1.12;
+  font-size: clamp(29px, 4vw, 30px);
+  font-weight: 700;
+  line-height: 1.2;
   outline: none;
+  letter-spacing: -.045em;
 }
 .authLead {
   max-width: 34ch;
@@ -65,46 +50,6 @@
 }
 .authActions { display: flex; flex-direction: column; gap: 10px; margin-top: 28px; }
 .authActions svg { width: 18px; height: 18px; }
-.authFinePrint {
-  max-width: 36ch;
-  margin: 20px auto 0;
-  color: var(--mut-2);
-  font-size: var(--fs-caption);
-  line-height: 1.5;
-}
-.authBadge {
-  display: inline-flex;
-  align-items: center;
-  align-self: center;
-  gap: 6px;
-  margin-top: 16px;
-  border-radius: 999px;
-  padding: 7px 12px;
-  background: var(--surface-2);
-  color: var(--mut);
-  font-size: var(--fs-caption);
-}
-.authBadge svg { width: 12px; height: 12px; color: var(--mint-text); }
-.authBadge strong { color: var(--text); font-weight: 600; }
-.authNotice {
-  margin-top: 14px;
-  border-radius: var(--radius-md);
-  padding: 12px 14px;
-  background: var(--warn-dim);
-  color: var(--warn);
-  font-size: var(--fs-small);
-  line-height: 1.45;
-  text-align: left;
-}
-.authNotice[data-tone='danger'] { background: var(--danger-dim); color: var(--danger); }
-.authRetry {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  margin: 2px 0 -10px;
-  color: var(--text);
-  font-weight: 600;
-}
 .authBack {
   display: inline-flex;
   min-height: 44px;
@@ -122,216 +67,91 @@
 .authBack:hover:not(:disabled) { color: var(--text); }
 .authBack svg { width: 16px; height: 16px; }
 
-/* Choosing a wallet: two full-width options, each one tap target. */
-.authOptions { display: grid; gap: 10px; margin-top: 26px; text-align: left; }
-.authOption {
-  display: flex;
-  width: 100%;
-  min-height: 76px;
-  align-items: center;
-  gap: 14px;
-  border-radius: var(--radius-lg);
-  padding: 14px 16px;
-  background: var(--surface);
-  box-shadow: var(--ring-inset);
-  color: var(--text);
-  text-align: left;
-  transition: background-color var(--dur-fast) ease, transform var(--dur-slow) var(--ease-spring);
-}
-.authOption:hover:not(:disabled) { background: var(--surface-2); }
-.authOption:active:not(:disabled) { transform: scale(0.985); transition-duration: var(--dur-press); }
-.authOption:disabled { cursor: default; }
-.authOption:disabled:not([aria-busy='true']) { opacity: .55; }
-.authOption:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
-.authOptionIcon {
-  display: grid;
-  width: 40px;
-  height: 40px;
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: 12px;
-  background: var(--mint-dim);
-  color: var(--mint-text);
-}
-.authOptionIcon svg { width: 20px; height: 20px; }
-.authOptionText { min-width: 0; flex: 1; }
-.authOptionText strong { display: block; font-size: var(--fs-body); font-weight: 600; line-height: 1.3; }
-.authOptionText small { display: block; margin-top: 3px; color: var(--mut); font-size: var(--fs-small); line-height: 1.4; }
-.authOption > svg:last-child { width: 18px; height: 18px; flex: 0 0 auto; color: var(--mut-2); }
-.authSpinner {
-  width: 18px;
-  height: 18px;
-  flex: 0 0 auto;
-  border: 2px solid var(--mint);
-  border-right-color: transparent;
-  border-radius: 50%;
-  animation: auth-spin .8s linear infinite;
-}
-
-/* Wallet ready and connected states: the identity, then the reminder. */
-.authCheck { width: 72px; height: 72px; align-self: center; margin-bottom: 22px; overflow: visible; }
-.authCheck circle { fill: var(--success-dim); stroke: color-mix(in srgb, var(--success) 40%, transparent); stroke-width: 1.5; }
-.authCheck path {
-  fill: none;
-  stroke: var(--success);
-  stroke-dasharray: 40;
-  stroke-dashoffset: 40;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 3.5;
-  animation: auth-draw .5s var(--ease-out) .15s forwards;
-}
-.authIdentity {
-  display: inline-flex;
-  align-items: center;
-  align-self: center;
-  gap: 8px;
-  margin-top: 16px;
-  border-radius: 999px;
-  padding: 4px 4px 4px 8px;
-  background: var(--surface-2);
-}
-.authIdentity > svg { flex: 0 0 auto; }
-.authAddress {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 12px;
-  margin-top: 22px;
-  border-radius: var(--radius-md);
-  padding: 12px 14px;
-  background: var(--surface-2);
-  font-size: var(--fs-small);
-  text-align: left;
-}
-.authAddress > svg { flex: 0 0 auto; }
-.authNote {
-  margin-top: 20px;
-  border-radius: var(--radius-md);
-  padding: 14px 16px;
-  background: var(--surface);
-  box-shadow: var(--ring-inset);
-  color: var(--mut);
-  font-size: var(--fs-small);
-  line-height: 1.5;
-  text-align: left;
-}
-.authNote strong { color: var(--text); font-weight: 600; }
-
 @keyframes auth-rise {
   from { opacity: 0; transform: translateY(6px) scale(.96); }
   to { opacity: 1; transform: none; }
 }
-@keyframes auth-draw { to { stroke-dashoffset: 0; } }
-@keyframes auth-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .authHalo, .authSpinner { animation: none; }
-  .authCheck path { animation: none; stroke-dashoffset: 0; }
+  .authHalo { animation: none; }
 }
 
-@media (max-width: 760px) {
-  .loginPanel { max-width: 560px; margin-inline: auto; }
-}
-
-/* Receive: who is receiving, a scannable code on white, the address grouped
- * for checking against the sender's screen, and one copy action. */
-.qrWorkspace {
-  min-width: 0;
-  width: 100%;
-  max-width: 440px;
-  margin-inline: auto;
-  gap: 12px;
-}
-.receiveCard {
-  display: flex !important;
+/* Receive keeps the same QR and address geometry while the wallet loads. */
+.utilityWorkspace, .utilityWorkspace > * { min-width: 0; }
+.utilityWorkspace.qrWorkspace { max-width: 440px; gap: 16px; }
+.qrWorkspace .receiveCard {
+  display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 18px;
-  padding: 18px !important;
-  border-radius: var(--radius-lg) !important;
+  gap: 20px;
+  padding: 22px;
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  box-shadow: none;
 }
-.receiveIdentity {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 12px;
-}
-.receiveIdentity > svg { flex: 0 0 auto; }
-.receiveTitle { color: var(--text); font-size: var(--fs-body); font-weight: 600; line-height: 1.25; }
-.receiveNetworks { margin-top: 2px; color: var(--mut); font-size: var(--fs-small); line-height: 1.3; }
-.networkStack { display: flex; flex: 0 0 auto; margin-left: auto; }
+.receiveIdentity { display: flex; min-width: 0; align-items: center; gap: 12px; }
+.receiveIdentity > svg { flex: none; }
+.receiveTitle { color: var(--text); font-size: 16px; font-weight: 600; line-height: 20px; letter-spacing: -.02em; }
+.receiveNetworks { margin-top: 4px; color: var(--mut); font-size: var(--fs-small); line-height: 20px; }
+.networkStack { display: flex; flex: none; margin-left: auto; }
 .networkStack img { width: 24px; height: 24px; border-radius: 50%; box-shadow: 0 0 0 2px var(--surface); }
-.networkStack img + img { margin-left: -7px; }
+.networkStack img + img { margin-left: -8px; }
 .qrTile {
   display: flex;
   align-self: center;
-  padding: 14px;
-  border-radius: 22px;
+  max-width: 100%;
+  padding: 12px;
+  border-radius: var(--radius-lg);
   background: #fff;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3);
 }
-.qrTile > svg { display: block; width: min(208px, 56vw); height: auto; }
+.qrTile > svg, .qrPlaceholder { display: block; width: min(208px, 56vw); height: auto; aspect-ratio: 1; }
 .qrTile[data-pending] { background: var(--surface-2); }
-.qrPlaceholder { width: min(208px, 56vw); aspect-ratio: 1; border-radius: 10px; }
+.qrPlaceholder { border-radius: var(--radius-xs); }
 .avatarPlaceholder { flex: none; width: 36px; height: 36px; border-radius: 50%; }
 .addressValue {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-height: 3.2em;
   place-items: center;
-  font-size: 15px;
+  font-size: var(--fs-body);
   text-align: center;
   user-select: all;
   -webkit-user-select: all;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 .copyDock { display: flex; flex-direction: column; }
 .copyAction svg { width: 18px; height: 18px; }
-.copyAction[data-copied] svg { animation: copy-confirm var(--dur-slow) var(--ease-spring) both; }
+@media (prefers-reduced-motion: no-preference) {
+  .copyAction[data-copied] svg { animation: copy-confirm var(--dur-base) var(--ease-out) both; }
+}
 @keyframes copy-confirm {
-  from { opacity: 0; transform: scale(.6); }
+  from { opacity: 0; transform: scale(.85); }
   to { opacity: 1; transform: none; }
 }
-.copyStatus { margin-top: -8px; color: var(--danger); font-size: var(--fs-caption); line-height: 1.4; text-align: center; }
+.copyStatus { margin-top: -8px; color: var(--danger); font-size: var(--fs-small); line-height: 1.5; text-align: center; }
 .receiveNotice {
   display: flex;
-  min-width: 0;
   align-items: flex-start;
-  gap: 10px;
-  border-radius: var(--radius-md);
-  padding: 12px 14px;
-  background: var(--warn-dim);
+  gap: 12px;
+  padding-inline: 4px;
   color: var(--mut);
   font-size: var(--fs-small);
-  line-height: 1.45;
+  line-height: 20px;
 }
-.receiveNotice > svg { flex: 0 0 16px; width: 16px; height: 16px; margin-top: 2px; color: var(--warn); }
-.receiveNotice strong { color: var(--warn); font-weight: 600; }
-
-@media (max-width: 640px) {
-  .receiveCard { gap: 16px; padding: 16px !important; }
-}
-
-@media (max-width: 359px) and (max-height: 700px) {
-  .qrWorkspace { gap: 8px; }
-  /* Keep the QR and address compact on the shortest phone screens. */
-
-  .receiveCard { gap: 12px; padding: 12px !important; }
-  .qrTile { padding: 10px; border-radius: 18px; }
-  .qrTile > svg, .qrPlaceholder { width: min(176px, 54vw); }
-  .addressValue { font-size: 13px; }
-  .receiveNotice { padding: 10px 12px; font-size: var(--fs-caption); }
-}
-
-/* Utility surfaces share a narrow shell, but their labels and wallet values
-   are user data. Keep each row shrinkable and let long content wrap inside
-   the card instead of creating horizontal page overflow. */
-.utilityWorkspace,
-.utilityWorkspace > *,
-.loginPanel { min-width: 0; }
-
-
-.qrWorkspace :global(.ui-card) { min-width: 0; }
+.receiveNotice > svg { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--warn); }
+.receiveNotice strong { display: block; margin-bottom: 4px; color: var(--warn); font-weight: 600; }
 
 @media (max-width: 640px) {
   .utilityWorkspace { gap: 12px; }
-  .qrWorkspace { gap: 8px; }
+  .qrWorkspace .receiveCard { gap: 16px; padding: 16px; }
+}
+@media (max-width: 359px) {
+  .receiveIdentity { gap: 8px; }
+  .addressValue { font-size: var(--fs-small); }
+}
+@media (max-height: 700px) and (max-width: 600px) {
+  .qrWorkspace .receiveCard { gap: 12px; padding-block: 12px; }
+  .qrTile { padding: 8px; }
+  .qrTile > svg, .qrPlaceholder { width: min(176px, 54vw); }
+  .utilityWorkspace.qrWorkspace { gap: 12px; }
 }

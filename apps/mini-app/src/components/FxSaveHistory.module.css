@@ -1,79 +1,69 @@
-.readout h3 {
-  display: grid;
-  width: fit-content;
-  max-width: 100%;
-  grid-template: 'label help date' auto 'value value value' auto / auto auto minmax(0, 1fr);
-  align-items: center;
-  justify-content: start;
-  gap: 3px 2px;
-}
-.figureLabel { grid-area: label; color: var(--mut-2); font-size: 12px; line-height: 15px; font-weight: 400; }
-.readout h3 > button { grid-area: help; margin-block: -5px; }
-.sampleDate { grid-area: date; margin-inline-start: 4px; color: var(--mut); font-size: 12px; font-weight: 400; line-height: 15px; white-space: nowrap; }
+.readout { flex-wrap: wrap; gap: 8px 4px; }
+.sampleDate { color: var(--mut); font-size: var(--fs-caption); font-weight: 400; line-height: 16px; letter-spacing: normal; white-space: nowrap; }
+/* Scrubbing swaps the mean for the selected date in the same space. */
+.figures { display: flex; flex: 0 0 100%; min-width: 0; flex-wrap: wrap; align-items: center; gap: 0 16px; }
+.mean { display: inline-flex; align-items: center; gap: 6px; color: var(--mut); font-size: var(--fs-caption); font-weight: 400; line-height: 20px; letter-spacing: normal; }
+.mean::before { content: ''; width: 16px; border-top: 1px dashed currentColor; opacity: .65; }
 .readout strong {
-  grid-area: value;
   display: flex;
   align-items: center;
-  min-height: 1.15em;
+  min-height: 32px;
   color: var(--text);
-  font-size: 25px;
-  font-weight: 500;
-  line-height: 1.15;
-  letter-spacing: var(--tracking-figure);
+  font-size: 24px;
+  font-weight: 650;
+  line-height: 32px;
+  letter-spacing: -.035em;
   overflow-wrap: anywhere;
 }
-.observation { display: flex; min-width: 0; align-items: center; gap: 0 10px; }
+@container history-card (min-width: 440px) and (max-width: 500px) {
+  .readout { column-gap: 2px; }
+  .figures { column-gap: 10px; }
+  .mean::before { width: 10px; }
+  .readout > button[data-info-help-trigger] { margin-inline-end: -8px; }
+}
+.observation { display: flex; min-width: 0; align-items: center; gap: 0 12px; }
 .observation small { font: inherit; }
 .source { display: inline-flex; flex-shrink: 0; align-items: center; min-height: 44px; gap: 4px; }
 .source:hover { color: var(--text); text-decoration: underline; }
-.chartPlaceholder { grid-area: 1 / 1; position: relative; min-width: 0; border-radius: 10px; background: var(--bg-raised); }
-.chartPlaceholder button {
-  position: absolute;
-  inset: 50% auto auto 50%;
-  transform: translate(-50%, -50%);
-  min-width: 60px;
-  min-height: 44px;
-  border-radius: 8px;
-  background: var(--surface-2);
-  color: var(--mint-text);
-  font-size: 13px;
-}
-.chartPlaceholder .loading { display: flex; width: 100%; height: var(--plot-height); border-radius: inherit; }
-.chartPlaceholder .loading > :global(.missing-value-bar) { --skeleton-tone: transparent; height: 100%; border-radius: inherit; }
+.loading { display: flex; width: 100%; height: var(--plot-height); border-radius: inherit; }
+.loading > :global(.missing-value-bar) { --skeleton-tone: transparent; width: 100%; height: 100%; border-radius: inherit; }
 
 .breakdown {
+  container: apy / inline-size;
   min-width: 0;
-  margin-top: 12px;
-  padding: 18px 20px;
-  border-radius: 16px;
+  margin-top: 16px;
+  padding: 22px;
+  border-radius: 24px;
   background: var(--surface);
   font-variant-numeric: tabular-nums;
 }
-.breakdown h3 { margin: 0; color: var(--text); font-size: 15px; line-height: 1.35; font-weight: 600; }
-.breakdown :global([data-info-help-trigger]) { width: 24px; min-width: 24px; height: 24px; min-height: 24px; margin-block: -3px; }
-.averages { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
-.averages > span { color: var(--mut); font-size: 12px; font-weight: 550; }
-@media (min-width: 1100px) {
-  .breakdown:has(> div + .averages) {
-    display: grid;
-    grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
-    column-gap: 20px;
-    align-items: start;
-  }
-  .breakdown:has(> div + .averages) > h3 { grid-column: 1 / -1; margin-bottom: 12px; }
-  .breakdown:has(> div + .averages) > div:first-of-type {
-    display: grid;
-    gap: 4px;
-    margin: 0;
-  }
-  .breakdown > div + .averages { margin: 0; padding: 0 0 0 18px; border-top: 0; border-inline-start: 1px solid var(--line); }
+.breakdown h3 {
+  margin: 0 0 16px;
+  color: var(--text);
+  font: 650 19px/24px var(--font-sans), sans-serif;
+  letter-spacing: -.03em;
 }
-.averages dl { display: grid; gap: 12px; margin: 8px 0 0; }
+.breakdown :global([data-info-help-trigger]) { margin: -10px 0 -10px -8px; }
+.averages > span { color: var(--mut); font-size: var(--fs-small); font-weight: 500; }
+.averages dl { display: grid; gap: 12px; margin: 16px 0 0; }
 .averages dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.averages dt { color: var(--mut-2); font-size: 13px; }
-.averages dd { min-width: 0; margin: 0; color: var(--text); font-size: 13px; font-weight: 500; text-align: end; overflow-wrap: anywhere; }
+.averages dt { color: var(--mut); font-size: var(--fs-small); }
+.averages dd { min-width: 0; margin: 0; color: var(--text); font-size: 15px; font-weight: 550; text-align: end; overflow-wrap: anywhere; }
+.averages dd :global(.missing-value) { height: 1lh; vertical-align: top; }
+.comparison { display: grid; gap: 16px; }
+.comparison > div + .averages { border-top: 1px solid var(--line); padding-top: 16px; }
+.comparison > div + .averages dl { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.comparison > div + .averages dl > div { display: grid; gap: 4px; }
+.comparison > div + .averages dd { text-align: start; font-size: 20px; font-weight: 650; line-height: 28px; letter-spacing: -.035em; }
+@container apy (min-width: 464px) {
+  .comparison:has(> div + .averages) { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: start; }
+  .comparison > div:has(+ .averages) { display: grid; justify-content: start; align-content: space-between; align-self: stretch; }
+  .comparison > div:has(+ .averages) strong { line-height: 28px; }
+  .comparison > div + .averages { border-top: 0; border-left: 1px solid var(--line); padding: 0 0 0 20px; }
+}
+@media (max-width: 600px) { .breakdown { padding: 16px; border-radius: 22px; } }
 .breakdown > button { min-height: 44px; color: var(--mint-text); font-size: 12px; }
-.breakdown > button:focus-visible, .chartPlaceholder button:focus-visible, .source:focus-visible {
+.breakdown > button:focus-visible, .source:focus-visible {
   border-radius: 6px;
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;

@@ -74,40 +74,14 @@
 
 .reviewHeader { display: flex; gap: 12px; }
 .reviewHeader > div { min-width: 0; }
-.reviewNotice { margin: 8px 0 0; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--warn-dim); color: var(--warn); font-size: var(--fs-caption); line-height: 1.5; }
+.reviewNotice { margin: 12px 0 0; color: var(--warn); font-size: var(--fs-small); line-height: 20px; overflow-wrap: anywhere; }
 .editButton { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 5px; min-height: 44px; border-radius: 999px; color: var(--mut); font-size: var(--fs-small); font-weight: 600; transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease, transform var(--dur-slow) var(--ease-spring); }
 .editButton:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
 .editButton:active:not(:disabled) { transform: scale(0.96); transition-duration: var(--dur-press); }
 .editButton:disabled { opacity: .45; }
-.reviewDetails > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; list-style: none; transition: color var(--dur-fast) ease; }
-.reviewDetails > summary:hover { color: var(--text); }
-.reviewDetails > summary::-webkit-details-marker { display: none; }
-.reviewDetails > summary > span:last-child { display: inline-flex; align-items: center; gap: 8px; }
-.reviewDetails > summary > span > svg { transition: transform var(--dur-base) var(--ease-out); }
-.reviewDetails[open] > summary > span > svg { transform: rotate(180deg); }
-.reviewDetails > summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; border-radius: 4px; }
-.transactionStep { min-width: 0; }
-.transactionStep + .transactionStep { border-top: 1px solid var(--line); }
-/* Progressive enhancement: native keyboard/AT disclosure behavior remains
-   intact in older Telegram webviews that do not interpolate auto sizes. */
-@supports (interpolate-size: allow-keywords) {
-  .reviewDetails, .disclosures > details { interpolate-size: allow-keywords; }
-  .reviewDetails::details-content, .disclosures > details::details-content { height: 0; overflow: clip; opacity: 0; transition: height var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out), content-visibility var(--dur-base) allow-discrete; }
-  .reviewDetails[open]::details-content, .disclosures > details[open]::details-content { height: auto; opacity: 1; }
-}
 .statusContent { display: flex; align-items: center; gap: 12px; animation: status-enter var(--dur-base) var(--ease-out) both; }
 @keyframes status-enter { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .statusContent { animation: none; } }
-@media (prefers-reduced-motion: reduce) {
-  .reviewDetails > summary > span > svg, .reviewDetails::details-content, .disclosures > details::details-content { transition: none; }
-}
-.disclosures > details { margin: 0; border: 0; border-radius: 0; background: transparent; }
-.disclosures > details + details { border-top: 1px solid var(--line); }
-.disclosures > details > summary { min-height: 48px; font-size: var(--fs-small); }
-.disclosures > details > summary:focus-visible { outline-offset: -3px; }
-.disclosures > details > summary > svg { flex: 0 0 16px; transition: transform var(--dur-base) var(--ease-out); }
-.disclosures > details[open] > summary > svg { transform: rotate(180deg); }
-@media (prefers-reduced-motion: reduce) { .disclosures > details > summary > svg { transition: none; } }
 
 /* Status: a tinted icon well, a short label and one sentence of guidance.
  * States that need the person (wallet prompts) breathe; the rest stay still. */
@@ -163,14 +137,13 @@
 
 .inlineError {
   display: flex;
-  gap: 10px;
-  border-radius: var(--radius-md);
-  background: var(--danger-dim);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 22%, transparent);
-  padding: 12px 14px;
+  gap: 8px;
+  align-items: flex-start;
+  padding-block: 8px;
   color: var(--danger);
   font-size: var(--fs-small);
-  line-height: 1.5;
+  line-height: 20px;
+  overflow-wrap: anywhere;
   animation: status-enter var(--dur-base) var(--ease-out) both;
 }
 .inlineError > svg { flex: 0 0 18px; width: 18px; height: 18px; margin-top: 1px; }
@@ -211,7 +184,6 @@
 
 .facts { padding-bottom: 4px; }
 .actions.actions { padding-bottom: 0; }
-.moreFacts { display: grid; padding: 14px 0; }
 
 /* Keep one Trade card and reserve unknown values only during preparation. */
 /* Fit the verified content without reserving empty space in the card. */
@@ -220,16 +192,9 @@
 
 .stableReviewViewport { overflow-anchor: none; }
 
-@media (max-width: 380px), (max-height: 620px) {
-  .reviewDetails { margin-top: 6px; }
-}
-
-.reviewExplanation { margin: 12px 0 0; color: var(--mut); font-size: var(--fs-caption); line-height: 1.5; }
-
 /* Borrow, Earn and Move retain amounts, fees, risk and availability above the
    decision. Extra quote metadata is disclosed without growing the whole sheet. */
 .reviewViewport[data-compact-review] .facts > [data-review-fact] { padding-block: 5px; }
-.reviewViewport[data-compact-review] .reviewDetails { margin-top: 0; }
 .reviewViewport[data-compact-review] .actions { margin-top: 2px; padding-top: 8px; }
 @media (max-width: 600px) {
   :global([data-mobile-review-sheet]) .reviewViewport,
@@ -277,7 +242,7 @@
 .leverageSummary dt { color: var(--mut); }
 .leverageSummary dd { min-width: 0; margin: 0; overflow-wrap: anywhere; text-align: right; font-variant-numeric: tabular-nums; }
 
-.leveragePair { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; min-height: 28px; }
+.leveragePair { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; }
 .leveragePair > span { max-width: 100%; }
 @media (max-width: 350px) { .leverageSummary dl > div { grid-template-columns: 1fr; gap: 0; } }
 
@@ -289,21 +254,18 @@
 .costGroup { display: grid; }
 .consequenceGroup > div, .costGroup > div { line-height: 1.4; }
 .consequenceGroup [data-review-fact] > span:last-child, .costGroup [data-review-fact] > span:last-child { font-weight: 500; }
-.reviewDetails { border-top: 0; }
 .actions.actions { padding: 10px 0 0; border-top: 0; }
-.statusText > span:first-child { font-size: 15px; font-weight: 600; }
-.statusText > span:last-child { font-size: 13px; line-height: 1.45; }
 .receiptLinks { margin-top: 12px; }
 .receiptLinks > div { gap: 0; }
-.receiptLinks .hashLink { min-height: 52px; padding: 10px 16px; background: transparent; border-radius: 0; }
+.receiptLinks .hashLink { min-height: 52px; padding: 8px 0; background: transparent; border-radius: 0; }
 .receiptLinks .hashLink > span:first-child > span:first-child { font-size: 13px; font-weight: 550; }
 .resultDetails { border-top: 0; margin-top: 6px; }
-.resultDetails > summary { padding-inline: 4px; font-size: 13px; }
+.resultDetails > summary { font-size: var(--fs-small); }
 .leverageTarget { font-size: 36px; font-weight: 600; }
 .leverageSummary dl { font-size: 15px; gap: 0; }
 .leverageSummary dd { font-weight: 500; }
 @media (min-width: 601px) {
-  .reviewViewport { max-height: var(--review-available-height, calc(100dvh - 240px)); min-height: 0; }
+  .reviewViewport { min-height: 0; }
   .reviewScrollBody { overflow-y: auto; min-height: 0; overscroll-behavior: contain; scrollbar-width: thin; }
   .reviewHeader, .actions { flex: 0 0 auto; }
   .actions { background: var(--surface); }
@@ -321,26 +283,11 @@
 
 /* One disclosure level: quiet rows first, provenance notes last. */
 .advancedGroup { min-width: 0; padding: 16px 0; border-top: 1px solid var(--line); }
-.advancedRows { display: grid; min-width: 0; }
-.advancedRows > [data-review-fact] > span:last-child { overflow-wrap: anywhere; }
-
-.evidenceRow { min-width: 0; display: grid; }
-.evidenceRow > span:first-child { color: var(--mut); }
-.evidenceRow > div { display: flex; align-items: center; min-width: 0; }
-.evidenceValue { min-width: 0; min-height: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-variant-numeric: tabular-nums; }
-.evidenceCopy { display: inline-flex; flex-shrink: 0; min-height: 44px; align-items: center; justify-content: center; gap: 5px; color: var(--mut); font-size: 11px; }
-.evidenceRow button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; border-radius: 5px; }
-.evidenceRow > p { color: var(--warn); font-size: 11px; }
-.evidenceDialog { margin: auto; width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface-1, #171b22); color: var(--text); }
-.evidenceDialog::backdrop { background: rgba(0,0,0,.6); }
-.evidenceDialog header { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; }
-.evidenceDialog header button { display: grid; place-items: center; min-width: 44px; min-height: 44px; }
-.evidenceDialog textarea { display: block; width: 100%; height: auto; max-height: min(38dvh, 280px); margin: 10px 0; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: var(--text); font: 12px/1.6 monospace; overflow-wrap: anywhere; resize: none; }
 
 /* Supplied transaction-card system: identity and input share one row; checked
    consequences, risk and cost stay in one compact card. Semantic theme colors
    are retained, and every precise value remains available in its disclosure. */
-.facts.facts { margin-top: 18px; padding: 0; border-radius: 0; background: transparent; }
+.facts.facts { margin-top: 16px; padding: 0; border-radius: 0; background: transparent; }
 @media (max-height: 620px) { .facts.facts { margin-top: 8px; } }
 .consequenceGroup { gap: 0; margin: 0; font-size: 15px; }
 .riskGroup { display: grid; gap: 0; margin-top: 14px; }
@@ -351,17 +298,15 @@
 .facts .positionOutcome { padding: 0; margin-top: 14px; }
 .reviewHeader { align-items: center; }
 .editButton { min-width: 44px; width: 44px; margin: -6px 0 -6px 0; padding: 0; }
-.reviewDetails { margin-top: 3px; }
-.reviewDetails > summary { min-height: 44px; padding: 0 4px; font-size: 12.5px; }
 .actions.actions { margin-top: 0; }
-.actions > button { font-size: 16px; }
+.actions > button { font-size: var(--fs-body); }
 .actualProgress { margin: 0 0 14px; }
 .statusNotice { padding: 6px 0; border: 0; border-radius: 0; background: transparent; }
 .statusIcon { flex-basis: 24px; width: 24px; height: 24px; }
 .statusText > span:first-child { font-size: 15px; font-weight: 600; }
 .statusText > span:last-child { font-size: 12px; line-height: 1.5; }
-.resultStats { display: grid; gap: 10px; }
-.resultStatRow { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; min-width: 0; font-size: 15px; }
+.resultStats { display: grid; gap: 12px; }
+.resultStatRow { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; min-width: 0; font-size: 15px; }
 .resultStatRow dt { color: var(--mut); }
 .resultStatRow dd { min-width: 0; margin: 0; text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .resultStatNote { margin: 0; font-size: 14px; color: var(--mut); line-height: 1.5; }
@@ -370,9 +315,9 @@
   .facts [data-review-fact], .facts [data-review-fact] > span:last-child { font-size: 14px; }
 }
 .resultStats { margin: 0; width: 100%; min-width: 0; }
-.resultStats > dl { margin: 0; display: grid; gap: 6px; }
-.resultStatusLinks { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 10px; margin: 14px 0 0; color: var(--mut); font-size: 14px; }
-.resultStatusLinks a { color: var(--mint-text); font-weight: 600; display: inline-flex; align-items: center; min-height: 44px; gap: 4px; }
+.resultStats > dl { margin: 0; display: grid; gap: 8px; }
+.resultStatusLinks { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 12px; margin: 12px 0 0; color: var(--mut); font-size: var(--fs-small); }
+.resultStatusLinks a { color: var(--mint-text); font-weight: 550; display: inline-flex; align-items: center; min-height: 44px; gap: 4px; }
 
 /* Loan risk follows LTV; borrowing costs form the next divided group. */
 .riskGroup.loanRiskGroup { border-top: 0; padding-top: 0; margin-top: 10px; }
@@ -381,26 +326,7 @@
    phone sheet supplies this title and hides its nested desktop counterpart. */
 /* Only the close action: the hero beneath it carries the heading. */
 .reviewHeader { position: relative; z-index: 1; justify-content: flex-end; min-height: 44px; margin-bottom: -40px; }
-
-/* Execution details use the same compact, grouped language as the summary.
-   Exact data, approval scope and safety caveats remain inspectable and copyable. */
-.reviewDetails > summary { font-weight: 550; color: var(--mut); }
-.reviewDetails[open] > summary { color: var(--text); }
-.disclosures { display: grid; gap: 8px; padding: 2px 0 8px; border-top: 0; }
-.disclosures .advancedGroup { padding: 12px; border: 0; border-radius: 16px; background: var(--surface-2); }
-.advancedGroupLabel { margin: 0 0 6px; color: var(--mut); font-size: 11px; font-weight: 600; line-height: 1.35; letter-spacing: .015em; }
-.moreFacts { gap: 0; }
-.moreFacts .advancedGroupLabel { margin-bottom: 2px; }
-.moreFacts > [data-review-fact], .advancedRows > [data-review-fact] { font-size: 12px; line-height: 1.45; }
-.moreFacts > [data-review-fact] > span:last-child, .advancedRows > [data-review-fact] > span:last-child { font-weight: 550; }
-.transactionStep { padding: 0; }
-.transactionStep + .transactionStep { margin-top: 14px; padding-top: 14px; }
-.transactionStepHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
-.transactionStepTitle { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 650; line-height: 1.4; }
-.transactionStepNumber { display: grid; place-items: center; flex: 0 0 24px; width: 24px; height: 24px; border-radius: 8px; background: var(--surface); color: var(--mut); font-size: 11px; font-weight: 550; font-variant-numeric: tabular-nums; }
-.transactionStepNote { margin: 8px 0 0; color: var(--mut); font-size: 11.5px; line-height: 1.5; overflow-wrap: anywhere; }
-.advancedRows { gap: 0; margin-top: 6px; }
-.advancedRows > [data-review-fact] { padding: 0; }
+.advancedGroupLabel { margin: 0 0 8px; color: var(--mut); font-size: var(--fs-caption); font-weight: 500; line-height: 16px; }
 /* Passive metadata needs a readable line; interactive values and help retain
    their own 44px targets instead of receiving another layer of row padding. */
 .detailFact { display: flex; align-items: center; justify-content: space-between; min-width: 0; min-height: 32px; gap: 8px; font-size: 13px; }
@@ -412,28 +338,14 @@
 @media (max-width: 380px) {
   .withdrawalDetails .detailFact[data-review-fact] { align-items: stretch; flex-direction: column; gap: 2px; }
 }
-.evidenceRow { grid-template-columns: minmax(70px, .85fr) minmax(0, 1.15fr); align-items: center; gap: 8px; padding: 0; font-size: 11.5px; line-height: 1.4; }
-.evidenceRow + .evidenceRow { border-top: 1px solid var(--line); }
-.evidenceRow > div { justify-content: flex-end; gap: 3px; }
-.evidenceValue { text-align: right; font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; }
-.evidenceCopy { flex-basis: 44px; min-width: 44px; padding: 0; border-radius: 9px; }
-.evidenceCopy:hover:not(:disabled), .evidenceValue:hover { color: var(--mint-text); }
-.evidenceCopy:hover:not(:disabled) { background: var(--mint-dim); }
-.evidenceRow > p, .evidenceRow > dialog { grid-column: 1 / -1; }
-@media (max-width: 350px) {
-  .disclosures .advancedGroup { padding: 12px; }
-  .evidenceRow { grid-template-columns: minmax(65px, .8fr) minmax(0, 1.2fr); gap: 6px; }
-}
 
 /* Coherent decision hierarchy: amounts, position change, risk and costs.
    The shared spacing/type scale is the same for Borrow, Earn and Move. */
 .amountLedReview { min-width: 0; }
 .amountLedReview .facts.facts { padding: 0; border-radius: 0; background: transparent; }
-.amountLedReview .consequenceGroup { margin-top: 0; gap: 6px; }
+.amountLedReview .consequenceGroup { margin-top: 0; }
 .amountLedReview .positionOutcome { padding-top: 8px; margin-top: 8px; }
 .amountLedReview .positionOutcome dl { gap: 2px; }
-.amountLedReview .riskGroup { gap: 6px; }
-.amountLedReview .costGroup { gap: 6px; }
 .amountLedReview .costGroup + .costGroup { padding-top: 6px; margin-top: 0; border-top: 0; }
 .positionOutcomeHeading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-bottom: 4px; }
 .positionOutcomeHeading p { margin: 0; color: var(--text); font-size: 12px; font-weight: 600; }
@@ -441,15 +353,15 @@
 .positionOutcome dl > div { align-items: center; grid-template-columns: minmax(98px, .85fr) minmax(0, 1.4fr); gap: 8px; min-height: 24px; }
 .positionPair { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 2px 5px; font-size: 12px; line-height: 1.4; }
 .positionPair > span { color: var(--mut); font-weight: 400; }
-.positionPair > strong { font-weight: 600; }
+.positionPair > strong { font-weight: 500; }
 .positionPair > span, .positionPair > strong { min-width: 0; overflow-wrap: normal; }
 .positionOutcome[data-new-position] .positionPair { font-size: 13px; }
 .amountLedReview .positionOutcome[data-new-position] { margin-top: 12px; padding: 8px 0; border: 0; border-radius: 0; background: transparent; }
 .amountLedReview .positionOutcome[data-new-position] dl { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.05fr) minmax(0, .7fr); gap: 8px; }
 .amountLedReview .positionOutcome[data-new-position] dl > div { display: block; min-width: 0; }
-.amountLedReview .positionOutcome[data-new-position] dt { font-size: 12px; min-height: 24px; }
-.amountLedReview .positionOutcome[data-new-position] dd { margin-top: 2px; text-align: left; }
-.amountLedReview .positionOutcome[data-new-position] .positionPair { justify-content: flex-start; font-size: 14px; line-height: 1.35; }
+.amountLedReview .positionOutcome[data-new-position] dt { display: flex; align-items: center; font-size: var(--fs-caption); min-height: 24px; }
+.amountLedReview .positionOutcome[data-new-position] dd { margin-top: 4px; text-align: left; }
+.amountLedReview .positionOutcome[data-new-position] .positionPair { justify-content: flex-start; font-size: 14px; line-height: 20px; }
 .amountLedReview .positionOutcome[data-new-position] dl > div:last-child dt { display: flex; justify-content: flex-end; }
 .amountLedReview .positionOutcome[data-new-position] dl > div:last-child .positionPair { justify-content: flex-end; }
 @media (max-width: 350px) {
@@ -459,14 +371,6 @@
   .amountLedReview .positionOutcome[data-new-position] .positionPair > strong { white-space: nowrap; }
 }
 .positionOutcome :global([data-info-help-trigger]) { width: 24px; min-width: 24px; height: 24px; min-height: 24px; }
-.positionReadback { margin: 16px 0 0; }
-.positionReadback > p { margin: 0; font-size: 12px; line-height: 1.5; color: var(--mut); }
-.positionReadback > p > span { float: right; font-variant-numeric: tabular-nums; }
-.positionReadback > dl { display: grid; gap: 8px; margin: 10px 0 0; }
-.positionReadback dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 13px; }
-.positionReadback dt { color: var(--mut); }
-.positionReadback dd { margin: 0; min-width: 0; max-width: 65%; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.positionReadback > small { display: block; margin-top: 10px; color: var(--mut); font-size: 11px; line-height: 1.5; }
 @media (max-width: 350px) {
   .positionOutcome dl > div { grid-template-columns: minmax(90px, .8fr) minmax(0, 1.3fr); gap: 5px; }
   .positionOutcomeHeading { gap: 3px; }
@@ -479,7 +383,7 @@
 
 /* One amount scale through review, wallet handoff, and the verified receipt. */
 .actions.actions { padding-top: 12px; }
-.actions > button { min-height: 54px; border-radius: 27px; font-weight: 600; }
+.actions > button { min-height: 54px; border-radius: var(--radius-full); font-weight: 550; }
 
 /* A term, its contextual help and its exact value share one row. The review
    phase below uses a denser rhythm than pending and receipt surfaces. */
@@ -504,30 +408,27 @@
 .compactFact[data-review-fact='Borrow rate'] small { color: var(--mut); font-size: 13px; line-height: 1.2; }
 .reviewViewport:is([data-review-phase]) .compactFact :global([data-info-help-trigger]) { width: 24px; min-width: 24px; height: 24px; min-height: 24px; }
 .reviewViewport:is([data-review-phase]) .compactFact:has(:global(details[open])) { align-items: flex-start; padding-block: 4px; }
-.reviewViewport[data-review-phase='review'] .reviewDetails { margin-top: 2px; }
-.reviewViewport[data-review-phase='review'] .reviewDetails > summary { min-height: 32px; }
-.reviewViewport[data-review-phase='review'] .actions.actions { padding-top: 6px; }
+.reviewViewport[data-review-phase='review'] .actions.actions { padding-top: 8px; }
 @media (max-width: 600px) and (max-height: 620px) {
-  .reviewViewport[data-review-phase='review'] .positionOutcome[data-new-position] { margin-top: 2px; padding-block: 2px; }
+  .reviewViewport[data-review-phase='review'] .positionOutcome[data-new-position] { margin-top: 2px; padding-block: 0; }
   .reviewViewport:is([data-review-phase]) .compactFact { min-height: 28px; font-size: 14px; }
   .reviewViewport[data-review-phase='review'] .amountLedReview .costGroup { margin-top: 3px; padding-top: 0; }
   .reviewViewport[data-review-phase='review'] .amountLedReview .riskGroup { margin-top: 3px; padding-top: 3px; }
   .reviewViewport[data-review-phase='review'] .costGroup + .costGroup { padding-top: 0; }
-  .reviewViewport[data-review-phase='review'] .reviewDetails > summary { min-height: 24px; }
   .reviewViewport[data-review-phase='review'] .actions.actions { padding-top: 4px; }
   .reviewViewport[data-review-phase='review'] .actions > p { margin-bottom: 6px; line-height: 1.3; }
-  .reviewViewport[data-review-phase='review'] .actions > button { min-height: 48px; }
+  .reviewViewport[data-review-phase='review'] .actions > button { min-height: 52px; }
 }
 .amountLedReview .consequenceGroup, .amountLedReview .costGroup, .amountLedReview .riskGroup { gap: 0; }
-.amountLedReview .costGroup { margin-top: 8px; padding-top: 6px; }
-.amountLedReview .riskGroup, .amountLedReview .riskGroup.loanRiskGroup { padding-top: 0; margin-top: 14px; }
-.quoteUpdate, .quoteUpdateNotice { margin-top: 10px; border-radius: 14px; background: var(--warn-dim); color: var(--warn); font-size: 13px; }
-.quoteUpdateNotice { padding: 10px 12px; }
-.quoteUpdate > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 8px 12px; list-style: none; cursor: pointer; }
+.amountLedReview .costGroup { margin-top: 12px; padding-top: 0; }
+.amountLedReview .riskGroup, .amountLedReview .riskGroup.loanRiskGroup { padding-top: 0; margin-top: 12px; }
+.quoteUpdate, .quoteUpdateNotice { margin-top: 12px; color: var(--warn); font-size: var(--fs-small); line-height: 20px; }
+.quoteUpdateNotice { padding-block: 8px; }
+.quoteUpdate > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding-block: 8px; list-style: none; cursor: pointer; }
 .quoteUpdate > summary::-webkit-details-marker { display: none; }
 .quoteUpdate > summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: inherit; }
 .quoteUpdateAction { font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
-.quoteUpdate > div { padding: 0 12px 12px; color: var(--text); }
+.quoteUpdate > div { padding-bottom: 12px; color: var(--text); }
 .compactRisk { min-width: 0; }
 .compactRisk .compactFact { display: flex; gap: 0 6px; }
 .compactRisk .compactFact > span:last-child { max-width: 100%; }
@@ -593,10 +494,10 @@
 /* The sheet's last beats: a recovered request reads as the hero and the rows
  * it reviewed; the next action takes the pill's place, easing from its colour. */
 .resultRecovery { min-width: 0; }
-.recoveryRows { display: grid; gap: 14px; margin-top: 20px; }
+.recoveryRows { display: grid; gap: 16px; margin-top: 20px; }
 .recoveryIdentity { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 36px; font-size: 15px; }
 .recoveryIdentity > span { color: var(--mut); }
-.recoveryIdentity > strong { font-weight: 500; font-variant-numeric: tabular-nums; }
+.recoveryIdentity > strong { min-width: 0; text-align: right; overflow-wrap: anywhere; font-weight: 500; font-variant-numeric: tabular-nums; }
 .leverageSummary { margin-top: 20px; }
 .leverageSummary dl > div { align-items: center; min-height: 36px; }
 .reviewViewport[data-review-phase='result'] .actions > button { animation: action-from-pill 520ms var(--ease-out) both; }

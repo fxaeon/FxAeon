@@ -26,9 +26,8 @@ const valueOrAbsent = (value?: string) => value && !/^(?:Unavailable|Not quoted|
 export function TradeOutcomePreview({ route, facts: publicFacts, unavailable = false }: { market: 'ETH' | 'BTC'; side: 'long' | 'short'; route: PlannedRoute | null; facts?: PositionOutcomeFacts; unavailable?: boolean }) {
   const risk = useRouteRiskQuote(route);
   const facts = publicFacts ?? (risk.route ? positionOutcomeFacts(risk.route) : null);
-  // A settled route must provide the reviewed collateral and debt to describe a position.
-  if (route && !facts) return null;
-  const missingStatus = unavailable ? 'unavailable' : 'loading';
+  // Keep all three rows in place when a settled quote lacks position facts.
+  const missingStatus = unavailable || route ? 'unavailable' : 'loading';
   const threshold = (label: string, fact: PositionOutcomeFacts['rebalancePrice']): Row => ({
     label, value: fact ? valueOrAbsent(approximately(fact.value)) : undefined, status: risk.loading ? 'loading' : 'unavailable', title: fact?.title,
   });

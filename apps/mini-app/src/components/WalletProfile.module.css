@@ -1,17 +1,17 @@
 /* Wallet: a bottom sheet on phones, a panel anchored under the header on
  * wider screens. One identity row, one total, two actions, then assets. */
-.sheet { display: flex; flex-direction: column; width: min(100%, 420px); max-height: min(880px, calc(100dvh - 32px)); min-height: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 26px; background: var(--surface); color: var(--text); box-shadow: var(--elevation-2); }
+.sheet { display: flex; flex-direction: column; width: min(100%, 420px); max-height: min(880px, calc(100dvh - 32px)); min-height: 0; overflow: hidden; border: 0; border-radius: 24px; background: var(--surface); color: var(--text); box-shadow: var(--elevation-2); }
 .sheet { animation: wallet-enter var(--dur-slow) var(--ease-out) both; }
 .backdrop { animation: scrim-in var(--dur-base) var(--ease-out) both; }
 .backdrop[data-state='closed'] { pointer-events: none; animation: scrim-out var(--dur-fast) var(--ease-in) both; }
 .backdrop[data-state='closed'] .sheet { animation: wallet-exit var(--dur-fast) var(--ease-in) both; }
 @keyframes wallet-enter { from { opacity: 0; transform: translateY(-8px) scale(0.98); } to { opacity: 1; transform: none; } }
 @keyframes wallet-exit { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-6px) scale(0.985); } }
-.header { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; position: relative; min-width: 0; gap: 12px; padding: 16px 12px 8px 16px; }
+.header { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; position: relative; min-width: 0; gap: 12px; padding: 18px 14px 10px 22px; }
 .identity { min-width: 0; flex: 1; }
-.identityMark { display: grid; flex: 0 0 auto; place-items: center; width: 44px; height: 44px; overflow: hidden; border-radius: 50%; box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px color-mix(in srgb, var(--mint) 36%, transparent); color: var(--mint-text); }
+.identityMark { display: grid; flex: 0 0 auto; place-items: center; width: 44px; height: 44px; overflow: hidden; border-radius: 50%; box-shadow: 0 0 0 3px var(--surface-2); color: var(--mint-text); }
 .identityTitle { display: flex; min-width: 0; align-items: center; gap: 2px; }
-.identity h2 { min-width: 0; margin: 0; font-size: 18px; font-weight: 650; overflow-wrap: anywhere; }
+.identity h2 { min-width: 0; margin: 0; font-size: 20px; font-weight: 700; overflow-wrap: anywhere; letter-spacing: -.035em; }
 .identity :global(.address-chip) { background: transparent; border: 0; box-shadow: none; }
 .identity > :global(.address-chip) { padding-left: 0; }
 .identityTitle :global(.address-chip) { flex: 0 0 44px; padding-inline: 0; }
@@ -25,54 +25,42 @@
 .iconButton { display: inline-grid; flex: 0 0 auto; min-width: 44px; min-height: 44px; place-items: center; border-radius: 50%; color: var(--mut); transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease, transform var(--dur-slow) var(--ease-spring); }
 .iconButton:hover:not(:disabled) { color: var(--text); background: var(--surface-2); }
 .iconButton:active:not(:disabled) { transform: scale(0.92); transition-duration: var(--dur-press); }
-.body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 16px 16px; }
+.body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 22px 22px; }
 .valueTop { display: flex; align-items: center; justify-content: flex-start; gap: 8px; color: var(--mut); font-size: var(--fs-small); font-weight: 500; }
 .valueTop > div { display: flex; align-items: center; gap: 6px; }
 .valueTop .iconButton { margin: -8px 0 -8px -6px; }
-/* As tall as the rolling digits (1.12em windows) while a placeholder waits in it. */
+/* Reserve the balance line while its value loads. */
 .total { display: block; min-height: 1.125em; margin: 2px 0 4px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .total :global(.missing-value) { width: 4.8em; }
-.total :global(.missing-value-bar) { height: .66em; border-radius: var(--radius-sm); }
-/* An unreadable total says so at text size inside the figure's line, with its retry. */
-.actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 14px 0 0; }
+.total :global(.missing-value:not(.missing-value-unavailable) .missing-value-bar) { height: .66em; border-radius: var(--radius-sm); }
+.actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 16px 0 0; }
 .actions > a { display: flex; min-width: 0; min-height: 52px; align-items: center; justify-content: center; gap: 8px; padding: 10px; border: 0; border-radius: var(--radius-md); background: var(--surface-2); color: var(--text); font-size: var(--fs-body); font-weight: 600; text-align: center; transition: background-color var(--dur-fast) ease, transform var(--dur-slow) var(--ease-spring); }
 .actions > a:hover { background: var(--surface-3); }
+.actions > a:first-child { background: var(--mint); color: var(--on-accent); }
+.actions > a:first-child:hover { background: color-mix(in srgb, var(--mint) 90%, white); }
 .actions > a:active { transform: scale(0.97); transition-duration: var(--dur-press); }
-.actions .primaryAction > svg { box-sizing: content-box; padding: 6px; border-radius: 50%; background: var(--surface-2); color: var(--text); }
+.actions .primaryAction > svg { box-sizing: content-box; padding: 0; color: inherit; }
 .portfolioLink { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; margin-top: 8px; border: 0; border-radius: 999px; color: var(--mint-text); font-size: var(--fs-small); font-weight: 600; transition: background-color var(--dur-fast) ease; }
 .portfolioLink:hover { background: var(--mint-dim); }
 /* Portfolio's own "View all" for the sheet's shortened asset list. */
 .moreAssets { display: flex; width: 100%; min-height: 44px; align-items: center; justify-content: center; border-radius: 12px; color: var(--mint-text); font-size: var(--fs-small); font-weight: 600; transition: background-color var(--dur-fast) ease; }
-.moreAssets:hover { background: var(--mint-dim); }
-/* Like Portfolio, the wallet total is the drawer's headline rather than a box:
- * the figure sits on the sheet with a soft light behind it, actions beneath.
- * The light stays inside the summary (the sheet's scrolling body clips at its
- * top and sides): it fades to nothing at its box edge, and the drift never
- * lifts that box above its start or past the summary's width. */
-.summary { position: relative; isolation: isolate; padding: 6px 0 0; margin-top: 0; }
-.summary .total { font-size: 40px; font-weight: 550; margin-block: 4px 8px; }
-.summary::before { display: none; }
-@keyframes profile-light {
-  from { transform: translate3d(0, 0, 0) scale(1); opacity: 0.7; }
-  to { transform: translate3d(8%, 8px, 0) scale(1.1); opacity: 1; }
-}
-.summary .actions > a { background: var(--surface-2); }
-.summary .actions > a:hover { background: var(--surface-3); }
-@media (prefers-reduced-motion: reduce) { .summary::before { animation: none; } }
-.assets { margin-top: 16px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--radius-md); }
+.moreAssets:hover { background: var(--surface-3); }
+.summary { padding: 8px 0 0; }
+.summary .total { margin-block: 6px 0; }
+.assets { margin-top: 16px; padding: 0 8px; border: 0; border-radius: var(--radius-md); background: var(--surface-2); }
 .sectionHeading { display: flex; min-height: 60px; padding: 6px 4px; align-items: center; gap: 10px; cursor: pointer; list-style: none; border-radius: 10px; }
 .sectionHeading::-webkit-details-marker { display: none; }
-.tokenMark { display: grid; width: 34px; height: 34px; flex: none; place-items: center; border-radius: 50%; background: var(--surface-2); color: var(--mint-text); }
+.tokenMark { display: grid; width: 34px; height: 34px; flex: none; place-items: center; border-radius: 50%; background: var(--surface-3); color: var(--mint-text); }
 .tokenLabel { display: grid; flex: 1; gap: 2px; }
 .tokenLabel h3 { margin: 0; font-size: var(--fs-body); font-weight: 600; }
 .tokenLabel small { color: var(--mut); font-size: var(--fs-caption); }
-.count { min-width: 24px; border-radius: 8px; padding: 3px 6px; background: var(--surface-2); text-align: center; font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
+.count { min-width: 24px; border-radius: 8px; padding: 3px 6px; background: var(--surface-3); text-align: center; font-size: var(--fs-small); font-variant-numeric: tabular-nums; color: var(--text); font-weight: 550; }
 .sectionHeading > svg { flex: none; color: var(--mut); }
 .assets[open] .sectionHeading > svg { transform: rotate(90deg); }
-.assets[open] .sectionHeading { border-bottom: 1px solid var(--line); border-radius: 0; }
+.assets[open] .sectionHeading { border-bottom: 1px solid var(--hairline); border-radius: 0; }
 .assetList { list-style: none; padding: 0; margin: 0; }
 .assetDetails { display: flex; width: 100%; min-height: 64px; align-items: center; gap: 12px; border: 0; background: transparent; color: inherit; cursor: pointer; padding: 8px; border-radius: var(--radius-md); text-align: left; transition: background-color var(--dur-fast) ease, transform var(--dur-slow) var(--ease-spring); }
-.assetDetails:hover { background: var(--surface-2); }
+.assetDetails:hover { background: var(--surface-3); }
 .assetDetails:active { transform: scale(0.985); transition-duration: var(--dur-press); }
 .positions { margin: 6px 0 0; padding: 0; }
 .positions > [data-position-key] { margin-bottom: 8px; }

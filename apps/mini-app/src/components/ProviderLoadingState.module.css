@@ -35,9 +35,9 @@
 .symbol { display: inline-block; width: 2.9em; max-width: none; height: .55em; vertical-align: baseline; }
 .figure { display: inline-block; width: 3em; height: .55em; max-width: 95%; vertical-align: middle; }
 .metricTitle { display: grid; min-height: 44px; align-content: center; }
-.listRow { min-height: 48px; padding-inline: 12px; }
-.search { display: flex; align-items: center; min-height: 46px; padding-inline: 12px; border-radius: 12px; background: var(--surface-2); }
-.content :is([data-standalone] section, [data-standalone] section > div) > .row { min-height: 48px; padding-inline: 12px; }
+.listRow { min-height: 52px; padding-inline: 12px; }
+.search { display: flex; align-items: center; min-height: 48px; padding-inline: 12px; border-radius: 12px; background: var(--surface-2); }
+.content [data-standalone] .row { padding-inline: 12px; }
 .standalone { display: grid; min-height: 100dvh; place-items: center; }
 @media (max-width: 899px) { .expandedChart { display: none; } }
 @media (max-width: 640px) { .switches { min-height: 50px; } }

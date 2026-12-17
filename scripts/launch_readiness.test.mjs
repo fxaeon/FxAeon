@@ -70,8 +70,8 @@ test('the complete English interface ships its licensed variable font locally', 
   const layout = await readFile(resolve(root, 'apps/mini-app/src/app/layout.tsx'), 'utf8');
   assert.match(layout, /from 'next\/font\/local'/);
   assert.doesNotMatch(layout, /next\/font\/google/);
-  const font = await readFile(resolve(root, 'apps/mini-app/src/app/fonts/inter-latin.woff2'));
+  const font = await readFile(resolve(root, 'apps/mini-app/src/app/fonts/geist-latin.woff2'));
   assert.equal(font.subarray(0, 4).toString(), 'wOF2');
-  const license = await readFile(resolve(publicRoot, 'fonts/Inter-LICENSE.txt'), 'utf8');
+  const license = await readFile(resolve(publicRoot, 'fonts/geist-OFL.txt'), 'utf8');
   assert.match(license, /SIL OPEN FONT LICENSE/);
 });

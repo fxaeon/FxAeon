@@ -33,7 +33,9 @@ test('bridge outcome uses verified source and destination amounts, never the req
   const primary = html.slice(0, html.indexOf('<details class="advanced">'));
   assert.match(primary, /fxUSD received on Base/);
   assert.match(primary, />Sent</);
-  assert.match(primary, />Received</);
+  assert.match(primary, /data-review-fact="Received"/);
+  assert.doesNotMatch(primary, />Received</);
+  assert.equal(primary.match(/Ethereum → Base/g)?.length, 1);
   assert.match(visible(primary), /≈ 100\.12 fxUSD/);
   assert.match(visible(primary), /≈ 99\.99 fxUSD/);
   assert.doesNotMatch(primary, /100\.1234|99\.9876|Show exact|Exact sent|Exact received/);
@@ -128,7 +130,7 @@ test('compact simulated completion avoids a duplicate badge and keeps amounts st
   assert.doesNotMatch(html, /Simulation · no real funds moved/);
   assert.match(html, /class="completion"/);
   const css = readFileSync(new URL('../src/components/review/BridgeResultCard.module.css', import.meta.url), 'utf8');
-  assert.match(css, /\.completion > section \{ margin-top: 18px; \}/);
+  assert.match(css, /\.completion > section \{ margin-top: 16px; \}/);
   assert.doesNotMatch(css, /\.exactAmount|\.exactValue|\.transfer|background|border-top|letter-spacing: -/);
   assert.match(render({ simulated: true, state: 'source_confirmed' }), /Simulation · no real funds moved/);
 });

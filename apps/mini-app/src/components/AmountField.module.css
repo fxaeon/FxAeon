@@ -1,33 +1,56 @@
 /* The amount panel: label and shortcuts above, a large figure with its asset
  * pill, then value and balance context beneath. One surface, no inner boxes. */
 .field { min-width: 0; width: 100%; container-type: inline-size; }
-.labelRow { display: flex; min-width: 0; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; min-height: 30px; margin-bottom: 0; font-size: var(--fs-small); line-height: 1.4; }
-.labelRow > label { flex: 1 0 auto; min-width: 0; color: var(--mut); font-weight: 500; white-space: nowrap; }
+.labelRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 8px;
+  min-height: 28px;
+  color: var(--mut);
+  font-size: var(--fs-small);
+  line-height: 16px;
+}
+.labelRow > label { flex: 1 0 auto; min-width: 0; max-width: 100%; font-weight: 500; overflow-wrap: anywhere; }
 .meta { display: flex; min-width: 0; max-width: 100%; flex-direction: column; text-align: left; color: var(--mut); font-size: var(--fs-small); }
 .meta > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .meta strong { color: var(--text); font-weight: 500; }
-.surface:global(.amount-control) {
+.field .surface:global(.amount-control) {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 0;
   min-height: 0;
   width: 100%;
-  padding: 12px 16px 12px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  box-shadow: var(--amount-ring, inset 0 0 0 1px var(--line));
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--surface-2);
+  box-shadow: none;
   transition: border-color var(--dur-fast) ease, box-shadow var(--dur-base) var(--ease-out), background-color var(--dur-base) ease;
 }
-/* A quiet inset and fine edge identify the editable amount in every flow.
- * The resting ring never overrides the focus or validation cue below. */
-:global([data-flow-stage]) .surface:global(.amount-control),
-:global(.ui-card:not(.trade-ticket)) .surface:global(.amount-control) { background: var(--surface-2); --amount-ring: inset 0 0 0 1px var(--line); }
-/* The shared compound-field focus rule rings only the amount entry. */
-.surface[data-invalid='true'] { border-color: color-mix(in srgb, var(--danger) 70%, transparent); box-shadow: 0 0 0 3px var(--danger-dim); }
-.shortcutPlacement { flex: 0 1 auto; margin: -8px -4px -8px auto; }
-.entryRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; min-width: 0; min-height: 56px; }
+.field .surface[data-invalid='true'] { box-shadow: inset 0 0 0 1px var(--danger); }
+/* Use the panel's top padding for the shortcut targets. Their lower edge
+   must stop before the amount input and the asset picker begin. */
+.labelRow:has(.shortcutPlacement) { margin-block-start: -8px; }
+.labelRow .shortcutPlacement {
+  flex: none;
+  display: flex;
+  flex-wrap: nowrap;
+  margin: 0 -8px 0 auto;
+  white-space: nowrap;
+}
+.shortcutPlacement [role='group'] { flex-wrap: nowrap; }
+@container (min-width: 345px) {
+  .shortcutPlacement, .shortcutPlacement [role='group'] { column-gap: 3px; }
+}
+.shortcutPlacement button { min-width: 44px; min-height: 44px; padding-inline: 0; }
+.shortcutPlacement button > span { min-height: 28px; min-width: 36px; padding-inline: 4px; }
+@container (max-width: 280px) {
+  .labelRow { column-gap: 4px; }
+  .labelRow > label { font-size: var(--fs-caption); }
+}
+.entryRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; min-width: 0; min-height: 52px; }
 /* Give the amount a readable measure when a narrow card cannot fit both.
  * The asset wraps below instead of squeezing exact balances into a sliver. */
 @container (max-width: 280px) {
@@ -51,22 +74,22 @@
   outline: none;
   background: transparent;
   color: var(--text);
-  font-family: inherit;
+  font-family: var(--font-sans), sans-serif;
   font-size: clamp(14px, calc(100cqi / (var(--amount-entry-length, 4) * 0.62 + 0.4)), var(--amount-max-size, var(--fs-amount)));
-  font-weight: 500;
+  font-weight: 650;
   line-height: 1.15;
   text-align: left;
   font-variant-numeric: tabular-nums;
-  letter-spacing: var(--tracking-figure);
+  letter-spacing: -.035em;
   caret-color: var(--mint);
   /* A pasted exact amount must fit immediately, not after a type-size tween. */
   transition: none;
 }
-.entryFit > input::placeholder { color: var(--mut-2); opacity: 0.7; }
+.entryFit > input::placeholder { color: var(--mut-2); opacity: 1; }
 /* The real input always owns its exact value. Only its resting paint is
  * shortened; focusing reveals every digit without changing form state. */
 .entryFit[data-amount-preview]:not(:focus-within) > input { color: transparent; }
-.entryPreview { position: absolute; inset: 0; display: flex; align-items: center; overflow: hidden; white-space: nowrap; pointer-events: none; color: var(--text); font-size: clamp(14px, calc(100cqi / (var(--amount-preview-length) * 0.62 + 0.4)), var(--amount-max-size, var(--fs-amount))); font-weight: 500; line-height: 1.15; font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-figure); }
+.entryPreview { position: absolute; inset: 0; display: flex; align-items: center; overflow: hidden; white-space: nowrap; pointer-events: none; color: var(--text); font-size: clamp(14px, calc(100cqi / (var(--amount-preview-length) * 0.62 + 0.4)), var(--amount-max-size, var(--fs-amount))); font-weight: 650; line-height: 1.15; font-variant-numeric: tabular-nums; letter-spacing: -.035em; }
 .entryFit:focus-within > .entryPreview { visibility: hidden; }
 /* Expanded entries keep their geometry after blur: the next action must not
  * move between pointer-down and click. Shortening or clearing the draft resets
@@ -79,22 +102,24 @@
 .token :global(button[aria-haspopup='dialog']) {
   min-height: 44px;
   max-width: 100%;
-  padding: 6px 12px 6px 6px;
-  border-radius: 999px;
-  background: var(--surface);
+  padding: 4px 12px 4px 8px;
+  gap: 8px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--surface-3);
   box-shadow: none;
   font-size: var(--fs-body);
-  font-weight: 600;
+  font-weight: 550;
 }
-.token :global(button[aria-haspopup='dialog']:hover) { border-color: var(--line-strong); }
-.tokenLabel { display: flex; min-width: 0; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 999px; background: var(--surface-2); font-size: var(--fs-body); font-weight: 600; }
+/* Fixed denominations sit directly on the amount surface. */
+.tokenLabel { display: flex; min-width: 0; align-items: center; gap: 8px; font-size: var(--fs-body); font-weight: 500; }
 .tokenLabel > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .usd { display: flex; min-width: 0; justify-content: space-between; flex-wrap: wrap; gap: 6px; min-height: 20px; margin-top: 2px; color: var(--mut); font-size: var(--fs-small); line-height: 1.45; font-variant-numeric: tabular-nums; }
 .error { margin: 8px 4px 0; color: var(--danger); font-size: var(--fs-caption); line-height: 1.5; animation: errorIn var(--dur-base) var(--ease-out) both; }
 @keyframes errorIn { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
 .field[data-compact] .labelRow { margin-bottom: 0; }
 .field[data-compact] .usd { gap: 4px; min-height: 18px; margin-top: 2px; font-size: var(--fs-caption); }
-@media (max-width: 360px) { .surface:global(.amount-control) { padding-inline: 12px; } .entryRow { gap: 6px; } .labelRow { gap: 8px; } }
+@media (max-width: 360px) { .field .surface:global(.amount-control) { padding-inline: 12px; } .entryRow { gap: 6px; } .labelRow { gap: 8px; } }
 /* The compact Trade ticket shares the first phone screen with its action. */
 @media (max-width: 640px) {
   .field[data-compact] .labelRow { min-height: 28px; }
@@ -103,13 +128,12 @@
 /* Short viewports (a Telegram Mini App under its own header) give back a few
    more pixels so the ticket's leverage slider stays above the riding action. */
 @media (max-width: 640px) and (max-height: 720px) {
-  .field[data-compact] { --amount-max-size: 32px; }
   .field[data-compact] .surface:global(.amount-control) { padding-block: 8px; }
   .field[data-compact] .entryRow, .field[data-compact] .entryFit > input { min-height: 44px; }
 }
 
 .balance { margin-left: auto; text-align: right; color: var(--mut); font-size: inherit; line-height: 1.5; }
-.balance strong { color: var(--text); font-weight: 600; }
+.balance strong { color: var(--text); font-weight: 500; }
 
 .entryFit > input:focus-visible { outline: none; }
 
@@ -117,7 +141,9 @@
    still wraps the presets beneath it. Each preset keeps its 44px tap target. */
 @media (max-width: 359px) {
   .labelRow { flex-wrap: wrap; column-gap: 2px; }
-  .field[data-compact] .labelRow > label { font-size: var(--fs-caption); }
+  .field[data-compact] .labelRow > label { font-size: 12px; }
+  .field[data-compact] .surface:global(.amount-control) { padding-inline: 10px; }
+  .field[data-compact] .token :global(button[aria-haspopup='dialog']) { gap: 5px; padding-inline: 7px; font-size: 14px; }
 }
 
 .maxSpinner { display: inline-block; width: 10px; height: 10px; margin-left: 4px; border: 1.5px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: middle; animation: max-spin .8s linear infinite; }
@@ -131,7 +157,6 @@
 .unitToggle {
   position: relative;
   display: inline-flex;
-  align-items: center;
   gap: 4px;
   max-width: 100%;
   margin: 0;
@@ -146,7 +171,7 @@
   -webkit-tap-highlight-color: transparent;
   transition: color var(--dur-fast) ease;
 }
-.unitToggle { min-height: 44px; margin-block: -6px -18px; padding-block: 6px 18px; align-items: flex-start; }
+.unitToggle { min-height: 44px; margin-block: -2px -22px; padding-block: 2px 22px; align-items: flex-start; }
 .unitToggle > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .unitToggle > svg { flex: none; width: 12px; height: 12px; align-self: center; }
 @media (hover: hover) and (pointer: fine) {
@@ -160,30 +185,37 @@
   align-self: center;
   color: var(--text);
   font-size: clamp(14px, calc(100cqi / (var(--amount-entry-length, 4) * 0.62 + 0.4)), var(--amount-max-size, var(--fs-amount)));
-  font-weight: 500;
+  font-weight: 650;
   line-height: 1.15;
-  letter-spacing: var(--tracking-figure);
+  letter-spacing: -.035em;
 }
 .entryFit[data-amount-unit='usd'] > input { flex: 1 1 auto; width: auto; padding-left: 1px; }
-.entryFit:has(input:placeholder-shown) .currency { color: var(--mut-2); opacity: .7; }
+.entryFit:has(input:placeholder-shown) .currency { color: var(--mut-2); }
 
-.field[data-product-amount] { --amount-max-size: 32px; }
+.field[data-compact] { --amount-max-size: 30px; }
+.field[data-product-amount] { --amount-max-size: 34px; }
 .field[data-product-amount] .surface:global(.amount-control) {
-  padding: 12px clamp(12px, 3.8vw, 18px);
+  padding: 12px var(--editor-inset, 16px);
   background: var(--surface);
-  border: 0;
-  border-radius: 16px;
-  box-shadow: none;
+  border-radius: 24px;
 }
-.field[data-product-amount] .surface[data-invalid='true'] { box-shadow: inset 0 0 0 1px var(--danger); }
-.field[data-product-amount] .labelRow { min-height: 24px; gap: 13px 6px; }
-.field[data-product-amount] .labelRow > label { font-size: 13px; font-weight: 500; }
-.field[data-product-amount] .shortcutPlacement { margin-block: -11px; }
+@media (max-width: 640px) {
+  .field[data-product-amount] .surface:global(.amount-control) { border-radius: 20px; }
+  .field[data-product-amount] { --amount-max-size: 30px; }
+}
+.field[data-product-amount] .labelRow { min-height: 24px; column-gap: 4px; }
+@media (min-height: 721px), (min-width: 641px) {
+  .field[data-product-amount] .labelRow:has(.shortcutPlacement) { margin-block-start: -12px; }
+}
 .field[data-product-amount] .entryRow { min-height: 44px; }
 .field[data-product-amount] .entryFit > input { min-height: 44px; }
-.field[data-product-amount] :is(.entryFit > input, .entryPreview, .currency) { font-family: Manrope, var(--font-sans), sans-serif; font-weight: 650; letter-spacing: var(--tracking-figure); }
-.field[data-product-amount] .tokenLabel,
+.entryPreview, .currency { font-family: var(--font-sans), sans-serif; }
 .field[data-product-amount] .token :global(button[aria-haspopup='dialog']) { background: var(--surface-2); }
+@media (hover: hover) {
+  .field .token :global(button[aria-haspopup='dialog']:enabled:hover) {
+    background: color-mix(in srgb, var(--surface-3) 92%, var(--text));
+  }
+}
 .field[data-product-amount] .usd { min-height: 20px; font-size: 12px; align-items: baseline; }
 @container (max-width: 300px) {
   .field[data-product-amount] .labelRow > label { font-size: var(--fs-caption); }

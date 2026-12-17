@@ -5,8 +5,8 @@
 }
 
 .focusCard {
-  border-radius: var(--radius-md);
-  border-color: color-mix(in srgb, var(--line-strong) 34%, var(--line));
+  border: 0;
+  border-radius: 24px;
   background: var(--surface);
   box-shadow: none;
   animation: flow-surface-in 220ms cubic-bezier(.2,.75,.25,1) both;
@@ -20,7 +20,8 @@
 .advancedAddressGrid > label:last-child { grid-column: 1 / -1; }
 
 .reviewCard {
-  border-radius: var(--radius-lg);
+  border: 0;
+  border-radius: 24px;
   background: var(--surface);
 }
 
@@ -41,6 +42,16 @@
   min-width: 0;
   max-width: 480px;
   margin-inline: auto;
+}
+
+/* Outside the phone sheet, Earn, Borrow and Move replace their form with
+   a single review. Trade and position management own their outer card. */
+@media (min-width: 601px) {
+  [data-review='true'] [data-flow-stage] .reviewInlineContent {
+    padding: 22px 22px 14px;
+    border-radius: var(--radius-xl);
+    background: var(--surface);
+  }
 }
 
 .reviewInlineActions {
@@ -74,17 +85,17 @@
 .fundsLink:hover { color: var(--mint-bright); }
 .fundsLink:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 0; }
 
-/* Fee speed: three equal choices. The selection takes the accent; the rest
- * answer hover and press like every other control. */
+/* Keep fee amounts aligned across the three speed choices. */
 .feeSelector { display: flex; gap: 8px; margin: 8px 0; border: 0; padding: 0; }
 .feeSelector label { flex: 1; min-width: 0; position: relative; cursor: pointer; }
 .feeSelector input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.feeSelector label > span { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 44px; gap: 2px; border-radius: var(--radius-sm); background: var(--surface-2); transition: border-color var(--dur-fast) ease, background-color var(--dur-fast) ease, transform var(--dur-slow) var(--ease-spring); }
+.feeSelector label > span { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 44px; gap: 2px; border-radius: 14px; background: var(--surface-2); transition: border-color var(--dur-fast) ease, background-color var(--dur-fast) ease, transform var(--dur-slow) var(--ease-spring); }
 .feeSelector strong { font-size: var(--fs-caption); font-weight: 650; }
 .feeSelector small { font-size: var(--fs-caption); color: var(--mut); font-variant-numeric: tabular-nums; }
-.feeSelector label:hover input:not(:checked):not(:disabled) + span { border-color: var(--mut-2); background: var(--surface-2); }
+.feeSelector label:hover input:not(:checked):not(:disabled) + span { background: var(--surface-3); }
 .feeSelector label:active input:not(:disabled) + span { transform: scale(0.97); transition-duration: var(--dur-press); }
-.feeSelector input:checked + span { background: var(--mint-dim); color: var(--mint-text); }
+.feeSelector input:checked + span { background: #fff; color: #111; }
+.feeSelector input:checked + span small { color: #454b55; }
 .feeSelector input:focus-visible + span { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .feeSelector:disabled label { cursor: default; }
 .feeSelector:disabled { opacity: .7; }
@@ -98,27 +109,18 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: 4px;
-}
-
-.networkArrow {
-  display: flex;
-  min-height: 44px;
-  min-width: 44px;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: 999px;
-  color: var(--mut);
-  background: var(--surface-2);
-  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+  margin-top: 12px;
 }
 
 /* The one primary decision per surface: tall, calm, unmistakable. */
-.primaryAction {
+.reviewTrigger .primaryAction:global(.button-primary),
+.reviewInlineActions .primaryAction:global(.button-primary) {
+  width: 100%;
   min-height: 52px;
-  border-radius: var(--radius-md);
-  font-size: var(--fs-body);
+  border-radius: var(--radius-full);
+  overflow-wrap: anywhere;
+  font-size: 16px;
+  letter-spacing: -.015em;
   font-weight: 650;
 }
 
@@ -140,17 +142,9 @@
 }
 .reviewFacts > * { min-width: 0; }
 
-@media (max-width: 560px) {
-  .networkArrow {
-    justify-self: stretch;
-    transform: none;
-  }
-}
-
 @media (max-width: 640px) {
   .workspace { max-width: 100%; }
-  .moveCard.moveCard { padding: 14px; border-radius: var(--radius-md); }
-  .networkArrow { min-height: 44px; min-width: 44px; }
+  .focusCard, .reviewCard { border-radius: 20px; }
   .moveFormFields { gap: 10px; }
   .moveFormFields > details > summary { min-height: 44px; }
   .moveFormFields > details > div { padding: 10px; }
@@ -158,27 +152,21 @@
   .advancedAddressGrid label > span { margin-bottom: 5px; font-size: 12px; }
   .advancedAddressGrid input { min-height: 48px; padding-inline: 12px; }
   .reviewTrigger { margin-top: 8px; padding-top: 10px; }
-  .reviewTrigger .primaryAction { min-height: 48px; }
 }
 
 .moveWorkspace :global(.field-control), .moveWorkspace :global(.amount-control), .moveWorkspace :global(.range-control) {
-  border-color: color-mix(in srgb, var(--line-strong) 34%, var(--line));
-  background: color-mix(in srgb, var(--input) 82%, var(--surface));
-  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+  border: 0;
+  background: var(--surface-2);
+  border-radius: 14px;
+  transition: box-shadow 150ms ease, background-color 150ms ease;
 }
-.moveWorkspace :global(.field-control) { border-radius: var(--radius-sm); }
-.moveWorkspace :global(.amount-control) { border-radius: var(--radius-md); box-shadow: none; }
-.moveWorkspace :global(.token-pill) { border-color: color-mix(in srgb, var(--line-strong) 34%, var(--line)); background: color-mix(in srgb, var(--surface-3) 76%, var(--surface)); }
+.moveWorkspace :global(.token-pill) { border: 0; background: var(--surface-3); }
 
 @keyframes flow-surface-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
-
-@media (hover: hover) {
-  .moveWorkspace .moveCard:hover { border-color: var(--line-strong); }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .moveWorkspace .moveCard { animation: none; transition: none; }
   .moveWorkspace :global(.field-control), .moveWorkspace :global(.amount-control),
-  .reviewTrigger .primaryAction:global(.button-primary), .reviewInlineActions .primaryAction:global(.button-primary), .networkArrow { transition: none; }
+  .reviewTrigger .primaryAction:global(.button-primary), .reviewInlineActions .primaryAction:global(.button-primary) { transition: none; }
   .reviewTrigger .primaryAction:global(.button-primary):active, .reviewInlineActions .primaryAction:global(.button-primary):active { transform: none; }
 }

@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 const require = createRequire(resolve(import.meta.dirname, '../../mini-app/package.json'));
 const { chromium } = require('@playwright/test');
 const url = process.env.LANDING_URL || 'http://127.0.0.1:4173/';
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, channel: process.env.E2E_BROWSER_CHANNEL || undefined });
 try {
   for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1440, 900]]) {
     const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce' });
@@ -23,7 +23,7 @@ try {
       assert.equal(await tile.evaluate(node => getComputedStyle(node).outlineStyle), 'solid');
       const box = await link.boundingBox();
       assert.ok(box.width >= 44 && box.height >= 44);
-      for (const img of await tile.locator('img').all()) assert.ok(await img.evaluate(node => node.complete && node.naturalWidth > 0));
+      await tile.locator('img').evaluate(image => image.decode());
     }
     assert.equal(await page.locator('.hero-copy').evaluate(node => getComputedStyle(node).animationName), 'none');
     await page.locator('#dollar-amount').fill('2000');

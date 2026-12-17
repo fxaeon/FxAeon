@@ -33,9 +33,9 @@ export function PortfolioExploreView({ markets, apy }: Props) {
     if (press && event.pointerType === 'touch' && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 8) clearTouch();
   }
   const products = [
-    { href: '/earn', label: 'Earn', detail: 'fxSAVE vault', metric: apy, icon: <TokenIcon symbol="fxSAVE" size={32} /> },
-    { href: '/borrow', label: 'Borrow', detail: 'Borrow fxUSD at 0% interest', icon: <TokenIcon symbol="fxUSD" size={32} /> },
-    { href: '/move', label: 'Move', detail: 'Ethereum ↔ Base', icon: <span className={styles.networkPair}><ChainIcon chainId={1} size={22} /><ChainIcon chainId={8453} size={22} /></span> },
+    { href: '/earn', label: 'Earn', detail: 'fxSAVE vault', metric: apy, icon: <TokenIcon symbol="fxSAVE" size={38} /> },
+    { href: '/borrow', label: 'Borrow', detail: 'Borrow fxUSD at 0% interest', icon: <TokenIcon symbol="fxUSD" size={38} /> },
+    { href: '/move', label: 'Move', detail: 'Ethereum ↔ Base', icon: <span className={styles.networkPair}><ChainIcon chainId={1} size={24} /><ChainIcon chainId={8453} size={24} /></span> },
   ];
   return <div id="overview" data-portfolio-explore className={styles.explore}
     onPointerDown={beginTouch} onPointerMove={moveTouch} onPointerUp={clearTouch}
@@ -46,16 +46,22 @@ export function PortfolioExploreView({ markets, apy }: Props) {
     </header>
     <div className={styles.discoveryBody}>
       <section className={styles.markets} aria-labelledby="portfolio-markets-heading">
-        <h2 id="portfolio-markets-heading">Markets</h2>
+        <div className={styles.marketHeading}>
+          <h2 id="portfolio-markets-heading">Markets</h2>
+          <span>24h</span>
+        </div>
         <div className={styles.quotes}>{markets}</div>
       </section>
       <section className={styles.products} aria-labelledby="portfolio-products-heading">
         <h2 id="portfolio-products-heading">Explore</h2>
         <div className={styles.destinations}>
-          {products.map(({ href, label, detail, metric, icon }) => <Link key={href} href={href} className={styles.product} data-product={label.toLowerCase()}>
+          {products.map(({ href, label, detail, metric, icon }) => <Link key={href} href={href} prefetch={false} className={styles.product} data-product={label.toLowerCase()}>
             <span aria-hidden="true">{icon}</span>
-            <span className={styles.identity}><strong>{label}</strong><small>{detail}</small></span>
-            {metric && <span className={styles.metric}>{metric}</span>}
+            <span className={styles.identity}>
+              <span className={styles.productName}>{label}</span>
+              <small>{detail}</small>
+              {metric && <span className={styles.metric}>{metric}</span>}
+            </span>
             <ChevronRight className={styles.arrow} size={16} aria-hidden="true" />
           </Link>)}
         </div>

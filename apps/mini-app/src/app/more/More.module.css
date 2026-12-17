@@ -1,37 +1,67 @@
 .workspace { width: 100%; min-width: 0; margin-inline: auto; }
 .workspace[data-standalone] { max-width: 800px; padding-block: 12px 20px; }
-.directory, .tools { display: grid; min-width: 0; gap: 12px; }
-.directory { gap: 16px; }
-.tools h1 { margin: 0; font-size: var(--fs-display); font-weight: 600; line-height: 1.2; }
+.directory, .tools { display: grid; min-width: 0; gap: 16px; }
+.tools > header { margin: 0; }
+.tools h1 { margin: 0; font-size: clamp(29px, 4vw, 30px); font-weight: 700; line-height: 1.2; letter-spacing: -.045em; }
 .group { min-width: 0; }
-.group h2 { margin: 0 0 4px; padding-inline: 12px; color: var(--mut); font-size: 0.8125rem; font-weight: 600; }
-.links { min-width: 0; }
-.directory .links > :is(a, button) { min-height: 44px; padding: 6px 12px; gap: 12px; border: 0; border-radius: var(--radius-xs); background: transparent; }
-.directory .links > :is(a, button) > svg:first-child { box-sizing: content-box; flex: 0 0 18px; width: 18px; height: 18px; padding: 0; border-radius: 0; background: transparent; color: var(--mut); }
-.directory .links > :is(a, button) strong { font-size: 0.9375rem; font-weight: 500; line-height: 1.35; }
-.directory .links > button[aria-haspopup='dialog'] { padding-block: 2px; }
-.directory .links > a:has(small) { min-height: 48px; padding-block: 2px; }
-.directory .links > :is(a, button) > svg:last-child { color: var(--mut-2); }
+.group h2 {
+  margin: 0 0 4px;
+  padding-inline: 12px;
+  color: var(--mut);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.directory .links > :is(a, button) {
+  min-height: 48px;
+  padding: 4px 12px;
+  gap: 12px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  transition: background-color var(--dur-fast) ease;
+}
+.directory .links > :is(a, button) > svg:first-child {
+  box-sizing: border-box;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+  color: var(--mut);
+}
+.directory .links strong { font-size: .9375rem; font-weight: 550; line-height: 1.25rem; letter-spacing: -.012em; }
+.directory .links small { margin-top: 2px; font-size: .8125rem; line-height: 1.25rem; color: var(--mut); }
+.directory .links > button > span { line-height: 1.25rem; }
+.directory .links > :is(a, button) > svg:last-child { color: var(--mut-2); transform: none; }
 .directory .links > :is(a, button):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+@media (hover: hover) {
+  .directory .links > :is(a, button):hover { background: var(--surface-2); }
+}
 .directory .links > :is(a, button):active { background: var(--surface-3); }
-@media (hover: hover) { .directory .links > :is(a, button):hover { background: var(--surface-3); } }
 
-/* The sheet already supplies its surface. Separate its two groups with a rule. */
-.group + .group { border-top: 1px solid var(--line); padding-top: 12px; }
-
-/* The standalone directory has room for a grouped account panel and a resource list. */
+/* Both groups share the sheet. On the route, each has its own surface. */
+.workspace:not([data-standalone]) .group + .group {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
 .workspace[data-standalone] .directory { gap: 20px; }
-.workspace[data-standalone] .group { padding-top: 12px; }
-.workspace[data-standalone] .group:first-of-type { padding: 16px 4px 4px; border-radius: var(--radius-lg); background: var(--surface); }
-.workspace[data-standalone] .group h2 { font-size: 1rem; color: var(--text); }
-.workspace[data-standalone] .links > :is(a, button) { min-height: 48px; }
+.workspace[data-standalone] .group { padding: 16px 4px 8px; border-radius: var(--radius-xl); background: var(--surface); }
+.workspace[data-standalone] .group h2 { margin-bottom: 8px; color: var(--text); font-size: 19px; line-height: 24px; font-weight: 700; letter-spacing: -.035em; }
+.workspace[data-standalone] .links > :is(a, button) > svg:first-child { width: 36px; height: 36px; padding: 8px; border-radius: 12px; background: var(--surface-2); color: var(--text); }
+.workspace[data-standalone] .directory .links > * { min-height: 56px; padding-block: 7px; }
+
 @media (min-width: 680px) {
   .workspace[data-standalone] { padding-block: 24px; }
-  .workspace[data-standalone] .directory { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .workspace[data-standalone] .group { padding: 22px 10px 12px; }
+  .workspace[data-standalone] .directory { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .workspace[data-standalone] .tools { grid-column: 1 / -1; grid-template-columns: 1fr minmax(12rem, 40%); align-items: center; }
-  .workspace[data-standalone] .group + .group { border-top: 0; padding-top: 16px; }
 }
-@media (max-width: 360px) {
+@media (max-width: 359px) {
   .directory .links > :is(a, button) { gap: 8px; }
-  .directory .links > :is(a, button) strong { font-size: 0.875rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .directory .links > :is(a, button) { transition: none; }
 }

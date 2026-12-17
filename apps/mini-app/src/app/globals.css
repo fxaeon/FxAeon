@@ -20,16 +20,17 @@
   /* Neutral surfaces carry the interface; blue identifies actions. */
   --bg: #080808;
   --bg-raised: #101010;
-  --surface: #151515;
-  --surface-2: #202020;
+  --surface: #171717;
+  --surface-2: #222222;
   --surface-3: #2b2b2b;
   --card: var(--surface);
   --input: var(--surface-2);
   --line: #2b2b2b;
   --line-strong: #494949;
-  --text: #f4f4f4;
-  --mut: #b3b3b3;
-  --mut-2: #9b9b9b;
+  --text: #f7f7f7;
+  --on-selection: #111111;
+  --mut: #ababab;
+  --mut-2: #999999;
   --mint: #2563eb;
   --mint-bright: #7da5ff;
   --mint-text: #7da5ff;
@@ -73,10 +74,10 @@
   --fs-body: 15px;
   --fs-title: 17px;
   --fs-heading: 22px;
-  --fs-display: 28px;
+  --fs-display: clamp(28px, 7.4vw, 30px);
   --fs-amount: 38px;
   --fs-hero: 44px;
-  --tracking-display: -0.035em;
+  --tracking-display: -0.045em;
   --tracking-figure: -0.03em;
 
   /* 4px rhythm and transactional geometry. */
@@ -89,9 +90,9 @@
   --space-8: 32px;
   --radius-xs: 8px;
   --radius-sm: 12px;
-  --radius-md: 12px;
+  --radius-md: 14px;
   --radius-lg: 16px;
-  --radius-xl: 20px;
+  --radius-xl: clamp(20px, 5.8vw, 24px);
   --radius-full: 9999px;
 
   /* Elevation belongs to floating surfaces only. */
@@ -201,7 +202,6 @@ body {
   color: var(--text);
   font-size: var(--fs-body);
   line-height: 1.45;
-  font-feature-settings: 'ss01' on, 'cv05' on, 'cv11' on;
   font-variant-numeric: tabular-nums;
   /* Every field's caret takes the accent, as the amount field's does. */
   caret-color: var(--mint);
@@ -583,6 +583,9 @@ details[open] > summary .disclosure-closed-only { display: none; }
 }
 
 .app-shell-tabs {
+  /* Keep focus and scrollIntoView inside the content scroller, even when
+     a chart or popover overflows the shell. */
+  overflow: clip;
   height: var(--tg-viewport-height, var(--tg-viewport-stable-height, 100dvh));
   padding-bottom: calc(var(--shell-bottom-padding) + var(--tabbar-reserve));
 }
@@ -1015,16 +1018,9 @@ details[open] > summary .disclosure-closed-only { display: none; }
 }
 .button-primary:active:not(:disabled) { transform: translateY(0) scale(0.98); transition-duration: var(--dur-press); }
 
-/* Sparklines draw in once; their fill settles beneath. */
-.sparkline-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: sparkline-draw 1100ms var(--ease-out) 80ms forwards; }
-.sparkline-fill { opacity: 0; animation: sparkline-fill 700ms ease 520ms forwards; }
-@keyframes sparkline-draw { to { stroke-dashoffset: 0; } }
-@keyframes sparkline-fill { to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .button-primary:hover:not(:disabled) { transform: none; }
   .button-primary::after { content: none; }
-  .sparkline-line { stroke-dashoffset: 0; animation: none; }
-  .sparkline-fill { opacity: 1; animation: none; }
 }
 
 /* Not-yet-actionable reads as neutral, never as a muddy accent. */
@@ -1082,11 +1078,8 @@ details[open] > summary .disclosure-closed-only { display: none; }
   isolation: isolate;
   min-height: var(--tabbar-panel-height);
   border: 0;
-  border-radius: 20px;
-  /* No backdrop blur: the canvas behind the dock drifts continuously, so a
-     blur would be recomputed every frame on mid-range phones. A near-opaque
-     tone reads the same and keeps scrolling smooth. */
-  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  border-radius: var(--radius-full);
+  background: var(--surface);
   box-shadow: var(--elevation-1);
   display: flex;
   align-items: stretch;
@@ -1132,7 +1125,7 @@ details[open] > summary .disclosure-closed-only { display: none; }
   justify-content: center;
   gap: 3px;
   border-radius: 16px;
-  font-size: var(--fs-micro);
+  font-size: clamp(var(--fs-micro), 3.4vw, var(--fs-caption));
   font-weight: 600;
   line-height: 1;
 }
@@ -1152,25 +1145,13 @@ details[open] > summary .disclosure-closed-only { display: none; }
   text-align: center;
   line-height: 1.4;
 }
-/* The mark belongs to the current link from its first frame, including when
-   forced colors removes the tint. Its edge follows the navigation axis. */
-.nav-item-mobile.nav-item-active::after,
-.desktop-navigation a[aria-current='page']::after {
-  content: '';
-  position: absolute;
-  border-radius: 2px;
-  pointer-events: none;
+/* In forced colors the selected tab still needs a visible indicator. */
+@media (forced-colors: active) {
+  .nav-item-mobile.nav-item-active, .desktop-navigation a[aria-current='page'] {
+    border: 2px solid Highlight;
+  }
 }
-.nav-item-mobile.nav-item-active::after {
-  inset-block-start: 1px;
-  width: 14px;
-  border-block-start: 2px solid currentColor;
-}
-.desktop-navigation a[aria-current='page']::after {
-  inset-inline-start: 2px;
-  height: 14px;
-  border-inline-start: 2px solid currentColor;
-}
+.nav-item-mobile.nav-item-active .nav-label { font-weight: 700; }
 .nav-item-mobile:focus-visible { outline-offset: -2px; }
 :is(.nav-item-mobile, .desktop-navigation a):is(:active, [data-touch-pressed]) svg {
   color: var(--text);
@@ -1437,10 +1418,6 @@ select.field-control option {
   overflow: visible;
 }
 
-.market-chart-compact {
-  height: 54px;
-  touch-action: auto;
-}
 
 .market-chart-footer {
   display: flex;
@@ -1546,7 +1523,7 @@ select.field-control option {
   height: 100%;
 }
 
-/* Chart areas share the placeholder shimmer above; a full chart frame keeps
+/* Chart areas share the placeholder pulse; a full chart frame keeps
    its tone lighter so the large area stays quiet. */
 .market-chart-skeleton {
   position: relative;
@@ -1641,20 +1618,6 @@ select.field-control option {
   position: relative;
   min-width: 0;
   overflow: clip;
-}
-
-.portfolio-market-card {
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  background: var(--surface);
-  padding: 13px;
-}
-
-.portfolio-market-card .market-chart-skeleton {
-  height: 54px;
-  border-radius: 6px;
 }
 
 .portfolio-activity-card {
@@ -1765,9 +1728,8 @@ select.field-control option {
   to { opacity: 1; transform: none; }
 }
 
-@keyframes shimmer {
-  from { background-position: 160% 0; }
-  to { background-position: -60% 0; }
+@keyframes placeholder-pulse {
+  50% { opacity: .58; }
 }
 
 @keyframes loading-slide {
@@ -1781,18 +1743,13 @@ select.field-control option {
 .stagger > * { animation: none; }
 .wallet-profile-sheet { animation: surface-rise var(--dur-sheet) var(--ease-sheet) both; }
 
-/* One shimmer for every placeholder (blocks, inline values, chart areas): a
-   translucent tone that reads on the canvas and on cards alike, crossed by
-   the same soft glint on the same beat. Reduced motion leaves the plain tone. */
+/* Keep pending reads quiet. Settle after two pulses even on slow connections. */
 .skeleton,
 .missing-value-bar,
 .market-chart-skeleton {
   --skeleton-tone: color-mix(in srgb, var(--mut) 15%, transparent);
-  --skeleton-glint: color-mix(in srgb, var(--text) 9%, transparent);
-  background:
-    linear-gradient(100deg, transparent 30%, var(--skeleton-glint) 50%, transparent 70%) 0 0 / 220% 100%,
-    var(--skeleton-tone);
-  animation: shimmer 1.6s var(--ease-in-out) infinite;
+  background: var(--skeleton-tone);
+  animation: placeholder-pulse 1.6s var(--ease-in-out) 2;
 }
 
 .skeleton {
@@ -1804,12 +1761,13 @@ select.field-control option {
 /* Inline numeric placeholders reserve their final width so verified reads can
    replace them without moving surrounding labels or controls. */
 .missing-value {
-  display: inline-flex;
+  display: inline-block;
   width: 4.25em;
   max-width: 100%;
   height: 1em;
-  align-items: center;
-  vertical-align: -.08em;
+  line-height: 1;
+  overflow: hidden;
+  vertical-align: middle;
 }
 
 .missing-value-xs { width: 2.25em; }
@@ -1819,18 +1777,30 @@ select.field-control option {
 .missing-value-xl { width: 7em; }
 
 .missing-value-bar {
-  display: block;
+  display: inline-block;
+  vertical-align: top;
+  position: relative;
+  top: 50%;
+  translate: 0 -50%;
   width: 100%;
   height: .62em;
   border-radius: var(--radius-full);
 }
 
-/* A settled read retains the same shape as its pending value, without motion. */
+.app-shell[aria-busy='true'] .skeleton,
 .skeleton[data-state='unavailable'],
 .market-chart-skeleton[data-state='unavailable'],
 .missing-value-unavailable .missing-value-bar {
-  background: var(--skeleton-tone);
   animation: none;
+}
+
+/* The wrapper reserves the original figure width. A short, steady mark
+   distinguishes a settled gap from a pending read even with motion off. */
+:where(.missing-value-unavailable) .missing-value-bar {
+  --skeleton-tone: var(--mut);
+  width: 1em;
+  max-width: 100%;
+  height: 2px;
 }
 
 /* Range controls share the leverage slider's quiet resting edge. */
@@ -1918,9 +1888,6 @@ input[type='range'].lever:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3p
   background: transparent;
 }
 
-@media (max-width: 760px) {
-}
-
 @media (min-width: 840px) {
   :root {
     --shell-max-width: 100%;
@@ -1976,10 +1943,10 @@ input[type='range'].lever:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3p
   .portfolio-dashboard { gap: 16px; }
 
   .market-chart-frame,
-  .market-chart-graphic:not(.market-chart-compact),
+  .market-chart-graphic,
   .market-chart-empty { min-height: 240px; }
 
-  .market-chart-graphic:not(.market-chart-compact) { height: 240px; }
+  .market-chart-graphic { height: 240px; }
 
 }
 
@@ -2145,7 +2112,8 @@ input[type='range'].lever:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3p
     animation-duration: 0.01ms !important;
     animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    /* Even a sub-frame transition keeps old dimensions during responsive layout. */
+    transition: none !important;
   }
   .glass-press:active,
   .astryx-interactive:active,

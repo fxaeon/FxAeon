@@ -1,30 +1,91 @@
-:global([data-product-ui='v2']) .marketMiniCard:global(.portfolio-market-card) {
-  container: market-quote / inline-size;
+/* Use the same column widths for both markets, even while prices load. */
+.marketMiniCard {
+  container: quote / inline-size;
   display: grid;
-  grid-template: 'asset' auto 'price' auto 'change' auto 'trace' minmax(32px, 1fr) / minmax(0, 1fr);
-  align-items: start;
+  align-items: center;
   min-width: 0;
-  padding: clamp(12px, 3cqi, 20px);
-  border: 0;
-  border-radius: var(--radius-lg);
-  background: var(--explore-link-surface, var(--surface));
-  box-shadow: none;
+  padding: 12px 8px;
+  border-radius: var(--radius-md);
   color: var(--text);
+  background-color: var(--explore-link-surface, transparent);
 }
-.asset { grid-area: asset; display: flex; align-items: center; gap: 7px; min-width: 0; font-size: var(--fs-body); }
-.asset strong { font-weight: 650; color: var(--explore-link-ink, inherit); }
-.price {
-  grid-area: price;
-  margin: 12px 0 2px;
-  font-family: Manrope, var(--font-sans), sans-serif;
-  font-size: clamp(17px, 14cqi, 34px);
-  font-weight: 650;
-  line-height: 1.12;
+
+.row {
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr) 112px;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.asset {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.asset strong, .asset small { display: block; }
+.asset strong { color: var(--explore-link-ink, inherit); font-size: var(--fs-title); font-weight: 600; line-height: 1.25; }
+.asset small { margin-top: 3px; color: var(--mut); font-size: var(--fs-small); line-height: 1.35; }
+
+.trace {
+  width: 100%;
+  max-width: 180px;
+  height: clamp(30px, 9cqi, 54px);
+  justify-self: center;
+  min-width: 0;
+}
+.trace svg { display: block; width: 100%; height: 100%; }
+.trace :global(.market-chart-skeleton) {
+  height: 100%;
+  border-radius: var(--radius-xs);
+  --skeleton-tone: var(--surface-2);
+}
+
+.quote {
+  display: grid;
+  justify-items: end;
+  align-items: center;
+  gap: 3px;
+  font-size: var(--fs-small);
+  font-weight: 550;
+  line-height: 1.35;
   font-variant-numeric: tabular-nums;
 }
-.day { display: contents; }
-.day > span { grid-area: change; justify-self: start; font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 550; }
-.day .trace { grid-area: trace; align-self: end; min-width: 0; width: 100%; height: clamp(32px, 20cqi, 54px); margin-top: 10px; }
-@container discovery (min-width: 800px) {
-  :global([data-product-ui='v2']) .marketMiniCard:global(.portfolio-market-card) { min-height: 202px; }
+.price {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  margin: 0;
+  min-height: 1.25em;
+  font-size: var(--fs-title);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -.02em;
+}
+
+/* If text is enlarged the chart moves to its own line, never over the price. */
+@container quote (max-width: 18em) {
+  .row { grid-template-columns: 1fr auto; gap: 8px; }
+  .trace { grid-row: 2; grid-column: 1 / -1; max-width: none; }
+  .price { font-size: var(--fs-body); }
+}
+@container quote (max-width: 14em) {
+  .row { grid-template-columns: minmax(0, 1fr); }
+  .quote { justify-items: start; }
+  .trace { grid-row: 3; }
+  .asset { flex-wrap: wrap; }
+}
+@container quote (min-width: 30em) {
+  .row { grid-template-columns: 124px minmax(0, 1fr) 196px; gap: 16px; }
+  .quote { grid-template-columns: 1fr 68px; gap: 8px; font-size: var(--fs-body); }
+  .asset strong, .price { font-size: 18px; }
+  .asset small { font-size: 14px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .trace svg { animation: reveal var(--dur-sheet) var(--ease-out); }
+}
+@keyframes reveal {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0); }
 }

@@ -35,13 +35,23 @@ export function usdEstimateText(usd: number): string {
   return `${usd > 0 && usd < .01 ? '' : '≈ '}${formatUsd(usd)}`;
 }
 
+function MissingUsd({ loading, fallback, secondary = false }: { loading: boolean; fallback?: string; secondary?: boolean }) {
+  const visibleFallback = fallback && !/^(?:USD value unavailable|Unavailable|Not quoted|—|-)?$/i.test(fallback.trim()) ? fallback : undefined;
+  if (secondary && !loading && !visibleFallback) {
+    return <span className="sr-only" data-usd-state="unavailable">
+      <span role="status" aria-live="off" aria-label="USD value unavailable" />
+    </span>;
+  }
+  return <span className={styles.amountUsd} data-usd-state="unavailable">
+    {visibleFallback ?? <MissingValue width="sm" loading={loading} announce={false} label={loading ? 'Loading USD value' : 'USD value unavailable'} />}
+  </span>;
+}
+
 export function AmountUsd({ amount, symbol, fallback }: { amount: string; symbol: string; receipt?: boolean; fallback?: string }) {
   const { quote } = useMatchingDisplayQuote(symbol);
   const usd = amountUsdValue(amount, symbol, quote);
-  const visibleFallback = fallback && !/^(?:USD value unavailable|Unavailable|Not quoted|—|-)?$/i.test(fallback.trim()) ? fallback : undefined;
-  return <span className={styles.amountUsd} data-usd-state={usd === null ? 'unavailable' : 'estimate'}>
-    {usd === null ? visibleFallback ?? <MissingValue width="sm" loading={quote.status === 'loading'} announce={false} label={quote.status === 'loading' ? 'Loading USD value' : 'USD value unavailable'} /> : usdEstimateText(usd)}
-  </span>;
+  if (usd === null) return <MissingUsd loading={quote.status === 'loading'} fallback={fallback} />;
+  return <span className={styles.amountUsd} data-usd-state="estimate">{usdEstimateText(usd)}</span>;
 }
 
 /**
@@ -92,7 +102,7 @@ export function useLeadingUsdFigures(amounts: readonly { amount: string; symbol:
 /** An amount leg's secondary line: the other unit, which swaps the app's unit when tapped. */
 export function AmountCounterpart({ amount, symbol, token, fallback }: { amount: string; symbol: string; token: ReactNode; fallback?: string }) {
   const value = useAmountInUnit(amount, symbol);
-  if (value.usd === null) return <AmountUsd amount={amount} symbol={symbol} fallback={fallback} />;
+  if (value.usd === null) return <MissingUsd secondary loading={value.usdLoading} fallback={fallback} />;
   return <span className={styles.amountUsd} data-usd-state="estimate">
     <UnitSwap toUsd={!value.showUsd} onToggle={value.toggle}>{value.showUsd ? token : value.usdText}</UnitSwap>
   </span>;
@@ -107,10 +117,12 @@ export function InlineAmount({ amount, symbol, token, beside = false }: { amount
   const value = useAmountInUnit(amount, symbol);
   return <>
     <span data-amount-unit={value.showUsd ? 'usd' : 'token'}>{value.showUsd ? value.usdText : token}</span>
-    <small className={beside ? styles.besideCounterpart : styles.inlineCounterpart} data-usd-state={value.usd === null ? 'unavailable' : 'estimate'}>
-      {value.usd === null ? <MissingValue width="sm" loading={value.usdLoading} announce={false} label={value.usdLoading ? 'Loading USD value' : 'USD value unavailable'} />
-        : <UnitSwap toUsd={!value.showUsd} onToggle={value.toggle} className={beside ? styles.unitSwapInline : ''}>{value.showUsd ? token : value.usdText}</UnitSwap>}
-    </small>
+    {value.usd === null && !value.usdLoading ? <MissingUsd secondary loading={false} /> : (
+      <small className={beside ? styles.besideCounterpart : styles.inlineCounterpart} data-usd-state={value.usd === null ? 'unavailable' : 'estimate'}>
+        {value.usd === null ? <MissingValue width="sm" loading announce={false} label="Loading USD value" />
+          : <UnitSwap toUsd={!value.showUsd} onToggle={value.toggle} className={beside ? styles.unitSwapInline : ''}>{value.showUsd ? token : value.usdText}</UnitSwap>}
+      </small>
+    )}
   </>;
 }
 
@@ -120,7 +132,9 @@ export function CollateralAmount({ collateral }: { collateral: PositionOutcomeFa
   const [unit, toggle] = useAmountUnit();
   const usd = collateralUsdEstimate(collateral, freshDisplayPrices(quote));
   if (usd === null) return <><span data-usd-state="unavailable"><ValueOrSkeleton value={collateral.value} /></span>
-    <small className={styles.inlineCounterpart}><MissingValue width="sm" loading={quote.status === 'loading'} label={quote.status === 'loading' ? 'Loading collateral value' : 'Collateral value unavailable'} announce={false} /></small></>;
+    {quote.status === 'loading'
+      ? <small className={styles.inlineCounterpart}><MissingValue width="sm" loading label="Loading collateral value" announce={false} /></small>
+      : <span className="sr-only" role="status" aria-live="off" aria-label="Collateral value unavailable" />}</>;
   const showUsd = unit === 'usd';
   return <>
     <span data-usd-state="estimate" data-amount-unit={showUsd ? 'usd' : 'token'}>{showUsd ? usd : collateral.value}</span>

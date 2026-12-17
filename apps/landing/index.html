@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta
@@ -45,25 +45,19 @@
       name="twitter:image"
       content="https://fxaeon.xyz/assets/social-preview.png"
     />
-    <meta name="theme-color" content="#f5f4ef" />
+    <meta name="theme-color" content="#000000" />
     <title>FxAeon · Your DeFi, in motion.</title>
     <script type="application/ld+json">
       {"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://fxaeon.xyz/#organization","name":"FxAeon","url":"https://fxaeon.xyz/","logo":"https://fxaeon.xyz/assets/fxaeon-mark.svg"},{"@type":"WebSite","@id":"https://fxaeon.xyz/#website","name":"FxAeon","url":"https://fxaeon.xyz/","publisher":{"@id":"https://fxaeon.xyz/#organization"}}]}
     </script>
-    <script src="script.js"></script>
-    <script type="module" src="dollar-outcomes.js"></script>
-    <link rel="icon" href="assets/fxaeon-mark.svg" type="image/svg+xml" />
-    <link rel="preload" href="assets/inter-latin.woff2" as="font" type="font/woff2" crossorigin="" />
-    <link
-      rel="preload"
-      href="assets/manrope-variable.ttf"
-      as="font"
-      type="font/ttf"
-      crossorigin=""
-    />
     <link rel="stylesheet" href="styles.css" />
+    <link rel="preload" href="assets/manrope-en.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="icon" href="assets/fxaeon-mark.svg" type="image/svg+xml" />
+    <script defer src="script.js"></script>
+    <script type="module" src="dollar-outcomes.js"></script>
   </head>
-  <body class="">
+  <body>
     <a class="skip-link" href="#main">Skip to content</a>
 
     <header class="site-header">
@@ -85,7 +79,7 @@
         aria-haspopup="dialog"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M4 8h16M4 16h16"></path>
+          <path d="M3 6h18M3 12h18M3 18h18"></path>
         </svg>
       </button>
     </header>
@@ -135,42 +129,66 @@
     </dialog>
     <main id="main">
       <section class="hero" aria-labelledby="hero-title">
-        <svg class="hero-emblem" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-          <path class="emblem-first" d="M8 26.5C8 15.7 16.6 7 27.3 7H48c3.6 0 5.6 4.1 3.4 7L40.7 28.2A16 16 0 0 1 27.9 34H15.5A7.5 7.5 0 0 1 8 26.5Z" />
-          <path class="emblem-second" d="M56 37.5C56 48.3 47.4 57 36.7 57H16c-3.6 0-5.6-4.1-3.4-7l10.7-14.2A16 16 0 0 1 36.1 30h12.4a7.5 7.5 0 0 1 7.5 7.5Z" />
-        </svg>
+        <div class="hero-emblem" aria-hidden="true">
+          <picture>
+            <source type="image/avif" sizes="(max-width: 760px) 308px, (max-width: 1280px) calc(46vw - 36.8px), 552px"
+              srcset="assets/responsive/ribbon-north-640.avif 640w, assets/responsive/ribbon-north-960.avif 960w, assets/responsive/ribbon-north-1280.avif 1280w" />
+            <img class="emblem-first" src="assets/ribbon-north.webp" width="1280" height="1280" fetchpriority="high" alt="" />
+          </picture>
+          <picture>
+            <source type="image/avif" sizes="(max-width: 760px) 308px, (max-width: 1280px) calc(46vw - 36.8px), 552px"
+              srcset="assets/responsive/ribbon-south-640.avif 640w, assets/responsive/ribbon-south-960.avif 960w, assets/responsive/ribbon-south-1280.avif 1280w" />
+            <img class="emblem-second" src="assets/ribbon-south.webp" width="1280" height="1280" fetchpriority="high" alt="" />
+          </picture>
+        </div>
         <div class="hero-copy">
           <h1 id="hero-title"><span class="hero-line"><span>Make your</span></span><span class="hero-line"><span>money move.</span></span></h1>
           <div class="hero-intro">
-            <p class="lede">Trade ETH and BTC, earn with fxSAVE, and borrow or bridge fxUSD.</p>
-            <div class="actions"><a class="button primary" href="https://fxaeon.com/">Open app <span aria-hidden="true">↗</span></a><a class="button subtle" href="https://t.me/FxAeonBot?startapp=" target="_blank" rel="noopener noreferrer">Open in Telegram <span aria-hidden="true">↗</span></a></div>
+            <p class="lede">Trade ETH and BTC. Earn&nbsp;with&nbsp;fxSAVE.<br />Borrow or bridge&nbsp;fxUSD.</p>
+            <div class="actions"><a class="button primary" href="https://fxaeon.com/">Open web app <span aria-hidden="true">↗</span></a><a class="button subtle" href="https://t.me/FxAeonBot?startapp=" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 3-3.6 18-5.8-5-3.3 3 .7-5.3L18 6 6.7 12.2 2 10.6Z" /></svg>Open in Telegram</a></div>
             <p class="hero-credit"><img src="assets/fx-protocol.svg" width="18" height="18" alt="" />Built on f(x) Protocol</p>
           </div>
         </div>
       </section>
 
       <section class="products section" id="products" aria-labelledby="products-title">
-        <div class="section-head"><h2 id="products-title">Find your<br />next move.</h2></div>
+        <div class="section-head"><h2 id="products-title">Explore FxAeon.</h2></div>
         <div class="product-grid" role="region" aria-label="Explore Trade, Earn, Borrow and Move" tabindex="0">
           <article class="product-card trade-card">
-            <div class="card-copy"><h3>Trade.</h3><p>Go long or short<br />on ETH and BTC.</p><a class="product-link" href="https://fxaeon.com/trade" aria-label="Open Trade"><span aria-hidden="true">↗</span></a></div>
-            <div class="product-art" aria-hidden="true"><img src="assets/tokens/eth.svg" alt="" width="320" height="320" /></div>
-
+            <div class="card-copy"><h3>Trade</h3><p>Go long or short<br />on ETH and BTC.</p><a class="product-link" href="https://fxaeon.com/trade" aria-label="Open Trade"><span aria-hidden="true">↗</span></a></div>
+            <picture class="product-art" aria-hidden="true">
+              <source type="image/avif" sizes="auto, 220px"
+                srcset="assets/responsive/trade-256.avif 256w, assets/responsive/trade-448.avif 448w, assets/responsive/trade-672.avif 672w" />
+              <source srcset="assets/trade.webp" type="image/webp" />
+              <img src="assets/tokens/eth.svg" alt="" width="320" height="320" loading="lazy" decoding="async" fetchpriority="low" />
+            </picture>
           </article>
           <article class="product-card earn-card">
-            <div class="card-copy"><h3>Earn.</h3><p>Deposit stablecoins<br />into fxSAVE.</p><a class="product-link" href="https://fxaeon.com/earn" aria-label="Open Earn"><span aria-hidden="true">↗</span></a></div>
-            <div class="product-art" aria-hidden="true"><img src="assets/tokens/fxsave.svg" alt="" width="320" height="320" /></div>
-
+            <div class="card-copy"><h3>Earn</h3><p>Save stablecoins<br />in fxSAVE.</p><a class="product-link" href="https://fxaeon.com/earn" aria-label="Open Earn"><span aria-hidden="true">↗</span></a></div>
+            <picture class="product-art" aria-hidden="true">
+              <source type="image/avif" sizes="auto, 220px"
+                srcset="assets/responsive/earn-256.avif 256w, assets/responsive/earn-448.avif 448w, assets/responsive/earn-672.avif 672w" />
+              <source srcset="assets/earn.webp" type="image/webp" />
+              <img src="assets/tokens/fxsave.svg" alt="" width="320" height="320" loading="lazy" decoding="async" fetchpriority="low" />
+            </picture>
           </article>
           <article class="product-card borrow-card">
-            <div class="card-copy"><h3>Borrow.</h3><p>Use crypto as collateral<br />to borrow fxUSD.</p><a class="product-link" href="https://fxaeon.com/borrow" aria-label="Open Borrow"><span aria-hidden="true">↗</span></a></div>
-            <div class="product-art" aria-hidden="true"><img src="assets/tokens/fxusd.svg" alt="" width="320" height="320" /></div>
-
+            <div class="card-copy"><h3>Borrow</h3><p>Use crypto as collateral<br />for fxUSD.</p><a class="product-link" href="https://fxaeon.com/borrow" aria-label="Open Borrow"><span aria-hidden="true">↗</span></a></div>
+            <picture class="product-art" aria-hidden="true">
+              <source type="image/avif" sizes="auto, 220px"
+                srcset="assets/responsive/borrow-256.avif 256w, assets/responsive/borrow-448.avif 448w, assets/responsive/borrow-672.avif 672w" />
+              <source srcset="assets/borrow.webp" type="image/webp" />
+              <img src="assets/tokens/fxusd.svg" alt="" width="320" height="320" loading="lazy" decoding="async" fetchpriority="low" />
+            </picture>
           </article>
           <article class="product-card move-card">
-            <div class="card-copy"><h3>Move.</h3><p>Bridge fxUSD or fxSAVE<br />between Ethereum and Base.</p><a class="product-link" href="https://fxaeon.com/move" aria-label="Open Move"><span aria-hidden="true">↗</span></a></div>
-            <div class="product-art" aria-hidden="true"><img src="assets/chains/base.svg" alt="" width="320" height="320" /></div>
-
+            <div class="card-copy"><h3>Move</h3><p>Bridge fxUSD or fxSAVE<br />between Ethereum and Base.</p><a class="product-link" href="https://fxaeon.com/move" aria-label="Open Move"><span aria-hidden="true">↗</span></a></div>
+            <picture class="product-art" aria-hidden="true">
+              <source type="image/avif" sizes="auto, 220px"
+                srcset="assets/responsive/move-256.avif 256w, assets/responsive/move-448.avif 448w, assets/responsive/move-672.avif 672w" />
+              <source srcset="assets/move.webp" type="image/webp" />
+              <img src="assets/chains/base.svg" alt="" width="320" height="320" loading="lazy" decoding="async" fetchpriority="low" />
+            </picture>
           </article>
         </div>
         <div class="product-navigation" role="group" aria-label="Choose a product">
@@ -182,7 +200,7 @@
       </section>
 
       <section class="outcomes section" id="outcomes" aria-labelledby="outcomes-title">
-        <div class="section-head outcome-heading"><h2 id="outcomes-title">What your crypto can do.</h2><p>Start with an amount. See how saving, borrowing, and trading compare.</p></div>
+        <div class="section-head"><h2 id="outcomes-title">What your crypto can do.</h2></div>
         <div class="calculator-controls">
           <div class="calculator-amount">
             <label id="amount-context" for="dollar-amount">Starting value</label>
@@ -192,26 +210,30 @@
             </div>
             <p id="amount-error" role="alert" hidden>Enter an amount from $1 to $1,000,000, with up to two decimal places.</p>
           </div>
-          <div class="outcome-tabs" role="tablist" aria-label="Explore a product"><button id="tab-earn" type="button" role="tab" aria-controls="outcome-earn" aria-selected="true" data-outcome-tab="earn">Earn</button><button id="tab-borrow" type="button" role="tab" aria-controls="outcome-borrow" aria-selected="false" tabindex="-1" data-outcome-tab="borrow">Borrow</button><button id="tab-trade" type="button" role="tab" aria-controls="outcome-trade" aria-selected="false" tabindex="-1" data-outcome-tab="trade">Trade</button></div>
+          <div class="outcome-tabs" role="tablist" aria-label="Explore a product">
+            <button id="tab-earn" type="button" role="tab" aria-controls="outcome-earn" aria-selected="true" data-outcome-tab="earn"><span>Earn</span></button>
+            <button id="tab-borrow" type="button" role="tab" aria-controls="outcome-borrow" aria-selected="false" tabindex="-1" data-outcome-tab="borrow"><span>Borrow</span></button>
+            <button id="tab-trade" type="button" role="tab" aria-controls="outcome-trade" aria-selected="false" tabindex="-1" data-outcome-tab="trade"><span>Trade</span></button>
+          </div>
         </div>
         <div class="outcome-frame" data-dollar-calculator>
           <section class="outcome-panel" id="outcome-earn" role="tabpanel" aria-labelledby="tab-earn" tabindex="0">
-            <div class="outcome-copy"><p class="product-eyebrow"><img src="assets/tokens/fxsave.svg" width="24" height="24" alt="" />Earn · fxSAVE</p><h3>Save in stablecoins.</h3><p>Deposit fxUSD or USDC into fxSAVE.</p><dl class="outcome-facts"><div><dt>Starting deposit</dt><dd data-earn-deposit>$1,000.00</dd></div><div><dt>Current APY</dt><dd data-earn-apy data-market-value="fxSaveApy">—</dd></div><div><dt>fxSAVE TVL</dt><dd data-market-value="fxSaveTvlUsd">—</dd></div><div><dt>Earnings</dt><dd data-earn-gain>—</dd></div></dl><div class="market-provenance"><span>Source: <a href="https://fx.aladdin.club/earn" target="_blank" rel="noopener noreferrer">Aladdin</a></span><span data-earn-checked>Loading APY…</span></div></div>
-            <div class="outcome-visual earn-visual"><span class="visual-label" data-earn-result hidden>After 1 year</span><output class="outcome-figure" data-earn-projection hidden>—</output><span class="visual-caption" data-earn-caption hidden>Waiting for a fresh APY</span><div class="earn-availability" data-earn-availability><strong data-earn-status role="status">Loading current APY…</strong><p data-earn-status-detail>A fresh rate is needed to estimate earnings.</p></div></div>
+            <div class="outcome-copy"><p class="product-eyebrow"><img src="assets/responsive/fxsave.webp" loading="lazy" width="24" height="24" alt="" />Earn · fxSAVE</p><h3>Deposit fxUSD or USDC.</h3><dl class="outcome-facts"><div><dt>Starting deposit</dt><dd data-earn-deposit>$1,000.00</dd></div><div><dt>Current APY</dt><dd data-market-value="fxSaveApy">—</dd></div><div><dt>fxSAVE TVL</dt><dd data-market-value="fxSaveTvlUsd">—</dd></div></dl><div class="market-provenance"><span>Source: <a href="https://fx.aladdin.club/earn" target="_blank" rel="noopener noreferrer">Aladdin</a></span><span data-earn-checked hidden></span></div></div>
+            <div class="outcome-visual earn-visual"><span class="visual-label" data-earn-result hidden>Estimated after 1 year</span><output class="outcome-figure" data-earn-projection hidden>—</output><dl class="earn-gain" data-earn-result hidden><dt>Earnings</dt><dd data-earn-gain>—</dd></dl><span class="visual-caption" data-earn-caption hidden></span><div class="earn-availability" data-earn-availability data-missing><strong data-earn-status role="status">Loading current APY…</strong></div></div>
             <div class="outcome-action"><a class="button primary outcome-cta" href="https://fxaeon.com/earn">Open Earn <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></a></div>
           </section>
           <section class="outcome-panel" id="outcome-borrow" role="tabpanel" aria-labelledby="tab-borrow" tabindex="0" hidden>
-            <div class="outcome-copy"><p class="product-eyebrow"><img src="assets/tokens/fxusd.svg" width="24" height="24" alt="" />Borrow · fxUSD</p><h3>Borrow without selling.</h3><p>Use your ETH as collateral to access fxUSD.</p><dl class="outcome-facts"><div><dt>Collateral value</dt><dd data-borrow-collateral>$1,000.00</dd></div><div><dt>Scenario loan-to-value</dt><dd>50%</dd></div><div><dt>Borrowing asset</dt><dd>fxUSD</dd></div></dl></div>
+            <div class="outcome-copy"><p class="product-eyebrow"><img src="assets/tokens/fxusd.svg" width="24" height="24" alt="" />Borrow · fxUSD</p><h3>Borrow without selling.</h3><p>Use ETH as collateral.</p><dl class="outcome-facts"><div><dt>Collateral value</dt><dd data-borrow-collateral>$1,000.00</dd></div><div><dt>Scenario loan-to-value</dt><dd>50%</dd></div><div><dt>Borrowing asset</dt><dd>fxUSD</dd></div></dl></div>
             <div class="outcome-visual borrow-visual"><span class="visual-label">fxUSD borrowed</span><output class="outcome-figure" data-borrow-output>$500.00</output></div>
             <div class="outcome-action"><a class="button primary outcome-cta" href="https://fxaeon.com/borrow">Open Borrow <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></a></div>
           </section>
           <section class="outcome-panel" id="outcome-trade" role="tabpanel" aria-labelledby="tab-trade" tabindex="0" hidden>
             <div class="outcome-copy"><p class="product-eyebrow"><img src="assets/tokens/eth.svg" width="24" height="24" alt="" />Trade · ETH long</p><h3>Choose your exposure.</h3><div class="leverage-control"><div><label for="example-leverage">Leverage</label><output id="leverage-value" for="example-leverage">2×</output></div><input id="example-leverage" type="range" min="1.1" max="5" step="0.1" value="2" /><div class="range-labels" aria-hidden="true"><span>1.1×</span><span>5×</span></div></div></div>
-            <div class="outcome-visual trade-visual"><span class="visual-label">ETH long · starting exposure</span><output class="outcome-figure" data-trade-exposure>$2,000.00</output><span class="visual-caption" data-trade-units>USD exposure · ETH price loading</span><div class="market-provenance"><span>ETH price: <a href="https://fx.aladdin.club" target="_blank" rel="noopener noreferrer">Aladdin</a></span><span data-trade-checked>Loading price…</span></div><span class="scenario-label">±10% ETH price move</span><div class="trade-scenarios"><div><span>ETH rises 10%</span><strong data-trade-up>+$200.00</strong><small data-trade-up-percent>+20% of starting value</small></div><div><span>ETH falls 10%</span><strong data-trade-down>−$200.00</strong><small data-trade-down-percent>−20% of starting value</small></div></div></div>
+            <div class="outcome-visual trade-visual"><span class="visual-label">ETH long · starting exposure</span><output class="outcome-figure" data-trade-exposure>$2,000.00</output><span class="visual-caption" role="status" data-trade-units data-missing>ETH price loading</span><div class="market-provenance"><span>ETH price: <a href="https://fx.aladdin.club" target="_blank" rel="noopener noreferrer">Aladdin</a></span><span data-trade-checked hidden></span></div><div class="trade-scenarios" role="group" aria-label="±10% ETH price move"><div><span>ETH rises 10%</span><strong data-trade-up>+$200.00</strong><small data-trade-up-percent>+20% of starting value</small></div><div><span>ETH falls 10%</span><strong data-trade-down>−$200.00</strong><small data-trade-down-percent>−20% of starting value</small></div></div></div>
             <div class="outcome-action"><a class="button primary outcome-cta" href="https://fxaeon.com/trade?market=ETH">Open ETH Trade <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></a></div>
           </section>
         </div>
-        <details class="calculator-assumptions"><summary>About these estimates</summary><p>Examples exclude fees. The savings estimate assumes the current APY stays unchanged. Trade examples use fixed exposure; rebalancing and liquidation can change the outcome. Review actual costs and limits in the app.</p></details>
+        <details class="calculator-assumptions"><summary>About these estimates</summary><p>Examples exclude fees. Earn assumes a constant APY. Trade assumes fixed exposure, but rebalancing and liquidation can change the outcome. Check costs and limits in the app.</p></details>
         <button class="market-refresh" type="button" data-market-refresh hidden>Retry live data</button>
         <noscript><p class="calculator-note">Enable JavaScript to explore an amount and load live figures.</p></noscript>
       </section>
@@ -228,23 +250,8 @@
                 d="m21 3-3.6 18-5.8-5-3.3 3 .7-5.3L18 6 6.7 12.2 2 10.6Z"
               ></path>
             </svg>
-            <h2 id="telegram-title">
-              FxAeon, in Telegram.
-            </h2>
-            <p>
-              Trade, save, borrow, and track your portfolio. All inside Telegram.
-            </p>
-            <div class="privy-note" id="privy">
-              <h3>
-                Powered by
-                <a href="https://www.privy.io/" target="_blank" rel="noreferrer"
-                  >Privy</a
-                >
-              </h3>
-              <span
-                >Join with Telegram. Approve with your passkey.</span
-              >
-            </div>
+            <h2 id="telegram-title">FxAeon in Telegram</h2>
+            <p>Sign in with Telegram. Approve transactions with your passkey.</p>
             <a
               class="button primary"
               href="https://t.me/FxAeonBot?startapp="
@@ -252,12 +259,8 @@
               rel="noreferrer"
               >Open in Telegram
               <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M5 12h14m-6-6 6 6-6 6"></path></svg></a
-            ><a class="text-link" href="https://fxaeon.com/"
-              >Prefer the browser? Open web app
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M5 12h14m-6-6 6 6-6 6"></path></svg
-            ></a>
+                <path d="M5 12h14m-6-6 6 6-6 6"></path></svg></a>
+            <span class="privy-note" id="privy">Powered by <a href="https://www.privy.io/" target="_blank" rel="noreferrer">Privy</a></span>
           </div>
           <div class="telegram-visual">
             <figure class="telegram-qr">
@@ -268,7 +271,7 @@
                 alt="QR code to open FxAeon in Telegram"
                 loading="lazy"
               />
-              <figcaption>Scan. Open. <br />Make your move.</figcaption>
+              <figcaption>Scan with your phone</figcaption>
             </figure>
           </div>
         </section>
@@ -276,26 +279,6 @@
     </main>
     <div class="footer-frame">
       <footer class="site-footer">
-        <div class="footer-invite">
-          <img
-            class="footer-emblem"
-            src="assets/fxaeon-mark.svg"
-            width="44"
-            height="44"
-            alt=""
-          />
-          <h2>Keep moving.</h2>
-          <p>
-            Trade, save, borrow, and bridge.<br />Bring it all together with
-            FxAeon.
-          </p>
-          <a
-            class="footer-launch"
-            href="https://fxaeon.com/"
-            >Open FxAeon</a
-          >
-
-        </div>
         <div class="footer-directory">
           <div class="footer-about">
             <a class="brand" href="/" aria-label="FxAeon home"
@@ -306,7 +289,8 @@
                 alt=""
               /><span>FxAeon</span></a
             >
-            <p>Built on f(x) Protocol.<br />Made for your everyday DeFi.</p>
+            <p>Built on f(x) Protocol.</p>
+            <a class="footer-launch" href="https://fxaeon.com/">Open web app <span aria-hidden="true">↗</span></a>
           </div>
           <nav aria-label="Product">
             <h3>Product</h3>
@@ -330,7 +314,7 @@
             <a href="https://t.me/FxAeonBot?startapp=" target="_blank" rel="noreferrer"
               >Telegram</a
             ><a href="https://x.com/FxAeonxyz" target="_blank" rel="noreferrer"
-              >X / Twitter</a
+              >X (Twitter)</a
             >
           </nav>
         </div>

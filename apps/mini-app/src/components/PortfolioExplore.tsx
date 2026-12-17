@@ -1,47 +1,19 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { fetchFxSaveApy } from '@/lib/fxSaveApy';
-import { FX_SAVE_APY_MAX_AGE_MS } from '@/lib/fxSaveApyCache';
-import { saveFxSaveMarket } from '@/lib/fxSavePublicCache';
+import { subscribeFxSaveMarket } from '@/lib/fxSaveMarketSubscription';
 import { MarketMiniCard } from './MarketChart';
 import { MissingValue } from './MissingValue';
 import { PortfolioExploreView } from './PortfolioExploreView';
 
 /** Public discovery stays available while wallet restoration completes. */
 export default function PortfolioExplore() {
-  const [apy, setApy] = useState<string>();
-  const [loading, setLoading] = useState(true);
-  useEffect(() => {
-    let active: AbortController | undefined;
-    let timer = 0;
-    function refresh() {
-      active?.abort();
-      window.clearTimeout(timer);
-      setApy(undefined);
-      if (document.hidden) return;
-      setLoading(true);
-      const controller = new AbortController();
-      active = controller;
-      void fetchFxSaveApy(controller.signal).then(value => {
-        if (!controller.signal.aborted) {
-          saveFxSaveMarket(value);
-          setApy(`${value.apy.toFixed(2)}% APY`);
-        }
-      }).catch(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-      timer = window.setTimeout(refresh, FX_SAVE_APY_MAX_AGE_MS);
-    }
-    refresh();
-    document.addEventListener('visibilitychange', refresh);
-    return () => {
-      active?.abort();
-      window.clearTimeout(timer);
-      document.removeEventListener('visibilitychange', refresh);
-    };
-  }, []);
-  return <PortfolioExploreView apy={apy ?? <MissingValue width="md" loading={loading} announce={false}
+  const [{ apy, loading }, setMarket] = useState<{ apy?: string; loading: boolean }>({ loading: true });
+  useEffect(() => subscribeFxSaveMarket((quote, status) => {
+    setMarket({ apy: quote ? `${quote.apy.toFixed(2)}%` : undefined, loading: status === 'loading' });
+  }), []);
+
+  return <PortfolioExploreView apy={apy ? <>{apy} <small>APY</small></> : <MissingValue width="md" loading={loading} announce={false}
     label={loading ? 'Loading vault APY' : 'Vault APY unavailable'} />}
     markets={<><MarketMiniCard market="ETH" /><MarketMiniCard market="BTC" /></>}
   />;

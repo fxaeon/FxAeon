@@ -174,8 +174,12 @@ export const BORROW_HISTORY_EDGE_TTL_MS = 5 * 60_000;
 
 async function loadHistory(market: FxSdkMarket, options: ReadOptions): Promise<BorrowFundingHistory> {
   if ((options.range ?? '1Y') !== '1Y' || options.fetch || options.now !== undefined || options.deadlineMs !== undefined
-    || isLocalForkMode() || typeof location === 'undefined' || !BORROW_HISTORY_PAGES_HOST.test(location.hostname)) {
+    || isLocalForkMode()) {
     return fetchHistory(market, options);
+  }
+  // Direct annual reads can batch the same block-pinned offsets as the Pages fallback.
+  if (typeof location === 'undefined' || !BORROW_HISTORY_PAGES_HOST.test(location.hostname)) {
+    return fetchHistory(market, options, true);
   }
   const deadline = AbortSignal.timeout(12_000);
   const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
@@ -205,6 +209,15 @@ export async function readAnnualBorrowIndex(market: FxSdkMarket, readAt: number)
   return { body: encodeFundingSnapshot(market, '1Y', readAt, result.indexedAt, result.snapshots), indexedAt: result.indexedAt };
 }
 
+class FundingQueryLimitError extends Error {}
+
+function isPaginationLimit(error: unknown) {
+  const message = record(error)?.message;
+  return typeof message === 'string'
+    && /\b(offset|skip|alias(?:es)?|query complexity)\b/i.test(message)
+    && /too (?:large|many|high)|exceed|maximum|at most|must be (?:less|between)|out of range/i.test(message);
+}
+
 /** Bounded, cancellable, read-only history with exact market identities and
  * pagination pinned to one index block, so concurrent updates cannot drop rows. */
 async function fetchHistory(market: FxSdkMarket, options: ReadOptions, batchRemaining = false): Promise<BorrowFundingHistory> {
@@ -227,11 +240,15 @@ async function fetchHistory(market: FxSdkMarket, options: ReadOptions, batchRema
       const response = await (options.fetch ?? fetch)(BORROW_FUNDING_HISTORY_URL, {
         method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query }), signal: controller.signal, redirect: 'manual',
       });
-      if (!response.ok) throw new Error('Funding history is unavailable');
+      if (response.status === 413) throw new FundingQueryLimitError('Funding query is too large');
+      if (!response.ok && response.status !== 400) throw new Error('Funding history is unavailable');
       const result = record(await response.json());
       controller.signal.throwIfAborted();
+      if (Array.isArray(result?.errors) && result.errors.length && result.errors.every(isPaginationLimit)) {
+        throw new FundingQueryLimitError('Funding query exceeds index limits');
+      }
       const data = record(result?.data);
-      if (result?.errors || !data) throw new Error('Funding history is unavailable');
+      if (!response.ok || result?.errors || !data) throw new Error('Funding history is unavailable');
       return data;
     };
     const fields = 'fundingRate timestamp fundingId { type }';
@@ -266,14 +283,20 @@ async function fetchHistory(market: FxSdkMarket, options: ReadOptions, batchRema
         return { market, snapshots: rows, startAt: coveredStart, endAt, indexedAt, averageRatio: averageBorrowFundingRatio(rows, coveredStart, endAt) };
       }
       if (index === MAX_PAGES - 1) throw new Error('Funding history exceeds the supported window');
-      let next: unknown;
-      if (batchRemaining) {
-        // Once the index block is known, the remaining offsets are independent.
-        pinnedPages ??= await request(`{ ${Array.from({ length: MAX_PAGES - 1 }, (_, n) => `p${n + 1}: ${pageField(n + 1)}`).join(' ')} }`);
-        next = pinnedPages[`p${index + 1}`];
-      } else {
-        next = (await request(`{ ${pageField(index + 1)} }`)).snapshots;
+      if (batchRemaining && index === 0) {
+        // Some indexers reject high offsets even if an earlier page ends the series.
+        // Retry just the pages we need, pinned to the same block and deadline.
+        const aliases = Array.from({ length: MAX_PAGES - 1 }, (_, n) => `p${n + 1}: ${pageField(n + 1)}`);
+        try {
+          pinnedPages = await request(`{ ${aliases.join(' ')} }`);
+        } catch (error) {
+          controller.signal.throwIfAborted();
+          if (!(error instanceof FundingQueryLimitError)) throw error;
+        }
       }
+      const next = pinnedPages
+        ? pinnedPages[`p${index + 1}`]
+        : (await request(`{ ${pageField(index + 1)} }`)).snapshots;
       if (!Array.isArray(next)) throw new Error('Funding history is incomplete');
       page = next;
     }

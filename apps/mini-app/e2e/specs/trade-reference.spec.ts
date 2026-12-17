@@ -70,7 +70,10 @@ for (const width of [319, 320, 362, 390, 768, 899, 900, 1280]) {
     await page.goto('/trade');
     const panel = page.getByRole('region', { name: 'ETH market chart' });
     const toggle = panel.getByRole('button', { name: /^(Show|Hide) chart$/ });
-    await expect(toggle).toHaveAttribute('aria-expanded', String(width >= 900));
+    await expect(toggle).toBeEnabled();
+    const workspace = await page.locator('[data-trade-workspace]').boundingBox();
+    const sideBySide = width >= 900 && workspace!.width >= 772;
+    await expect(toggle).toHaveAttribute('aria-expanded', String(sideBySide));
     const measure = async () => page.evaluate(() => {
       const selectors = { layout: '[data-trade-layout]', chart: '.market-chart-panel', header: '.market-chart-header', markets: '.market-chart-market-switch', plot: '.market-chart-frame', toolbar: '.market-chart-footer', ticket: '.trade-ticket', side: '[aria-label="Position side"]', amount: '.amount-control', slider: 'input[aria-label="Target leverage slider"]', presets: '[aria-label="Leverage presets"]', conditions: '[aria-labelledby="trade-conditions-title"]', protection: 'details:has(summary svg.lucide-shield-check)' };
       return Object.fromEntries(Object.entries(selectors).map(([key, selector]) => {
@@ -89,7 +92,15 @@ for (const width of [319, 320, 362, 390, 768, 899, 900, 1280]) {
     const initial = await measure();
     expect(initial.markets[1]).toBeGreaterThanOrEqual(initial.header[1] + initial.header[3] - 1);
     await expect(page.getByRole('heading', { name: 'Open position' })).toHaveCount(0);
-    if (width < 900) await toggle.click();
+    if (!sideBySide) {
+      const columnWidth = Math.min(workspace!.width, 568);
+      const heading = await page.locator('.trade-page-heading').boundingBox();
+      expect(initial.layout[2]).toBe(Math.round(columnWidth));
+      expect(initial.layout[0]).toBe(Math.round(workspace!.x + (workspace!.width - columnWidth) / 2));
+      expect(Math.round(heading!.x)).toBe(initial.layout[0]);
+      expect(Math.round(heading!.width)).toBe(initial.layout[2]);
+      await toggle.click();
+    }
     const chart = panel.getByRole('slider');
     await expect(chart).toBeVisible();
     await expect(chart).toHaveAttribute('data-chart-style', 'line');
@@ -105,9 +116,6 @@ for (const width of [319, 320, 362, 390, 768, 899, 900, 1280]) {
     expect(initial.conditions[1]).toBeGreaterThan(initial.chart[1]);
     expect(initial.protection[1]).toBeGreaterThan(initial.conditions[1]);
     const ticketGap = width <= 760 ? 10 : 14;
-    // The chart may start expanded on a tablet while the sidebar leaves
-    // too little workspace to place the order ticket beside it.
-    const sideBySide = width >= 900 && initial.layout[2] >= 772;
     expect(initial.ticket[1]).toBe(sideBySide ? initial.chart[1] : initial.chart[1] + initial.chart[3] + ticketGap);
     if (sideBySide) {
       expect(initial.ticket[2]).toBeGreaterThanOrEqual(360);

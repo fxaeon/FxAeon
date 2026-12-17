@@ -4,56 +4,84 @@
 .centerStage { min-width: 0; margin-block: auto; }
 /* Keep the amount field in place as the quote or recipient editor grows below it. */
 .moveWorkspace.moveWorkspace[data-review='false'] {
-  padding-block-start: clamp(16px, calc(40svh - 216px), 164px);
+  padding-block-start: clamp(8px, calc(65svh - 436px), 164px);
 }
 .moveWorkspace[data-review='false'] .centerStage { margin-block: 0 auto; }
-.moveCard.moveCard { display: flow-root; width: 100%; min-width: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
-.cardHead { display: flex; align-items: center; justify-content: space-between; min-height: 44px; gap: 12px; margin: 0 2px 14px; }
-.cardHead h2 { margin: 0; font-size: 26px; line-height: 1.2; font-weight: 700; letter-spacing: -.03em; }
+.moveWorkspace .centerStage .moveCard {
+  --move-inset: 22px;
+  --move-corner: 24px;
+  --move-gap: 18px;
+  --move-size: 34px;
+  font-family: var(--font-sans), sans-serif;
+  container: bridge / inline-size;
+  display: flow-root;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.cardHead { display: flex; align-items: center; justify-content: space-between; min-height: 44px; gap: 12px; margin-bottom: 12px; }
+.cardHead h2 { margin: 0; font-size: 30px; line-height: 1.12; font-weight: 700; letter-spacing: -.045em; }
 .moveCard .moveFormFields { display: flex; flex-direction: column; gap: 0; min-width: 0; }
 .routePair { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr auto 1fr; min-width: 0; }
-.sourcePanel, .destinationPanel { min-width: 0; border: 1px solid transparent; border-radius: 16px; padding-inline: 15px; background: var(--surface); }
-.sourcePanel { padding-block: 6px; }
-.sourcePanel:has([aria-invalid='true']) { border-color: var(--danger); }
+.sourcePanel, .destinationPanel { min-width: 0; border-radius: var(--move-corner); padding-inline: var(--move-inset); background: var(--surface); }
+.sourcePanel { padding-block: 14px 16px; }
+.sourcePanel:has([aria-invalid='true']) { box-shadow: inset 0 0 0 1px var(--danger); }
 
 .sourceHeader, .entryRow, .entryFooter, .receiveLine { display: flex; align-items: center; justify-content: space-between; min-width: 0; }
-.sourceHeader { min-height: 26px; flex-wrap: wrap; gap: 18px 6px; margin-bottom: 2px; }
-.sourceHeader label { display: inline-flex; flex: 0 0 auto; }
-.sourceHeader label .routeNode { flex-wrap: wrap; row-gap: 0; margin-block: -5px; }
-/* Center the 44px shortcuts on the source header's 26px network row. */
-.sourceHeader > [role='group'] { margin-block: -9px; margin-inline-start: auto; }
-.entryRow { min-height: 44px; gap: 10px; }
-.amountEntry { flex: 1; min-width: 0; display: flex; gap: 3px; align-items: baseline; }
-.amountEntry > span { color: var(--mut); font-size: 21px; }
-.amountEntry input, .receiveAmount { font-size: clamp(28px,7vw,32px); font-weight: 650; line-height: 1.16; font-variant-numeric: tabular-nums; color: var(--text); background: transparent; }
+.sourceHeader { min-height: 28px; margin-bottom: 4px; flex-wrap: wrap; gap: 10px 4px; }
+.sourceHeader label { display: inline-flex; min-width: 0; }
+.sourceHeader label .routeNode { flex-wrap: wrap; row-gap: 0; }
+.sourceHeader > [role='group'] { flex: none; flex-wrap: nowrap; margin-inline-start: auto; }
+.sourceHeader button { padding-inline: 0; }
+.sourceHeader button > span { min-width: 36px; padding-inline: 4px; }
+.sourceHeader button:enabled > span { background: var(--surface-2); }
+.entryRow { min-height: 44px; gap: 8px; }
+.amountEntry { flex: 1; min-width: 0; display: flex; align-items: baseline; }
+.amountEntry > span, .amountEntry input, .receiveAmount {
+  font-family: var(--font-sans), sans-serif;
+  font-size: var(--move-size, 36px);
+  font-weight: 650;
+  letter-spacing: -.035em;
+  line-height: 1.16;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  background: transparent;
+}
+.amountEntry input::placeholder { color: var(--mut-2); opacity: 1; }
 .amountEntry input { width: 100%; min-width: 0; min-height: 44px; padding: 0; border: 0; }
 .amountEntry input:not(:focus) { text-overflow: ellipsis; }
 .amountEntry input[data-precise] { font-size: clamp(19px,5.1vw,25px); }
-.entryFooter { flex-wrap: wrap; gap: 0 8px; min-height: 24px; font-size: 12px; font-weight: 500; color: var(--mut); }
+.entryFooter { flex-wrap: wrap; gap: 0 8px; min-height: 24px; font-size: 13px; font-weight: 500; color: var(--mut); }
 /* Extend the footer targets down into the panel spacing, keeping the amount
    input's hit area clear and the two controls to either side of the flip. */
 .entryFooter button { display: inline-flex; align-items: center; gap: 4px; min-width: 44px; min-height: 44px; margin-bottom: -20px; padding-bottom: 20px; max-width: calc(50% - 22px); overflow-wrap: anywhere; }
 .entryFooter button:enabled:hover { color: var(--text); }
 .entryFooter [data-unit-swap] svg { flex: none; }
 .entryFooter .balanceButton { justify-content: flex-end; margin-inline-start: auto; text-align: end; }
-.assetPicker, .receiveAsset { display: inline-flex; align-items: center; flex: none; min-height: 32px; border-radius: var(--radius-full); }
+.assetPicker, .receiveAsset { display: inline-flex; align-items: center; flex: none; min-height: 32px; border-radius: 14px; }
 .assetPicker { position: relative; }
-.assetPicker::before { content: ""; position: absolute; inset: 6px 0; border-radius: inherit; background: var(--surface-2); pointer-events: none; }
+.assetPicker::before { content: ""; position: absolute; inset: 2px 0; border-radius: inherit; background: var(--surface-2); pointer-events: none; }
 .assetPicker > :first-child, .assetPicker > svg { position: absolute; pointer-events: none; }
 .assetPicker > :first-child { inset-inline-start: 8px; }
 .assetPicker > svg { inset-inline-end: 8px; color: var(--mut); }
-.assetPicker select { position: relative; appearance: none; height: 44px; padding: 0 27px 0 34px; color: var(--text); background: transparent; border: 0; border-radius: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.assetPicker select { position: relative; appearance: none; height: 44px; padding: 0 32px 0 36px; color: var(--text); background: transparent; border: 0; border-radius: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .assetPicker option { color: var(--text); background: var(--surface-2); }
 @media (forced-colors: active) { .assetPicker select { appearance: auto; padding-right: 4px; } .assetPicker > svg { display: none; } }
 
-.routeNode, .routeIdentity { display: inline-flex; align-items: center; gap: 7px; line-height: 18px; }
-.routeNode { gap: 8px; color: var(--mut); font-size: 14px; font-weight: 500; }
-.routeIdentity, .receiveAsset { color: var(--text); font-size: 13px; font-weight: 600; }
-.routeNode .routeIdentity { gap: 6px; font-size: inherit; font-weight: 650; }
+.routeNode, .routeIdentity { display: inline-flex; align-items: center; gap: 8px; line-height: 16px; }
+.routeNode { color: var(--mut); font-size: var(--fs-small); font-weight: 500; }
+.routeIdentity, .receiveAsset { color: var(--text); font-size: var(--fs-body); font-weight: 500; }
+.routeNode .routeIdentity { gap: 5px; font-size: inherit; font-weight: 600; }
+@container bridge (min-width: 351px) {
+  .routeNode .routeIdentity { font-size: 15px; }
+}
 .chainLogo { flex: none; }
-.routeSeam { display: flex; justify-content: center; align-items: center; height: 14px; }
+.routeSeam { display: flex; justify-content: center; align-items: center; height: var(--move-gap); }
 .routeSwap { position: relative; z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; color: var(--text); cursor: pointer; touch-action: manipulation; }
-.routeSwapFace { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid var(--line-strong); border-radius: 11px; background: var(--surface-2); box-shadow: 0 0 0 4px var(--bg); }
+.routeSwapFace { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid transparent; border-radius: 14px; background: var(--surface-2); box-shadow: 0 0 0 4px var(--bg); }
 .routeSwap svg { rotate: 0deg; color: var(--mut); stroke-width: 1.6; }
 /* Emphasize the arrow from Send down to Receive in either resting orientation. */
 .routeSwap[data-direction='forward'] svg > :first-child,
@@ -81,34 +109,36 @@
 }
 @keyframes network-arrive { from { transform: translateY(var(--network-offset)); opacity: .65; } }
 @keyframes route-turn { from { rotate: var(--route-turn-from); } }
-.destinationPanel { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; align-content: center; column-gap: 10px; padding-block: 15px 3px; }
+.destinationPanel { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; align-content: center; column-gap: 8px; padding-block: 18px 14px; }
 .destinationPanel .receiveLine { display: contents; }
-.destinationPanel > .routeNode { grid-area: 1 / 1; margin-bottom: 2px; }
+.destinationPanel > .routeNode { grid-area: 1 / 1 / 2 / -1; min-height: 28px; }
 .receiveLine .receiveValue { grid-area: 2 / 1; min-height: 38px; }
 .receiveLine .receiveAsset { grid-area: 2 / 2; justify-self: end; }
 .destinationPanel > .receiveCaption { grid-column: 1 / -1; }
 .receiveValue { flex: 1; min-width: 0; display: flex; align-items: center; container-type: inline-size; }
-.receiveValue .receiveAmount { min-height: 38px; max-width: 100%; text-align: start; overflow-wrap: anywhere; font-size: clamp(14px, calc(100cqi / (var(--receive-length, 4) * .62 + .4)), clamp(28px,7vw,32px)); }
+.receiveValue .receiveAmount { min-height: 38px; max-width: 100%; text-align: start; overflow-wrap: anywhere; font-size: clamp(14px, calc(100cqi / (var(--receive-length, 4) * .62 + .4)), var(--move-size, 36px)); }
 .receiveAmount[data-empty] { display: flex; align-items: center; color: var(--mut-2); }
 .receiveValue button.receiveAmount { min-width: 44px; min-height: 44px; margin-block: -3px; }
-.receiveAsset { gap: 6px; padding-inline: 8px 12px; background: var(--surface-2); white-space: nowrap; }
+.receiveAsset { gap: 8px; white-space: nowrap; }
 .receiveAsset strong { font-weight: inherit; }
-.receiveCaption { display: flex; flex: 1; min-width: 0; flex-wrap: wrap; align-items: center; gap: 5px; min-height: 15px; margin: 0; color: var(--mut); font-size: 12px; line-height: 1.25; overflow-wrap: anywhere; }
+.receiveCaption { display: flex; flex: 1; min-width: 0; flex-wrap: wrap; align-items: center; gap: 5px; min-height: 18px; margin: 4px 0 0; color: var(--mut); font-size: 13px; line-height: 1.25; overflow-wrap: anywhere; }
 .quoteStatus { color: var(--mut); }
 
-.recipientSection { min-width: 0; margin-top: 16px; border-radius: 16px; background: var(--surface); }
-.recipientHeading { min-height: 48px; padding: 2px 12px; }
+.recipientSection { min-width: 0; margin-top: var(--move-gap); border-radius: var(--move-corner); background: var(--surface); }
+.recipientHeading { min-height: 60px; padding-inline: var(--move-inset); }
 .recipientHeading, .recipientEditorHead, .recipientActions { display: flex; align-items: center; gap: 8px; }
-.recipientMark { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 8px; background: var(--surface-2); color: var(--mut); }
-.recipientIdentity { display: flex; align-items: baseline; flex: 1; min-width: 0; gap: 5px; color: var(--mut); font-size: 13px; line-height: 1.25; white-space: nowrap; }
-.recipientIdentity strong { min-width: 0; overflow: hidden; color: var(--text); font-weight: 600; text-overflow: ellipsis; }
+.emptyRecipient { width: 100%; border-radius: inherit; font-size: var(--fs-small); color: var(--mut); }
+.emptyRecipient svg:last-child { margin-inline-start: auto; color: var(--mint-text); }
+.emptyRecipient:is(:hover, :focus-visible) { color: var(--text); }
+.recipientMark { display: grid; place-items: center; flex: none; color: var(--mut); }
+.recipientIdentity { display: flex; align-items: baseline; flex: 1; min-width: 0; gap: 4px; color: var(--mut); font-size: var(--fs-small); line-height: 16px; white-space: nowrap; }
+.recipientIdentity strong { min-width: 0; color: var(--text); font-size: 14px; font-weight: 550; }
 .recipientIdentity bdi { display: block; overflow: hidden; text-overflow: ellipsis; }
 .recipientChange, .saveRecipient, .recipientTextAction, .cancelRecipient { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; gap: 6px; font-size: 13px; font-weight: 550; }
-.recipientChange { flex: none; border-radius: var(--radius-full); }
-.recipientChange > span { display: flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: inherit; background: var(--surface-3); line-height: 16px; white-space: nowrap; }
-.recipientChange > span svg { flex: none; }
-.recipientChange:hover > span { background: var(--mint-dim); color: var(--mint-text); }
-.recipientEditor { padding: 8px 12px 4px; }
+.recipientChange { flex: none; border-radius: var(--radius-xs); color: var(--mint-text); }
+.recipientChange > span { display: flex; align-items: center; gap: 4px; line-height: 16px; white-space: nowrap; }
+.recipientChange:hover > span { color: var(--text); }
+.recipientEditor { padding: 14px var(--move-inset) 8px; }
 .recipientEditorHead { flex-wrap: wrap; justify-content: space-between; min-height: 22px; margin-bottom: 4px; }
 .recipientEditorHead .routeIdentity { gap: 5px; color: var(--mut); font-size: 12px; font-weight: 500; }
 .recipientEditorHead label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
@@ -116,48 +146,76 @@
 .recipientActions button { border-radius: 10px; }
 .recipientActions button > span { padding: 4px 8px; border-radius: inherit; line-height: 20px; }
 .recipientTextAction, .cancelRecipient { color: var(--mut); }
-.recipientWell { display: block; box-sizing: border-box; field-sizing: content; width: 100%; min-height: 44px; max-height: 8lh; resize: none; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg-raised); color: var(--text); font: 400 16px/1.25 ui-monospace, monospace; overflow-wrap: anywhere; }
+.recipientWell { display: block; box-sizing: border-box; field-sizing: content; width: 100%; min-height: 44px; max-height: 8lh; resize: none; padding: 6px 12px; border: 1px solid transparent; border-radius: 14px; background: var(--surface-2); color: var(--text); font: 500 16px/1.25 var(--font-sans), sans-serif; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .recipientWell::placeholder { color: var(--mut); }
 .recipientWell[aria-invalid='true'] { border-color: var(--danger); }
 .recipientActions { flex-wrap: wrap; gap: 0 4px; }
 .cancelRecipient { margin-inline-start: auto; }
+.recipientWell:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .saveRecipient > span { background: var(--mint); color: var(--on-accent); }
 .saveRecipient:disabled > span { background: var(--surface-2); color: var(--mut); }
-.saveRecipient:enabled:hover > span { background: var(--cyan); }
+.saveRecipient:enabled:hover > span { background: color-mix(in srgb, var(--mint) 90%, black); }
 .recipientTextAction:hover, .cancelRecipient:hover { color: var(--text); }
 .moveCard[data-flow-stage='input'] :global(.sticky-action), .moveCard[data-flow-stage='planning'] :global(.sticky-action) { position: static; margin: 0; padding: 0; }
 .moveCard :global(.sticky-action)::before { display: none; }
-.moveCard :global(.reviewTrigger) { padding: 0; margin-top: 14px; }
-.moveCard :global(.reviewTrigger .button-primary) { width: 100%; min-height: 52px; border-radius: var(--radius-full); font-size: 15px; overflow-wrap: anywhere; }
+.moveCard :global(.reviewTrigger) { padding: 0; margin-top: var(--move-gap); }
 
 @media (min-width: 900px) {
   .moveWorkspace.moveWorkspace[data-review='false'] { max-width: 494px; width: 100%; }
-  .cardHead { margin: 0 0 22px; }
+  .cardHead { margin-bottom: 16px; }
 }
 @media (max-width: 640px) {
-  .sourcePanel { padding-block: 10px 14px; }
-  .routeSeam { height: 12px; }
-  .destinationPanel { padding-block: 18px 4px; }
-  .recipientSection { margin-top: 20px; }
-  .recipientHeading { min-height: 46px; padding-block: 1px; }
-  .moveCard :global(.reviewTrigger) { margin-top: 12px; }
+  /* Reserve room for the expanded recipient editor above the bottom navigation. */
+  .moveWorkspace.moveWorkspace[data-review='false'] {
+    padding-block-start: clamp(8px, calc(50svh - 390px), 64px);
+  }
+  .moveWorkspace .centerStage .moveCard {
+    --move-inset: 16px;
+    --move-corner: 20px;
+    --move-gap: 16px;
+    --move-size: 30px;
+  }
+  .cardHead h2 { font-size: 29px; }
+  .sourcePanel { padding-block: 6px 10px; }
+  .sourceHeader { margin-bottom: 0; }
+  .entryFooter, .receiveCaption { font-size: 12px; }
+  .destinationPanel { padding-block: 16px 8px; }
+  .recipientHeading { min-height: 52px; }
 }
-@media (min-width: 375px) and (max-width: 420px) {
-  .sourceHeader { column-gap: 2px; }
-  .sourceHeader .routeNode, .sourceHeader .routeIdentity { column-gap: 4px; }
+@media (max-height: 720px) and (max-width: 640px) {
+  .moveWorkspace .centerStage .moveCard { --move-gap: 12px; }
+  .sourcePanel { padding-block: 0 6px; }
+  .destinationPanel { padding-block: 10px 6px; }
+  .recipientHeading { min-height: 48px; }
+  .cardHead { margin-bottom: 8px; }
 }
-@media (max-width: 374px) {
-  .sourcePanel { padding-inline: 6px; }
-  .entryRow, .entryFooter { padding-inline: 7px; }
-  .sourceHeader { column-gap: 2px; }
-  .sourceHeader .routeNode, .sourceHeader .routeIdentity { gap: 3px; font-size: 11px; }
+@container bridge (max-width: 360px) {
+  .sourceHeader > [role='group'] { margin-inline-end: -6px; }
+  .routeNode { gap: 4px; font-size: var(--fs-caption); }
+  .recipientHeading { gap: 4px; }
+  .recipientIdentity { font-size: var(--fs-caption); }
+}
+@container bridge (max-width: 332px) {
+  .recipientIdentity { flex-direction: column; gap: 0; }
+  .recipientIdentity strong { max-width: 100%; }
+  .recipientIdentity > [aria-hidden] { display: none; }
   .sourceHeader .chainLogo { width: 16px; height: 16px; }
-  .recipientHeading { gap: 6px; padding-inline: 8px; }
-  .recipientIdentity { gap: 3px; font-size: 12px; }
-  .recipientChange > span { gap: 4px; padding-inline: 8px; font-size: 12px; }
+  .sourceHeader .routeNode { font-size: 12px; }
+  .recipientIdentity strong { font-size: 13px; }
+  .recipientActions button > span { padding-inline: 4px; font-size: var(--fs-caption); }
 }
-@media (max-width: 359px) { .recipientMark { display: none; } }
-@media (max-width: 275px) { .recipientHeading { flex-wrap: wrap; } }
+@container bridge (max-width: 317px) {
+  .sourceHeader .chainLogo { display: none; }
+  .sourceHeader { column-gap: 2px; }
+  .sourceHeader > [role='group'] { margin-inline-end: -10px; }
+  .sourceHeader .routeNode { letter-spacing: -.015em; }
+}
+@container bridge (max-width: 288px) {
+  .sourceHeader { row-gap: 12px; }
+  .recipientMark { display: none; }
+  .recipientHeading { flex-wrap: wrap; }
+  .recipientIdentity { flex-basis: min-content; }
+}
 
 .expertSettings { padding-top: 6px; }
 .expertToggle { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 12px; }
@@ -166,17 +224,19 @@
 .modeBadge { display: inline-block; margin-left: 8px; color: var(--warn); font-size: 11px; font-weight: 400; }
 .fieldError { display: block; margin-top: 6px; color: var(--danger); font-size: 12px; line-height: 1.5; }
 
-.quoteSummary { container-type: inline-size; margin: 6px 12px 0; }
-.quoteSummary dl { margin: 0; font-size: 12px; line-height: 1.35; }
+.quoteSummary { container-type: inline-size; margin: 12px var(--move-inset) 0; }
+.quoteSummary dl { margin: 0; font-size: 13px; line-height: 1.35; }
 .quoteSummary dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 8px; min-height: 28px; }
 .quoteSummary dt { min-width: 0; color: var(--mut); }
 .quoteSummary dt > span { display: flex; flex-wrap: wrap; align-items: center; }
 .quoteSummary :global([data-info-help-trigger]) { width: 28px; height: 28px; min-width: 28px; min-height: 28px; }
-.quoteSummary dd { display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 2px 6px; margin: 0 0 0 auto; min-width: min-content; max-width: 100%; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.quoteSummary dd { display: flex; font-size: 14px; font-weight: 550; letter-spacing: -.015em; flex: 1 1 0; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 2px 6px; margin: 0 0 0 auto; min-width: min-content; max-width: 100%; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .quoteSummary dd > span { display: inline-block; }
 .quoteSummary dd [data-usd-state] { display: inline; margin: 0; font-size: inherit; color: var(--mut); }
 @media (max-width: 359px) {
-  .quoteSummary { margin-inline: 8px; }
+  .quoteSummary { margin: 8px 8px 0; }
+  .quoteSummary dl { font-size: 12px; }
+  .quoteSummary dd { font-size: 13px; }
   .quoteSummary dl > div { column-gap: 4px; }
 }
 /* Use the entered amount to reserve space before the first quote arrives.

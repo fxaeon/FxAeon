@@ -30,7 +30,8 @@ test.beforeAll(async () => {
       build.onLoad({ filter: /.*/, namespace: 'fixture' }, () => ({ loader: 'js', contents: `
         export const HISTORY_DAY_MS = 86400000;
         export const FX_SAVE_SHARE_HISTORY_SOURCE = 'https://etherscan.io/address/0x7743e50F534a7f9F1791DdE7dCD89F7783Eefc39#readContract';
-        export async function fetchFxSaveShareHistory(signal, days) {
+        export async function fetchFxSaveShareHistory(signal, days, options) {
+          if (days === 30) (globalThis.__budgets ??= []).push(options?.deadlineMs);
           globalThis.__navReads = (globalThis.__navReads ?? 0) + 1;
           const mode = new URLSearchParams(location.search).get('mode');
           if (mode === 'deferred') await new Promise(resolve => addEventListener('release-' + days, resolve, {once:true}));
@@ -90,6 +91,52 @@ test('a returning visitor sees verified history while the archive is offline', a
   await chart.getByRole('button', { name: '90D' }).click();
   await expect(chart.getByRole('slider')).toHaveAttribute('aria-valuemax', '90');
 });
+
+test('a saved 90D archive fills the default 30D view when only the longer range survived', async ({ page }) => {
+  await openChart(page, 'deferred');
+  const chart = page.getByRole('region', { name: 'fxSAVE performance' });
+  await expect(chart.getByRole('status', { name: 'Loading 30-day APY history' })).toBeVisible();
+  await page.evaluate(() => dispatchEvent(new Event('release-30')));
+  await expect.poll(() => page.evaluate(() => (window as Window & { __navReads?: number }).__navReads)).toBe(2);
+  await page.evaluate(() => dispatchEvent(new Event('release-90')));
+  await expect(page.getByRole('region', { name: 'APY Breakdown' }).locator('dd').last()).toHaveText('8.00%');
+  await page.evaluate(() => {
+    for (const key of Object.keys(localStorage)) if (key.endsWith(':nav:v1:30')) localStorage.removeItem(key);
+  });
+  await page.reload();
+  await expect(chart.getByRole('slider')).toHaveAttribute('aria-valuemax', '30');
+  await expect(chart.getByRole('heading')).toHaveAccessibleName('Historical APY 8.00%');
+  await chart.getByRole('button', { name: 'Share value' }).click();
+  await expect(chart.getByRole('slider')).toHaveAttribute('aria-valuemax', '30');
+  expect(await page.evaluate(() => Object.keys(localStorage).some(key => key.endsWith(':nav:v1:30')))).toBe(false);
+});
+
+for (const elapsed of [12_000, 30_000]) {
+  test(`failed startup history uses the remaining budget after ${elapsed} ms`, async ({ page }) => {
+    const start = Date.now();
+    await page.clock.setFixedTime(start);
+    await openChart(page, 'deferred');
+    const chart = page.getByRole('region', { name: 'fxSAVE performance' });
+    await expect(chart.getByRole('status', { name: 'Loading 30-day APY history' })).toBeVisible();
+    await page.clock.setFixedTime(start + elapsed);
+    await page.evaluate(() => {
+      (window as Window & { __navFailure?: boolean }).__navFailure = true;
+      dispatchEvent(new Event('release-30'));
+    });
+    const budgets = () => page.evaluate(() => (window as Window & { __budgets?: number[] }).__budgets);
+    if (elapsed === 30_000) {
+      await expect(chart.getByRole('status', { name: 'APY history unavailable' })).toBeVisible();
+      expect(await budgets()).toEqual([30_000]);
+    } else {
+      await expect.poll(budgets).toEqual([30_000, 18_000]);
+      await page.evaluate(() => {
+        (window as Window & { __navFailure?: boolean }).__navFailure = false;
+        dispatchEvent(new Event('release-30'));
+      });
+      await expect(chart.getByRole('slider')).toBeVisible();
+    }
+  });
+}
 
 test('pending history reserves its heading and preserves verified means through a range change and retry', async ({ page }, info) => {
   await openChart(page, 'deferred');
@@ -199,11 +246,12 @@ for (const width of [320, 368, 393, 575, 1280]) {
     await expect(chart).toHaveAttribute('aria-valuetext', /8.00% historical APY/);
     await page.getByRole('button', { name: 'About Historical APY', exact: true }).click();
     await expect(page.getByRole('link', { name: /Performance source/ })).toHaveAttribute('href', /etherscan.io/);
-    await expect(page.getByRole('dialog')).toContainText('Historical APY compounds the change in USD value per fxSAVE over the preceding 30 days');
-    await expect(page.getByRole('dialog')).toContainText('Current APY is a separate quote from f(x) Protocol');
+    await expect(page.getByRole('dialog')).toContainText('Each point annualizes the previous 30 days');
+    await expect(page.getByRole('dialog')).toContainText('Current APY is a separate estimate from f(x) Protocol');
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: '90D', exact: true }).click();
     await expect(chart).toHaveAttribute('aria-valuemax', '90');
+    await expect(reading).toHaveAccessibleName('Historical APY 8.00%');
     await chart.focus();
     await chart.press('Home');
     await expect(chart).toHaveAttribute('aria-valuenow', '0');
@@ -381,7 +429,10 @@ test('unconfigured archive reads leave the real Earn form usable', async ({ page
   const amount = page.getByRole('textbox', { name: 'Amount in fxUSD', exact: true });
   await expect(amount).toBeVisible();
   expect(await amount.evaluate(node => node.getBoundingClientRect().bottom)).toBeLessThan(await history.evaluate(node => node.getBoundingClientRect().top));
-  await history.scrollIntoViewIfNeeded();
+  const topbar = page.locator('.app-topbar');
+  const initialTop = (await topbar.boundingBox())!.y;
+  await history.evaluate(node => node.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  expect((await topbar.boundingBox())!.y).toBe(initialTop);
   await expect(history.getByRole('status', { name: 'APY history unavailable' })).toBeVisible();
   await amount.fill('12.5');
   await expect(amount).toHaveValue('12.5');
@@ -393,7 +444,9 @@ test('Earn quote omits the routine read date, survives reload and expires after 
   await installEarnMarketFixture(page, true);
   await page.goto('/earn');
   const summary = page.getByRole('region', { name: 'fxSAVE vault overview' });
+  const breakdown = page.getByRole('region', { name: 'APY Breakdown' });
   await expect(summary.getByText('8.40%', { exact: true })).toBeVisible();
+  await expect(breakdown.getByText('8.40%', { exact: true })).toBeVisible();
   await expect(summary.getByText(/^Read [A-Z][a-z]{2} \d/)).toHaveCount(0);
   await installEarnMarketFixture(page, false);
   await page.clock.setFixedTime(start + 65_000);
@@ -403,4 +456,6 @@ test('Earn quote omits the routine read date, survives reload and expires after 
   await page.reload();
   await expect(summary.getByRole('status', { name: 'fxSAVE APY unavailable' })).toBeVisible();
   await expect(summary.getByText('8.40%', { exact: true })).toHaveCount(0);
+  await expect(breakdown.getByRole('status', { name: 'Current vault APY unavailable' })).toBeVisible();
+  await expect(breakdown.getByText('8.40%', { exact: true })).toHaveCount(0);
 });

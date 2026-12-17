@@ -6,6 +6,7 @@ const EMPTY: LiveMarketSnapshot = { quote: null, status: 'paused', now: 0 };
 const markets: Record<MarketSymbol, LiveMarketSnapshot> = { ETH: EMPTY, BTC: EMPTY };
 const latest: Partial<Record<MarketSymbol, LiveQuote>> = {};
 const listeners = new Set<() => void>();
+const demandListeners = new Set<() => void>();
 let publishTimer: ReturnType<typeof setTimeout> | null = null;
 let expiryTimer: ReturnType<typeof setTimeout> | null = null;
 let lastPublished = 0;
@@ -73,7 +74,21 @@ export const liveMarketStore = {
     markets.BTC = { ...markets.BTC, status, now: Date.now() };
     notify();
   },
-  subscribe(listener: () => void) { listeners.add(listener); return () => listeners.delete(listener); },
+  // Position brake reads sample the same feed while their cards are subscribed.
+  // Demand observers must neither count as quote consumers nor wake on ticks.
+  hasSubscribers: () => listeners.size > 0,
+  subscribeDemand(listener: () => void) {
+    demandListeners.add(listener);
+    return () => { demandListeners.delete(listener); };
+  },
+  subscribe(listener: () => void) {
+    const wasEmpty = listeners.size === 0;
+    listeners.add(listener);
+    if (wasEmpty) demandListeners.forEach(notifyDemand => notifyDemand());
+    return () => {
+      if (listeners.delete(listener) && listeners.size === 0) demandListeners.forEach(notifyDemand => notifyDemand());
+    };
+  },
   getSnapshot(market: MarketSymbol): LiveMarketSnapshot {
     return markets[market];
   },

@@ -1,24 +1,24 @@
 /* Move's terms beneath its transfer hero: the same quiet rows as every
  * review, grouped by space alone. */
-.summary { min-width: 0; margin-top: 18px; }
-.terms { display: grid; min-width: 0; gap: 10px; }
+.summary { min-width: 0; margin-top: 16px; }
+.terms { display: grid; min-width: 0; gap: 12px; }
 .consequenceGroup, .costGroup, .context { display: grid; min-width: 0; gap: 0; }
 .consequenceGroup:empty, .costGroup:empty, .context:empty { display: none; }
 
 .recipient { display: flex; min-width: 0; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 8px; font-size: 15px; }
 .recipientLabel { color: var(--mut); }
-.recipientPreview { min-width: 0; color: var(--text); font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; line-height: 1.35; white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; }
-.recipientPreview > span { display: block; }
-.recipientCopy { display: inline-flex; min-height: 36px; max-width: 100%; align-items: center; justify-content: flex-end; gap: 6px; margin-left: auto; border-radius: 6px; color: var(--mut); font-size: inherit; }
+.recipientCopy .recipientPreview { min-width: 0; font-size: 13px; line-height: 1.4; font-variant-numeric: tabular-nums; text-align: right; }
+.recipientCopy { display: inline-flex; min-height: 44px; max-width: 100%; align-items: center; justify-content: flex-end; gap: 8px; margin-left: auto; border-radius: var(--radius-xs); color: var(--mut); font-size: inherit; }
 .recipientCopy > svg { flex-shrink: 0; }
 .recipientCopy:hover { color: var(--text); }
 .recipientCopy:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .copyStatus { flex-basis: 100%; margin: 0 0 4px; color: var(--warn); font-size: 12px; line-height: 1.4; }
 
 @media (max-width: 359px) {
+  .recipientCopy .recipientPreview { font-size: 12px; }
   .recipient { gap: 0 6px; font-size: 14px; }
 }
 @media (max-width: 600px) and (max-height: 620px) {
-  .summary { margin-top: 10px; }
+  .summary { margin-top: 8px; }
   .terms { gap: 4px; }
 }

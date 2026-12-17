@@ -330,7 +330,7 @@ test.describe('the ticket’s outcome preview', () => {
   });
 });
 
-/** Two frames, so a change's transitions (0.01ms under reduced motion) have run before anything is measured. */
+/** Allow resize observers and the resulting layout to settle before measuring. */
 const nextFrames = (page: Page) => page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
 /** The drawn bar and thumb, and the screen x of a share along the bar. */
 async function track(page: Page) {
@@ -341,9 +341,7 @@ async function track(page: Page) {
   return { bar, thumb, y: bar.y + bar.height / 2, at: (share: number) => bar.x + share * bar.width };
 }
 /**
- * The drawn ticks, measured against the bar and the thumb. Two frames pass
- * first: the track is re-measured after a resize, and even reduced motion's
- * 0.01ms transitions report their starting value until a frame has run.
+ * Measure the drawn ticks against the bar and thumb after a resize.
  */
 async function tickLayout(page: Page) {
   await nextFrames(page);
@@ -623,7 +621,7 @@ test.describe('the leverage slider uses its live minimum and maximum', () => {
     expect(await thumb.evaluate((element) => getComputedStyle(element).transitionProperty)).toContain('margin-left');
     expect(await tick.evaluate((element) => getComputedStyle(element).transitionProperty)).toContain('opacity');
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    // The app's reduced-motion reset leaves transitions at 0.01ms: instant, never a glide or a fade.
+    // Reduced motion should update the thumb and tick immediately.
     for (const element of [thumb, tick]) {
       expect(await element.evaluate((node) => getComputedStyle(node).transitionDuration.split(',').every((duration) => parseFloat(duration) < 0.001))).toBe(true);
     }

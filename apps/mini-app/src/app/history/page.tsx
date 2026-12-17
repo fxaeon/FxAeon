@@ -34,7 +34,7 @@ export default function HistoryPage() {
         {ready && !wallet.authenticated ? <section className={presentation.connectState}>
           <div>
             <h2><History size={20} aria-hidden="true" />Wallet activity</h2>
-            <p>Connect your wallet to see your trades, transfers and vault activity.</p>
+            <p>View trades, transfers and vault transactions.</p>
           </div>
           <div><ConnectWalletButton className="button button-primary">Connect wallet</ConnectWalletButton></div>
         </section> : !ready || !wallet.address ? (

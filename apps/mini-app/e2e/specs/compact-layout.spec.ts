@@ -184,12 +184,16 @@ test('form review actions remain reachable with 200% text in dark appearance', a
           const surface = field.querySelector<HTMLElement>('.amount-control');
           const label = field.querySelector<HTMLElement>('label')?.getBoundingClientRect();
           const shortcuts = field.querySelector<HTMLElement>('[role="group"]')?.getBoundingClientRect();
+          const input = field.querySelector('input')?.getBoundingClientRect();
+          const unit = field.querySelector('[data-unit-swap]')?.getBoundingClientRect();
           const surfaceRect = surface?.getBoundingClientRect();
           const usd = field.querySelector<HTMLElement>('[data-amount-usd]');
           return {
             fieldOverflow: field.scrollWidth > field.clientWidth + 1,
             surfaceOverflow: surface ? surface.scrollWidth > surface.clientWidth + 1 : false,
             usdOverflow: usd ? usd.scrollWidth > usd.clientWidth + 1 : false,
+            shortcutOverlap: input && shortcuts ? shortcuts.bottom - input.top : 0,
+            unitOverlap: input && unit ? input.bottom - unit.top : 0,
             labelOverlapsShortcuts: Boolean(label && shortcuts
               && label.right > shortcuts.left + 1 && label.left < shortcuts.right - 1
               && label.bottom > shortcuts.top + 1 && label.top < shortcuts.bottom - 1),
@@ -206,6 +210,8 @@ test('form review actions remain reachable with 200% text in dark appearance', a
       expect(field.fieldOverflow, `${route} amount field must not clip horizontally (${enlargedText ? '200% text' : 'default text'})`).toBe(false);
       expect(field.surfaceOverflow, `${route} amount surface must not clip horizontally (${enlargedText ? '200% text' : 'default text'})`).toBe(false);
       expect(field.usdOverflow, `${route} balance metadata must not clip (${enlargedText ? '200% text' : 'default text'})`).toBe(false);
+      expect(field.shortcutOverlap, route + ' shortcut targets must end above the input').toBeLessThanOrEqual(1);
+      expect(field.unitOverlap, route + ' unit switch must start below the input').toBeLessThanOrEqual(1);
       expect(field.labelOverlapsShortcuts, `${route} amount label must not overlap shortcuts (${enlargedText ? '200% text' : 'default text'})`).toBe(false);
       expect(field.shortcutsEscapeSurface, `${route} amount shortcuts must stay within the amount surface (${enlargedText ? '200% text' : 'default text'}): ${JSON.stringify(field)}`).toBe(false);
     }

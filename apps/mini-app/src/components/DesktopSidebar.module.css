@@ -14,25 +14,32 @@
     container: sidebar / inline-size;
   }
   .brandRow { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-  .brand, .toggle, .links a { display: flex; align-items: center; min-height: 44px; border-radius: 10px; }
+  .brand, .toggle, .links a { display: flex; align-items: center; min-height: 44px; border-radius: var(--radius-md); }
   .brand { min-width: 48px; gap: 10px; padding-inline: 9px; color: var(--text); }
   .brand svg { flex: none; }
-  .brand span { display: none; font-size: 22px; font-weight: 650; }
+  .brand span { display: none; font-family: Manrope, var(--font-sans), sans-serif; font-size: 22px; font-weight: 700; letter-spacing: -.035em; }
   .toggle { justify-content: center; width: 44px; margin-inline: 2px; border: 0; background: transparent; color: var(--mut); cursor: pointer; }
-  .sidebar .links { display: flex; flex: 1; flex-direction: column; min-height: 0; gap: 6px; margin-top: 16px; overflow-y: auto; }
-  .links a { flex: none; gap: 12px; min-height: 46px; padding: 8px 14px; color: var(--mut); font-size: 14px; font-weight: 550; }
+  .sidebar .links { display: flex; flex: 1; flex-direction: column; min-height: 0; gap: 4px; margin-top: 16px; overflow-y: auto; }
+  .links a { flex: none; gap: 12px; min-height: 48px; padding: 8px 14px; color: var(--mut); font-size: 15px; font-weight: 500; }
   .links a svg { flex: 0 0 20px; }
   .links svg, .toggle svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .links [aria-current='page'] svg { color: var(--mint-bright); }
   .links [aria-current='page'] svg, .toggle svg { stroke-width: 2; }
   .links a span { display: none; }
   .links .utility { margin-top: auto; }
-  .links a[aria-current='page'] { color: var(--mint-text); background: var(--mint-dim); }
+  .links a[aria-current='page'] { color: var(--text); background: var(--surface); font-weight: 650; }
   .brand:focus-visible, .toggle:focus-visible, .links a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 
   @container sidebar (min-width: 160px) {
     .brand span, .links a span { display: inline; }
     .sidebar:not([data-sidebar-expanded='false']) .brandRow { flex-direction: row; align-items: center; justify-content: space-between; }
     .sidebar:not([data-sidebar-expanded='false']) .links { margin-top: 28px; }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .brand, .links a, .toggle {
+    transition: color var(--dur-fast) ease, background-color var(--dur-fast) ease;
   }
 }
 

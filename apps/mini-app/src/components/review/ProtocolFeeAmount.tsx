@@ -24,8 +24,14 @@ export function protocolFeeUsdValue(fact: ReviewFact, quote: UsdPriceSnapshot, n
   return Number.isFinite(total) ? total : null;
 }
 
-/** Show the current-price estimate compactly; quoted fee legs stay in the route model. */
+/** A quoted rate can be known even when the converted fee base is missing. */
 export function ProtocolFeeAmount({ fact, className }: { fact: ReviewFact; className?: string }) {
+  if (!fact.feeAmounts && fact.value.includes('%')) {
+    return <ReviewFactValue className={className} fact={fact} display={fact.value} />;
+  }
+  return <PricedProtocolFee fact={fact} className={className} />;
+}
+function PricedProtocolFee({ fact, className }: { fact: ReviewFact; className?: string }) {
   const quote = useUsdPrices();
   const [, tick] = useState(0);
   useEffect(() => priceDemandRegistry.acquire(), []);

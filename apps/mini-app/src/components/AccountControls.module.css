@@ -1,20 +1,23 @@
-.account { display: flex; width: 100%; min-width: 0; min-height: 84px; align-items: center; gap: 12px; padding: 16px; border-radius: var(--radius-lg); background: var(--surface); color: var(--text); text-align: left; transition: background-color var(--dur-fast) ease; }
+.account { display: flex; width: 100%; min-width: 0; min-height: 88px; align-items: center; gap: 12px; padding: 20px clamp(16px, 2.5vw, 22px); border-radius: 24px 24px 0 0; background: var(--surface); color: var(--text); text-align: left; transition: background-color var(--dur-fast) ease; }
 button.account:hover { background: var(--surface-2); }
 button.account:active { background: var(--surface-3); }
 .accountIcon { display: inline-grid; flex: 0 0 40px; width: 40px; height: 40px; place-items: center; border-radius: 50%; color: var(--mut); background: var(--surface-2); }
 .accountAvatar { border-radius: 50%; background: none; }
 .accountAvatar > svg { width: 100%; height: 100%; }
 .copy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 4px; }
-.copy > strong { font-size: var(--fs-body); font-weight: 600; overflow-wrap: anywhere; }
-.copy > small { font-size: var(--fs-caption); color: var(--mut); }
+.copy > strong { font-size: var(--fs-body); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; text-wrap: balance; letter-spacing: -.015em; }
+.copy > small { font-size: var(--fs-small); color: var(--mut); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .account > svg { flex: 0 0 auto; color: var(--mut); }
-.connect { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; min-height: 44px; gap: 6px; padding-inline: 16px; border-radius: var(--radius-full); background: var(--surface-2); color: var(--text); font-size: var(--fs-small); font-weight: 600; }
-.connect:hover { background: var(--surface-3); }
+.connect { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; min-height: 44px; gap: 8px; padding-inline: 16px; border-radius: 14px; background: var(--mint); color: var(--on-accent); font-size: var(--fs-small); font-weight: 600; }
+.connect:is(:hover, :active) { background: color-mix(in srgb, var(--mint) 90%, white); }
+.iconButton:is(:hover, :active) { background: var(--surface-3); }
+.iconButton { border-radius: var(--radius-full); }
 .account:focus-visible, .account :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .iconButton { display: grid; place-items: center; min-height: 44px; min-width: 44px; margin-left: auto; color: var(--mint-text); }
-.session { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 4px; }
-.session > button { display: flex; width: 100%; min-height: 48px; align-items: center; justify-content: center; gap: 8px; border-radius: 12px; color: var(--danger); font-size: var(--fs-small); }
-.session > button:hover { background: var(--danger-dim); }
+.session { border-top: 1px solid var(--hairline); padding-top: 12px; margin-top: 4px; }
+.session > button { display: flex; width: 100%; min-height: 48px; align-items: center; justify-content: center; gap: 8px; border-radius: 14px; color: var(--danger); font-size: var(--fs-small); font-weight: 550; }
+.session > button:is(:hover, :active):not(:disabled) { background: var(--danger-dim); }
+.session > button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .session > button:disabled { cursor: progress; color: var(--mut); }
 .session > p { color: var(--danger); font-size: var(--fs-caption); line-height: 1.5; text-align: center; }
 /* Placeholder lines sit in the name's and the address's own line heights. */
@@ -23,4 +26,11 @@ button.account:active { background: var(--surface-3); }
 .loading .skeletonName { width: min(8.5rem, 70%); height: 15px; border-radius: var(--radius-xs); }
 .loading .skeletonAddress { width: min(6rem, 50%); height: 12px; border-radius: var(--radius-xs); }
 .loading[data-stalled] :global(.skeleton) { background: var(--skeleton-tone); animation: none; }
-@media (max-width: 360px) { .account { padding-inline: 12px; gap: 10px; } .accountIcon, .loading .skeletonAvatar { flex-basis: 36px; width: 36px; height: 36px; } }
+@media (max-width: 359px) {
+  .account { gap: 8px; }
+  .connect { padding-inline: 12px; }
+  .accountIcon, .loading .skeletonAvatar { flex-basis: 36px; width: 36px; height: 36px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .account { transition: none; }
+}

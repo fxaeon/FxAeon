@@ -7,8 +7,8 @@ import { ExternalLink } from './ExternalLink';
 const topicCards = <div className={styles.topicGrid}>
   {[
     { href: '/docs/guide/trade', title: 'Trade & positions', description: 'Open an ETH or BTC position and understand its exposure.', icon: 'CandlestickChart' as const },
-    { href: '/docs/guide/earn', title: 'Earn with fxSAVE', description: 'Deposit, choose a withdrawal route, and claim queued assets.', icon: 'Sprout' as const },
-    { href: '/docs/guide/borrow', title: 'Borrow fxUSD', description: 'Use collateral to borrow, then manage debt and withdrawals.', icon: 'Landmark' as const },
+    { href: '/docs/guide/earn', title: 'Earn with fxSAVE', description: 'Deposit, choose a withdrawal route, and claim queued assets.', icon: 'PiggyBank' as const },
+    { href: '/docs/guide/borrow', title: 'Borrow fxUSD', description: 'Use collateral to borrow, then manage debt and withdrawals.', icon: 'CircleDollarSign' as const },
     { href: '/docs/guide/move', title: 'Move between chains', description: 'Bridge fxUSD or fxSAVE between Ethereum and Base.', icon: 'ArrowLeftRight' as const },
   ].map(({ href, title, description, icon }) => <a key={href} href={href} className={styles.topicCard}>
     <span className={styles.topicIcon}><DocsIcon name={icon} size={19} /><DocsIcon name="ArrowRight" size={15} /></span>

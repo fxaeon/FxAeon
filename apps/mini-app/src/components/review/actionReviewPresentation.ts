@@ -190,16 +190,29 @@ export function primaryReviewFacts(route: PlannedRoute, options?: { historicalCo
   if (route.details?.routeType) addFact(facts, 'Route', route.details.routeType);
   if (route.details?.requestedLeverage !== undefined) addFact(facts, 'Target leverage', `${route.details.requestedLeverage}×`);
   if (route.details?.slippagePercent !== undefined) addFact(facts, 'Slippage', `${route.details.slippagePercent}%`);
+  const financialFacts = routeFinancialReviewFacts(route);
   const leverage = route.details?.effectiveLeverage ?? route.details?.leverage;
   if (leverage !== undefined) {
     const leverageFact = { value: `${conciseDecimal(String(leverage), 2)}×`, title: `${leverage}×` };
     const loanToValue = intent?.kind === 'deposit-and-mint' || intent?.kind === 'repay-and-withdraw'
       ? loanToValueFact(leverage)
       : undefined;
-    if (loanToValue) facts.push(loanToValue, { label: 'Quoted leverage', ...leverageFact });
-    else facts.push({ label: 'Leverage', ...leverageFact });
+    // A deposit quote uses pre-fee collateral. Only derive LTV when the same
+    // route also supports showing a post-fee collateral amount.
+    if (loanToValue && intent?.kind === 'deposit-and-mint' && intent.depositAmount > 0n
+      && !financialFacts.some(fact => fact.label === 'Estimated collateral' && fact.value !== 'Unavailable')) {
+      facts.push({
+        label: 'Loan-to-value',
+        value: 'Unavailable',
+        title: 'LTV depends on your collateral after supply fees. The quote only gives leverage before fees.',
+      });
+    } else if (loanToValue) {
+      facts.push(loanToValue, { label: 'Quoted leverage', ...leverageFact });
+    } else {
+      facts.push({ label: 'Leverage', ...leverageFact });
+    }
   }
-  facts.push(...routeFinancialReviewFacts(route));
+  facts.push(...financialFacts);
 
   if (isBridgeQuote(route.quote)) {
     addFact(facts, 'Source network', bridgeChainName(route.chainId));

@@ -22,7 +22,7 @@ export function VaultAddress() {
   </>;
 }
 
-export function VaultSheet({ label, title, children }: { label: string; title: string; children: ReactNode }) {
+export function VaultSheet({ label, title, children }: { label: ReactNode; title: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const heading = useId();
   const trigger = useRef<HTMLButtonElement>(null);

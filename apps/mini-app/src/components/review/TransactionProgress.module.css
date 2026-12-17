@@ -1,48 +1,50 @@
-/* A divider separates the accepted amounts from the runner's status. */
+/* The runner takes the place of the action. Its live status can grow
+   when a step, elapsed time or warning needs another line. */
 .progress {
-  --status-inset: 12px;
+  --status-inset: 16px;
   --mark-width: 20px;
-  --mark-gap: 9px;
+  --mark-gap: 8px;
   display: grid;
   min-width: 0;
-  padding-block: 13px 4px;
-  border-block-start: 1px solid var(--line);
   text-align: start;
 }
 .status {
-  position: relative;
   display: grid;
   grid-template-columns: var(--mark-width) minmax(0, 1fr) auto;
+  align-content: center;
   align-items: start;
-  gap: 3px var(--mark-gap);
-  padding-inline-start: var(--status-inset);
+  gap: 4px var(--mark-gap);
   min-width: 0;
+  min-height: 52px;
+  padding: 12px var(--status-inset);
+  background: var(--surface-2);
+  border-radius: 26px;
 }
-.status:focus-visible { outline: none; }
-.status:focus-visible::before {
-  content: '';
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  border-inline-start: 3px solid var(--focus-ring);
+.status:not(:has(.note, .elapsed)) {
+  grid-template-columns: var(--mark-width) minmax(0, max-content);
+  align-items: center;
+  justify-content: center;
 }
-.label { grid-column: 2 / -1; margin: 0; color: var(--text); font-size: 15px; font-weight: 600; line-height: 21px; overflow-wrap: anywhere; }
+.status:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.label { grid-column: 2 / -1; margin: 0; color: var(--text); font-size: var(--fs-body); font-weight: 550; line-height: 20px; overflow-wrap: anywhere; }
 .status:has(.elapsed) .label { grid-column: 2; }
-.elapsed { align-self: center; color: var(--mut); font-size: 12px; line-height: 1.4; font-variant-numeric: tabular-nums; }
-.note { grid-column: 2 / -1; margin: 0; color: var(--mut); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
-.links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; margin: 2px 0 0; margin-inline-start: calc(var(--status-inset) + var(--mark-width) + var(--mark-gap)); color: var(--mut); font-size: 13px; line-height: 1.45; }
-.links a { display: inline-flex; align-items: center; gap: 3px; min-height: 44px; color: var(--mint-text); font-weight: 550; text-decoration: none; }
+.elapsed { align-self: center; color: var(--mut); font-size: var(--fs-caption); line-height: 20px; font-variant-numeric: tabular-nums; }
+.note { grid-column: 2 / -1; margin: 0; color: var(--mut); font-size: var(--fs-small); line-height: 20px; overflow-wrap: anywhere; }
+.links { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 16px; margin: 4px 0 0; color: var(--mut); font-size: 13px; line-height: 1.45; }
+.links a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; color: var(--mint-text); font-weight: 550; text-decoration: none; }
 .links a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .links a:focus-visible { border-radius: 4px; outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
-.mark { display: grid; width: var(--mark-width); height: 21px; place-items: center; color: var(--mut); }
+.mark { display: grid; width: var(--mark-width); height: 20px; place-items: center; color: var(--mut); }
 .mark svg { width: 18px; height: 18px; }
-.mark[data-status-mark='pending'] svg { animation: mark-turn 1.2s linear infinite; }
+.mark[data-status-mark='wallet'] { color: var(--mint-text); }
 .mark[data-status-mark='uncertain'] { color: var(--warn); }
-@keyframes mark-turn { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) {
-  .mark[data-status-mark='pending'] svg { animation: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .mark[data-status-mark='pending'] svg { animation: mark-turn 1.2s linear infinite; }
+  .mark[data-status-mark='wallet'] svg { animation: wallet-prompt 1.8s ease-in-out infinite; }
 }
+@keyframes mark-turn { to { transform: rotate(360deg); } }
+@keyframes wallet-prompt { 50% { opacity: .7; transform: scale(.94); } }
 @media (forced-colors: active) {
-  .status:focus-visible::before { border-color: Highlight; }
+  .status:focus-visible { outline-color: Highlight; }
 }

@@ -3,23 +3,22 @@
  * every state; nothing here is a box or a rule. */
 .card { min-width: 0; width: 100%; text-align: left; }
 .simulation { margin: 12px 0 0; color: var(--mut); font-size: 14px; line-height: 1.4; text-align: center; }
-.timeline { display: grid; margin-top: 18px; }
-.receipt { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--text); text-decoration: none; }
+.timeline { display: grid; margin-top: 16px; }
+.receipt { display: flex; min-width: 0; align-items: center; gap: 8px; min-height: 44px; color: var(--text); text-decoration: none; }
 .receipt > svg:first-child { flex-shrink: 0; color: var(--mut); }
 .receipt[data-status='Confirmed'] > svg:first-child { color: var(--success); }
 .receipt[data-status='Reverted'] > svg:first-child { color: var(--danger); }
 .receipt:is([data-status='Pending'], [data-status='Confirming']) > svg:first-child:global(.lucide-loader-circle) { animation: step-turn 1s linear infinite; }
-.receipt > span { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; font-size: 15px; }
-.receipt small { color: var(--mut); font-size: 14px; text-align: right; }
+.receipt > span { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; font-size: var(--fs-body); overflow-wrap: anywhere; }
+.receipt small { color: var(--mut); font-size: var(--fs-small); text-align: right; }
 .receipt > svg:last-child:not(:first-child) { flex-shrink: 0; color: var(--mut); }
 .receipt:focus-visible { border-radius: 5px; outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 .recipient { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 36px; padding-top: 8px; font-size: 15px; }
 .recipient > span:first-child { color: var(--mut); }
-.recipient > span:last-child { font-variant-numeric: tabular-nums; }
-.completion > section { margin-top: 18px; }
+.recipient > span:last-child { min-width: 0; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.completion > section { margin-top: 16px; }
 @keyframes step-turn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .receipt > svg:first-child { animation: none !important; } }
 @media (max-width: 600px) and (max-height: 620px) {
-  .timeline { margin-top: 10px; }
-  .receipt { min-height: 36px; }
+  .timeline { margin-top: 8px; }
 }

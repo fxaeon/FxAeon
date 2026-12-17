@@ -1,8 +1,9 @@
 import { formatUnits, type PublicClient } from 'viem';
 import { getEthereumClient } from './fx/clients';
 import { FX_SAVE_TOKEN_ADDRESS } from './fxSaveApy';
-import { HISTORY_DAY_MS, HISTORY_TARGET_TOLERANCE_MS, RETURN_WINDOW_MS, type NavHistoryPoint, type SharePricePoint } from './fxSavePerformance';
+import { HISTORY_DAY_MS, HISTORY_DEADLINE_MS, HISTORY_TARGET_TOLERANCE_MS, NavArchiveUnavailableError, RETURN_WINDOW_MS, type NavHistoryPoint, type SharePricePoint } from './fxSavePerformance';
 import { readDeploymentNavSeed } from './fxSaveNavSeed';
+import { readFxSaveFinalizedHead } from './fxSaveFinalizedHead';
 export { HISTORY_DAY_MS, type SharePricePoint } from './fxSavePerformance';
 
 export const FX_SAVE_SHARE_HISTORY_SOURCE = `https://etherscan.io/address/${FX_SAVE_TOKEN_ADDRESS}#readContract`;
@@ -32,7 +33,7 @@ export function protocolReader(): NavHistoryReader {
   let reader = readers.get(client);
   if (!reader) {
     reader = {
-      head: async () => (await client.getBlock({ blockTag: 'finalized' })).number,
+      head: readFxSaveFinalizedHead,
       blockTimestamp: async blockNumber => Number((await client.getBlock({ blockNumber })).timestamp) * 1000,
       sample: blockNumber => client.multicall({ blockNumber, allowFailure: false, contracts: [
         { address: '0xcA11bde05977b3631167028862bE2a173976CA11', abi: STAMP_ABI, functionName: 'getCurrentBlockTimestamp' },
@@ -48,14 +49,20 @@ export function protocolReader(): NavHistoryReader {
  * Block spacing is only an initial guess: accepted blocks must be at/before the
  * timestamp target within one minute. Cancellation stops scheduling/cache writes;
  * in-flight RPCs retain the public client's transport deadline. */
-export async function fetchFxSaveShareHistory(signal?: AbortSignal, days: 30 | 90 = 30, options: { reader?: NavHistoryReader; now?: number; deadlineMs?: number } = {}): Promise<NavHistoryPoint[]> {
+export async function fetchFxSaveShareHistory(signal?: AbortSignal, days: 30 | 90 = 30, options: {
+  reader?: NavHistoryReader;
+  now?: number;
+  deadlineMs?: number;
+  /** The activity head may have settled while the deployment seed was loading. */
+  startupHead?: Promise<bigint>;
+} = {}): Promise<NavHistoryPoint[]> {
   if (days !== 30 && days !== 90) throw new Error('Invalid NAV history range');
   signal?.throwIfAborted();
   const controller = new AbortController();
   const abort = () => controller.abort(signal?.reason);
   signal?.addEventListener('abort', abort, { once: true });
-  const timeout = new Error('NAV history timed out');
-  const timer = setTimeout(() => controller.abort(timeout), options.deadlineMs ?? 30_000);
+  const timeout = new NavArchiveUnavailableError('NAV history timed out');
+  const timer = setTimeout(() => controller.abort(timeout), options.deadlineMs ?? HISTORY_DEADLINE_MS);
   const points: NavHistoryPoint[] = [];
   const check = () => controller.signal.throwIfAborted();
   const now = () => options.now ?? Date.now();
@@ -86,7 +93,7 @@ export async function fetchFxSaveShareHistory(signal?: AbortSignal, days: 30 | 9
       cache.stamps.clear(); cache.samples.clear(); cache.targets.clear();
     }
     const work = (async () => {
-      const head = await reader.head();
+      const head = await (options.startupHead && !options.reader ? options.startupHead : reader.head());
       check();
       if (head < 1_000_000n) throw new Error('Invalid Ethereum history head');
       const sample = async (block: bigint) => {
@@ -167,7 +174,7 @@ export async function fetchFxSaveShareHistory(signal?: AbortSignal, days: 30 | 9
         }
       }));
       check();
-      if (points.length < 2) throw new Error('NAV history unavailable');
+      if (points.length < 2) throw new NavArchiveUnavailableError('NAV history unavailable');
       return points;
     })();
     return await Promise.race([work, new Promise<never>((_, reject) => {

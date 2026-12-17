@@ -52,9 +52,15 @@ test('all 24 public topics render useful text, one H1, semantic sections, and va
   }
   assert.equal(pages.size, 24);
   const known = new Set(['/', '/docs', '/docs/guide', '/docs/sdk', '/trade', '/earn', '/borrow', '/move', '/qr', '/history', '/positions', '/send', '/more', '/settings', '/login', '/privacy', ...pages.keys()]);
+  const icons = readFileSync(new URL('../public/brand/navigation.svg', import.meta.url), 'utf8');
   let checked = 0;
   for (const [path, html] of pages) {
-    for (const [, href] of html.matchAll(/href="([^"<>]+)"/g)) {
+    for (const [, tag, href] of html.matchAll(/<(a|use)\b[^>]*?\shref="([^"<>]+)"/g)) {
+      if (tag === 'use') {
+        const icon = /^\/brand\/navigation\.svg#([\w-]+)$/.exec(href);
+        assert.ok(icon && icons.includes('<symbol id="' + icon[1] + '"'), 'Unknown navigation icon ' + href);
+        continue;
+      }
       if (!href.startsWith('/') && !href.startsWith('#')) continue;
       const url = new URL(href.replaceAll('&amp;', '&'), `https://fxaeon.com${path}`);
       assert.ok(known.has(url.pathname), `${path} links to unknown ${href}`);

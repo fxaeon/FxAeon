@@ -5,7 +5,7 @@ import { useNavigationInputs } from '@/lib/useNavigationInputs';
 import { isReviewInputStage } from '@/components/review/actionReviewTypes';
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
+import { DestinationLink } from '@/components/WorkspaceNavigation';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ChevronRight, Layers2 } from 'lucide-react';
 import { AppShell, Card } from '@/components/ui';
@@ -109,6 +109,7 @@ function clearTradeLink() {
 }
 
 export default function TradePage() {
+  const tradeLayoutRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const wallet = usePrivyWallet();
   // Trade inputs are settled against the Ethereum FX token registry. Read
@@ -678,19 +679,19 @@ export default function TradePage() {
     <AppShell tabs>
       <Suspense fallback={null}><TradeLinkObserver apply={applyTradeLink} locked={reviewStage === 'executing' || reviewStage === 'result'} /></Suspense>
       <div className={workspace.root}>
-      <ActionWorkspace className={`${workspace.workspace} trade-workspace`}>
+      <ActionWorkspace className={`${workspace.workspace} trade-workspace`} data-trade-workspace>
         <header className={`${workspace.heading} trade-page-heading`}>
           <div><h1 className="text-display text-[30px] font-semibold leading-tight">Trade</h1></div>
           <div className={`${styles.tradePageActions} trade-page-actions`}>
-            <Link href="/positions" className={`${styles.positionsShortcut} glass-press inline-flex min-h-11 items-center gap-2 text-[13px] font-semibold`}><Layers2 className="h-4 w-4" aria-hidden="true" />Positions</Link>
+            <DestinationLink href="/positions" className={`${styles.positionsShortcut} glass-press inline-flex min-h-11 items-center gap-2 text-[13px] font-semibold`}><Layers2 className="h-4 w-4" aria-hidden="true" />Positions</DestinationLink>
             {/* The ticket's settings live with the route's other controls, so the form starts at its first decision. */}
             {isReviewInputStage(reviewStage) && <TransactionSettings scope="Trade" slippage slippagePercent={slippage} onSlippageChange={setSlippage} />}
           </div>
         </header>
 
-        <div className={workspace.layout} data-trade-layout data-review={!isReviewInputStage(reviewStage) || undefined}>
+        <div ref={tradeLayoutRef} className={workspace.layout} data-trade-layout data-review={!isReviewInputStage(reviewStage) || undefined}>
         {isReviewInputStage(reviewStage) && <div className={`${workspace.market} ${styles.marketColumn}`} data-trade-market>
-          <TradeMarketChart market={market} onMarketChange={changeMarket} />
+          <TradeMarketChart market={market} onMarketChange={changeMarket} layoutRef={tradeLayoutRef} />
         </div>}
         <div className={workspace.order} data-trade-ticket>
           {/* The editor and review deliberately share one card. ActionReview
@@ -747,7 +748,7 @@ export default function TradePage() {
           <section aria-labelledby="trade-open-positions-title" className="flex flex-col gap-2.5">
             <div className="flex items-center justify-between gap-3">
               <h2 id="trade-open-positions-title" className="text-[15px] font-semibold">Your positions</h2>
-              <Link href="/positions" className="glass-press inline-flex min-h-11 items-center gap-1 px-1 text-[13px] font-semibold text-mint">Manage all <ChevronRight className="h-4 w-4" aria-hidden="true" /></Link>
+              <DestinationLink href="/positions" className="glass-press inline-flex min-h-11 items-center gap-1 px-1 text-[13px] font-semibold text-mint">Manage all <ChevronRight className="h-4 w-4" aria-hidden="true" /></DestinationLink>
             </div>
             <ProtocolPositionNotice status={positionState.status} failedGroups={positionState.failedGroups} hasPositions={positionState.positions.length + positionState.pendingPositions.length > 0} refreshing={positionState.refreshing} onRefresh={() => void positionState.refresh()} compact />
             <ConfirmedPositionCards market={market} />

@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import Link from 'next/link';
 import { formatEther, formatUnits, isAddress, type Address } from 'viem';
-import { ArrowLeft, ChevronRight, Clock3, RefreshCw, Wallet } from 'lucide-react';
+import { ChevronRight, Clock3, Pencil, RefreshCw, Wallet } from 'lucide-react';
 import { AppShell } from '@/components/ui';
 import { DecimalInput } from '@/components/DecimalInput';
 import TokenIcon, { ChainIcon } from '@/components/TokenIcon';
@@ -43,10 +43,11 @@ export default function SendPage() {
   const wallet = usePrivyWallet();
   const ready = wallet.ready && !wallet.restoring;
   return <AppShell>
-    <WalletTransferWorkspace mode="send">
-      {ready && wallet.authenticated && wallet.address ? <SendForm key={`${wallet.address.toLowerCase()}:${wallet.connectionVersion}`} />
-        : <WalletTransferEntry mode="send" ready={ready} authenticated={wallet.authenticated} />}
-    </WalletTransferWorkspace>
+    {ready && wallet.authenticated && wallet.address
+      ? <SendForm key={`${wallet.address.toLowerCase()}:${wallet.connectionVersion}`} />
+      : <WalletTransferWorkspace mode="send">
+          <WalletTransferEntry mode="send" ready={ready} authenticated={wallet.authenticated} />
+        </WalletTransferWorkspace>}
   </AppShell>;
 }
 
@@ -223,85 +224,99 @@ function SendForm() {
     if (current()) { setHash(result.hash); void assets.refresh(); }
     } });
   });
-  if (hash && quote) return <section className={`${styles.card} ${styles.done}`} aria-label="Send submitted">
-    <span className={styles.doneMark} aria-hidden="true"><Clock3 /></span>
-    <h2>Submitted</h2>
-    <p className={styles.doneAmount}><strong>{groupDigits(quote.input.amount)} {quote.symbol}</strong> to {shortAddress(quote.input.recipient)}</p>
-    <p className={styles.doneNote}>Track network confirmation in History.</p>
-    <CompactSubmissionFooter chainId={quote.input.chainId} hash={hash} />
-    <Link className={`button button-primary ${styles.action}`} href="/history">View history</Link>
-  </section>;
-  return <section className={styles.card} aria-label={quote ? 'Review send' : 'Send crypto'}>
-    {quote ? <>
-      <header className={styles.reviewHeader}>
-        <button type="button" className={styles.back} aria-label="Edit transfer" disabled={busy} onClick={() => { setQuote(null); setError(''); }}><ArrowLeft aria-hidden="true" /></button>
+  if (hash && quote) return <WalletTransferWorkspace mode="send">
+    <section className={`${styles.card} ${styles.done}`} aria-label="Send submitted">
+      <span className={styles.doneMark} aria-hidden="true"><Clock3 /></span>
+      <h2>Submitted</h2>
+      <p className={styles.doneAmount}><strong>{groupDigits(quote.input.amount)} {quote.symbol}</strong> to {shortAddress(quote.input.recipient)}</p>
+      <p className={styles.doneNote}>Track network confirmation in History.</p>
+      <CompactSubmissionFooter chainId={quote.input.chainId} hash={hash} />
+      <Link className={`button button-primary ${styles.action}`} href="/history">View history</Link>
+    </section>
+  </WalletTransferWorkspace>;
+  const tools = quote ? (
+    <button type="button" className={styles.edit} aria-label="Edit transfer" disabled={busy}
+      onClick={() => { setQuote(null); setError(''); }}>
+      <Pencil size={14} aria-hidden="true" /> Edit
+    </button>
+  ) : <>
+    {(readFailed || missingBalance || refreshAction.refreshing) && <button type="button" className={styles.retry} aria-label="Retry balances" title="Retry balances"
+      disabled={busy || refreshing} aria-busy={refreshing || undefined} onClick={() => void refreshAction.run([assets.refresh])}><RefreshCw size={16} aria-hidden="true" /></button>}
+    <TransactionSettings scope="Send" chainId={asset?.chainId ?? 1} />
+  </>;
+  return <WalletTransferWorkspace mode="send" tools={tools}>
+    <section className={styles.card} aria-label={quote ? 'Review send' : 'Send crypto'}>
+      {quote ? <>
         <h2 className="sr-only">Review send</h2>
-      </header>
-      <div className={styles.reviewHero}>
-        <TokenIcon symbol={quote.symbol} size={48} />
-        {/* The exact amount that will be signed; long amounts step the type down to fit, as in the amount field. */}
-        <p className={styles.reviewAmount} style={{ '--amount-length': groupDigits(quote.input.amount).length + quote.symbol.length + 1 } as CSSProperties}>{groupDigits(quote.input.amount)} <span>{quote.symbol}</span></p>
-      </div>
-      <div className={styles.recipientReview}>
-        <span className={styles.fieldLabel}>To</span>
-        <div className={styles.recipientIdentity}>
-          <WalletAvatar address={quote.input.recipient} size={32} />
-          <GroupedAddress address={quote.input.recipient} />
+        <div className={styles.reviewHero}>
+          <TokenIcon symbol={quote.symbol} size={48} />
+          {/* The exact amount that will be signed; long amounts step the type down to fit, as in the amount field. */}
+          <p className={styles.reviewAmount} style={{ '--amount-length': groupDigits(quote.input.amount).length + quote.symbol.length + 1 } as CSSProperties}>{groupDigits(quote.input.amount)} <span>{quote.symbol}</span></p>
         </div>
-      </div>
-      <dl className={styles.facts}>
-        <div><dt>Network</dt><dd><ChainIcon chainId={quote.input.chainId} size={18} />{networkName(quote.input.chainId)}</dd></div>
-        {/* An estimate, rounded up so the figure shown always covers it. */}
-        <div><dt>Network cost · estimated</dt><dd><span title={`${formatEther(quote.estimatedFee)} ETH`}>≈ {formatSignificantDecimalUp(formatEther(quote.estimatedFee), 3)} ETH<AmountUsd amount={formatEther(quote.estimatedFee)} symbol="ETH" /></span></dd></div>
-      </dl>
-    </> : <>
-      <div className={styles.cardHead}><h2>Send to a wallet</h2>
-        {(readFailed || missingBalance || refreshAction.refreshing) && <button type="button" className={styles.retry} aria-label="Retry balances" title="Retry balances"
-          disabled={busy || refreshing} aria-busy={refreshing || undefined} onClick={() => void refreshAction.run([assets.refresh])}><RefreshCw size={16} aria-hidden="true" /></button>}
-        <TransactionSettings scope="Send" chainId={asset?.chainId ?? 1} />
-      </div>
-      <div data-focus-field className={styles.amountPanel}>
-        <div className={styles.panelHead}>
-          <label htmlFor="send-amount">Amount</label>
-          <div role="group" aria-label="Amount shortcuts" className={presets.shortcuts}>
-            {[25n, 50n, 75n].map(percent => {
-              const units = (fundedAsset?.balanceWei ?? 0n) * percent / 100n;
-              return <button type="button" key={String(percent)} disabled={busy || units === 0n}
-                aria-pressed={units > 0n && units === amountUnits} onClick={() => {
-                  if (!fundedAsset || !units) return;
-                  nativeMax.cancel();
-                  setAmount(formatUnits(units, fundedAsset.decimals));
-                  setAmountEntryError('');
-                  setError('');
-                }}><span>{String(percent)}%</span></button>;
-            })}
-            <button type="button" disabled={busy || nativeMax.pending || !fundedAsset || !asset?.tokenAddress && !selectedNetworkReady} aria-busy={nativeMax.pending || undefined} aria-label={nativeMax.pending ? 'Checking Max…' : undefined} onClick={maximum}><span>Max</span></button>
+        <div className={styles.recipientReview}>
+          <span className={styles.fieldLabel}>To</span>
+          <div className={styles.recipientIdentity}>
+            <WalletAvatar address={quote.input.recipient} size={32} />
+            <GroupedAddress address={quote.input.recipient} />
           </div>
         </div>
-        <div className={styles.amountRow}>
-          <span className={styles.amountFit}><DecimalInput id="send-amount" className={styles.amountInput} style={{ '--amount-length': Math.max(trimmedAmount.length, 4) } as CSSProperties} autoComplete="off" spellCheck={false} placeholder="0.00" value={amount} disabled={busy} aria-invalid={Boolean(amountProblem || amountEntryError) || undefined} onKeyDown={reviewOnEnter} onInvalidInput={setAmountEntryError} onValueChange={(next) => { nativeMax.cancel(); setAmount(next); setError(''); setAmountEntryError(''); }} maxLength={100} /></span>
-          <WalletAssetPicker label="Asset to send" assets={tokens} value={asset} disabled={busy} missing={balanceStatus} onChange={(next) => { nativeMax.cancel(); setSelectedAsset(next); setAmount(''); setError(''); setAmountEntryError(''); }} />
+        <dl className={styles.facts}>
+          <div><dt>Network</dt><dd><ChainIcon chainId={quote.input.chainId} size={18} />{networkName(quote.input.chainId)}</dd></div>
+          {/* An estimate, rounded up so the figure shown always covers it. */}
+          <div>
+            <dt>Network cost<span className="sr-only"> · estimated</span></dt>
+            <dd>
+              <span title={`${formatEther(quote.estimatedFee)} ETH`}>
+                ≈ {formatSignificantDecimalUp(formatEther(quote.estimatedFee), 3)} ETH
+                <AmountUsd amount={formatEther(quote.estimatedFee)} symbol="ETH" />
+              </span>
+            </dd>
+          </div>
+        </dl>
+      </> : <>
+        <div data-focus-field className={styles.amountPanel}>
+          <div className={styles.panelHead}>
+            <label htmlFor="send-amount">Amount</label>
+            <div role="group" aria-label="Amount shortcuts" className={presets.shortcuts}>
+              {[25n, 50n, 75n].map(percent => {
+                const units = (fundedAsset?.balanceWei ?? 0n) * percent / 100n;
+                return <button type="button" key={String(percent)} disabled={busy || units === 0n}
+                  aria-pressed={units > 0n && units === amountUnits} onClick={() => {
+                    if (!fundedAsset || !units) return;
+                    nativeMax.cancel();
+                    setAmount(formatUnits(units, fundedAsset.decimals));
+                    setAmountEntryError('');
+                    setError('');
+                  }}><span>{String(percent)}%</span></button>;
+              })}
+              <button type="button" disabled={busy || nativeMax.pending || !fundedAsset || !asset?.tokenAddress && !selectedNetworkReady} aria-busy={nativeMax.pending || undefined} aria-label={nativeMax.pending ? 'Checking Max…' : undefined} onClick={maximum}><span>Max</span></button>
+            </div>
+          </div>
+          <div className={styles.amountRow}>
+            <span className={styles.amountFit}><DecimalInput id="send-amount" className={styles.amountInput} style={{ '--amount-length': Math.max(trimmedAmount.length, 4) } as CSSProperties} autoComplete="off" spellCheck={false} placeholder="0.00" value={amount} disabled={busy} aria-invalid={Boolean(amountProblem || amountEntryError) || undefined} onKeyDown={reviewOnEnter} onInvalidInput={setAmountEntryError} onValueChange={(next) => { nativeMax.cancel(); setAmount(next); setError(''); setAmountEntryError(''); }} maxLength={100} /></span>
+            <WalletAssetPicker label="Asset to send" assets={tokens} value={asset} disabled={busy} missing={balanceStatus} onChange={(next) => { nativeMax.cancel(); setSelectedAsset(next); setAmount(''); setError(''); setAmountEntryError(''); }} />
+          </div>
+          {amountEntryError ? <p className={styles.hint} role="alert">{amountEntryError}</p>
+            : amountProblem && trimmedAmount !== '.' ? <p className={styles.hint}>{amountProblem}</p>
+            : <p className={styles.balance}>{missingBalance || !asset && balanceStatus
+              ? <MissingValue width="lg" status={balanceStatus} label={refreshing ? 'Loading balance' : 'Balance unavailable'} />
+              : asset && <>{fundedAsset && !selectedNetworkReady ? 'Last checked' : 'Available'}: <span title={fundedAsset ? `${fundedAsset.balance} ${symbol}` : undefined}>{fundedAsset ? formatBalanceDecimal(fundedAsset.balance, 8) : '0'} {symbol}</span>
+                {fundedAsset && <span className={styles.balanceUsd}>{fundedAsset.usdValue != null && selectedNetworkReady ? formatUsd(fundedAsset.usdValue)
+                  : <MissingValue width="sm" loading={refreshing} label={refreshing ? 'Loading balance value' : 'Balance value unavailable'} />}</span>}</>}</p>}
         </div>
-        {amountEntryError ? <p className={styles.hint} role="alert">{amountEntryError}</p>
-          : amountProblem && trimmedAmount !== '.' ? <p className={styles.hint}>{amountProblem}</p>
-          : <p className={styles.balance}>{missingBalance || !asset && balanceStatus
-            ? <MissingValue width="lg" status={balanceStatus} label={refreshing ? 'Loading balance' : 'Balance unavailable'} />
-            : asset && <>{fundedAsset && !selectedNetworkReady ? 'Last checked' : 'Available'}: <span title={fundedAsset ? `${fundedAsset.balance} ${symbol}` : undefined}>{fundedAsset ? formatBalanceDecimal(fundedAsset.balance, 8) : '0'} {symbol}</span>
-              {fundedAsset && <span className={styles.balanceUsd}>{fundedAsset.usdValue != null && selectedNetworkReady ? formatUsd(fundedAsset.usdValue)
-                : <MissingValue width="sm" loading={refreshing} label={refreshing ? 'Loading balance value' : 'Balance value unavailable'} />}</span>}</>}</p>}
-      </div>
-      <div data-focus-field className={styles.recipientPanel}>
-        <label htmlFor="send-recipient" className={styles.fieldLabel}>To</label>
-        <div className={styles.recipientRow}>
-          {recipientValid ? <WalletAvatar address={trimmedRecipient} size={28} /> : <span className={styles.recipientEmpty} aria-hidden="true"><Wallet /></span>}
-          {/* Two lines show the whole address while it is entered; Enter never adds a line break. */}
-          <textarea id="send-recipient" rows={2} aria-label="Recipient address" aria-invalid={trimmedRecipient !== '' && !recipientValid} aria-describedby={trimmedRecipient && !recipientValid ? recipientHintId : undefined} placeholder="0x… wallet address" autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} value={recipient} disabled={busy} onKeyDown={(event) => { if (event.key !== 'Enter') return; event.preventDefault(); reviewOnEnter(event); }} onChange={(event) => { setRecipient(event.target.value); setError(''); }} />
+        <div data-focus-field className={styles.recipientPanel}>
+          <label htmlFor="send-recipient" className={styles.fieldLabel}>To</label>
+          <div className={styles.recipientRow}>
+            {recipientValid ? <WalletAvatar address={trimmedRecipient} size={28} /> : <span className={styles.recipientEmpty} aria-hidden="true"><Wallet /></span>}
+            {/* Two lines show the whole address while it is entered; Enter never adds a line break. */}
+            <textarea id="send-recipient" rows={2} aria-label="Recipient address" aria-invalid={trimmedRecipient !== '' && !recipientValid} aria-describedby={trimmedRecipient && !recipientValid ? recipientHintId : undefined} placeholder="0x… wallet address" autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} value={recipient} disabled={busy} onKeyDown={(event) => { if (event.key !== 'Enter') return; event.preventDefault(); reviewOnEnter(event); }} onChange={(event) => { setRecipient(event.target.value); setError(''); }} />
+          </div>
+          {trimmedRecipient && !recipientValid && <p id={recipientHintId} className={styles.hint}>Enter a complete 0x wallet address.</p>}
         </div>
-        {trimmedRecipient && !recipientValid && <p id={recipientHintId} className={styles.hint}>Enter a complete 0x wallet address.</p>}
-      </div>
-    </>}
-    {(error || nativeMax.error) && <p role="alert" className={styles.error}>{error || nativeMax.error}</p>}
-    {quote && quoteExpired && <p role="status" className={styles.hint}>{quote.validUntil <= Date.now() ? 'Network fee quote expired. ' : ''}Review an updated fee before confirming.</p>}
-    <StickyAction><button type="button" className={`button button-primary ${styles.action}`} aria-busy={busy || undefined} disabled={busy || !quote && blocker !== null} onClick={quote && !quoteExpired ? confirm : review}>{busy ? awaitingSignature ? 'Confirm in wallet' : 'Preparing' : quote ? quoteExpired ? 'Review updated fee' : 'Confirm' : blocker === 'Loading assets' ? <MissingValue width="md" label="Loading assets" /> : blocker ?? <>Review<ChevronRight aria-hidden="true" /></>}</button></StickyAction>
-  </section>;
+      </>}
+      {(error || nativeMax.error) && <p role="alert" className={styles.error}>{error || nativeMax.error}</p>}
+      {quote && quoteExpired && <p role="status" className={styles.hint}>{quote.validUntil <= Date.now() ? 'Network fee quote expired. ' : ''}Review an updated fee before confirming.</p>}
+      <StickyAction><button type="button" className={`button button-primary ${styles.action}`} aria-busy={busy || undefined} disabled={busy || !quote && blocker !== null} onClick={quote && !quoteExpired ? confirm : review}>{busy ? awaitingSignature ? 'Confirm in wallet' : 'Preparing' : quote ? quoteExpired ? 'Review updated fee' : 'Confirm' : blocker === 'Loading assets' ? <MissingValue width="md" label="Loading assets" /> : blocker ?? <>Review<ChevronRight aria-hidden="true" /></>}</button></StickyAction>
+    </section>
+  </WalletTransferWorkspace>;
 }

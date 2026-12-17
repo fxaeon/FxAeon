@@ -259,6 +259,32 @@ test('outer confirmed status cannot create a success card without confirmed acti
   assert.doesNotMatch(html, /data-hero-tone="success"|Transaction confirmed|Closed ETH Long/);
 });
 
+test('a simulated bridge keeps a visible disclosure in the delivered receipt', async () => {
+  const { BridgeResultCard } = await import('../src/components/review/BridgeResultCard');
+  const destinationHash = `0x${'b'.repeat(64)}`;
+  const html = await renderResult({
+    result: result('confirmed', { operation: 'buildBridgeTx', receipt: true }),
+    simulated: true,
+    bridgeTracker: completion => React.createElement(BridgeResultCard, {
+      state: 'destination_verified',
+      sourceChain: 'Ethereum',
+      destinationChain: 'Base',
+      token: 'fxUSD',
+      requestedAmount: '1',
+      sourceAmount: '1',
+      receivedAmount: '0.9999',
+      sourceTxHash: HASH,
+      destinationTxHash: destinationHash,
+      simulated: true,
+      completionContent: completion?.(destinationHash),
+    }),
+  });
+  assert.match(html, /aria-label="Simulated transaction receipt"/);
+  assert.match(html, />Simulation complete</);
+  assert.match(html, /Source network fee/);
+  assert.doesNotMatch(html, /Transaction confirmed|etherscan\.io|basescan\.org/);
+});
+
 test('simulation result is explicitly labeled and has no public explorer receipt', async () => {
   const html = await renderResult({ result: result('confirmed', { receipt: true }), simulated: true });
   assert.match(html, /aria-label="Simulated transaction receipt"/);

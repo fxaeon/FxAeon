@@ -18,7 +18,7 @@
   border-radius: var(--radius-full);
   background: transparent;
   color: inherit;
-  font: 600 var(--fs-caption)/1.25 var(--font-sans), sans-serif;
+  font: 550 12px/1.25 var(--font-sans), sans-serif;
   font-variant-numeric: tabular-nums;
 }
 .shortcuts button > span {
@@ -28,9 +28,9 @@
   align-items: center;
   justify-content: center;
   min-width: 36px;
-  min-height: 22px;
+  min-height: 28px;
   padding-inline: 6px;
-  background: var(--bg);
+  background: var(--surface-3);
   border-radius: inherit;
   transition: background-color var(--dur-fast), color var(--dur-fast), transform var(--dur-fast) var(--ease-out);
 }
@@ -40,20 +40,20 @@
   z-index: -1;
   inset: 0;
   border-radius: inherit;
-  background: var(--mint);
+  background: #fff;
   opacity: 0;
-  transform: scale(.76);
+  transform: scale(.94);
   transition: transform 180ms var(--ease-out), opacity var(--dur-fast);
 }
 @media (hover: hover) {
-  .shortcuts button:enabled:hover > span { color: var(--text); background: var(--surface-3); }
+  .shortcuts button:enabled:hover > span { color: var(--text); background: color-mix(in srgb, var(--surface-3) 90%, var(--text)); }
 }
 .shortcuts button:enabled:active > span { transform: scale(.94); }
-.shortcuts button[aria-pressed='true']:enabled > span { color: var(--on-accent); }
+.shortcuts button[aria-pressed='true']:enabled > span { color: #111; }
 .shortcuts button[aria-pressed='true']:enabled > span::before { opacity: 1; transform: none; }
 .shortcuts button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .shortcuts button:disabled { color: var(--mut-2); cursor: default; opacity: 1; }
-.shortcuts button:disabled > span { background: transparent; }
+.shortcuts button:disabled > span { background: color-mix(in srgb, var(--text) 5%, transparent); }
 @media (forced-colors: active) { .shortcuts button[aria-pressed='true'] > span { outline: 1px solid Highlight; } }
 @media (prefers-reduced-motion: reduce) {
   .shortcuts button > span, .shortcuts button > span::before { transition: none; }

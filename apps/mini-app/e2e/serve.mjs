@@ -109,6 +109,15 @@ export async function createExportManifest(distRoot) {
       const file = { path: absolutePath, urlPath };
       files.set(urlPath, file);
 
+      // Next 16 exports nested segment files with OS separators on Windows.
+      // The client requests the dotted filename used by the Linux build.
+      const segment = urlPath.indexOf('/__next.');
+      if (segment >= 0 && urlPath.endsWith('.txt')) {
+        const prefix = urlPath.slice(0, segment + 1);
+        const key = prefix + urlPath.slice(segment + 1).replaceAll('/', '.');
+        if (!files.has(key)) files.set(key, file);
+      }
+
       if (relativePath === 'index.html') {
         directoryRoutes.set('/', file);
       } else if (relativePath.endsWith('/index.html')) {

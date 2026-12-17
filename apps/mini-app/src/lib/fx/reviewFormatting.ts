@@ -240,11 +240,11 @@ export function routeFinancialReviewFacts(route: PlannedRoute): ReviewFact[] {
   const add = (fact: ReviewFact | undefined) => { if (fact) facts.push(fact); };
 
   if (pool) {
-    add(protocolFeeReviewFact(route, intent));
+    const fee = protocolFeeReviewFact(route, intent);
+    add(fee);
     add(tradeFundingReviewFact(route));
     if (intent.kind === 'deposit-and-mint' && intent.mintAmount > 0n) {
       add(borrowFundingReviewFact(route));
-      const fee = protocolFeeReviewFact(route, intent);
       const quote = route.details?.protocolFeeQuote;
       if (fee && quote) {
         const amount = intent.mintAmount - calculateProtocolFee(intent.mintAmount, BigInt(quote.ratios[2]));
@@ -263,11 +263,10 @@ export function routeFinancialReviewFacts(route: PlannedRoute): ReviewFact[] {
     // not a swap execution price. Keep that value in advanced details.
     const collateral = collateralQuote(route, intent, pool)?.fact;
     if (intent.kind === 'deposit-and-mint' && intent.depositAmount > 0n) {
-      const fee = protocolFeeReviewFact(route, intent);
       const ratio = route.details?.protocolFeeQuote?.ratios[0];
-      add(fee && ratio !== undefined && BigInt(ratio) === 0n && collateral
+      add(fee && ratio !== undefined && BigInt(ratio) === 0n && collateral && /[1-9]/.test(details?.colls ?? '')
         ? { ...collateral, title: `${collateral.title}; accepted f(x) supply fee is 0%, so this quote needs no supply fee deduction.` }
-        : { label: 'Estimated collateral', value: 'Unavailable', title: 'The SDK collateral quote does not deduct supply fees. A validated zero supply fee is required to show the post-fee estimate.' });
+        : { label: 'Estimated collateral', value: 'Unavailable', title: 'This quote can’t confirm how much collateral remains after supply fees.' });
     } else add(collateral);
     add(amountFact('Estimated debt', details?.debts, debtUnit(pool)));
   }

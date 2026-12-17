@@ -28,7 +28,7 @@ Paths below are relative to `apps/mini-app/src/`.
 
 | Responsibility | Owning code | Boundary |
 | --- | --- | --- |
-| Route-level provider loading | [RouteProviders](../apps/mini-app/src/components/RouteProviders.tsx), [ProductProviders](../apps/mini-app/src/components/ProductProviders.tsx) | A docs-only visit can avoid the product provider graph |
+| Route-level provider loading | [RouteProviders](../apps/mini-app/src/components/RouteProviders.tsx), [RoutePriceProvider](../apps/mini-app/src/components/RoutePriceProvider.tsx), [ClientWalletProvider](../apps/mini-app/src/components/ClientWalletProvider.tsx) | A docs-only visit can avoid the product provider graph |
 | Wallet-mode selection | [ClientWalletProvider](../apps/mini-app/src/components/ClientWalletProvider.tsx) | Stable document choice; host signals are UX hints, not authentication |
 | Ordinary-web signing session | [usePrivyWallet](../apps/mini-app/src/lib/wallet/usePrivyWallet.ts) | Browser-only Wagmi owner; explicitly accepted injected provider |
 | Telegram wallet boundary | [TelegramPasskeyProvider](../apps/mini-app/src/components/admission/TelegramPasskeyProvider.tsx), [miniapp-access](../server/miniapp-access/index.ts) | Verified Telegram identity, permanent approval seat, passkey-owned Privy wallet and durable dispatch recovery; disabled Telegram configuration fails closed |

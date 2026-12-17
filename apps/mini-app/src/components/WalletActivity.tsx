@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import {
@@ -15,6 +15,7 @@ import { FilterSelect } from './FilterSelect';
 import { BridgeTracker } from './BridgeTracker';
 import { AmountUsd } from '@/components/review/AmountUsd';
 import { useUsdPrices } from '@/components/PriceProvider';
+import { priceDemandRegistry } from '@/lib/priceDemand';
 import { freshDisplayPrices } from '@/lib/displayPrices';
 import { useWalletActivity } from '@/lib/useWalletActivity';
 import { mergeWalletActivity, operationTitle, type WalletActivity as Activity } from '@/lib/walletActivity';
@@ -89,6 +90,8 @@ function byDay(rows: readonly Activity[]): { key: string; label: string; rows: A
 
 function ActivityFeed({ walletAddress, compact, inDialog }: { walletAddress: Address; compact: boolean; inDialog: boolean }) {
   const activity = useWalletActivity(walletAddress);
+  // Direct History visits need display prices independently of the wallet balance queries.
+  useEffect(() => priceDemandRegistry.acquire(), []);
   const priceSnapshot = useUsdPrices();
   const prices = freshDisplayPrices(priceSnapshot);
   const [search, setSearch] = useState('');
@@ -331,7 +334,9 @@ function ActivityDetail({ item, open, onClose, triggerRef, prices }: { item: Act
   const counterparty = classification.counterparty;
   const bridge = view?.record.bridge;
   const explorer = `${explorerHost(item.chainId)}/tx/${item.hash}`;
-  const showSummary = failed || (item.status === 'indexed' && indexedReceipt?.status !== 'confirmed') || item.status === 'pending' || item.statusLabel === 'Source confirmed'
+  const simpleTransfer = (classification.kind === 'send' || classification.kind === 'receive')
+    && counterparty && all.length === 1 && all[0].flow.verified;
+  const showSummary = failed || (!simpleTransfer && item.status === 'indexed' && indexedReceipt?.status !== 'confirmed') || item.status === 'pending' || item.statusLabel === 'Source confirmed'
     || (sent.length === 0 && received.length === 0)
     || (view !== undefined && view.verification !== 'receipt');
   if (!present || typeof document === 'undefined') return null;
@@ -356,7 +361,7 @@ function ActivityDetail({ item, open, onClose, triggerRef, prices }: { item: Act
             </ExplorerLink>
           </dd></div>}
           <div><dt>Network</dt><dd><span className={styles.factIcon} aria-hidden="true"><ChainIcon chainId={item.chainId} size={18} /></span>{networkName(item.chainId)}</dd></div>
-          {(!view || costWei !== undefined || item.status !== 'pending') && <div><dt>{item.chainId === 8453 ? 'Execution cost' : 'Network cost'}</dt><dd>
+          {(!view || costWei !== undefined || item.status !== 'pending') && <div className={styles.cost}><dt>{item.chainId === 8453 ? 'Execution cost' : 'Network cost'}</dt><dd>
             {cost && costWei !== undefined ? <span title={`${formatUnits(costWei, 18)} ETH`}>{cost} ETH<AmountUsd amount={formatUnits(costWei, 18)} symbol="ETH" receipt /></span>
               : <MissingValue width="md" status={receiptState} label={`Transaction cost ${receiptState}`} />}
           </dd></div>}

@@ -6,6 +6,20 @@ type Range = 30 | 90;
 type Snapshot = { readAt: number; points: NavHistoryPoint[] };
 const key = (days: Range) => `fxaeon:ethereum:${FX_SAVE_TOKEN_ADDRESS}:nav:v1:${days}`;
 
+/** Check the merged observations, including older snapshots without explicit anchors. */
+export function hasCompleteHistory(days: Range, points: NavHistoryPoint[], readAt: number) {
+  if (points.length !== days + 31) return false;
+  const boundary = Math.floor(readAt / HISTORY_DAY_MS) * HISTORY_DAY_MS;
+  return points.every((point, index) => {
+    const target = boundary - (points.length - 1 - index) * HISTORY_DAY_MS;
+    if (point.timestamp > target || target - point.timestamp > HISTORY_TARGET_TOLERANCE_MS) return false;
+    if (index < 30) return true;
+    const anchor = point.windowStart ?? points[index - 30];
+    const elapsed = point.timestamp - anchor.timestamp;
+    return elapsed >= RETURN_WINDOW_MS && elapsed <= RETURN_WINDOW_MS + HISTORY_TARGET_TOLERANCE_MS;
+  });
+}
+
 function validPoint(value: unknown, now: number): value is SharePricePoint {
   if (!value || typeof value !== 'object') return false;
   const p = value as Partial<SharePricePoint>;

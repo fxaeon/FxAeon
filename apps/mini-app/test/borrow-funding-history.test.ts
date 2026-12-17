@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { averageBorrowFundingRatio, BORROW_FUNDING_HISTORY_URL, readBorrowFundingHistory, warmBorrowFundingHistory } from '../src/lib/fx/borrowFundingHistory';
+import { averageBorrowFundingRatio, BORROW_FUNDING_HISTORY_URL, readAnnualBorrowIndex, readBorrowFundingHistory, warmBorrowFundingHistory } from '../src/lib/fx/borrowFundingHistory';
 
 const now = 1_792_852_224_000;
 const start = now / 1000 - 365 * 86_400;
@@ -67,6 +67,56 @@ test('startup hands the matching public index request to the chart and respects 
   await assert.rejects(cancelled, { name: 'AbortError' });
   assert.equal(calls.length, 4);
   assert.equal(calls[3].aborted, true);
+});
+
+test('annual index recovers from a rejected batch at the same block and deadline', async t => {
+  const calls: string[] = [];
+  const signals = new Set<AbortSignal>();
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    const query = JSON.parse(String(init.body)).query;
+    calls.push(query);
+    signals.add(init.signal!);
+    if (query.includes('_meta')) return Response.json(result(Array.from({ length: 1000 }, (_, i) => row(start + i, '1')), []));
+    if (query.includes('p7:')) return Response.json({ errors: [{ message: 'Offset too large', path: ['p7'] }] });
+    return Response.json({ data: { snapshots: [row(start + 1000, '2')] } });
+  });
+  const { body } = await readAnnualBorrowIndex('ETH', now);
+  const { rows } = JSON.parse(body);
+  assert.equal(rows.length, 1001);
+  assert.deepEqual(rows.at(-1), [start + 1000, '2']);
+  assert.equal(calls.length, 3);
+  assert.match(calls[1], /p7: snapshots/);
+  assert.match(calls[2], /skip: 1000, block: {number: 26263102}/);
+  assert.equal(signals.size, 1);
+});
+
+test('annual index keeps a successful batch to two requests and never replays provider failures', async t => {
+  const initial = result(Array.from({ length: 1000 }, (_, i) => row(start + i, '1')), []);
+  const queries: string[] = [];
+  let batch = () => Response.json({ data: { p1: [row(start + 1000, '2')] } });
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    const query = JSON.parse(String(init.body)).query;
+    queries.push(query);
+    return query.includes('_meta') ? Response.json(initial) : batch();
+  });
+  const { body } = await readAnnualBorrowIndex('ETH', now);
+  assert.equal(JSON.parse(body).rows.length, 1001);
+  assert.equal(queries.length, 2);
+  assert.match(queries[1], /p1: snapshots\(first: 1000, skip: 1000, block: \{number: 26263102\}/);
+
+  for (const failure of [
+    () => new Response('', { status: 429 }),
+    () => new Response('', { status: 503 }),
+    () => new Response('malformed'),
+    () => { throw new TypeError('network down'); },
+    () => Response.json({ errors: [{ message: 'index unavailable', path: ['p7'] }] }),
+    () => Response.json({ errors: [{ message: 'Offset too large' }, { message: 'Rate limited' }] }),
+  ]) {
+    queries.length = 0;
+    batch = failure;
+    await assert.rejects(readAnnualBorrowIndex('ETH', now));
+    assert.equal(queries.length, 2);
+  }
 });
 
 test('history uses the official source and exact market-specific snapshots', async () => {

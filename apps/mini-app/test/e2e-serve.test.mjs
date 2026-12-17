@@ -39,6 +39,10 @@ test('static export server only resolves manifest routes and preserves clean URL
   await writeFile(join(nestedDir, 'index.html'), '<h1>nested</h1>');
   await writeFile(join(assetDir, 'app.js'), 'window.ready = true;');
 
+  const segmentDir = join(distRoot, 'docs', 'guide', 'earn', '__next.docs', 'guide', '$d$topic');
+  await mkdir(segmentDir, { recursive: true });
+  await writeFile(join(segmentDir, '__PAGE__.txt'), 'prefetch payload');
+
   const manifest = await createExportManifest(distRoot);
   const server = createStaticServer(manifest);
   server.listen(0, '127.0.0.1');
@@ -56,6 +60,10 @@ test('static export server only resolves manifest routes and preserves clean URL
     assert.equal(home.status, 200);
     assert.equal(home.body, '<h1>home</h1>');
     assert.equal(home.headers['cache-control'], 'no-store');
+
+    const segment = await request(port, '/docs/guide/earn/__next.docs.guide.$d$topic.__PAGE__.txt');
+    assert.equal(segment.status, 200);
+    assert.equal(segment.body, 'prefetch payload');
 
     const trade = await request(port, '/trade?source=test');
     assert.equal(trade.status, 200);

@@ -5,6 +5,7 @@ import { runInNewContext } from 'node:vm';
 import test from 'node:test';
 import type { ReactElement, ReactNode } from 'react';
 import { collateralScenarioLtv } from '../src/lib/borrowSensitivity';
+import { formatBorrowBasisPoints } from '../src/components/review/borrowLimitPresentation';
 
 const require = createRequire(import.meta.url);
 const { transformSync } = createRequire(require.resolve('tsx/package.json'))('esbuild') as { transformSync: (source: string, options: object) => { code: string } };
@@ -20,6 +21,7 @@ const imports: Record<string, unknown> = {
   './TokenIcon': { ChainIcon: () => null },
   './useChartWidth': { useChartWidth: () => ({ ref: chartRef, width: 260 }) },
   '@/lib/borrowSensitivity': { collateralScenarioLtv },
+  './review/borrowLimitPresentation': { formatBorrowBasisPoints },
   '@/lib/fx/useTradeFundingRate': { useTradeFundingRate: () => ({ rate: null, status: 'unavailable' }) },
   '@/lib/fx/usePoolCapacity': { usePoolCapacity: () => ({ value: null, status: 'unavailable' }) },
   '@/lib/fx/useOracleObservation': { useOracleObservation: () => ({ value: null, status: 'unavailable' }) },

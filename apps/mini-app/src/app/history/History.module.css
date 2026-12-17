@@ -1,11 +1,56 @@
-.workspace { display: flex; flex-direction: column; gap: 20px; width: min(100%, 720px); margin-inline: auto; padding-top: 24px; }
+.workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(100%, 720px);
+  margin-inline: auto;
+  padding-block: 12px;
+}
 .workspace > header { margin: 0; }
-.workspace > header h1 { font-size: var(--fs-display); line-height: 1.2; }
-
-.connectState { display: grid; align-items: center; gap: 16px 24px; padding-block: 20px; border-block: 1px solid var(--line); }
-.connectState h2 { display: flex; align-items: center; gap: 10px; font-size: var(--fs-title); font-weight: 600; line-height: 1.4; }
-.connectState h2 svg { color: var(--mut); }
-.connectState p { max-width: 44ch; margin-top: 6px; color: var(--mut); font-size: var(--fs-body); line-height: 1.5; }
-.connectState :global(.button) { padding-inline: 20px; }
-@media (min-width: 700px) { .connectState { grid-template-columns: minmax(0, 1fr) auto; } }
-@media (max-width: 700px) { .workspace { padding-top: 12px; } }
+.workspace > header h1 { font-size: clamp(29px, 4vw, 30px); line-height: 1.2; font-weight: 700; letter-spacing: -.045em; }
+.connectState {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 20px 24px;
+  padding: 16px;
+  background: var(--surface);
+  border-radius: var(--radius-xl);
+}
+.connectState h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 24px;
+  letter-spacing: -.035em;
+}
+.connectState h2 svg { flex: none; color: var(--mut); }
+.connectState p {
+  max-width: 44ch;
+  margin-top: 8px;
+  color: var(--mut);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.connectState :global(.button) {
+  width: 100%;
+  min-height: 52px;
+  padding-inline: 20px;
+  border-radius: var(--radius-md);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+.connectState button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+@media (min-width: 480px) {
+  .connectState { padding: 22px; }
+}
+@media (min-width: 700px) {
+  .connectState { grid-template-columns: minmax(0, 1fr) auto; }
+  .connectState p { margin-left: 32px; }
+}
+@media (min-width: 840px) {
+  .workspace { padding-block: 24px; gap: 20px; }
+}

@@ -372,23 +372,27 @@ for (const chart of ['earn', 'borrow']) {
           return { left, right, top, bottom };
         }));
       expect(bounds.height).toBe(152);
-      expect(bounds.x - regionBox.x).toBe(width <= 600 ? 15 : 20);
+      expect(bounds.x - regionBox.x).toBe(width <= 600 ? 16 : 22);
       const valueLabels = await boxes(scale.locator('span:visible'));
-      const average = region.getByText(/^Avg (?:≈ |<)?[$\d-]/);
-      const badge = (await average.boundingBox())!;
+      const average = chart === 'borrow' ? region.locator('header b') : region.getByText(/^Avg /);
+      const readout = (await average.boundingBox())!;
+      expect(readout.y + readout.height).toBeLessThanOrEqual(bounds.y);
       const guideY = await slider.locator(':scope > line').evaluate(line => line.getBoundingClientRect().y);
-      expect(badge.x - bounds.x).toBeCloseTo(10, 0);
-      expect(Math.min(Math.abs(guideY - badge.y - badge.height), Math.abs(badge.y - guideY))).toBeCloseTo(5, 0);
+      expect(guideY).toBeGreaterThanOrEqual(bounds.y + 16);
+      expect(guideY).toBeLessThanOrEqual(bounds.y + 128);
+      const axis = (await scale.boundingBox())!;
+      expect(axis.x).toBeGreaterThanOrEqual(bounds.x + bounds.width);
+      expect(axis.x + axis.width).toBeLessThanOrEqual(regionBox.x + regionBox.width);
       expect(valueLabels).toHaveLength(3);
       for (const [i, label] of valueLabels.entries()) {
-        expect(label.left).toBeGreaterThan(bounds.x + bounds.width / 2);
-        expect(bounds.x + bounds.width - label.right).toBeCloseTo(12, 0);
+        expect(label.left).toBeGreaterThanOrEqual(axis.x - 1);
+        expect(label.right).toBeCloseTo(axis.x + axis.width, 0);
         expect(label.top).toBeGreaterThanOrEqual(bounds.y);
         expect(label.bottom).toBeLessThanOrEqual(bounds.y + bounds.height);
         expect(Math.abs((label.top + label.bottom) / 2 - (bounds.y + 16 + 56 * i))).toBeLessThan(3);
       }
       const dateLabels = await boxes(dates.locator('span:visible'));
-      expect(dateLabels).toHaveLength(bounds.width <= 435 ? 3 : 5);
+      expect(dateLabels).toHaveLength(bounds.width <= 210 ? 2 : bounds.width <= 435 ? 3 : 5);
       for (const [i, label] of dateLabels.entries()) {
         expect(label.left).toBeGreaterThanOrEqual(i ? dateLabels[i - 1].right + 1 : bounds.x);
         expect(label.right).toBeLessThanOrEqual(bounds.x + bounds.width);
@@ -441,8 +445,7 @@ test('Borrow scales the guides and time-weighted average in the selected unit an
     const historyBox = (await history.boundingBox())!;
     const costBox = (await costs.boundingBox())!;
     const gap = costBox.y - (historyBox.y + historyBox.height);
-    expect(gap).toBeGreaterThanOrEqual(10);
-    expect(gap).toBeLessThanOrEqual(14);
+    expect(gap).toBe(16);
   }
   await slider.blur();
   const bounds = (await slider.boundingBox())!;

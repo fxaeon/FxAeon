@@ -3,7 +3,13 @@
   --selection-color: var(--long);
   display: grid;
   min-width: 0;
-  padding: 4px 4px 0;
+  /* Line up the track ends with the amount inset and center the
+     preset targets on those same endpoints. */
+  --lever-ground: var(--surface-2);
+  padding: 6px 10px 4px;
+  border-radius: 14px;
+  background: var(--lever-ground);
+  grid-template-columns: minmax(0, 1fr);
 }
 .control[data-side='short'] { --selection-color: var(--short); }
 .control [data-leverage-bounds] { display: none; }
@@ -12,7 +18,7 @@
   height: 16px;
   margin-inline: var(--scale-inset);
   color: var(--selection-color);
-  font-size: var(--fs-caption);
+  font-size: 13px;
   line-height: 16px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
@@ -29,32 +35,40 @@
   width: 44px;
   min-height: 44px;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
   padding: 0;
   transform: translateX(-50%);
-  border-radius: 8px;
+  border-radius: var(--radius-full);
   color: var(--mut);
-  font-size: var(--fs-caption);
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 .presets button > span {
   flex: none;
   display: grid;
   place-items: center;
-  min-width: 32px;
-  padding: 2px 4px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  line-height: 1.35;
+  min-width: 36px;
+  min-height: 30px;
+  padding-inline: 4px;
+  border-radius: inherit;
+  line-height: 16px;
+  font-weight: 550;
+}
+.presets button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .presets button > span { transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease; }
+}
+@media (max-width: 640px) {
+  .control { padding-block: 2px; }
+  .presets button { font-size: 12px; }
 }
 @media (hover: hover) {
-  .presets button:hover > span { background: var(--surface-2); color: var(--text); }
+  .presets button:hover > span { background: var(--surface-3); color: var(--text); }
 }
 .presets button[aria-pressed='true'] > span {
-  border-color: currentColor;
-  background: color-mix(in srgb, var(--selection-color) 12%, var(--surface));
-  color: var(--selection-color);
+  background: #fff;
+  color: #111;
   font-weight: 650;
 }
 @media (forced-colors: active) {
@@ -62,6 +76,5 @@
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
-    border-color: Highlight;
   }
 }

@@ -178,6 +178,9 @@ test.describe('cohesive responsive design', () => {
         await page.getByRole('button', { name: 'Expand navigation' }).click();
         await expect(page.getByRole('button', { name: 'Collapse navigation' })).toHaveAttribute('aria-expanded', 'true');
 
+        const showChart = page.getByRole('button', { name: 'Show chart', exact: true });
+        await expect(showChart).toHaveAttribute('aria-expanded', 'false');
+        await showChart.click();
         const hideChart = page.getByRole('button', { name: 'Hide chart', exact: true });
         await expect(hideChart).toBeVisible();
         const btc = page.getByRole('radiogroup', { name: 'Market', exact: true }).getByRole('radio', { name: 'BTC', exact: true });
@@ -187,7 +190,13 @@ test.describe('cohesive responsive design', () => {
         await expect(chart.locator('.market-chart-content')).toBeVisible();
         await hideChart.click();
         await expect(chart.locator('.market-chart-content')).toBeHidden();
-        expect((await chart.boundingBox())!.width).toBeGreaterThanOrEqual(320);
+        expect((await chart.boundingBox())!.width).toBe(568);
+        if (width === 960) {
+          await page.getByRole('button', { name: 'Collapse navigation' }).click();
+          await expect(hideChart).toBeVisible();
+          await page.getByRole('button', { name: 'Expand navigation' }).click();
+          await expect(showChart).toBeVisible();
+        }
       });
     }
 
