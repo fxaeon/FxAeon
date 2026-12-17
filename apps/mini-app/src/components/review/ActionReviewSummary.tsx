@@ -55,14 +55,17 @@ export function UpdatedQuoteSummary({ changes }: { changes: readonly ChangedRevi
   return (
     <details className={presentationStyles.quoteUpdate} aria-label="Updated transaction consequences">
       <summary><span role="status">Quote updated · {visibleChanges.length} {visibleChanges.length === 1 ? 'change' : 'changes'}</span><span className={presentationStyles.quoteUpdateAction}>Compare</span></summary>
-      <div className="mt-1.5 flex flex-col gap-1.5">
-        {visibleChanges.map((change) => <div key={change.label} className="grid grid-cols-[minmax(84px,.7fr)_minmax(0,1.3fr)] gap-x-3 text-[13px]">
+      <div className="mt-1.5 flex flex-col gap-3">
+        {visibleChanges.map((change) => <div key={change.label} className={presentationStyles.quoteChange}>
           <span className="text-mut">{reviewFactLabel(change.label)}</span>
-          <span className="min-w-0 text-right font-semibold tabular-nums [overflow-wrap:anywhere]">
-            {change.before && <><ReviewFactValue fact={{ label: change.label, value: change.before }} display={change.before} /> → </>}
-            {change.after
-              ? <ReviewFactValue fact={{ label: change.label, value: change.after }} display={change.after} />
-              : 'No longer included'}
+          <span className={presentationStyles.quoteValues}>
+            {change.before && <span className="text-mut"><ReviewFactValue fact={{ label: change.label, value: change.before }} display={change.before} /></span>}
+            <span>
+              {change.before && ' → '}
+              {change.after
+                ? <ReviewFactValue fact={{ label: change.label, value: change.after }} display={change.after} />
+                : 'No longer included'}
+            </span>
             {change.after && ['Gas fee', 'Bridge fee', 'Total cost'].includes(change.label) && <FeeUsd fact={{ value: change.after }} />}
           </span>
         </div>)}

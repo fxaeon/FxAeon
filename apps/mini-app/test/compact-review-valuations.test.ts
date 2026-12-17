@@ -99,7 +99,8 @@ test('collateral keeps native amount for missing, stale, future or invalid match
   for (const invalid of [{ ...fresh, prices: { ETH: 2400, stETH: 2400 } }, { ...fresh, updatedAts: { wstETH: now - USD_PRICE_MAX_AGE_MS - 10, ETH: now } }, { ...fresh, updatedAts: { wstETH: now + 60_000 } }, { ...fresh, prices: { wstETH: NaN } }]) {
     snapshot = invalid;
     const html = renderCollateral();
-    assert.match(visible(html), /≈ 0\.83524128 stETH/);
+    assert.equal(visible(html).trim(), '≈ 0.8352 stETH');
+    assert.match(html, /aria-label="≈ 0\.83524128 stETH"/);
     assert.match(html, /data-usd-state="unavailable"/);
     assert.doesNotMatch(visible(html), /\$/);
   }

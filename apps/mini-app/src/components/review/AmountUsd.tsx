@@ -133,7 +133,7 @@ export function CollateralAmount({ collateral }: { collateral: PositionOutcomeFa
   const usd = collateralUsdEstimate(collateral, freshDisplayPrices(quote));
   const value = formatReviewFactValue({ label: 'Estimated collateral', value: collateral.value });
   const token = value.shortened
-    ? <span title={value.original}><span aria-hidden="true">{value.display}</span><span className="sr-only">{value.original}</span></span>
+    ? <span role="group" aria-label={value.original}><span aria-hidden="true">{value.display}</span></span>
     : <ValueOrSkeleton value={collateral.value} />;
   if (usd === null) return <><span data-usd-state="unavailable">{token}</span>
     {quote.status === 'loading'
