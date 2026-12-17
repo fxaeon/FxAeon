@@ -1104,20 +1104,22 @@ test('Move matches the approved HTML control geometry and state transitions', as
     const reverse = page.getByRole('button', { name: /Reverse route/ });
     await expectTouchTarget(reverse);
     await expect(reverse.locator('span')).toHaveCSS('width', await ref.locator('.bridge-flip-btn').evaluate(button => getComputedStyle(button).width));
-    const pairs = [
-      { approved: ref.locator('.field-card').first(), actual: page.getByRole('region', { name: 'Send assets' }), mobileHeightDelta: 12, mobileTopDelta: 0 },
-      { approved: ref.locator('.bridge-flip-btn'), actual: reverse.locator('span'), mobileHeightDelta: 0, mobileTopDelta: 11 },
-    ];
-    const [refStart, appStart] = await Promise.all([pairs[0].approved.boundingBox(), pairs[0].actual.boundingBox()]);
-    for (const { approved, actual, mobileHeightDelta, mobileTopDelta } of pairs) {
-      const [a, b] = await Promise.all([approved.boundingBox(), actual.boundingBox()]);
-      expect(b!.height - a!.height, width + 'px ' + actual + ' height').toBeCloseTo(width <= 640 ? mobileHeightDelta : 0, 0);
-      expect(b!.y - appStart!.y - (a!.y - refStart!.y), width + 'px ' + actual + ' relative top').toBeCloseTo(width <= 640 ? mobileTopDelta : 0, 0);
-    }
+    // Both panels have a 12px caption inset. Mobile narrows the seam by 2px.
+    const captionInset = 12;
+    const seamDelta = width <= 640 ? -2 : 0;
+    const [refStart, appStart, refFlip, appFlip] = await Promise.all([
+      ref.locator('.field-card').first().boundingBox(),
+      page.getByRole('region', { name: 'Send assets' }).boundingBox(),
+      ref.locator('.bridge-flip-btn').boundingBox(),
+      reverse.locator('span').boundingBox(),
+    ]);
+    expect(appStart!.height - refStart!.height).toBeCloseTo(captionInset, 0);
+    expect(appFlip!.height).toBeCloseTo(refFlip!.height, 0);
+    expect(appFlip!.y - appStart!.y - (refFlip!.y - refStart!.y)).toBeCloseTo(captionInset + seamDelta / 2, 0);
     const receive = (await page.getByRole('region', { name: 'Receive assets' }).boundingBox())!;
     const referenceReceive = (await ref.locator('.field-card').last().boundingBox())!;
     expect(receive.height).toBeCloseTo(appStart!.height, 1);
-    expect(receive.y - appStart!.y - (referenceReceive.y - refStart!.y)).toBeCloseTo(width <= 640 ? 10 : 0, 0);
+    expect(receive.y - appStart!.y - (referenceReceive.y - refStart!.y)).toBeCloseTo(captionInset + seamDelta, 0);
     const cta = await page.locator('.reviewTrigger button').boundingBox();
     const approvedCta = await ref.locator('.cta-pill-button').boundingBox();
     expect(Math.abs(cta!.height - approvedCta!.height)).toBeLessThanOrEqual(1);

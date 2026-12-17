@@ -1891,8 +1891,7 @@ input[type='range'].lever:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3p
 @media (min-width: 840px) {
   :root {
     --shell-max-width: 100%;
-    /* Ease in desktop gutters so the sidebar and two columns fit at 900px. */
-    --shell-inline-padding: clamp(20px, 10vw - 70px, 32px);
+    --shell-inline-padding: 32px;
     /* Desktop has no fixed bottom navigation, so reserve no phantom rail. */
     --shell-bottom-padding: 0px;
     --tabbar-reserve: 0px;

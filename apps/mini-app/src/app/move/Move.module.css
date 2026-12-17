@@ -96,7 +96,7 @@
 .chainLogo { flex: none; }
 .routeSeam { display: flex; justify-content: center; align-items: center; height: var(--move-gap); }
 .routeSwap { position: relative; z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; color: var(--text); cursor: pointer; touch-action: manipulation; }
-.routeSwapFace { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid transparent; border-radius: 11px; background: var(--surface-2); box-shadow: 0 0 0 4px var(--bg); }
+.routeSwapFace { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid transparent; border-radius: 11px; background: var(--surface-2); box-shadow: 0 0 0 4px var(--bg); }
 .routeSwap svg { rotate: 0deg; color: var(--mut); stroke-width: 1.6; }
 /* Emphasize the arrow from Send down to Receive in either resting orientation. */
 .routeSwap[data-direction='forward'] svg > :first-child,

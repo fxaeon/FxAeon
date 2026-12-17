@@ -531,6 +531,12 @@
   .vaultTools button[aria-haspopup='dialog'] { min-width: 44px; padding-inline: 0; }
   .vaultTools button[data-chip] > span { display: none; }
 }
+@container vault-heading (max-width: 299px) {
+  .vaultIdentity .vaultMark { max-width: 26px; max-height: 26px; }
+  .titleRow { gap: 2px; }
+  .titleRow h2 { font-size: 20px; }
+  .vaultStandard { padding-inline-start: 4px; }
+}
 
 @media (max-height: 720px) and (max-width: 640px) {
   .overview { padding-block: 0 6px; }
