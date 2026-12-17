@@ -127,7 +127,8 @@
 }
 /* Short viewports (a Telegram Mini App under its own header) give back a few
    more pixels so the ticket's leverage slider stays above the riding action. */
-@media (max-width: 640px) and (max-height: 720px) {
+@media (max-width: 899px) and (max-height: 740px) {
+  .field[data-compact] .labelRow { min-height: 28px; }
   .field[data-compact] .surface:global(.amount-control) { padding-block: 8px; }
   .field[data-compact] .entryRow, .field[data-compact] .entryFit > input { min-height: 44px; }
 }

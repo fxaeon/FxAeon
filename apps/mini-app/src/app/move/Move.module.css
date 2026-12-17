@@ -30,7 +30,7 @@
 .sourcePanel, .destinationPanel {
   min-width: 0;
   border-radius: var(--move-corner);
-  padding: 0 var(--move-inset) 4px;
+  padding: 4px var(--move-inset) 12px;
   background: var(--surface);
 }
 .sourcePanel:has([aria-invalid='true']) { box-shadow: inset 0 0 0 1px var(--danger); }
@@ -192,7 +192,6 @@
     --move-size: 30px;
   }
   .cardHead h2 { font-size: 29px; }
-  .sourcePanel, .destinationPanel { padding-block: 4px 12px; }
   .entryFooter, .receiveCaption { font-size: 12px; }
   .recipientHeading { min-height: 46px; }
 }

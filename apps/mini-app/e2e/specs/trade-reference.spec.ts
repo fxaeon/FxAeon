@@ -26,6 +26,27 @@ test('Trade keeps sub-dollar BTC ticks distinct on the price axis', async ({ pag
   await expect.poll(() => page.evaluate(() => (window as Window & { priceAxisLabels?: Set<string> }).priceAxisLabels?.size ?? 0)).toBeGreaterThan(2);
 });
 
+test('compact Trade keeps the BTC pair and price clear of both controls', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 686 });
+  await page.goto('/trade?market=BTC');
+  const market = page.getByRole('region', { name: 'BTC market chart' });
+  const pair = market.getByRole('heading', { name: 'BTC / USD' });
+  const price = market.locator('.market-chart-header .text-display');
+  await expect(price).toHaveText(/\$[\d,]+\.\d{2}/);
+  await page.evaluate(() => document.fonts.ready);
+
+  for (const width of [320, 430, 519, 520, 768]) {
+    await page.setViewportSize({ width, height: 686 });
+    await expect(pair).toBeVisible();
+    expect(await pair.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    const markets = await market.getByRole('radiogroup', { name: 'Market' }).boundingBox();
+    const toggle = await market.getByRole('button', { name: 'Show chart' }).boundingBox();
+    const quote = await price.boundingBox();
+    expect(quote!.x, `market switch at ${width}px`).toBeGreaterThanOrEqual(markets!.x + markets!.width);
+    expect(quote!.x + quote!.width, `chart toggle at ${width}px`).toBeLessThanOrEqual(toggle!.x);
+  }
+});
+
 test('short targets start at 1× and show the exact slider selection', async ({ page }) => {
   await page.setViewportSize({ width: 591, height: 686 });
   await page.goto('/trade', { waitUntil: 'domcontentloaded' });
