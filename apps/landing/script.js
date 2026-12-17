@@ -14,14 +14,21 @@
     document.body.classList.add("menu-open");
     opener.setAttribute("aria-expanded", "true");
   });
-  const close = () => menu.close();
+  const resetMenu = () => {
+    document.body.classList.remove("menu-open");
+    opener.setAttribute("aria-expanded", "false");
+  };
+  const close = () => {
+    menu.close();
+    resetMenu();
+  };
   menu.querySelector(".menu-close").addEventListener("click", close);
   menu
     .querySelectorAll("a")
     .forEach((link) => link.addEventListener("click", close));
   menu.addEventListener("close", () => {
-    document.body.classList.remove("menu-open");
-    opener.setAttribute("aria-expanded", "false");
+    // Native dismissal also queues a close event, possibly after a new open.
+    if (!menu.open) resetMenu();
   });
   // A modal opened on a phone must not obscure the desktop navigation after
   // rotating a tablet, zooming out, or widening a browser window.
@@ -37,6 +44,70 @@
   );
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const rail = document.querySelector('.product-grid');
+  const cards = rail.querySelectorAll('.product-card');
+  const choices = document.querySelectorAll('[data-product]');
+  let current = 0;
+  let productFrame = 0;
+  let snapDistance;
+  const step = () => snapDistance ??= cards[1].offsetLeft - cards[0].offsetLeft;
+  const setProduct = index => {
+    if (index === current) return;
+    choices[current].setAttribute('aria-pressed', 'false');
+    choices[index].setAttribute('aria-pressed', 'true');
+    current = index;
+  };
+  const syncProduct = () => {
+    // Intermediate cards must not replace a selection made with the buttons.
+    if (productFrame || !mobileNavigation.matches) return;
+    const nearest = Math.round(rail.scrollLeft / step());
+    setProduct(Math.max(0, Math.min(cards.length - 1, nearest)));
+  };
+  const stopProductScroll = () => {
+    cancelAnimationFrame(productFrame);
+    productFrame = 0;
+    delete rail.dataset.selecting;
+  };
+  const interruptProductScroll = () => {
+    if (!productFrame) return;
+    stopProductScroll();
+    syncProduct();
+  };
+  const selectProduct = index => {
+    if (!mobileNavigation.matches || (productFrame && current === index)) return;
+    const from = rail.scrollLeft;
+    const to = step() * index;
+    setProduct(index);
+    if (reducedMotion.matches || Math.abs(to - from) < 1) {
+      stopProductScroll();
+      rail.scrollTo({ left: to, behavior: 'instant' });
+      return;
+    }
+
+    // Suspend snapping only while driving the rail. A new tap starts from
+    // the current offset, and native gestures take over without a queued move.
+    cancelAnimationFrame(productFrame);
+    rail.dataset.selecting = '';
+    const start = performance.now();
+    const move = now => {
+      const progress = Math.min(1, Math.max(0, (now - start) / 220));
+      rail.scrollLeft = from + (to - from) * (1 - (1 - progress) ** 3);
+      if (progress < 1) productFrame = requestAnimationFrame(move);
+      else stopProductScroll();
+    };
+    productFrame = requestAnimationFrame(move);
+  };
+  choices.forEach((button, index) => button.addEventListener('click', () => selectProduct(index)));
+  rail.addEventListener('scroll', syncProduct, { passive: true });
+  for (const event of ['pointerdown', 'touchstart', 'wheel', 'keydown', 'focusin']) {
+    rail.addEventListener(event, interruptProductScroll, { passive: true });
+  }
+  window.addEventListener('resize', () => {
+    snapDistance = undefined;
+    stopProductScroll();
+    syncProduct();
+  }, { passive: true });
+  syncProduct();
+
   let revealObserver;
   const showImmediately = (element) => {
     revealObserver?.unobserve(element);
@@ -47,7 +118,10 @@
     if (reducedMotion.matches) {
       revealObserver?.disconnect();
       document.querySelectorAll('[data-reveal]').forEach(showImmediately);
-      if (rail.scrollLeft) rail.scrollTo({ left: rail.scrollLeft, behavior: 'instant' });
+      if (productFrame) {
+        stopProductScroll();
+        rail.scrollTo({ left: step() * current, behavior: 'instant' });
+      }
     }
   };
   applyMotion();
@@ -77,30 +151,4 @@
     });
   }
 
-  const cards = rail.querySelectorAll('.product-card');
-  const choices = document.querySelectorAll('[data-product]');
-  let current = 0;
-  let scrollFrame = 0;
-  // The snap distance is constant during a swipe. Measure once per width.
-  let snapDistance;
-  const step = () => snapDistance ??= cards[1].offsetLeft - cards[0].offsetLeft;
-  const syncProduct = () => {
-    scrollFrame = 0;
-    if (!mobileNavigation.matches) return;
-    const nearest = Math.max(0, Math.min(cards.length - 1, Math.round(rail.scrollLeft / step())));
-    if (current === nearest) return;
-    choices[current].setAttribute('aria-pressed', 'false');
-    choices[nearest].setAttribute('aria-pressed', 'true');
-    current = nearest;
-  };
-  const queueProductSync = () => { if (!scrollFrame) scrollFrame = requestAnimationFrame(syncProduct); };
-  rail.addEventListener('scroll', queueProductSync, { passive: true });
-  window.addEventListener('resize', () => {
-    snapDistance = undefined;
-    queueProductSync();
-  }, { passive: true });
-  choices.forEach((button, index) => button.addEventListener('click', () => {
-    rail.scrollTo({ left: step() * index, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
-  }));
-  if (mobileNavigation.matches && rail.scrollLeft) syncProduct();
 })();

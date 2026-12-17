@@ -207,13 +207,13 @@ import { LANDING_MARKET_DATA_EVENT, startLandingMarketData } from './market-data
     });
     if (animate) {
       const toHeight = getComputedStyle(calculator).height;
-      frameAnimation = calculator.animate([{ height: fromHeight }, { height: toHeight }], { duration: 260, easing: 'ease-out' });
+      frameAnimation = calculator.animate([{ height: fromHeight }, { height: toHeight }], { duration: 180, easing: 'ease-out' });
       frameAnimation.onfinish = () => { frameAnimation = null; };
       if (activePanel && typeof activePanel.animate === 'function') {
         const direction = tabs.findIndex(tab => tab.dataset.outcomeTab === name) > tabs.findIndex(tab => tab.dataset.outcomeTab === previous) ? 1 : -1;
         panelAnimation = activePanel.animate(
-          [{ opacity: 0, transform: `translateX(${direction * 12}px)` }, { opacity: 1, transform: 'translateX(0)' }],
-          { duration: 180, easing: 'ease-out' }
+          [{ opacity: .5, transform: `translateX(${direction * 6}px)` }, { opacity: 1, transform: 'translateX(0)' }],
+          { duration: 140, easing: 'ease-out' }
         );
         panelAnimation.onfinish = () => { panelAnimation = null; };
       }

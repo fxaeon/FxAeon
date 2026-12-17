@@ -36,25 +36,21 @@ a svg,button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; 
 .brand { display: inline-flex; align-items: center; min-height: 44px; gap: 9px; letter-spacing: -.04em; font: 740 23px Manrope, sans-serif; }
 .brand img { width: 30px; height: 30px; }
 .nav-links { display: flex; gap: clamp(24px, 3vw, 40px); }
-.nav-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); font-weight: 550; transition: color .18s ease; }
+.nav-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); font-weight: 550; transition: color .12s ease; }
 @media (hover: hover) { .nav-links a:hover, .footer-directory a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 5px; } }
 .icon-button { width: 44px; height: 44px; display: grid; place-items: center; background: var(--card); border-radius: 14px; }
 .menu-toggle { display: none; }
-.site-menu { position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: max(12px, env(safe-area-inset-top)) var(--gutter) max(24px, env(safe-area-inset-bottom)); border: 0; background: var(--bg); color: var(--text); opacity: 0; transform: translateY(-18px); transition: opacity .22s ease, transform .42s var(--settle), display .42s allow-discrete, overlay .42s allow-discrete; }
-.site-menu[open] { opacity: 1; transform: none; }
-@starting-style { .site-menu[open] { opacity: 0; transform: translateY(-18px); } }
+.site-menu { position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: max(10px, env(safe-area-inset-top)) var(--gutter) max(16px, env(safe-area-inset-bottom)); border: 0; background: var(--bg); color: var(--text); overscroll-behavior: contain; }
+.site-menu[open] { transition: opacity .12s ease, transform .18s var(--settle); }
+@starting-style { .site-menu[open] { opacity: 0; transform: translateY(-8px); } }
 .site-menu::backdrop { background: var(--bg); }
 .menu-bar { display: flex; justify-content: space-between; align-items: center; }
-.site-menu nav { display: grid; max-width: 700px; margin: 24px auto; gap: 8px; }
-.site-menu nav a { display: flex; min-height: 60px; align-items: center; justify-content: space-between; padding-inline: 16px; border-radius: 16px; background: var(--card); font-size: 20px; font-weight: 650; letter-spacing: -.035em; }
-.site-menu[open] nav a { animation: menu-row .45s var(--settle) both; }
-.site-menu[open] nav a:nth-child(2) { animation-delay: .035s; }
-.site-menu[open] nav a:nth-child(3) { animation-delay: .07s; }
-.site-menu[open] nav a:nth-child(4) { animation-delay: .105s; }
-.menu-actions { display: grid; gap: 12px; max-width: 700px; margin: auto; }
-.button { display: inline-flex; min-height: 48px; align-items: center; justify-content: center; gap: 10px; padding: 12px 22px; border-radius: 14px; font-weight: 600; transition: transform .25s var(--settle), background .2s ease; }
+.site-menu nav { display: grid; max-width: 700px; margin: 16px auto; gap: 8px; }
+.site-menu nav a { display: flex; min-height: 52px; align-items: center; justify-content: space-between; padding-inline: 16px; border-radius: 14px; background: var(--card); font-size: 18px; font-weight: 650; letter-spacing: -.035em; }
+.menu-actions { display: grid; gap: 8px; max-width: 700px; margin: auto; }
+.button { display: inline-flex; min-height: 48px; align-items: center; justify-content: center; gap: 10px; padding: 12px 22px; border-radius: 14px; font-weight: 600; transition: transform .14s var(--settle), background-color .14s ease; }
 @media (prefers-reduced-motion: no-preference) { .button:active, .icon-button:active, .footer-launch:active { transform: scale(.96); } }
-.button > svg, .button > span { transition: transform .3s var(--settle); }
+.button > svg, .button > span { transition: transform .18s var(--settle); }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) { .button:hover > svg, .button:hover > span { transform: translateX(4px); } }
 .button.primary { background: var(--accent); color: var(--text); }
 .button.subtle { background: var(--surface-raised); }
@@ -113,12 +109,12 @@ a svg,button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; 
   padding: var(--panel-padding);
   border-radius: var(--panel-radius);
   background: var(--card);
-  transition: background-color .2s ease;
+  transition: background-color .14s ease;
 }
 .card-copy h3 { font-size: 21px; }
 .card-copy p { margin-top: 8px; color: var(--muted); line-height: 1.5; letter-spacing: -.012em; }
 .product-link { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 44px; height: 44px; font-size: 20px; }
-.product-link span { display: grid; place-items: center; width: 34px; height: 34px; background: var(--surface-raised); border-radius: 50%; transition: transform .24s var(--settle); }
+.product-link span { display: grid; place-items: center; width: 34px; height: 34px; background: var(--surface-raised); border-radius: 50%; transition: transform .16s var(--settle); }
 .product-link::after { content: ''; position: absolute; inset: -600px; }
 .product-link:focus-visible { outline: none; }
 .product-card:has(a:focus-visible) { outline: 3px solid var(--text); outline-offset: 4px; }
@@ -129,7 +125,7 @@ a svg,button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; 
   width: min(82%, 196px);
   margin: auto auto 0;
   pointer-events: none;
-  transition: transform .42s var(--settle);
+  transition: transform .22s var(--settle);
 }
 .product-art img { width: 100%; height: auto; filter: drop-shadow(0 12px 10px #0006); }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
@@ -175,18 +171,17 @@ a svg,button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; 
 .footer-domains a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--text); font-size: 13px; }
 .footer-domains span { color: var(--muted); font-size: 12px; }
 .footer-domains a:hover { text-decoration: underline; }
-@keyframes enter { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes enter { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes type-arrive { from { transform: translateY(108%); } to { transform: translateY(0); } }
 @keyframes emblem-first { from { transform: translate(-5%, -8%) rotate(-5deg); } to { transform: none; } }
 @keyframes emblem-second { from { transform: translate(5%, 8%) rotate(5deg); } to { transform: none; } }
-@keyframes menu-row { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: no-preference) {
   .hero-line > span { animation: type-arrive .62s var(--settle) both; }
   .hero-line:nth-child(2) > span { animation-delay: .08s; }
   .emblem-first { animation: emblem-first .95s var(--settle) both; }
   .emblem-second { animation: emblem-second .95s .08s var(--settle) both; }
-  [data-reveal="waiting"] { opacity: 0; transform: translateY(20px); }
-  [data-reveal="entered"] { animation: enter .44s var(--settle) both; }
+  [data-reveal="waiting"] { opacity: 0; transform: translateY(12px); }
+  [data-reveal="entered"] { animation: enter .28s var(--settle) both; }
   [data-reveal]:focus-within { opacity: 1; transform: none; animation: none; }
 }
 .market-refresh { display: inline-flex; min-height: 44px; align-items: center; margin-top: 10px; padding: 8px 16px; border-radius: 999px; background: var(--surface-raised); color: var(--muted); font-size: 13px; }
@@ -213,7 +208,7 @@ a svg,button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; 
 #amount-error { margin-top: 8px; color: var(--negative); font-size: 12px; }
 .outcome-tabs { position: relative; isolation: isolate; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-self: end; padding: 5px; border-radius: 999px; background: var(--surface-raised); }
 @media (min-width: 1001px) { .outcome-tabs { margin-block: 11px; } }
-.outcome-tabs::before { content: ''; position: absolute; z-index: -1; left: 5px; top: 5px; bottom: 5px; width: calc((100% - 10px) / 3); border-radius: inherit; background: var(--text); transition: transform .26s var(--settle); }
+.outcome-tabs::before { content: ''; position: absolute; z-index: -1; left: 5px; top: 5px; bottom: 5px; width: calc((100% - 10px) / 3); border-radius: inherit; background: var(--text); transition: transform .18s var(--settle); }
 .outcome-tabs[data-active='borrow']::before { transform: translateX(100%); }
 .outcome-tabs[data-active='trade']::before { transform: translateX(200%); }
 .outcome-tabs button { min-width: 0; min-height: 44px; border-radius: 999px; padding: 8px 18px; background: transparent; color: var(--text); font-size: 14px; }
@@ -318,22 +313,23 @@ a svg,button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; 
   .products .section-head { margin-bottom: 16px; }
   .product-grid { display: flex; width: calc(100% + 2 * var(--gutter)); margin-inline: calc(-1 * var(--gutter)); padding: 8px var(--gutter) 12px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: var(--gutter); scrollbar-width: none; }
   .product-grid::-webkit-scrollbar { display: none; }
+  .product-grid[data-selecting] { scroll-snap-type: none; }
   /* The end spacer keeps all four snap points evenly spaced. */
   .product-grid::after { content: ''; flex: 0 0 12px; }
   .product-card { flex: 0 0 calc(100% - 28px); padding-inline-start: 28px; min-width: 0; min-height: 292px; margin: 0; scroll-snap-align: start; }
   .product-navigation { display: flex; position: relative; }
-  .product-navigation button { flex: 1; min-width: 0; min-height: 44px; padding: 10px 4px; background: transparent; color: var(--muted); font-size: 13px; transition: color .2s ease, transform .2s var(--settle); }
+  .product-navigation button { flex: 1; min-width: 0; min-height: 44px; padding: 10px 4px; background: transparent; color: var(--muted); font-size: 13px; transition: transform .12s var(--settle); }
   .product-navigation button[aria-pressed="true"] { color: var(--text); font-weight: 600; }
-  .product-navigation button::after { content: ''; display: block; width: 4px; height: 4px; margin: 6px auto 0; background: currentColor; border-radius: 50%; transform: scale(0); transition: transform .3s var(--settle); }
+  .product-navigation button::after { content: ''; display: block; width: 4px; height: 4px; margin: 6px auto 0; background: currentColor; border-radius: 50%; transform: scale(0); }
   .product-navigation button[aria-pressed="true"]::after { transform: scale(1); }
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     .product-navigation button:active { transform: scale(.94); }
-    /* Follow the swipe itself, including changes of direction mid-gesture. */
+    /* Follow native swipes, but show the selected button's dot immediately on tap. */
     @supports (timeline-scope: --products) and (animation-timeline: --products) {
       .products { timeline-scope: --products; }
       .product-grid { scroll-timeline: --products x; }
-      .product-navigation button::after { visibility: hidden; }
-      .product-navigation::after {
+      .product-grid:not([data-selecting]) + .product-navigation button::after { visibility: hidden; }
+      .product-grid:not([data-selecting]) + .product-navigation::after {
         content: '';
         position: absolute;
         pointer-events: none;
@@ -369,7 +365,8 @@ a svg,button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; 
   .trade-visual .visual-caption { min-height: 1.6em; }
   .trade-scenarios { padding-top: 8px; }
   .leverage-control { margin-top: 6px; }
-  .earn-availability { min-height: calc(100px + clamp(24px, 10cqi, 42px) * 1.2); }
+  /* Reserve the label, earnings, caption and three gaps alongside the responsive figure. */
+  .earn-availability { min-height: calc(112.5px + clamp(24px, 10cqi, 42px) * 1.2); }
   .telegram.section { display: block; padding: 24px var(--panel-padding) 16px; }
   .privy-note { display: block; margin: 8px 0 0; }
   .telegram-visual { display: none; }

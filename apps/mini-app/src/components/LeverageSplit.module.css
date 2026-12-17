@@ -105,11 +105,11 @@
 }
 .slider[data-dragging] { cursor: grabbing; }
 .slider:not([data-pointer-focus]) .sliderInput:focus-visible ~ .sliderThumb { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--focus-ring); }
-/* Typed and keyed values animate; dragging follows the pointer immediately. */
+/* Keep the final pointer sample immediate, even when release clears dragging in the same frame. */
 @media (prefers-reduced-motion: no-preference) {
   .sliderThumb { transition: box-shadow var(--dur-base) var(--ease-out); }
-  .slider:not([data-dragging]) .sliderThumb { transition: margin-left var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
-  .slider:not([data-dragging]) .sliderSelected { transition: flex-basis var(--dur-base) var(--ease-out); }
+  .slider:not([data-dragging], [data-pointer-focus]) .sliderThumb { transition: margin-left var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
+  .slider:not([data-dragging], [data-pointer-focus]) .sliderSelected { transition: flex-basis var(--dur-base) var(--ease-out); }
   /* A tick fades as the thumb nears and follows changes to the available range. */
   .sliderTick { transition: opacity var(--dur-fast) var(--ease-out), left var(--dur-base) var(--ease-out); }
 }

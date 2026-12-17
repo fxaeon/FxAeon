@@ -78,12 +78,12 @@ section.card {
   font-size: var(--fs-caption);
   line-height: 16px;
 }
-.funding { margin-block-end: 16px; }
+.funding { margin-block-end: 12px; }
 .summary h3 { color: var(--text); font: 650 19px/24px var(--font-sans), sans-serif; letter-spacing: -.03em; }
 .mean { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; }
 .mean b { font-size: clamp(22px, 6cqi, 24px); line-height: 32px; font-weight: 650; letter-spacing: -.035em; }
 .mean:has(:global(.missing-value)) { align-items: center; }
-.mean b :global(.missing-value) { display: flex; height: 1lh; }
+.mean b :global(.missing-value) { display: flex; height: 1lh; line-height: inherit; }
 .mean small { color: var(--mut); font-size: var(--fs-caption); }
 /* Fit a second line for the selected UTC time inside the 44px export row. */
 .snapshot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding-block: 4px; }
@@ -120,7 +120,10 @@ section.card {
   .summary h3 { font-size: 17px; }
   .choices button { padding-inline: 4px; }
 }
-@media (max-width: 600px) { section.card { padding: 16px; border-radius: 22px; } }
+@media (max-width: 600px) {
+  section.card { padding: 16px 16px 8px; border-radius: 22px; }
+  .footer { margin-top: 7px; }
+}
 @media (forced-colors: active) {
   .choices::before { border: 1px solid ButtonBorder; }
   .choices button[aria-pressed='true'] { color: ButtonText; outline: 2px solid Highlight; outline-offset: -4px; }

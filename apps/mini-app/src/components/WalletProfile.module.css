@@ -24,7 +24,6 @@
 .triggerName { flex: 0 1 auto; width: 82px; min-width: 28px; height: 10px; border-radius: var(--radius-full); }
 .iconButton { display: inline-grid; flex: 0 0 auto; min-width: 44px; min-height: 44px; place-items: center; border-radius: 50%; color: var(--mut); transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease, transform var(--dur-slow) var(--ease-spring); }
 .iconButton:hover:not(:disabled) { color: var(--text); background: var(--surface-2); }
-.iconButton:active:not(:disabled) { transform: scale(0.92); transition-duration: var(--dur-press); }
 .body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 22px 22px; }
 .valueTop { display: flex; align-items: center; justify-content: flex-start; gap: 8px; color: var(--mut); font-size: var(--fs-small); font-weight: 500; }
 .valueTop > div { display: flex; align-items: center; gap: 6px; }
@@ -32,13 +31,16 @@
 /* Reserve the balance line while its value loads. */
 .total { display: block; min-height: 1.125em; margin: 2px 0 4px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .total :global(.missing-value) { width: 4.8em; }
-.total :global(.missing-value:not(.missing-value-unavailable) .missing-value-bar) { height: .66em; border-radius: var(--radius-sm); }
+.total :global(.missing-value-bar) { width: 100%; height: .66em; border-radius: var(--radius-sm); }
+/* Keep the loading box stable and paint only the short dash after a failed read. */
+.total :global(.missing-value-unavailable .missing-value-bar) {
+  clip-path: inset(calc(50% - 1px) calc(100% - 1em) calc(50% - 1px) 0 round 1px);
+}
 .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 16px 0 0; }
 .actions > a { display: flex; min-width: 0; min-height: 52px; align-items: center; justify-content: center; gap: 8px; padding: 10px; border: 0; border-radius: var(--radius-md); background: var(--surface-2); color: var(--text); font-size: var(--fs-body); font-weight: 600; text-align: center; transition: background-color var(--dur-fast) ease, transform var(--dur-slow) var(--ease-spring); }
 .actions > a:hover { background: var(--surface-3); }
 .actions > a:first-child { background: var(--mint); color: var(--on-accent); }
 .actions > a:first-child:hover { background: color-mix(in srgb, var(--mint) 90%, white); }
-.actions > a:active { transform: scale(0.97); transition-duration: var(--dur-press); }
 .actions .primaryAction > svg { box-sizing: content-box; padding: 0; color: inherit; }
 .portfolioLink { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; margin-top: 8px; border: 0; border-radius: 999px; color: var(--mint-text); font-size: var(--fs-small); font-weight: 600; transition: background-color var(--dur-fast) ease; }
 .portfolioLink:hover { background: var(--mint-dim); }
@@ -61,7 +63,6 @@
 .assetList { list-style: none; padding: 0; margin: 0; }
 .assetDetails { display: flex; width: 100%; min-height: 64px; align-items: center; gap: 12px; border: 0; background: transparent; color: inherit; cursor: pointer; padding: 8px; border-radius: var(--radius-md); text-align: left; transition: background-color var(--dur-fast) ease, transform var(--dur-slow) var(--ease-spring); }
 .assetDetails:hover { background: var(--surface-3); }
-.assetDetails:active { transform: scale(0.985); transition-duration: var(--dur-press); }
 .positions { margin: 6px 0 0; padding: 0; }
 .positions > [data-position-key] { margin-bottom: 8px; }
 .links :global(a), .positions > :global(a) { padding-inline: 8px; border-radius: var(--radius-md); }
@@ -86,5 +87,10 @@
   /* A panel anchored beneath the wallet control rather than a centred modal. */
   .backdrop { align-items: flex-start !important; justify-content: flex-end !important; padding: 76px max(24px, calc((100vw - 1120px) / 2)) 24px !important; background: color-mix(in srgb, var(--scrim) 40%, transparent) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
   .sheet { transform-origin: top right; max-height: min(780px, calc(100dvh - 100px)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .iconButton:active:not(:disabled) { transform: scale(0.92); transition-duration: var(--dur-press); }
+  .actions > a:active { transform: scale(0.97); transition-duration: var(--dur-press); }
+  .assetDetails:active { transform: scale(0.985); transition-duration: var(--dur-press); }
 }
 @media (prefers-reduced-motion: reduce) { .sheet, .backdrop, .backdrop[data-state='closed'], .backdrop[data-state='closed'] .sheet { animation: none; } }

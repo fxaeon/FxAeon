@@ -25,7 +25,7 @@
 .search input { width: 100%; min-width: 0; min-height: 44px; border: 0; background: transparent; color: var(--text); font-size: 16px; outline: none; }
 .columnLabels, .unitPrice, .rowArrow { display: none; }
 .assetList, .assets > [aria-label='Loading assets'] { margin: 0; padding: 4px 0; list-style: none; border-radius: 22px; background: var(--surface); }
-.assets > [aria-label='Loading assets'] > div { min-height: 70px; gap: 10px; padding: 10px 16px; }
+.assets > [aria-label='Loading assets'] > div { min-height: 70px; gap: 10px; padding: 10px 12px; }
 .assets > [aria-label='Loading assets'] > div > span:first-child { flex-basis: 42px; width: 42px; height: 42px; }
 .assetRow {
   display: grid;
@@ -37,7 +37,7 @@
   align-content: center;
   align-items: center;
   gap: 3px 8px;
-  padding: 10px 16px;
+  padding: 10px 12px;
   border: 0;
   border-radius: 16px;
   background: transparent;

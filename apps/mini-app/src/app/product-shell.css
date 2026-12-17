@@ -84,7 +84,6 @@
   [data-product-ui='v2'] {
     --shell-inline-padding: 14px;
     --shell-inline-padding: round(nearest, clamp(10px, 3.8vw, 16px), 1px);
-    --shell-top-padding: env(safe-area-inset-top, 0px);
     --header-gap: 0px;
   }
   .mobile-brand {

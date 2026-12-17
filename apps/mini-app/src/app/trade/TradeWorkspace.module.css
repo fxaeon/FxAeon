@@ -33,7 +33,7 @@
   font-weight: 500;
 }
 .order .ticketHead :global(.segmented-option-active > span + span) {
-  color: inherit;
+  color: color-mix(in srgb, currentColor 70%, var(--text));
 }
 .order .ticketHead :global(.segmented-option > span:first-child) { font-size: 15px; font-weight: 650; letter-spacing: -.02em; }
 @media (max-width: 899px) {

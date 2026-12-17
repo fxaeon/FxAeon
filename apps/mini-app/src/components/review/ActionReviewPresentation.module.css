@@ -77,7 +77,6 @@
 .reviewNotice { margin: 12px 0 0; color: var(--warn); font-size: var(--fs-small); line-height: 20px; overflow-wrap: anywhere; }
 .editButton { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 5px; min-height: 44px; border-radius: 999px; color: var(--mut); font-size: var(--fs-small); font-weight: 600; transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease, transform var(--dur-slow) var(--ease-spring); }
 .editButton:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
-.editButton:active:not(:disabled) { transform: scale(0.96); transition-duration: var(--dur-press); }
 .editButton:disabled { opacity: .45; }
 .statusContent { display: flex; align-items: center; gap: 12px; animation: status-enter var(--dur-base) var(--ease-out) both; }
 @keyframes status-enter { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
@@ -128,7 +127,10 @@
   animation: status-enter var(--dur-base) var(--ease-out) both;
 }
 .hashLink:hover { background: var(--surface-3); }
-.hashLink:active { transform: scale(0.985); transition-duration: var(--dur-press); }
+@media (prefers-reduced-motion: no-preference) {
+  .editButton:active:not(:disabled) { transform: scale(0.96); transition-duration: var(--dur-press); }
+  .hashLink:active { transform: scale(0.985); transition-duration: var(--dur-press); }
+}
 .hashLink:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .hashLink > span:first-child { min-width: 0; }
 .hashLink > span:first-child > span:first-child { display: block; font-variant-numeric: tabular-nums; }
@@ -500,6 +502,6 @@
 .recoveryIdentity > strong { min-width: 0; text-align: right; overflow-wrap: anywhere; font-weight: 500; font-variant-numeric: tabular-nums; }
 .leverageSummary { margin-top: 20px; }
 .leverageSummary dl > div { align-items: center; min-height: 36px; }
-.reviewViewport[data-review-phase='result'] .actions > button { animation: action-from-pill 520ms var(--ease-out) both; }
+.reviewViewport[data-review-phase='result'] .actions > button { animation: action-from-pill 500ms var(--ease-out) both; }
 @keyframes action-from-pill { from { background-color: var(--surface-2); color: var(--text); } }
 @media (prefers-reduced-motion: reduce) { .reviewViewport[data-review-phase='result'] .actions > button { animation: none; } }

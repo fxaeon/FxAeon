@@ -12,7 +12,7 @@
    transparent surface styling local rather than nesting a second card. */
 .panel[data-claim-flow='true'] { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
 .panel[data-claim-flow='true'] > :global([data-review-surface]) { display: flex; flex-direction: column; min-height: 0; }
-.vaultIdentity { grid-area: identity; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; }
+.vaultIdentity { container: vault-heading / inline-size; grid-area: identity; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; }
 .vaultMark { align-self: center; }
 .titleRow, .metadata, .metadata > * { display: flex; align-items: center; }
 .titleRow { flex-wrap: wrap; gap: 4px 10px; min-width: 0; }
@@ -86,7 +86,7 @@
 }
 .supplyRow dd { min-width: 0; margin: 0 0 0 auto; text-align: end; overflow-wrap: anywhere; }
 @container (min-width: 480px) {
-  .overview { --rate-size: 24px; --deposit-size: 24px; background: transparent; padding-inline: 0; }
+  .overview { --rate-size: 28px; --deposit-size: 28px; }
   .balanceTop { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding-bottom: 12px; }
   .balanceCopy { text-align: start; }
   .balanceCopy > p { justify-content: start; }
@@ -117,17 +117,10 @@
   .editor { --editor-inset: 12px; }
 }
 .editor[data-mode] > .outcome {
-  position: relative;
   border-start-start-radius: 0;
   border-start-end-radius: 0;
 }
-.editor > .outcome::before {
-  content: '';
-  position: absolute;
-  inset: 0 var(--editor-inset) auto;
-  border-top: 1px solid var(--line);
-  pointer-events: none;
-}
+.editor[data-mode='deposit'] > .outcome { background: var(--surface-2); }
 .workspace .panel[data-flow-stage] :global(.amount-control) {
   padding-bottom: 8px;
   background: var(--surface);
@@ -165,7 +158,7 @@
 .estimateRow { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
 .estimateRow > div { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 8px; }
 .estimateRow > div > span { min-width: 0; color: var(--mut); font-size: 12px; }
-.estimateRow strong { flex-shrink: 0; min-width: 0; max-width: 60%; color: var(--text); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
+.estimateRow strong { flex-shrink: 0; min-width: 0; max-width: 60%; color: var(--text); font-size: 13px; font-weight: 550; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
 .estimateRow strong > [data-amount-unit] { display: block; }
 .estimateRow small { color: var(--mut); font-size: var(--fs-caption); line-height: 1.4; }
 .fundingGuide { margin: -2px 0 0; color: var(--mut); font-size: var(--fs-caption); line-height: 1.5; }
@@ -519,7 +512,7 @@
   .eventFilters button:focus-visible, .withdrawOptions :global(label:focus-within) { outline: 2px dotted ButtonText; outline-offset: 1px; }
 }
 @media (min-width: 840px) {
-  .vaultLayout[data-review=false] > .actionColumn { position: sticky; top: 80px; }
+  .vaultLayout[data-review=false] > .actionColumn { position: sticky; top: 16px; }
 }
 @media (max-width: 600px) {
   .backdrop { align-items: end; padding: 0; }
@@ -528,11 +521,10 @@
 }
 
 
-@media (max-width: 360px) {
-  .vaultIdentity { column-gap: 6px; }
+@container vault-heading (max-width: 356px) {
   .vaultIdentity .vaultMark { max-width: 30px; max-height: 30px; }
   .titleRow { gap: 4px; }
-  .titleRow h2 { font-size: clamp(23px, 7.3vw, 26px); }
+  .titleRow h2 { font-size: clamp(22px, 7.6cqi, 26px); }
   .vaultStandard { padding-inline-start: 5px; font-size: 11px; }
   .vaultTools button[aria-haspopup='dialog'] { min-width: 44px; padding-inline: 0; }
   .vaultTools button[data-chip] > span { display: none; }

@@ -5,10 +5,8 @@
   min-width: 0;
   /* Line up the track ends with the amount inset and center the
      preset targets on those same endpoints. */
-  --lever-ground: var(--surface-2);
+  --lever-ground: var(--surface);
   padding: 6px 10px 4px;
-  border-radius: 14px;
-  background: var(--lever-ground);
   grid-template-columns: minmax(0, 1fr);
 }
 .control[data-side='short'] { --selection-color: var(--short); }
@@ -67,8 +65,8 @@
   .presets button:hover > span { background: var(--surface-3); color: var(--text); }
 }
 .presets button[aria-pressed='true'] > span {
-  background: #fff;
-  color: #111;
+  background: var(--mint-dim);
+  color: var(--mint-text);
   font-weight: 650;
 }
 @media (forced-colors: active) {

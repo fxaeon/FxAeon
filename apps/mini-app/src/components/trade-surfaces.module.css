@@ -294,22 +294,22 @@
 .sideControl :global(.segmented) {
   padding: 4px;
   border: 0;
-  border-radius: 14px;
-  background: var(--surface-2);
+  border-radius: var(--radius-full);
+  background: var(--bg-raised);
 }
 .sideControl :global(.segmented-option) {
   min-height: 44px;
   padding: 5px 6px;
-  border-radius: 11px;
+  border-radius: var(--radius-full);
   line-height: 1.25;
   color: var(--mut);
 }
 .tradeTicket .sideControl :global(.segmented[data-active='long']) { --side-ink: var(--long); }
 .tradeTicket .sideControl :global(.segmented[data-active='short']) { --side-ink: var(--short); }
 .tradeTicket .sideControl :global(.segmented-sides[data-thumb])::before {
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--side-ink) 11%, var(--surface));
-  box-shadow: none;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--side-ink) 12%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--side-ink) 18%, transparent);
 }
 .tradeTicket .sideControl :global(.segmented-option[aria-checked='true']) {
   color: color-mix(in srgb, var(--side-ink) 86%, white);

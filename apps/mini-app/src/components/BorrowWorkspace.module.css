@@ -50,16 +50,21 @@
 .metrics dd { align-self: baseline; margin: 0; color: var(--text); font-size: 24px; font-weight: 650; line-height: 1.2; letter-spacing: -.035em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .metrics > :first-child dd { font-size: 24px; font-weight: 650; }
 .metrics .fundingValue { font-size: clamp(1.125rem, 5.8cqi, 1.625rem); font-weight: 600; }
+/* Keep both help targets between the labels as the overview scrolls past the header actions. */
+@container (max-width: 320px) {
+  .metrics { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: 8px; }
+  .metrics > :last-child dt > span { width: 100%; justify-content: space-between; }
+}
 @container (min-width: 480px) {
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .metrics > :last-child { text-align: start; }
   .metrics > :last-child dt > span { flex-direction: row; }
-  .metrics dd, .metrics > :first-child dd { font-size: 24px; font-weight: 650; }
+  .metrics dd, .metrics > :first-child dd { font-size: 28px; }
 }
 .unavailableMetric { color: var(--mut); font-size: 14px; }
 .metrics small { display: block; align-self: start; min-block-size: 1lh; margin-block-start: 4px; }
 /* The bar occupies the same line box as a verified figure. */
-.metrics :global(.missing-value), .riskFacts dd :global(.missing-value) { height: 1lh; vertical-align: top; }
+.metrics :global(.missing-value), .riskFacts dd :global(.missing-value) { line-height: inherit; height: 1lh; vertical-align: top; }
 .fundingStatusOn { color: var(--danger); }
 .fundingStatusOff { color: var(--success); }
 .retryLimit { display: inline-grid; place-items: center; width: 44px; height: 44px; color: var(--mut); }
@@ -82,7 +87,7 @@
 /* Keep room for both overview metrics before placing the editor beside them. */
 @container borrow (min-width: 678px) {
   .layout:not([data-review='true']) {
-    grid-template-columns: minmax(320px, 1fr) minmax(330px, 400px);
+    grid-template-columns: minmax(320px, 1fr) minmax(330px, 38%);
     grid-template-areas: 'identity .' 'overview action' 'details action';
     grid-template-rows: auto max-content auto; column-gap: 28px; row-gap: 16px;
   }
@@ -188,7 +193,9 @@
 
 /* Borrow overview, ticket and market facts */
 .detailNav { margin-block-end: 16px; }
-.detailPanel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.detailPanel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+/* The cost card sizes placeholders in lh, so use the same line box as the resolved figures. */
+.detailPanel [aria-label='Borrowing cost breakdown'] :global(.missing-value) { line-height: inherit; }
 .editor[data-new-position] {
   --editor-inset: 16px;
   gap: 0;
@@ -207,7 +214,7 @@
   background: transparent;
 }
 .editor[data-new-position] > .riskSummary {
-  padding: 8px var(--editor-inset);
+  padding: 10px var(--editor-inset) 14px;
   border-radius: 0 0 var(--radius-lg) var(--radius-lg);
   background: var(--surface-2);
 }
@@ -246,8 +253,8 @@
   pointer-events: none;
 }
 .riskBody .limitTrack > span { background: var(--risk-color); }
-.riskBody .limitTrack, .awaitingTrack { grid-column: 1 / -1; }
-.awaitingTrack { align-self: center; height: 4px; background: repeating-linear-gradient(to right, var(--surface-3) 0 5px, transparent 5px 9px) left center / 100% 2px no-repeat; }
+.riskBody .limitTrack, .awaitingTrack { grid-column: 1 / -1; margin-top: 4px; height: 6px; }
+.awaitingTrack { align-self: center; background: repeating-linear-gradient(to right, var(--surface-3) 0 5px, transparent 5px 9px) left center / 100% 2px no-repeat; }
 .riskCaption { grid-column: 1 / -1; margin: 0; }
 .riskCaption strong { color: var(--risk-color); font-weight: 550; }
 .riskSummary :global([data-info-help-trigger]) { min-width: 24px; width: 24px; min-height: 24px; height: 24px; }
@@ -285,7 +292,7 @@
 }
 @media (max-height: 720px) and (max-width: 640px) {
   .card .editor[data-new-position] :global(.amount-control) { padding-block: 8px; }
-  .editor[data-new-position] > .riskSummary { padding-block: 6px; }
+  .editor[data-new-position] > .riskSummary { padding-block: 6px 10px; }
   .metrics { padding-block: 0; }
   .metrics small { margin-block-start: 0; }
   .metrics dt :global([data-info-help-trigger]) { min-height: 28px; height: 28px; }
