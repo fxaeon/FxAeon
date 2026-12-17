@@ -49,10 +49,10 @@
 .metrics dt, .metrics small { color: var(--mut); font-size: 12px; line-height: 1.4; }
 .metrics dd { align-self: baseline; margin: 0; color: var(--text); font-size: 24px; font-weight: 650; line-height: 1.2; letter-spacing: -.035em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .metrics > :first-child dd { font-size: 24px; font-weight: 650; }
-.metrics .fundingValue { font-size: clamp(1.125rem, 5.8cqi, 1.625rem); font-weight: 600; }
 /* Keep both help targets between the labels as the overview scrolls past the header actions. */
 @container (max-width: 320px) {
-  .metrics { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: 8px; }
+  .metrics { grid-template-columns: minmax(0, 45fr) minmax(0, 55fr); column-gap: 0; }
+  .metrics dd, .metrics > :first-child dd { font-size: clamp(18px, 7cqi, 22px); }
   .metrics > :last-child dt > span { width: 100%; justify-content: space-between; }
 }
 @container (min-width: 480px) {

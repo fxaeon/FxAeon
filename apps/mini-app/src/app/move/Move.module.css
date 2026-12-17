@@ -267,12 +267,13 @@
 @container (max-width: 320px) {
   .quoteSummary dl > div:first-child dd { min-height: calc(1lh + 2px + 24px); }
   .quoteSummary dl > div:last-child dd { min-height: calc(2lh + 2px); }
+  .quoteSummary[data-long-amount] dd [data-unit-swap] { font-size: 12px; }
 }
 @container (min-width: 221px) and (max-width: 400px) {
   /* Leave space for the swap icon beside either denomination. */
   .quoteSummary[data-long-amount] dl > div:first-child {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.5fr);
   }
   .quoteSummary[data-long-amount] dl > div:first-child dt > span { flex-wrap: nowrap; }
   .quoteSummary[data-long-amount] dl > div:first-child dd { min-width: 0; }
