@@ -1,12 +1,11 @@
 .control {
-  --scale-inset: 13px;
+  /* Center the outer 44px targets 22px in. On a 320px phone keep 246px
+     of travel so the 1.1× and 2× centers are still 44.28px apart. */
+  --scale-inset: clamp(13px, 50% - 123px, 22px);
+  --rail-size: 6px;
   --selection-color: var(--long);
   display: grid;
   min-width: 0;
-  /* Line up the track ends with the amount inset and center the
-     preset targets on those same endpoints. */
-  --lever-ground: var(--surface);
-  padding-inline: 10px;
   grid-template-columns: minmax(0, 1fr);
 }
 .control[data-side='short'] { --selection-color: var(--short); }
@@ -16,12 +15,20 @@
 .control > :has(> input[type='range']) {
   grid-template-columns: var(--scale-inset) minmax(0, 1fr) var(--scale-inset);
 }
+/* LeverageSplitRange measures the bar itself for pointer input. Keep its
+   box between the two centers and draw the round ends over that box. */
+.control > :has(> input[type='range']) > div:first-child {
+  height: var(--rail-size);
+  border-radius: 0;
+  box-shadow: none;
+}
 .control > :has(> input[type='range'])::before,
 .control > :has(> input[type='range'])::after {
   content: '';
   grid-area: 1 / 2;
-  width: 7px;
-  height: 7px;
+  z-index: 1;
+  width: var(--rail-size);
+  height: var(--rail-size);
   border-radius: 50%;
   pointer-events: none;
 }
@@ -35,10 +42,22 @@
   transform: translateX(50%);
   background: var(--mut);
 }
+/* Keep the thumb's measured box fixed as its center grows on press.
+   The shared range supplies the keyboard focus ring. */
+.control input[type='range'] + span[aria-hidden] {
+  z-index: 2;
+  box-shadow: none;
+}
+@media (forced-colors: none) {
+  .control > :has(> input[type='range']) > div:first-child > i:first-child {
+    background: var(--mint);
+  }
+  .control [data-dragging] > input[type='range'] + span { border-width: 1px; }
+}
 .selection {
   position: relative;
   pointer-events: none;
-  height: 16px;
+  height: 12px;
   margin-inline: var(--scale-inset);
   color: var(--selection-color);
   font-size: 13px;
@@ -77,7 +96,7 @@
   display: grid;
   place-items: center;
   min-width: 36px;
-  min-height: 30px;
+  min-height: 28px;
   padding-inline: 4px;
   border-radius: inherit;
   line-height: 16px;
@@ -85,28 +104,27 @@
 }
 .presets button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 @media (prefers-reduced-motion: no-preference) {
-  /* Match the thumb's keyboard glide, with immediate pointer feedback. */
-  .control:not(:has([data-pointer-focus], [data-dragging])) .selection span {
+  /* Follow the thumb on key presses and the ticks when the bounds change. */
+  .control:not(:has([data-pointer-focus], [data-dragging])) .selection span,
+  .presets button {
     transition: left var(--dur-base) var(--ease-out);
   }
-  .presets button > span { transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease; }
+  .presets button > span {
+    transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease,
+      transform var(--dur-press) var(--ease-out);
+  }
+  .presets button:active > span { transform: scale(.96); }
 }
 @media (max-width: 899px) {
-  .control { padding-block: 2px; }
-  .presets button { font-size: 12px; }
+  .selection, .presets button { font-size: 12px; }
 }
 @media (max-width: 899px) and (max-height: 800px) {
-  .control { padding-block: 0; }
-  /* Use the space above the thumb for the fractional readout. Keep the
-     full slider and preset hit areas, including when the value changes. */
-  .selection { margin-block-end: -9px; }
+  /* With the 4px field gap, clear the unit switch's 14px overhang. */
+  .selection { height: 10px; }
 }
-@media (max-width: 359px) {
-  /* The ticket gutters leave room for the outer halves of both 44px buttons. */
-  .control { padding-inline: 0; }
-}
-@media (hover: hover) {
-  .presets button:hover > span { background: var(--surface-3); color: var(--text); }
+@media (hover: hover) and (pointer: fine) {
+  .control > :hover:not([data-dragging]) > input[type='range'] + span { border-width: 2px; }
+  .presets button[aria-pressed='false']:hover > span { background: var(--surface-3); color: var(--text); }
 }
 .presets button[aria-pressed='true'] > span {
   background: var(--mint-dim);

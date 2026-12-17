@@ -78,12 +78,22 @@ test.describe('Earn entry and honest unavailable state', () => {
     const amount = page.locator('main [data-amount-field] input:visible').first();
     await expect(amount).toBeEnabled();
     await page.evaluate(() => document.fonts.ready);
-    const landmarks = async () => [
-      (await withdraw.boundingBox())!.y,
-      (await amount.boundingBox())!.y,
-      await page.getByRole('main').evaluate(el => el.scrollTop),
-    ];
-    for (const [width, height] of [[320, 640], [430, 694], [375, 750], [393, 844], [1280, 900]]) {
+    const identity = page.locator('main header').filter({ hasText: 'Stability Pool' });
+    const overview = page.getByRole('region', { name: 'fxSAVE vault overview' });
+    const landmarks = async () => {
+      const [header, summary, switcher, field, scroll] = await Promise.all([
+        identity.boundingBox(), overview.boundingBox(), withdraw.boundingBox(), amount.boundingBox(),
+        page.getByRole('main').evaluate(el => el.scrollTop),
+      ]);
+      if (!header || !summary || !switcher || !field) throw new Error('Incomplete Earn form');
+      if (page.viewportSize()!.width < 840) {
+        expect(header.y + header.height, 'Vault metadata precedes the summary').toBeLessThanOrEqual(summary.y + 1);
+      }
+      expect(header.y + header.height, 'Vault metadata precedes both editors').toBeLessThanOrEqual(switcher.y + 1);
+      expect(summary.y + summary.height, 'Vault figures precede both editors').toBeLessThanOrEqual(switcher.y + 1);
+      return [switcher.y, field.y, scroll];
+    };
+    for (const [width, height] of [[320, 640], [430, 694], [375, 750], [390, 799], [393, 844], [840, 768], [1280, 900]]) {
       await page.setViewportSize({ width, height });
       const initial = await landmarks();
       for (const tab of [withdraw, deposit]) {

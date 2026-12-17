@@ -466,6 +466,7 @@ test('missing withdrawal terms have one retry and recover without losing the amo
   await expect(page.getByText('Cooldown unavailable', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('radio', { name: /^Instant/ })).toBeVisible();
   await expect(page.getByRole('status', { name: 'Instant fee unavailable' })).toBeAttached();
+  await expect(page.getByRole('region', { name: 'Withdrawal outcome' }).getByRole('button', { name: /retry/i })).toHaveCount(0);
   const retry = page.getByRole('button', { name: 'Retry check', exact: true });
   await expect(retry).toHaveCount(1);
   await retry.click();
@@ -917,7 +918,7 @@ test('Earn contract actions and metadata fit one row including after copying and
   await expectMetadataRow(items);
 });
 
-test('Earn keeps the decision before its detail tabs on phones and beside the summary on desktop', async ({ page }, info) => {
+test('Earn places the summary above the form and the detail tabs below it on phones or beside it on desktop', async ({ page }, info) => {
   test.setTimeout(90_000);
   for (const viewport of [{ width: 320, height: 568 }, { width: 393, height: 852 }, { width: 1024, height: 900 }, { width: 1280, height: 900 }]) {
     const { width, height } = viewport;
@@ -962,14 +963,14 @@ test('Earn keeps the decision before its detail tabs on phones and beside the su
       return Boolean(form.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING);
     });
     expect(order).toBe(true);
+    expect(addressBox!.y + addressBox!.height).toBeLessThanOrEqual(formBox!.y + 1);
+    expect(summaryBox!.y + summaryBox!.height).toBeLessThanOrEqual(formBox!.y + 1);
     if (width >= 840) {
-      expect(Math.abs(summaryBox!.y - formBox!.y)).toBeLessThanOrEqual(2);
-      expect(summaryBox!.x + summaryBox!.width).toBeLessThanOrEqual(formBox!.x);
-      expect(Math.abs(historyBox!.x - summaryBox!.x)).toBeLessThanOrEqual(2);
-    } else if (height === 568) {
-      expect(formBox!.y + formBox!.height).toBeLessThanOrEqual(addressBox!.y + 1);
-      expect(addressBox!.y + addressBox!.height).toBeLessThanOrEqual(summaryBox!.y + 1);
+      expect(Math.abs(summaryBox!.x - formBox!.x)).toBeLessThanOrEqual(2);
+      expect(historyBox!.x + historyBox!.width).toBeLessThanOrEqual(formBox!.x);
+      expect(Math.abs(historyBox!.x - (await header.boundingBox())!.x)).toBeLessThanOrEqual(2);
     } else {
+      expect(addressBox!.y + addressBox!.height).toBeLessThanOrEqual(summaryBox!.y + 1);
       const gap = formBox!.y - summaryBox!.y - summaryBox!.height;
       expect(gap).toBeGreaterThanOrEqual(-1);
       expect(gap).toBeLessThanOrEqual(12);
