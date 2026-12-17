@@ -131,14 +131,18 @@ export function CollateralAmount({ collateral }: { collateral: PositionOutcomeFa
   const { quote } = useMatchingDisplayQuote(collateral.symbol);
   const [unit, toggle] = useAmountUnit();
   const usd = collateralUsdEstimate(collateral, freshDisplayPrices(quote));
-  if (usd === null) return <><span data-usd-state="unavailable"><ValueOrSkeleton value={collateral.value} /></span>
+  const value = formatReviewFactValue({ label: 'Estimated collateral', value: collateral.value });
+  const token = value.shortened
+    ? <span title={value.original}><span aria-hidden="true">{value.display}</span><span className="sr-only">{value.original}</span></span>
+    : <ValueOrSkeleton value={collateral.value} />;
+  if (usd === null) return <><span data-usd-state="unavailable">{token}</span>
     {quote.status === 'loading'
       ? <small className={styles.inlineCounterpart}><MissingValue width="sm" loading label="Loading collateral value" announce={false} /></small>
       : <span className="sr-only" role="status" aria-live="off" aria-label="Collateral value unavailable" />}</>;
   const showUsd = unit === 'usd';
   return <>
-    <span data-usd-state="estimate" data-amount-unit={showUsd ? 'usd' : 'token'}>{showUsd ? usd : collateral.value}</span>
-    <small className={styles.inlineCounterpart}><UnitSwap toUsd={!showUsd} onToggle={toggle}>{showUsd ? collateral.value : usd}</UnitSwap></small>
+    <span data-usd-state="estimate" data-amount-unit={showUsd ? 'usd' : 'token'}>{showUsd ? usd : token}</span>
+    <small className={styles.inlineCounterpart}><UnitSwap toUsd={!showUsd} onToggle={toggle}>{showUsd ? token : usd}</UnitSwap></small>
   </>;
 }
 

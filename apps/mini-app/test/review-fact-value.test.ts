@@ -96,7 +96,12 @@ test('complete execution and risk-price ratios compact only the amount and prese
 test('minima retain their identity and source titles cannot replace values or caveats', () => {
   const minimum = Object.freeze({ label: 'Minimum received', value: '99.123456789 wstETH', title: '99.123456789 wstETH; signed minimum, not expected output.' });
   const minimumResult = formatReviewFactValue(minimum);
-  assert.equal(minimumResult.display, '≈ 99.12 wstETH');
+  assert.equal(minimumResult.display, minimum.value);
+  assert.equal(minimumResult.shortened, false);
+  assert.equal(format('99.9999 fxUSD', 'Minimum received').display, '99.9999 fxUSD');
+  assert.equal(format('99.9951 fxUSD', 'Minimum received').display, '99.9951 fxUSD');
+  assert.equal(format('0.000195994373861452 wstETH', 'Minimum converted deposit').display, '0.000195994373861452 wstETH');
+  assert.equal(format('0.000000000000000001 fxSAVE', 'Approval').display, '0.000000000000000001 fxSAVE');
   assert.equal(minimumResult.original, minimum.value);
   assert.equal(minimumResult.detail, minimum.title);
   const missing = format('Unavailable', 'Estimated collateral', 'The SDK quote does not deduct supply fees.');

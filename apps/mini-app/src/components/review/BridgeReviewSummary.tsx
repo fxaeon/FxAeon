@@ -9,12 +9,13 @@ import { reviewFactLabel } from './reviewHierarchy';
 import styles from './BridgeReviewSummary.module.css';
 import { ReviewTermRow } from './ReviewTermRow';
 
-function Recipient({ fact }: { fact: ReviewFact }) {
+export function BridgeRecipient({ fact }: { fact: ReviewFact }) {
   const [copyState, setCopyState] = useState<'idle' | 'copying' | 'copied' | 'unconfirmed'>('idle');
   const request = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => { request.current += 1; clearTimeout(timer.current); }, []);
   const copyRecipient = async () => {
+    if (copyState === 'copying') return;
     const current = ++request.current;
     clearTimeout(timer.current);
     setCopyState('copying');
@@ -30,7 +31,9 @@ function Recipient({ fact }: { fact: ReviewFact }) {
   if (!isAddress) return <ReviewTermRow fact={fact} displayLabel="Recipient" />;
   return <div data-review-fact={fact.label} className={styles.recipient}>
     <span className={styles.recipientLabel}>Recipient</span>
-    <button className={styles.recipientCopy} type="button" title={fact.value} aria-label={`Copy recipient address: ${fact.value}`} disabled={copyState === 'copying'} aria-busy={copyState === 'copying'} onClick={() => void copyRecipient()}>
+    <button className={styles.recipientCopy} type="button" title={fact.value}
+      aria-label={`Copy recipient address: ${fact.value}`} aria-disabled={copyState === 'copying'} aria-busy={copyState === 'copying'}
+      onClick={() => void copyRecipient()}>
       <GroupedAddress address={fact.value} className={styles.recipientPreview} />
       {copyState === 'copied' ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
     </button>
@@ -60,7 +63,7 @@ export function BridgeReviewSummary({ facts, allFacts }: { facts: readonly Revie
       <div className={styles.costGroup}>{remaining.filter(fact => ['Gas fee', 'Bridge fee', 'Protocol fee', 'f(x) fee'].includes(fact.label)).map(fact => <BridgeFact key={fact.label} fact={fact} />)}</div>
       {priceImpact && <BridgeFact fact={priceImpact} />}
       <div className={styles.context}>{remaining.filter(fact => !['Minimum received', 'Quoted minimum received', 'Price impact', 'Slippage', 'Total cost', 'Gas fee', 'Bridge fee', 'Protocol fee', 'f(x) fee'].includes(fact.label)).map(fact => fact.label === 'Recipient'
-        ? <Recipient key={`${fact.label}:${fact.value}`} fact={fact} />
+        ? <BridgeRecipient key={`${fact.label}:${fact.value}`} fact={fact} />
         : <BridgeFact key={`${fact.label}:${fact.value}`} fact={fact} />)}</div>
     </div>
   </section>;

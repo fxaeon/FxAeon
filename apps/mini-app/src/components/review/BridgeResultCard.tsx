@@ -3,8 +3,8 @@
 import type { ReactNode, Ref } from 'react';
 import { CheckCircle2, Clock3, ExternalLink, LoaderCircle, XCircle } from 'lucide-react';
 import { openExternalLink } from '@/lib/telegram';
-import { compactAddress } from '@/lib/addressPresentation';
 import type { ReviewFact } from '@/lib/fx/reviewFormatting';
+import { BridgeRecipient } from './BridgeReviewSummary';
 import { TransactionHero } from './TransactionHero';
 import styles from './BridgeResultCard.module.css';
 
@@ -72,7 +72,9 @@ export function BridgeResultCard({
       <BridgeReceiptRow chain={destinationChain} hash={destinationTxHash} simulated={simulated}
         status={delivered ? 'Confirmed' : destinationTxHash ? 'Confirming' : 'Pending'} />
     </div>}
-    {recipient && <div className={styles.recipient}><span>Recipient</span><span title={recipient}>{compactAddress(recipient)}</span></div>}
+    {recipient && <div className={styles.recipient}>
+      <BridgeRecipient key={recipient} fact={{ label: 'Recipient', value: recipient }} />
+    </div>}
     {retryAction}
 
     {conciseComplete && <div className={styles.completion}>{completionContent}</div>}

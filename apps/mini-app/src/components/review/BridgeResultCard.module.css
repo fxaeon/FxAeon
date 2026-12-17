@@ -13,9 +13,8 @@
 .receipt small { color: var(--mut); font-size: var(--fs-small); text-align: right; }
 .receipt > svg:last-child:not(:first-child) { flex-shrink: 0; color: var(--mut); }
 .receipt:focus-visible { border-radius: 5px; outline: 2px solid var(--focus-ring); outline-offset: 3px; }
-.recipient { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 36px; padding-top: 8px; font-size: 15px; }
-.recipient > span:first-child { color: var(--mut); }
-.recipient > span:last-child { min-width: 0; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.recipient { min-width: 0; margin-top: 4px; }
+.card[data-compact-complete] .recipient { margin-top: 12px; }
 .completion > section { margin-top: 16px; }
 @keyframes step-turn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .receipt > svg:first-child { animation: none !important; } }

@@ -4,5 +4,5 @@
   font: inherit;
   color: inherit;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: normal;
+  overflow-wrap: anywhere;
 }

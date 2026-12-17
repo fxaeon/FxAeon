@@ -6,20 +6,10 @@ export function revealDetailHeading(button: HTMLButtonElement) {
     const panelId = button.getAttribute('aria-controls');
     if (!scrollport || !panelId || button.getAttribute('aria-pressed') !== 'true') return;
 
-    const panel = document.getElementById(panelId);
-    const heading = Array.from(panel?.querySelectorAll<HTMLElement>('h2, h3, h4') ?? [])
-      .find(element => element.getClientRects().length > 0);
-    if (!heading) return;
-
-    const viewport = scrollport.getBoundingClientRect();
-    const title = heading.getBoundingClientRect();
-    const nav = button.closest('[role="group"]');
-    const section = nav?.parentElement;
-    if (!nav || !section) return;
-    const visibleTop = Math.max(viewport.top, nav.getBoundingClientRect().bottom);
-    if (title.bottom > viewport.bottom || title.top < visibleTop) {
-      // The nav can be pinned. Its section still marks the original scroll position.
-      scrollport.scrollTop += section.getBoundingClientRect().top - viewport.top;
-    }
+    const section = button.closest('[role="group"]')?.parentElement;
+    if (!section || !section.contains(document.getElementById(panelId))) return;
+    // A sticky tab can already be visible while the selected rows sit below the dock.
+    // Align the section in the app's own scrollport, clamped by its remaining height.
+    scrollport.scrollTop += section.getBoundingClientRect().top - scrollport.getBoundingClientRect().top;
   });
 }

@@ -49,6 +49,30 @@ test('bridge outcome uses verified source and destination amounts, never the req
   assert.match(html, /Recipient/);
 });
 
+test('bridge receipts keep the exact recipient visible in one accessible copy button', () => {
+  const recipient = '0xaBCd0123456789ABCDef0123456789aBCdef1234';
+  for (const state of ['pending', 'source_confirmed', 'destination_verified', 'failed'] as const) {
+    const html = render({ state, recipient, completionContent: state === 'destination_verified' ? 'Receipt' : undefined });
+    assert.equal(html.match(/data-review-fact="Recipient"/g)?.length, 1);
+    const buttons = [...html.matchAll(/<button\b[^>]*aria-label="Copy recipient address: [^"]+"[^>]*>(.*?)<\/button>/g)];
+    assert.equal(buttons.length, 1, state);
+    const [button, content] = buttons[0];
+    assert.match(button, /type="button"/);
+    assert.ok(button.includes(`aria-label="Copy recipient address: ${recipient}"`));
+    assert.equal(visible(content), recipient);
+    assert.match(content, /translate="no"/);
+    assert.match(content, /<wbr/);
+    assert.match(html, /role="status"/);
+  }
+});
+
+test('missing or incomplete recipients never offer a copy action', () => {
+  assert.doesNotMatch(render({ recipient: undefined }), /Recipient|Copy recipient address/);
+  const partial = render({ recipient: '0xabcd…1234' });
+  assert.match(visible(partial), /0xabcd…1234/);
+  assert.doesNotMatch(partial, /Copy recipient address/);
+});
+
 test('pending, source-only, failed and legacy amount-less proofs stay honest', () => {
   for (const state of ['pending', 'source_confirmed', 'failed'] as const) {
     const html = render({ state, receivedAmount: '999', destinationTxHash: DEST });

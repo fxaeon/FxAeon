@@ -1,11 +1,16 @@
 import type { ReviewFact } from '@/lib/fx/reviewFormatting';
 
+// The same limits must appear in the review, the change list and the exact formatter.
+export const REVIEW_MINIMUMS: ReadonlySet<string> = new Set([
+  'Minimum received', 'Quoted minimum received', 'Minimum fxSP', 'Final fxSAVE minimum',
+  'Minimum converted input', 'Minimum converted deposit', 'Minimum debt repaid',
+  'Minimum received (fxUSD leg)', 'Minimum received (USDC leg)',
+]);
+
 const ALWAYS_VISIBLE = new Set([
   'Amount', 'Deposit', 'Borrow', 'Debt added', 'Repay', 'Withdraw', 'fxSAVE', 'Receive', 'Asset',
   'Estimated fxSAVE received', 'Estimated received', 'Estimated fxUSD received', 'f(x) fee rate', 'Availability',
-  'Action', 'Position', 'Mode', 'Slippage', 'Minimum received', 'Quoted minimum received',
-  'Minimum fxSP', 'Final fxSAVE minimum', 'Minimum converted input', 'Minimum converted deposit',
-  'Minimum debt repaid', 'Minimum received (fxUSD leg)', 'Minimum received (USDC leg)',
+  'Action', 'Position', 'Mode', 'Slippage', ...REVIEW_MINIMUMS,
   'Estimated fxUSD payout', 'Estimated USDC payout', 'Queued fxSP', 'Claim payout',
   'Gas tier', 'Gas fee', 'f(x) fee', 'Total cost', 'Bridge fee', 'Loan-to-value',
 ]);

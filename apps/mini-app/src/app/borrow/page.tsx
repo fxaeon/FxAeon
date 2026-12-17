@@ -18,6 +18,7 @@ import { PageHeading, ProductSurface, StatusNotice } from '@/components/ProductU
 import product from '@/components/ProductUI.module.css';
 import { BorrowPositionCard, BorrowPositionManager, BorrowPositionsState } from '@/components/BorrowPositionCards';
 import { freshDisplayPrices } from '@/lib/displayPrices';
+import { normalizeFxProtocolError } from '@/lib/fx/errorNormalization';
 import { withReadDeadline } from '@/lib/fx/readFacade';
 import { copyText } from '@/lib/clipboard';
 import { positionPoolAddress } from '@/lib/fx/policy';
@@ -553,6 +554,15 @@ export default function BorrowPage() {
     });
   }, [deposit, market, mint, mode, repay, selected, selectedActionable, selectedKey, token, wallet.address, withdraw]);
 
+  const borrowCheckFailure = useCallback((cause: unknown) => {
+    const reason = normalizeFxProtocolError(
+      cause,
+      'The transaction could not be prepared. Check the inputs and network, then try again.',
+      mode === 'mint' ? 'depositAndMint' : 'repayAndWithdraw',
+    );
+    return `No transaction was sent. ${reason}`;
+  }, [mode]);
+
   const walletAddress = wallet.address?.toLowerCase();
   const initialRead = Boolean(walletAddress)
     && (sharedPositions.walletAddress?.toLowerCase() !== walletAddress
@@ -784,7 +794,7 @@ export default function BorrowPage() {
   };
   const review = showAction && <div data-flow-stage={reviewStage} className={presentation.action}>
     <ActionReview key={reviewRevision} surface="content" planBuilder={newPosition || !initialRead && !positionReadUnavailable ? planBuilder : null}
-      blocker={reviewBlocker} label={reviewLabel}
+      blocker={reviewBlocker} label={reviewLabel} retryCheckInEditor={borrowCheckFailure}
       triggerLabel={newPosition && capacity && mintWei && positiveDecimal(mint, 18) ? `Borrow ${formatReviewTriggerAmount(mintWei)} fxUSD` : undefined}
       operationLabel={mode === 'mint' ? selected ? 'Update collateral position' : 'Open collateral position' : manageOperationLabel}
       draftActionKey={draftActionKey} draftResumePath="/borrow" draftState={draftState} resumeReview={resumeReview}
