@@ -30,7 +30,7 @@ async function expectFullTarget(control: Locator) {
 }
 
 for (const width of [320, 390]) {
-  test(`Portfolio network filter keeps its compact pill and a full hit surface at ${width}px`, async ({ page }, info) => {
+  test(`Portfolio network filter fills its row with a full hit surface at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 844 });
     const publicRoot = resolve(__dirname, '../../public');
     await page.route('http://touch.lab/**', async route => {
@@ -47,13 +47,13 @@ for (const width of [320, 390]) {
     await page.evaluate(() => document.fonts.ready);
     await expectFullTarget(trigger);
     const appearance = await trigger.evaluate(element => ({
-      pillHeight: getComputedStyle(element, '::before').height,
+      triggerHeight: element.getBoundingClientRect().height,
       iconHeight: element.querySelector('svg:last-child')!.getBoundingClientRect().height,
       rowHeight: element.parentElement!.getBoundingClientRect().height,
     }));
-    expect(appearance.pillHeight).toBe('36px');
+    expect(appearance.triggerHeight).toBe(44);
     expect(appearance.iconHeight).toBe(12);
-    expect(appearance.rowHeight).toBe(36);
+    expect(appearance.rowHeight).toBe(appearance.triggerHeight);
     for (const y of [1, 43]) {
       await trigger.click({ position: { x: 20, y } });
       await expect(page.getByRole('menu', { name: 'Filter by network' })).toBeVisible();

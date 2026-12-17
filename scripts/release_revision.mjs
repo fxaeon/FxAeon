@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto';
-import { lstat, realpath, rename, unlink, writeFile } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { lstat, readdir, readFile, realpath, rename, unlink, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -40,6 +40,31 @@ async function requireReleaseDirectory(rootDir) {
     throw new Error('production build directory resolves outside apps/mini-app/dist');
   }
   return directory;
+}
+
+// Bind the complete set of public paths and bytes to the stamped release.
+// Keep this digest outside dist so the check never changes its own input.
+export async function releaseDigest(revision, { rootDir = REPO_ROOT } = {}) {
+  const directory = await requireReleaseDirectory(rootDir);
+  const digest = createHash('sha256');
+  async function visit(folder) {
+    const entries = await readdir(resolve(directory, folder), { withFileTypes: true });
+    entries.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+    for (const entry of entries) {
+      const path = folder + entry.name;
+      if (entry.isDirectory()) {
+        await visit(path + '/');
+        continue;
+      }
+      if (!entry.isFile()) throw new Error('Unexpected entry in production build');
+      const bytes = await readFile(resolve(directory, path));
+      digest.update(path).update('\0').update(createHash('sha256').update(bytes).digest());
+    }
+  }
+  await visit('');
+  const marker = JSON.parse(await readFile(resolve(directory, 'release.json'), 'utf8'));
+  if (marker.revision !== validateRevision(revision)) throw new Error('Production build revision mismatch');
+  return digest.digest('hex');
 }
 
 export async function writeReleaseRevision(revision, { rootDir = REPO_ROOT } = {}) {
@@ -151,10 +176,14 @@ export async function verifyReleaseRevision(revision, {
 
 async function main() {
   const [mode, revision, ...extra] = process.argv.slice(2);
-  if (extra.length > 0 || !revision || !['write', 'verify'].includes(mode)) {
-    throw new Error('usage: node scripts/release_revision.mjs <write|verify> <40-character-git-sha>');
+  if (extra.length > 0 || !revision || !['write', 'digest', 'verify'].includes(mode)) {
+    throw new Error('usage: node scripts/release_revision.mjs <write|digest|verify> <40-character-git-sha>');
   }
   const normalizedRevision = validateRevision(revision);
+  if (mode === 'digest') {
+    console.log(await releaseDigest(normalizedRevision));
+    return;
+  }
   if (mode === 'write') {
     const markerPath = await writeReleaseRevision(normalizedRevision);
     console.log(`Wrote release marker for ${normalizedRevision} to ${markerPath}`);

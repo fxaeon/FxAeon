@@ -74,6 +74,16 @@ for (const width of [320, 390, 1280]) {
     const box = await send.boundingBox();
     const main = await page.locator('main:visible').boundingBox();
     expect(Math.abs(box!.x + box!.width / 2 - main!.x - main!.width / 2)).toBeLessThanOrEqual(2);
+    const verticalOffset = () => page.locator('[data-flow-stage="input"]').evaluate(ticket => {
+      const port = ticket.closest('main')!;
+      const style = getComputedStyle(port);
+      const frame = port.getBoundingClientRect();
+      const rect = ticket.getBoundingClientRect();
+      const top = rect.top - frame.top - parseFloat(style.paddingTop);
+      const bottom = frame.bottom - rect.bottom - parseFloat(style.paddingBottom);
+      return Math.abs(top - bottom);
+    });
+    await expect.poll(verticalOffset).toBeLessThanOrEqual(2);
     await page.screenshot({ path: info.outputPath('move-empty.png') });
     await page.getByRole('button', { name: 'Reverse route to Ethereum', exact: true }).click();
     await expect(send).toContainText('Base');
@@ -81,7 +91,7 @@ for (const width of [320, 390, 1280]) {
     await send.getByRole('textbox').fill('1');
     await expect(quote).toContainText('Minimum received');
     await expect(quote).toContainText('Bridge fee');
-    expect((await send.boundingBox())!.y).toBeCloseTo(box!.y, 0);
+    await expect.poll(verticalOffset).toBeLessThanOrEqual(2);
     await page.screenshot({ path: info.outputPath('move-amount.png') });
     await expect(page.getByRole('button', { name: /Refresh quote/ })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);

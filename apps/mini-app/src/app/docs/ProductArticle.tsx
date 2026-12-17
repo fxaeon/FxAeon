@@ -18,19 +18,19 @@ const topicCards = <div className={styles.topicGrid}>
 
 export const productSections: { id: string; title: string; aliases?: string[]; content: ReactNode }[] = [
   { id: 'overview', title: 'Overview', content: <>
-    <p>FxAeon is an independent interface for f(x) Protocol. Use the web app or Telegram Mini App to trade ETH and BTC, save with fxSAVE, borrow fxUSD, and bridge supported assets. Your selected wallet confirms each transaction.</p>
+    <p>FxAeon is an independent interface for f(x) Protocol. These guides describe the FxAeon web app and Telegram Mini App. The <ExternalLink href="https://fx.aladdin.club/">official f(x) interface</ExternalLink> has its own controls and supported routes. You authorize each transaction in your selected wallet.</p>
     <h3 id="overview-networks">Choose the right network</h3>
     <p>The asset’s name is not enough to identify where it can be used. Check its network before funding an action.</p>
     <div className={styles.referenceTable}><table>
       <thead><tr><th>Action</th><th>Network</th><th>What you use</th></tr></thead>
       <tbody>
-        <tr><td>Trade</td><td>Ethereum</td><td>ETH or BTC long and short positions, with the input assets offered by the form.</td></tr>
+        <tr><td>Trade</td><td>Ethereum</td><td>ETH or BTC exposure through a long (xPOSITION) or short (sPOSITION).</td></tr>
         <tr><td>Earn</td><td>Ethereum</td><td>fxSAVE deposits, withdrawals, and claims. Deposit assets include fxUSD, USDC, and fxSP.</td></tr>
-        <tr><td>Borrow</td><td>Ethereum</td><td>ETH or BTC collateral positions with fxUSD debt.</td></tr>
+        <tr><td>Borrow</td><td>Ethereum</td><td>Mint fxUSD against ETH or BTC collateral through fxMINT.</td></tr>
         <tr><td>Move</td><td>Ethereum ↔ Base</td><td>fxUSD and fxSAVE, with ETH on the source network for fees.</td></tr>
       </tbody>
     </table></div>
-    <p>Bridging fxSAVE to Base does not move the Earn vault or make the Ethereum Earn form available on Base. Move it back to Ethereum to use that form.</p>
+    <p>Earn uses the Ethereum vault. To redeem fxSAVE held on Base, bridge the shares back to Ethereum first.</p>
     <h3 id="overview-assets">Understand the assets</h3>
     <ul>
       <li><strong>fxUSD</strong> is the protocol’s USD-pegged asset. Its market value can differ from one dollar.</li>
@@ -90,9 +90,9 @@ export const productSections: { id: string; title: string; aliases?: string[]; c
       <li><strong>Connection</strong> lets the app use the selected wallet account.</li>
       <li><strong>Token approval</strong> grants a specified contract an allowance to spend a token. It may be required before the action itself.</li>
       <li><strong>Position approval</strong> lets the reviewed contract act on an existing position. Check its position number and contract separately from any token allowance.</li>
-      <li><strong>Transaction confirmation</strong> submits the reviewed action to its network.</li>
+      <li><strong>Wallet confirmation</strong> authorizes the current step. Check its transaction hash and network receipt to see whether it succeeded.</li>
     </ul>
-    <p>The review names the first request. During a multi-step action, wallet progress identifies the current request and step number. Confirm only the request you expect. An approval receipt does not prove that the later trade, deposit, loan, or bridge completed.</p>
+    <p>Each approval and the action itself can require separate confirmations and network fees. In Telegram, use your wallet passkey for each transaction. With a browser wallet, check each prompt and return to the same FxAeon tab.</p>
     <div className={styles.callout}><p>Check the network, contract, asset, amount, recipient where applicable, and allowance in the wallet prompt. Disconnecting a wallet does not revoke an onchain token approval.</p></div>
     <h3 id="wallet-disconnect">Disconnect and reconnect</h3>
     <p>Choose <strong>Disconnect wallet</strong> in the wallet controls to stop using the selected account. In Telegram, the app remembers that choice for that Telegram identity on this browser when site storage is available, and keeps public routes browsable. Choose <strong>Sign in</strong> in the header or a product’s <strong>Connect wallet</strong> action to reconnect; reopening alone does not override the saved disconnect choice. Disconnecting does not delete the wallet, release its reserved place, or resolve a transaction whose result is unknown.</p>
@@ -104,22 +104,28 @@ export const productSections: { id: string; title: string; aliases?: string[]; c
     <p>If an earlier step already submitted, inspect it in <a href="/history">History</a> before restarting. Read <a href="/docs/guide/review">Review &amp; confirmation</a> for changed quotes, sequential requests, and completed results.</p>
   </> },
   { id: 'trade', title: 'Trade & leverage', content: <>
-    <p>Trade opens ETH and BTC long or short positions on Ethereum through f(x) Protocol. Leverage increases exposure to price changes and can accelerate losses as well as gains.</p>
+    <p><a href="/trade">Trade</a> opens leveraged ETH or BTC positions on Ethereum. A long gains when the market rises and a short gains when it falls, before costs. Leverage magnifies losses as well as gains.</p>
     <h3 id="trade-before">Before you start</h3>
     <p>Connect the wallet that will own the position. Hold an input asset offered by the form and ETH on Ethereum for fees. Read <a href="/docs/guide/risks">Risks &amp; rebalancing</a> before choosing leverage.</p>
     <h3 id="trade-steps">Open a position</h3>
     <ol>
-      <li><strong>Choose the market and side.</strong> Select ETH or BTC, then Long or Short. A long benefits from a price rise; a short benefits from a fall, before costs and protocol effects.</li>
+      <li><strong>Choose the market and side.</strong> Select ETH or BTC, then Long (xPOSITION) or Short (sPOSITION).</li>
       <li><strong>Choose the input and amount.</strong> The asset picker lists the supported inputs. Max accounts for the route’s requirements where a spendable maximum can be checked.</li>
-      <li><strong>Set leverage.</strong> Stay within the displayed live pool range. Use the slider to set your target exposure.</li>
-      <li><strong>Review and confirm.</strong> Check the estimated collateral and debt, minimums, execution terms, fees, and available risk estimates. Confirm each requested step in your wallet.</li>
+      <li><strong>Set leverage.</strong> Choose a preset or use the slider. If pool limits change, check the updated target before reviewing again. Costs and rounding can change effective leverage.</li>
+      <li><strong>Review and confirm.</strong> Compare the estimated execution price, collateral, debt, conversion minimums and fees. Check how far the market can move before rebalancing, then confirm each step in your wallet.</li>
     </ol>
-    <p>The ticket’s preview belongs to its current inputs. Changing an input clears the earlier figures. Preparing a review checks and simulates the route again; a preview alone is not a transaction.</p>
     <h3 id="trade-example">How leverage changes your equity</h3>
-    <p>A simplified long with $100 of equity, $300 of collateral, and $200 of debt has 3× leverage. A 10% collateral-price rise would leave $130 of equity; a 10% fall would leave $70. This arithmetic excludes fees, funding, and rebalancing. It is not a forecast for a live position.</p>
-    <h3 id="trade-rebalancing">Read the position’s risk</h3>
-    <p>The public funding display is a gross collateral charge. A review can show a current net funding rate per eight hours when the required pool and price inputs are verified. These are variable rate snapshots, not a fixed future cost or a total already paid.</p>
-    <p>The review can show the Liquidation Brake and the separate liquidation price. Both are estimates based on the quoted position and the pool’s risk thresholds, expressed in USD per stETH or WBTC. Rebalancing reduces exposure; it does not return lost equity or guarantee protection from liquidation. See the <ExternalLink href="https://fxprotocol.gitbook.io/fx-docs/f-x-protocol-mechanisms/rebalancing-the-position-liquidation-brake">protocol’s rebalancing mechanism</ExternalLink>.</p>
+    <p>Equity is collateral value minus debt. With $100 of equity, a 3× target gives about $300 of market exposure. The two sides reach that exposure differently.</p>
+    <ul>
+      <li><strong>Long.</strong> A position with $300 of wstETH or WBTC backing owes $200 in fxUSD. A 10% fall in the collateral price leaves $70 of equity.</li>
+      <li><strong>Short.</strong> A position with $400 in fxUSD collateral owes $300 worth of wstETH or WBTC. A 10% rise in the borrowed asset’s price leaves $70 of equity.</li>
+    </ul>
+    <p>Both examples assume fxUSD stays at $1 and exclude fees, funding and rebalancing. On an ETH short, the stETH value of wstETH debt can also grow as staking rewards accrue.</p>
+    <h3 id="trade-rebalancing">Rebalance price and Liquidation Brake</h3>
+    <p>The ticket’s <strong>Rebalance price</strong> appears as <strong>Liquidation Brake</strong> in review. At this estimated threshold, f(x) can use part of the collateral to repay debt. The smaller position gains less if the market recovers. A fast move can still reach the separate liquidation threshold. Read <a href="/docs/guide/risks#risks-rebalancing">how rebalancing works</a>.</p>
+    <h3 id="trade-costs">Fees and funding</h3>
+    <p>The <strong>f(x) fee</strong> can apply to the collateral or debt you add or remove. With leverage, the amount subject to fees can exceed your deposit. Check the quoted token amounts when opening, adjusting or closing. Ethereum gas is separate. See <a href="/docs/guide/fees">Fees &amp; slippage</a>.</p>
+    <p><strong>Market conditions</strong> shows the pool’s gross funding charge on collateral per eight hours. <strong>Off</strong> means the current charge is zero. When FxAeon verifies the opposite pool’s earnings offset and prices, review can show a net rate. A negative net rate indicates earnings. Rates can change while you hold the position.</p>
     <h3 id="trade-questions">After submission</h3>
     <p>A confirmed result identifies the action and links its transaction. Choose <strong>View position</strong> to inspect the position; it may need a fresh chain read before its current values appear. Later changes belong in <a href="/positions">Positions</a>, with a separate review for each action.</p>
     <p>If the wallet rejects, the quote changes, or a step fails, read the status before retrying. Use <a href="/docs/guide/history">History &amp; recovery</a> when a hash already exists.</p>
@@ -143,7 +149,7 @@ export const productSections: { id: string; title: string; aliases?: string[]; c
     <p>For borrowing actions, use <a href="/docs/guide/borrow">Borrow fxUSD</a>. For a partial or unclear result, use <a href="/docs/guide/history">History &amp; recovery</a>.</p>
   </> },
   { id: 'earn', title: 'Earn with fxSAVE', content: <>
-    <p><a href="/earn">Earn</a> deposits into fxSAVE and manages withdrawals on Ethereum. fxSAVE is a vault share, so the number of shares you hold and the assets they represent are separate values. Its APY is variable.</p>
+    <p><a href="/earn">Earn</a> uses the fxSAVE auto-compounding vault on Ethereum. The vault reinvests rewards from the fxUSD/USDC Stability Pool. The value of each share can change even when your fxSAVE balance stays the same.</p>
     <h3 id="earn-before">Before you start</h3>
     <p>Use the wallet that owns your assets and keep ETH on Ethereum for fees. Deposits support fxUSD, USDC, and fxSP. Withdrawals spend fxSAVE shares, not the displayed USD estimate of those shares.</p>
     <h3 id="earn-steps">Deposit into fxSAVE</h3>
@@ -155,67 +161,69 @@ export const productSections: { id: string; title: string; aliases?: string[]; c
     </ol>
     <h3 id="earn-deposit-protection">Understand the deposit minimum</h3>
     <p>For routed fxUSD and USDC deposits, your selected slippage sets a minimum checked in <strong>fxSP base-pool-share units</strong>. It is not a separately enforced final fxSAVE minimum. A direct fxSP deposit has no routed minimum-output floor.</p>
-    <p>The review keeps an estimated fxSAVE output separate from a minimum expressed in fxSP. Read the units rather than treating those figures as interchangeable. The <a href="/docs/sdk/earn#depositFxSave">deposit method reference</a> explains the integration limitation.</p>
     <h3 id="earn-withdraw">Choose a withdrawal route</h3>
-    <p>Select <strong>Withdraw</strong>, enter the fxSAVE shares to redeem, and choose the receive asset or withdrawal route.</p>
+    <p>Select <strong>Withdraw</strong>, enter the number of fxSAVE shares to redeem and choose a method. Check the current cooldown and instant fee beside the options.</p>
     <div className={styles.referenceTable}><table>
       <thead><tr><th>Route</th><th>Result</th><th>What to check</th></tr></thead>
       <tbody>
-        <tr><td>Instant</td><td>Redeem into the selected fxUSD or USDC receive asset without a cooldown.</td><td>The instant-exit fee and conversion minimums. Max slippage changes the applicable conversion limit, not the fee.</td></tr>
-        <tr><td>After cooldown</td><td>Request a withdrawal, then submit a separate claim for fxUSD and USDC when ready.</td><td>The current cooldown and claim status. Network fees apply to both request and claim.</td></tr>
-        <tr><td>Direct to fxSP</td><td>Redeem fxSAVE directly into Stability Pool shares.</td><td>This is an fxSP payout, not fxUSD or USDC. It has no queued claim or cooldown; network fees still apply.</td></tr>
+        <tr><td>After cooldown</td><td>Request now and claim later. The payout can include both fxUSD and USDC.</td><td>You avoid the instant fee. Both transactions require ETH for gas.</td></tr>
+        <tr><td>Instant</td><td>Choose fxUSD or USDC. Receive it on confirmation.</td><td>The pool deducts the instant fee before conversion. Review the payout estimate and conversion limits.</td></tr>
+        <tr><td>fxSP</td><td>Receive Stability Pool shares directly.</td><td>No cooldown or later claim. You still hold pool shares and pay gas.</td></tr>
       </tbody>
     </table></div>
-    <p>The form reads the current instant-exit fee and cooldown. Check the actual review rather than assuming an old rate or waiting period. The <ExternalLink href="https://fxprotocol.gitbook.io/fx-docs/developers/integrating-fxsave">protocol’s redemption documentation</ExternalLink> describes the underlying withdrawal methods.</p>
     <h3 id="earn-claim">Claim a queued withdrawal</h3>
-    <p>A confirmed request queues a redemption; it does not pay out immediately. Earn and Portfolio expose its claim status. When a fresh read says it is ready, open the claim, review it, and confirm the separate transaction. The pending quantity is recorded in fxSP; payout previews are estimates of fxUSD and USDC, not fixed final amounts.</p>
-    <h3 id="earn-questions">Understand the return and result</h3>
-    <p>The vault compounds Stability Pool rewards. A quoted APY is an annualized display rate, not a guaranteed return or your earnings to date. Read the <ExternalLink href="https://fxprotocol.gitbook.io/fx-docs/f-x-protocol-mechanisms/stability-pool">Stability Pool and fxSAVE explanation</ExternalLink> and <a href="/docs/guide/risks">risk guide</a> before depositing.</p>
-    <p><strong>Current APY</strong> is the yield estimate quoted by f(x) Protocol. The historical <strong>APY</strong> chart uses the USD value of one fxSAVE share from the Ethereum contract. Each point shows the annual yield if the preceding 30 days of share growth repeated at the same compounded rate for 365 days. <strong>Share value</strong> shows the underlying USD observations. The 7-, 30- and 90-day breakdown rows average the daily historical APYs in each period.</p>
-    <p>Wait for the confirmed receipt and a refreshed balance or claim status. If a read fails, retry the read; if an action submitted, check <a href="/history">History</a> before sending another request. fxSAVE held on Base must return to Ethereum to use Earn here.</p>
+    <p>After the request confirms, the pending amount is recorded in fxSP. Return with the same wallet and check Earn or Portfolio. When the withdrawal is ready, review the estimated fxUSD and USDC amounts and confirm the separate claim. Check the receipt for the actual payout. See the <ExternalLink href="https://fxprotocol.gitbook.io/fx-docs/developers/integrating-fxsave">fxSAVE redemption methods</ExternalLink>.</p>
+    <h3 id="earn-questions">Read APY and share value</h3>
+    <p><strong>Current APY</strong> is the variable annual yield estimate quoted by f(x) Protocol, not a guaranteed return. <strong>Share value</strong> shows the USD value of one fxSAVE share over time.</p>
+    <p>Each historical <strong>APY</strong> point compounds the preceding 30 days of share value changes over a 365-day year. The 30D and 90D controls change how much history you see. <strong>APY Breakdown</strong> averages daily APYs over 7, 30 and 90 days. A missing day leaves that average unavailable.</p>
+    <h3 id="earn-activity">Read Recent Vault Activity</h3>
+    <p>Each row covers one finalized Ethereum transaction across the whole vault. <strong>Net (fxSAVE)</strong> measures shares. Mint (+) and Burn (−) show the net change in supply. When supply stays flat, Transfer adds up each recipient’s net gain once, so routing the same shares through several addresses counts once.</p>
+    <p>Open the transaction hash for the events on Etherscan. Use <a href="/history">History</a> for your own wallet’s activity.</p>
   </> },
   { id: 'borrow', title: 'Borrow fxUSD', content: <>
-    <p><a href="/borrow">Borrow</a> uses an ETH or BTC collateral position on Ethereum to borrow fxUSD. You can later add collateral, borrow more, repay debt, or withdraw collateral within the position’s limits.</p>
+    <p><a href="/borrow">Borrow</a> uses f(x) Protocol’s fxMINT to mint fxUSD against ETH or BTC collateral on Ethereum. The protocol quotes <strong>0% annual interest</strong> on the loan. Opening, repayment, funding and network fees can still apply.</p>
     <h3 id="borrow-before">Before you start</h3>
     <p>Connect the wallet that will own the position. The form accepts ETH, WETH, stETH, wstETH, or WBTC as offered for the selected market, and ETH on Ethereum pays network fees. Read <a href="/docs/guide/risks">Risks &amp; rebalancing</a> before adding debt.</p>
     <h3 id="borrow-steps">Open a loan</h3>
     <ol>
       <li><strong>Choose collateral.</strong> Select the asset and enter the amount to deposit.</li>
-      <li><strong>Enter fxUSD to borrow.</strong> The form estimates the borrowing limit and resulting loan-to-value (LTV). Its usable limit includes a buffer below the pool maximum.</li>
+      <li><strong>Enter fxUSD to borrow.</strong> Enter an amount or choose a target loan-to-value (LTV), the ratio of debt to collateral value. Max includes a buffer below the pool limit.</li>
       <li><strong>Review the loan.</strong> Check collateral, net fxUSD received, debt added, resulting LTV, fees, and any available risk estimates.</li>
       <li><strong>Confirm the requests.</strong> A token approval may precede the borrowing transaction. Inspect the confirmed result and refreshed position afterward.</li>
     </ol>
-    <h3 id="borrow-questions">Understand the borrowing cost</h3>
-    <p>Debt added can exceed the fxUSD delivered to your wallet. The protocol charges opening and closing fees and can apply temporary funding charges. A base rate of zero does not establish the current total borrowing cost. An unavailable rate means the current charge is unknown.</p>
-    <p><strong>Funding Rate</strong> shows the charge on collateral per eight hours. Net funding includes the verified short-pool offset. Gross funding shows the charge before that offset. Funding can change while a position is open. At a lower LTV, the same collateral charge costs more relative to your fxUSD debt. Open the rate’s info icon to check its basis.</p>
-    <p><strong>Avg Funding Cost (1Y)</strong> is the time-weighted annualized gross charge on collateral over the past year, before any offset. On the Rates tab, choose a period and switch between APR and the eight-hour rate. The cost for your position depends on its collateral and how long you held it.</p>
-    <p>The <ExternalLink href="https://fxprotocol.gitbook.io/fx-docs/f-x-protocol-mechanisms/fxmint-borrowing-fxusd-against-your-btc-and-eth">protocol’s fxMINT documentation</ExternalLink> explains debt, fees, and temporary borrowing costs. Use the current review for the action’s amounts.</p>
+    <h3 id="borrow-questions">What can a 0% interest loan cost?</h3>
+    <p>The opening fee reduces the fxUSD you receive, so <strong>Debt added</strong> can exceed your payout. A closing fee applies to the debt you repay.</p>
+    <p>Under certain market conditions, f(x) can apply temporary funding charges to the <strong>entire collateral</strong>. For example, a $1 charge on $400 of collateral is 0.25% of collateral. If you borrowed $100, that same charge is 1% of your debt.</p>
+    <ul>
+      <li><strong>Funding Rate</strong> shows the current charge per eight hours. Open its info icon to check the basis. FxAeon shows gross funding unless it verifies that the short-pool offset is zero. An unavailable rate means the cost is unknown.</li>
+      <li><strong>Avg Funding Cost (1Y)</strong> shows the time-weighted gross APR on collateral over the past 365 days. In <strong>Rates</strong>, choose a period and switch between APR and the eight-hour rate.</li>
+    </ul>
+    <p>Funding can change while the loan is open. Check the current review and the <ExternalLink href="https://fxprotocol.gitbook.io/fx-docs/f-x-protocol-mechanisms/fxmint-borrowing-fxusd-against-your-btc-and-eth">fxMINT borrowing rules</ExternalLink>.</p>
     <h3 id="borrow-manage">Manage collateral and debt</h3>
-    <p>Under <strong>Your positions</strong>, select the loan and choose <strong>Add collateral</strong>, <strong>Borrow more</strong>, <strong>Repay debt</strong>, or <strong>Withdraw collateral</strong>. Where offered, combine repayment with withdrawal or collateral with borrowing. A long in Positions can open Borrow through <strong>Borrow against this position</strong>.</p>
-    <p>Borrowing more or withdrawing collateral can increase LTV and reduce the risk margin. Adding collateral or repaying can lower it. The review compares current and estimated resulting terms for an existing position.</p>
+    <p>Open <strong>Your positions</strong> and select a loan. Repay debt with <strong>Repay</strong> or increase collateral with <strong>Add</strong> to lower LTV. Choosing <strong>Borrow</strong> or <strong>Withdraw</strong> can raise LTV and move the position closer to rebalancing.</p>
+    <p>To combine changes, choose <strong>Repay and withdraw together</strong> or <strong>Add collateral and borrow together</strong>. Review the resulting debt and LTV. A falling collateral price can trigger the same <a href="/docs/guide/risks#risks-rebalancing">Liquidation Brake</a> as a leveraged long.</p>
     <h3 id="borrow-after">After confirmation</h3>
-    <p>The receipt establishes the confirmed transaction; a subsequent chain read supplies current debt and collateral. Wait for that read before treating an estimated outcome as the updated position. If a request fails after an approval succeeds, check <a href="/docs/guide/history">History &amp; recovery</a> before starting over.</p>
+    <p>Wait for the position to refresh before checking your updated debt and collateral. If a request fails after approval, check <a href="/docs/guide/history">History &amp; recovery</a> before starting over.</p>
   </> },
   { id: 'move', title: 'Move between chains', content: <>
-    <p><a href="/move">Move</a> bridges fxUSD and fxSAVE between Ethereum and Base through the f(x) LayerZero route. Source confirmation and destination delivery are separate events.</p>
+    <p><a href="/move">Move</a> bridges fxUSD or fxSAVE between Ethereum and Base through LayerZero. For a transfer on the same network, use <a href="/send">Send</a>.</p>
     <h3 id="move-before">Before you start</h3>
-    <p>Hold the selected asset and enough ETH for fees on the source network. Verify the destination network and recipient. A token’s balance on one chain does not pay for an action on the other.</p>
+    <p>Keep ETH on the sending network for both the quoted <strong>Bridge fee</strong> and source network gas. The recipient will need ETH on the destination network to send the tokens onward.</p>
     <h3 id="move-steps">Send assets to the other chain</h3>
     <ol>
       <li><strong>Choose the direction.</strong> The Send and Receive panels name the two networks. Use the direction control between them to reverse the route.</li>
-      <li><strong>Choose asset and amount.</strong> Select fxUSD or fxSAVE and enter an amount. Minimum received and Bridge fee appear below Recipient. Standard routes update the quote automatically while the form is open.</li>
+      <li><strong>Choose asset and amount.</strong> Enter fxUSD or fxSAVE. Compare the estimated receipt with <strong>Minimum received</strong>. FxAeon rounds the requested amount down to four decimals for this minimum. For example, 1.23456 fxUSD sets a floor of 1.2345 fxUSD.</li>
       <li><strong>Check the recipient.</strong> The bridge defaults to your connected wallet. Choose <strong>Set recipient</strong>, enter the destination address, and select <strong>Save address</strong>. To restore your connected address, reopen the editor and choose <strong>Use your wallet</strong>.</li>
       <li><strong>Review and send.</strong> Check both networks, token identity, full recipient, amount, minimum, bridge fee, and network fee. Confirm any required token approval, then the send.</li>
     </ol>
     <h3 id="move-delivery">Follow delivery</h3>
-    <p>A confirmed source transaction means the transfer started; it does not prove the destination wallet received funds. FxAeon tracks matching bridge events and shows destination delivery separately. Sent and received amounts are reported from verified events when available, rather than copied from the earlier quote.</p>
-    <p>If delivery is unverified or delayed, keep the transaction record and inspect its receipt links in <a href="/history">History</a>. Do not repeat the transfer just because the source confirmed before delivery appeared. See <a href="/docs/guide/troubleshooting#help-delivery">Sent but not received</a>.</p>
+    <p><strong>Source confirmed</strong> means the source transaction succeeded. FxAeon verifies destination delivery separately by matching the bridge message, recipient and amount to a receive event on the other network.</p>
+    <p>If delivery is delayed, keep the transaction hash and check both networks in <a href="/history">History</a>. Sending again can create a second transfer. See <a href="/docs/guide/troubleshooting#help-delivery">Sent but not received</a>.</p>
     <h3 id="move-questions">Custom bridge contracts</h3>
-    <p>The settings gear contains <strong>Expert mode · custom contracts</strong>. It accepts source and destination OFT contracts and, where needed, an Ethereum approval token for adapter routes. Use it only when you can verify those contracts and their connection. Passing the form’s checks does not make an arbitrary token trusted or guarantee delivery.</p>
-    <p>The supported default routes need no custom addresses. For exact SDK constraints, see <a href="/docs/sdk/bridge">Bridge methods</a>. Bridging fxSAVE to Base does not enable Earn withdrawals on Base in this app.</p>
+    <p>Standard routes supply the contracts. <strong>Expert mode · custom contracts</strong> lets you enter both OFT contracts and, for some Ethereum routes, the underlying token to approve. Verify each address independently. Even a contract that passes the peer and quote checks can put approved funds at risk.</p>
   </> },
   { id: 'review', title: 'Review & confirmation', content: <>
-    <p>A review is the point where you check what the current action will ask your wallet to do. Preparing or opening it does not submit a transaction. While the review is being prepared, Back returns to the form. Close an open review to edit your inputs. Once the wallet requests confirmation, accept or decline there.</p>
+    <p>Opening a review prepares the quote. You can go back to edit the form before signing. Once a request opens in your wallet, accept or decline it there.</p>
     <h3 id="review-amounts">Read the amount first</h3>
     <p>The main rows show the assets and amounts at stake. Their secondary line identifies the role—such as Deposit, Estimated, or Received—and the relevant network or USD estimate. An expected output, a minimum, and debt added answer different questions.</p>
     <ul>
@@ -229,13 +237,13 @@ export const productSections: { id: string; title: string; aliases?: string[]; c
     <p>Review the amounts, fees, recipient, and risk before confirming. An unavailable term means its value has not been established.</p>
     <h3 id="review-requests">Confirm sequential wallet requests</h3>
     <ol>
-      <li>Check the selected account, network, amounts, recipient where applicable, limits, and fees.</li>
-      <li>Choose the review’s action. If a token or position approval is needed, the wallet can ask for it first.</li>
-      <li>Wait for the app to verify that step. Confirm the next requested transaction only when its description matches the review.</li>
+      <li>Check the sender, network, amounts, recipient, limits and fees. Decline any wallet prompt that differs from the review.</li>
+      <li>If the first request is an approval, verify the contract and token allowance or position number. The approval gives that contract permission to act.</li>
+      <li>After an approval confirms, check the next request separately. The trade, deposit, loan or bridge still needs its own confirmation.</li>
     </ol>
-    <p>If the quote expires or signing-relevant terms change, inspect the updated review and choose the action again. If you reject a request or change accounts, FxAeon does not resend automatically. Earlier confirmed steps still matter even when a later step fails.</p>
+    <p>If the quote expires or terms change, review the new amounts. If you stop after approval, the allowance can remain active. Check the receipts first. When FxAeon offers <strong>Continue action</strong>, return to the form and prepare a fresh review.</p>
     <h3 id="review-result">Distinguish a quote from a receipt</h3>
-    <p>Submitted means a transaction hash was returned. Confirmed means its matching receipt was verified. Completed token movements come from verified receipts; reviewed amounts remain separately labelled when retained for comparison. Position values can still be refreshing after confirmation. A bridge additionally needs verified destination delivery.</p>
+    <p><strong>Submitted</strong> means the wallet returned a transaction hash. <strong>Confirmed</strong> means FxAeon verified a successful receipt for that step. Check the action receipt for token movements. Position values may still be refreshing, and Move tracks destination delivery separately.</p>
     <p>USD amounts use current display prices. A dollar figure shown now beside a receipt is not a price recorded at the time of that transaction. Exact token amounts and network fees are the evidence to inspect.</p>
     <p>Use <a href="/docs/guide/history">History &amp; recovery</a> for a saved or partially completed action, and <a href="/docs/guide/fees">Fees &amp; slippage</a> for cost and limit definitions.</p>
   </> },
@@ -248,12 +256,12 @@ export const productSections: { id: string; title: string; aliases?: string[]; c
       <li><strong>Bridge fee</strong> pays for the cross-chain messaging route and is quoted separately from source transaction gas.</li>
       <li><strong>Funding or borrowing cost</strong> can affect positions over time. A missing current rate is not a zero rate.</li>
     </ul>
-    <p>Protocol rates can change through governance. Read the <ExternalLink href="https://fxprotocol.gitbook.io/fx-docs/f-x-protocol-mechanisms/fees">official fee categories</ExternalLink> and use the current review for your action’s quoted amounts. A failed onchain transaction can still incur a network fee.</p>
+    <p>Governance can change protocol rates. Check the current review for your quoted amounts. A failed onchain transaction can still incur a network fee.</p>
     <h3 id="fees-gas">Keep enough ETH on the source network</h3>
     <p>A network fee marked <strong>max</strong> is a reviewed upper amount rather than the amount already charged. Inspect the exact native fee value as well as its USD estimate. You also need any ETH sent by the action itself and, for Move, its bridge fee.</p>
     <p>If ETH is short, the review identifies the network and the amount to add when it can establish one. <strong>Receive ETH</strong> opens the funding path. Add funds on that network and prepare a fresh review. A verified receipt supplies the actual charged network fee after execution.</p>
     <h3 id="fees-slippage">Set the applicable slippage limit</h3>
-    <p>Max slippage is the adverse price movement you permit between quote and execution. A lower tolerance can cause a transaction to revert; a higher tolerance permits a less favorable execution. It is different from the protocol fee and price impact.</p>
+    <p>Max slippage limits the adverse price movement you accept between quote and execution. A tighter limit can cause a revert. A wider one permits worse execution. The <ExternalLink href="https://fxprotocol.gitbook.io/fx-docs/f-x-protocol-mechanisms/fees">f(x) fee schedule</ExternalLink> says the protocol can retain unused trading slippage for Stability Pool incentives.</p>
     <p>The gear on Trade, position actions, routed fxSAVE deposits, and applicable instant fxSAVE withdrawals offers 0.1%, 0.5%, 1%, 2%, or a custom value from <strong>0.1% to 2%</strong> in 0.01 percentage-point increments. The default is 0.5%. Routed fxSAVE deposits apply slippage to the <a href="/docs/guide/earn#earn-deposit-protection">base-pool-share minimum</a>, not a final fxSAVE minimum. Borrow and Move retain their action-specific limits.</p>
     <h3 id="fees-settings">Wallet and saved settings</h3>
     <p>Network speed applies to the built-in wallet. An external wallet controls its own gas settings, so a form with only gas settings can hide the gear for that wallet. Settings are saved on this device and update open forms. Always read the wallet prompt and the current review before confirming.</p>
@@ -264,13 +272,14 @@ export const productSections: { id: string; title: string; aliases?: string[]; c
     <h3 id="risks-leverage">Leverage and collateral prices</h3>
     <p>Leverage increases sensitivity to price changes. A falling collateral value can raise a long or borrowing position’s LTV; a price rise can hurt a short. Fees, funding, and position changes also affect the margin. Use the current pool and position data rather than a fixed percentage from an example.</p>
     <h3 id="risks-rebalancing">Rebalancing is distinct from liquidation</h3>
-    <p>At the rebalance threshold, protocol operations can reduce a position’s debt and collateral to bring leverage back toward its permitted range. This changes the exposure left in the position. It does not restore equity already lost, and liquidation can still occur.</p>
+    <p>At the rebalance threshold, a keeper can trigger the Liquidation Brake. For a long or fxMINT loan, the protocol uses collateral to reduce fxUSD debt. For a short, a keeper repays part of the borrowed asset and receives fxUSD collateral. A keeper reward can further reduce equity.</p>
+    <p>Rebalancing can happen repeatedly. If prices move too fast or keepers cannot act in time, liquidation can consume the remaining equity. The estimated threshold offers no guaranteed exit price.</p>
     <p>FxAeon’s rebalance and liquidation prices are estimates where fresh inputs are available. They use the pool’s accounting asset, which may differ from the wallet token you deposited. Read the <ExternalLink href="https://fxprotocol.gitbook.io/fx-docs/f-x-protocol-mechanisms/rebalancing-the-position-liquidation-brake">rebalancing mechanism</ExternalLink> and <ExternalLink href="https://fxprotocol.gitbook.io/fx-docs/risk-management/risk-parameters">current protocol risk parameters</ExternalLink>.</p>
     <h3 id="risks-protocol">Protocol-wide conditions</h3>
     <p>The protocol’s risk framework includes rebalancing, liquidation, reserves, bad-debt redistribution, and recapitalization. If reserves cannot cover bad debt, losses can reach other leveraged positions. Severe insolvency can restrict operations or halt new positions. These mechanisms do not guarantee principal.</p>
     <p>The <ExternalLink href="https://fxprotocol.gitbook.io/fx-docs/risk-management/risk-framework">official risk framework</ExternalLink> is the source for those system-wide rules.</p>
     <h3 id="risks-other-assets">Vaults, stablecoins, and bridges</h3>
-    <p>fxUSD’s peg and fxSAVE’s variable yield are not fixed-dollar guarantees. Vault shares depend on underlying assets and protocol operations. A cross-chain transfer also depends on its bridge and destination chain; source confirmation alone is not delivery.</p>
+    <p>fxUSD or USDC can trade below $1. A loss in the Stability Pool can reduce the value of fxSAVE shares. Smart contract failures, incorrect oracle prices and bridge exploits can cause losses. A network outage can delay a repayment, withdrawal or delivery when you need it most.</p>
     <h3 id="risks-checks">Use the information available</h3>
     <ul>
       <li>Inspect the current position, token units, fees, and limits before signing.</li>
@@ -296,6 +305,9 @@ export const productSections: { id: string; title: string; aliases?: string[]; c
       <dt>Debt</dt><dd>The obligation recorded for the position. Debt added can exceed the net tokens received.</dd>
       <dt>Equity or position value</dt><dd>The estimated value remaining after debt, in the position’s valuation context. It is not a close quote.</dd>
       <dt>Leverage</dt><dd>Exposure relative to equity. A requested target and quoted effective leverage can differ after costs.</dd>
+      <dt>xPOSITION and sPOSITION</dt><dd>The f(x) names for a leveraged long and short, respectively. A long owes fxUSD. A short owes the borrowed market asset.</dd>
+      <dt>fxMINT</dt><dd>The f(x) borrowing mechanism behind Borrow. A collateral deposit backs newly minted fxUSD debt.</dd>
+      <dt>Funding</dt><dd>A variable charge on collateral. A net rate accounts for earnings from the opposite pool.</dd>
       <dt>Loan-to-value (LTV)</dt><dd>Debt divided by collateral value, expressed as a percentage.</dd>
       <dt>Liquidation Brake</dt><dd>The estimated pool price at which rebalancing can reduce collateral and debt. The review shows the separate liquidation price when available.</dd>
       <dt>Liquidation</dt><dd>A protocol process for handling a position under its liquidation conditions, which can cause losses.</dd>

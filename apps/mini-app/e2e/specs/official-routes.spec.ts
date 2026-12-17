@@ -680,7 +680,7 @@ test.describe("browser wallet connection", () => {
     await page.getByRole('button', { name: 'Save address', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Transfer recipient' })).toContainText('0x1111000000000000000000000000000000002222');
     await recipient.click();
-    await page.getByRole('button', { name: 'Use your wallet', exact: true }).click();
+    await page.getByRole('button', { name: 'Clear recipient', exact: true }).click();
     await expect(recipient).toHaveAttribute('aria-expanded', 'false');
     await expect(page.locator('#move-recipient-address')).toBeHidden();
     await expect(page.locator(".reviewTrigger").getByRole("button", { name: "Connect wallet", exact: true })).toBeVisible();
