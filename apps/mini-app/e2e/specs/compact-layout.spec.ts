@@ -76,6 +76,19 @@ test.describe('fixed dock clearance', () => {
   });
 });
 
+test('short phones show the whole Earn and Borrow action before scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const route of ['/earn', '/borrow']) {
+    await page.goto(route);
+    const main = page.locator('main.app-content-tabs:visible');
+    const action = main.locator('.reviewTrigger .button-primary').first();
+    await expect(action).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await expect(action).toBeInViewport({ ratio: 1 });
+    expect(await main.evaluate(el => el.scrollTop)).toBe(0);
+  }
+});
+
 test('baseline forms clear navigation and Move restores its position after clearing the quote', async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
   // Exercise the settled error shape, including Borrow's 44px retry row.

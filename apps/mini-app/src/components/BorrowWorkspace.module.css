@@ -300,6 +300,13 @@
   .layout { row-gap: 6px; }
 }
 
+@media (max-width: 839px) and (max-height: 679px) {
+  .layout[data-review='false'] {
+    grid-template-areas: 'identity' 'action' 'overview' 'details';
+    reading-flow: grid-rows;
+  }
+}
+
 .termsCard[aria-label='Borrowing cost breakdown'] { min-height: 201px; }
 .termsCard[aria-label='Borrowing cost breakdown'] .factRows > div { min-height: 40px; padding-block: 8px; }
 .termsCard[aria-label='Borrowing cost breakdown'] .factRows + .factRows { margin-block-start: 12px; padding-block-start: 4px; }

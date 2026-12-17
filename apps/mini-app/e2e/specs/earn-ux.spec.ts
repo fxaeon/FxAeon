@@ -70,6 +70,30 @@ test.describe('Earn entry and honest unavailable state', () => {
     expect(geometry.amountTop, 'The deposit amount remains in the first phone viewport').toBeLessThanOrEqual(geometry.navTop + 1);
   });
 
+  test('switching Earn modes keeps the switcher and amount anchored', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/earn');
+    const withdraw = page.getByRole('radio', { name: 'Withdraw', exact: true });
+    const deposit = page.getByRole('radio', { name: 'Deposit', exact: true });
+    const amount = page.locator('main [data-amount-field] input:visible').first();
+    await expect(amount).toBeEnabled();
+    await page.evaluate(() => document.fonts.ready);
+    const landmarks = async () => [
+      (await withdraw.boundingBox())!.y,
+      (await amount.boundingBox())!.y,
+      await page.getByRole('main').evaluate(el => el.scrollTop),
+    ];
+    for (const [width, height] of [[320, 640], [430, 694], [375, 750], [393, 844], [1280, 900]]) {
+      await page.setViewportSize({ width, height });
+      const initial = await landmarks();
+      for (const tab of [withdraw, deposit]) {
+        await tab.click();
+        await expect(tab).toHaveAttribute('aria-checked', 'true');
+        await expect.poll(landmarks, { message: `Earn anchors at ${width}×${height}` }).toEqual(initial);
+      }
+    }
+  });
+
   test('keeps the narrow Earn form within 320px while allowing natural vertical scrolling', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await page.goto('/earn', { waitUntil: 'domcontentloaded' });
