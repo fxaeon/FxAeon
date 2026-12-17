@@ -42,7 +42,7 @@ test('Borrow review-before and repay source formatters preserve exact units with
 });
 test('actual Borrow input and repay outcome rows show static compact values while preserving exact model decimals',()=>{
  const rows=[...source.matchAll(/<div><dt>Total debt<\/dt>[^\n]+?<\/div>/g)].map(match=>match[0]);assert.equal(rows.length,2);
- const inputs={existingDebt:721132791793066406250n,debtAfter:720891476593066406250n,repayPreviewWei:241315200000000n};const before=structuredClone(inputs);
+ const inputs={existingDebt:721132791793066406250n,debtAfter:720891476593066406250n,remainingDebt:721132791793066406250n-241315200000000n};const before=structuredClone(inputs);
  assert.equal(positionTokenPresentation(inputs.existingDebt,18).exact,'721.13279179306640625');
  assert.equal(positionTokenPresentation(inputs.debtAfter,18).exact,'720.89147659306640625');
  const markup=rows.map(row=>renderToStaticMarkup(evaluate<React.ReactNode>(`(${row});`,inputs)));

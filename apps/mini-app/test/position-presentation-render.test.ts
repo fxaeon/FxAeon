@@ -145,6 +145,42 @@ test('Borrow renders exact small debt and rational LTV while amount values stay 
   assert.equal((manager.match(/<details/g) ?? []).length, 1);
 });
 
+test('Borrow LTV uses face debt and pool units while equity and Portfolio use market prices', () => {
+  const wad = 10n ** 18n;
+  for (const [fxUSD, debt, equity] of [[0.98, '$980.00', '$1,420.00'], [1.02, '$1,020.00', '$1,380.00']] as const) {
+    freshPrices();
+    snapshot.prices = { ETH: 2400, stETH: 2000, wstETH: 3000, WBTC: 100000, fxUSD };
+    const eth = position('ETH', 'long', wad, 1000n * wad);
+    const btc = position('BTC', 'long', wad / 50n, 1000n * wad);
+    for (const p of [eth, btc]) {
+      const card = render(React.createElement(BorrowPositionCard, { position: p, stale: false, onOpen: () => undefined }));
+      const manager = render(React.createElement(BorrowPositionManager, {
+        position: p, stale: false, inputStage: true, locked: false, triggerRef: { current: null }, onClose: () => undefined, children: null,
+      }));
+      for (const html of [card, manager]) {
+        assert.match(visibleText(html), /Loan-to-value ≈ 50%/);
+        assert.ok(visibleText(html).includes(debt));
+      }
+      if (p === eth) {
+        assert.ok(visibleText(manager).includes(`Net position value ≈ ${equity}`));
+        const portfolio = render(React.createElement(PortfolioPositionRows, { positions: [p], failedGroups: [] }));
+        assert.ok(visibleText(portfolio).includes(equity));
+      }
+    }
+  }
+});
+
+test('Borrow LTV needs a fresh collateral unit quote even when the fxUSD mark is missing', () => {
+  const p = position('ETH', 'long');
+  const card = () => render(React.createElement(BorrowPositionCard, { position: p, stale: false, onOpen: () => undefined }));
+  freshPrices();
+  snapshot.prices = { stETH: 2400 };
+  assert.match(visibleText(card()), /Loan-to-value ≈ 41\.67%/);
+  assert.match(card(), /Debt value unavailable/);
+  snapshot.prices = { ETH: 2400, wstETH: 3000, fxUSD: 1 };
+  assert.match(card(), /Loan-to-value unavailable/);
+});
+
 test('stale/unavailable prices never acquire a subcent marker or an LTV from nonzero quantities', () => {
   freshPrices();
   snapshot.updatedAt = Date.now() - 24 * 60 * 60 * 1000;

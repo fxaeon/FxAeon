@@ -34,17 +34,17 @@ import { usePrivyWallet } from '@/lib/wallet';
 import { DEFAULT_SLIPPAGE_PERCENT, readSlippagePercent, SETTINGS_KEY, SETTINGS_UPDATED_EVENT } from '@/lib/settings';
 import { userSafeError } from '@/lib/errors';
 import { resetTransactionAmounts } from '@/lib/transactionState';
-import { claimAvailability, cooldownRefreshDelayMs, createEarnReadGuard, earnCheckFailure, earnSlippageBlocker } from '@/lib/earnState';
+import { assertSameEarnClaim, claimAvailability, cooldownRefreshDelayMs, createEarnReadGuard, earnCheckFailure, earnSlippageBlocker } from '@/lib/earnState';
 import { selectWalletTasks } from '@/lib/taskState';
 import type { FxSaveApyResponse } from '@/lib/fxSaveApy';
 import { fxSaveApyObservationIsCurrent, fxSaveObservationIsCurrent } from '@/lib/fxSaveApyCache';
 import { FX_SAVE_CONFIG_MAX_AGE_MS, readFxSaveConfig, readFxSaveMarket, saveFxSaveConfig, type FxSaveConfigSnapshot } from '@/lib/fxSavePublicCache';
 import { refreshFxSaveMarket, subscribeFxSaveMarket } from '@/lib/fxSaveMarketSubscription';
 import { formatVaultUsd } from '@/lib/formatVaultUsd';
-import { formatAmount, parseAmount, type SaveToken } from '@/app/trade/fxUi';
+import { formatAmount, type SaveToken } from '@/app/trade/fxUi';
 import { tokenSymbol } from '@/lib/fx/tokenPresentation';
 import { formatUnits } from 'viem';
-import { formatBalanceDecimal } from '@/lib/amount';
+import { decimalToUnits, formatBalanceDecimal } from '@/lib/amount';
 import { amountBlocker } from '@/lib/formBlockers';
 import presentation from '@/components/SavingsWorkspace.module.css';
 import { ActionWorkspace } from '@/components/ProductLayout';
@@ -186,7 +186,8 @@ export default function EarnPage() {
   const saveBalanceStatus = wallet.address
     ? (balanceSnapshot.status === 'idle' ? 'loading' : balanceSnapshot.status)
     : undefined;
-  const publicEstimateKey = mode === 'deposit' && token !== 'fxUSDBasePool'
+  const depositWei = mode === 'deposit' ? decimalToUnits(amount, token === 'usdc' ? 6 : 18) : null;
+  const publicEstimateKey = depositWei !== null && token !== 'fxUSDBasePool'
     ? `${token}:${amount}` : '';
   useEffect(() => {
     const invalidate = () => {
@@ -207,9 +208,7 @@ export default function EarnPage() {
     const request = guard.next();
     let expiryTimer: number | undefined;
     let retryTimer: number | undefined;
-    const depositWei = mode === 'deposit' && token !== 'fxUSDBasePool'
-      ? parseAmount(amount, token === 'usdc' ? 'USDC' : 'fxUSD') : null;
-    if (depositWei && depositWei > 0n && token !== 'fxUSDBasePool'
+    if (depositWei !== null && token !== 'fxUSDBasePool'
       && document.visibilityState === 'visible' && navigator.onLine) {
       const load = () => {
         if (!guard.current(request) || document.visibilityState !== 'visible' || !navigator.onLine) return;
@@ -240,7 +239,7 @@ export default function EarnPage() {
       };
     }
     return () => guard.invalidate();
-  }, [amount, estimateRefreshEpoch, mode, publicEstimateKey, token]);
+  }, [depositWei, estimateRefreshEpoch, publicEstimateKey, token]);
   const resetEarnContext = useCallback((nextMode: EarnMode = 'deposit', nextToken: SaveToken = 'fxUSD', preserveWithdrawalMethod = false) => {
     const defaults = resetTransactionAmounts();
     setPublicDepositEstimate(null);
@@ -502,28 +501,32 @@ export default function EarnPage() {
     if (!wallet.address || !walletData) return null;
     if (!config || readPending.config || readWarnings.includes('vault configuration') || slippageIssue) return null;
     if (mode === 'claim') {
-      if (claimableQuery.status !== 'ready' || !claimAvailability(walletData?.claimable).canReview) return null;
-      return () => planClaimWithPreview(
-        () => planRedeem({ userAddress: wallet.address! }),
-        () => getFxReadFacade().getFxSaveClaimable({ userAddress: wallet.address! }),
-        wallet.address!,
-      );
+      const confirmed = walletData.claimable;
+      if (claimableQuery.status !== 'ready' || !confirmed || !claimAvailability(confirmed).canReview) return null;
+      const userAddress = wallet.address;
+      return () => {
+        const fresh = getFxReadFacade().getFxSaveClaimable({ userAddress });
+        // The optional display preview tolerates read failures. The planner
+        // must independently require this same read to match the confirmed unlock.
+        return planClaimWithPreview(async () => {
+          assertSameEarnClaim(confirmed, await fresh);
+          return planRedeem({ userAddress });
+        }, () => fresh, userAddress);
+      };
     }
     if (mode === 'deposit') {
-      if (readPending.balance || readWarnings.includes('balance')) return null;
-      const amountWei = parseAmount(amount, token === 'usdc' ? 'USDC' : token === 'fxUSDBasePool' ? 'fxUSDBasePool' : 'fxUSD');
-      if (!amountWei) return null;
+      if (readPending.balance || readWarnings.includes('balance') || depositWei === null) return null;
       const slippageValue = Number(slippage);
       return () => planDepositFxSave({
         userAddress: wallet.address!,
         tokenIn: token,
-        amount: amountWei,
+        amount: depositWei,
         ...(token === 'fxUSDBasePool' ? {} : { slippage: slippageValue }),
       });
     }
     const sharesWei = shares.toLowerCase() === 'all'
       ? walletData?.balance?.balanceWei ?? null
-      : parseAmount(shares, 'fxSAVE');
+      : decimalToUnits(shares, 18);
     if (readPending.balance || readWarnings.includes('balance') || !sharesWei || !walletData?.balance || sharesWei > walletData.balance.balanceWei) return null;
     const slippageValue = Number(slippage);
     return () => planWithdrawFxSave({
@@ -533,7 +536,7 @@ export default function EarnPage() {
       instant: token === 'fxUSDBasePool' ? false : instant,
       slippage: instant && token !== 'fxUSDBasePool' ? slippageValue : undefined,
     });
-  }, [amount, claimableQuery.status, config, instant, mode, readPending, readWarnings, shares, slippage, slippageIssue, token, wallet.address, walletData]);
+  }, [claimableQuery.status, config, depositWei, instant, mode, readPending, readWarnings, shares, slippage, slippageIssue, token, wallet.address, walletData]);
 
   const claimState = claimAvailability(walletData?.claimable);
   const refreshEarn = useCallback(() => runRefreshAction([
@@ -650,7 +653,7 @@ export default function EarnPage() {
                 estimateConfig={readPending.config || activeReadWarnings.includes('vault configuration') ? null : config}
                 publicDepositEstimate={publicDepositEstimate?.key === publicEstimateKey && Date.now() - publicDepositEstimate.readAt < 30_000
                   ? publicDepositEstimate.shares : null}
-                estimateLoading={token === 'fxUSDBasePool' ? readPending.config : failedEstimateKey !== publicEstimateKey && Boolean(parseAmount(amount, token === 'usdc' ? 'USDC' : 'fxUSD'))}
+                estimateLoading={depositWei !== null && (token === 'fxUSDBasePool' ? readPending.config : failedEstimateKey !== publicEstimateKey)}
                 claimLoading={claimableQuery.status === 'loading'} onRetryClaim={() => void refreshClaimable()}
                 configLoading={readPending.config} onRetryConfig={() => void load(true)}
                 onDeposit={() => changeMode('deposit')}
@@ -854,13 +857,13 @@ function directFxSaveEstimate(
 ): bigint | undefined {
   if (!config || config.totalAssetsWei <= 0n || config.totalSupplyWei <= 0n) return undefined;
   if (mode === 'deposit' && token === 'fxUSDBasePool') {
-    const depositWei = parseAmount(amount, 'fxUSDBasePool');
-    return depositWei && depositWei > 0n
+    const depositWei = decimalToUnits(amount, 18);
+    return depositWei !== null
       ? depositWei * config.totalSupplyWei / config.totalAssetsWei
       : undefined;
   }
   if (mode === 'withdraw' && token === 'fxUSDBasePool') {
-    const sharesWei = shares.toLowerCase() === 'all' ? walletShareBalance : parseAmount(shares, 'fxSAVE');
+    const sharesWei = shares.toLowerCase() === 'all' ? walletShareBalance : decimalToUnits(shares, 18);
     return sharesWei && sharesWei > 0n
       ? sharesWei * config.totalAssetsWei / config.totalSupplyWei
       : undefined;
@@ -975,7 +978,7 @@ function VaultDetails({ config, loading, retry }: { config: SaveConfig | null; l
       ]} />
       <MetricRows label="Withdrawal terms" rows={[
         { label: 'Queued Withdrawal Cooldown', value: config ? formatCooldown(config.cooldownPeriodSeconds) : missing('Queued Withdrawal Cooldown', 'sm') },
-        { label: 'Instant Withdrawal Fee', value: config ? `${formatDisplayAmount(config.instantRedeemFeeRatio, 16, 16)}%` : missing('Instant Withdrawal Fee', 'sm') },
+        { label: 'Instant Withdrawal Fee', value: config ? formatRatio(config.instantRedeemFeeRatio) : missing('Instant Withdrawal Fee', 'sm') },
       ]} />
     </div>
     <VaultRiskNotice />
@@ -990,7 +993,7 @@ function formatDisplayAmount(value: bigint | undefined, decimals = 18, digits = 
   return fraction ? `${grouped}.${fraction}` : grouped;
 }
 /** The base pool's instant fee ratio has 1e18 precision. */
-function formatRatio(value: bigint): string { return `${formatDisplayAmount(value, 16)}%`; }
+function formatRatio(value: bigint): string { return `${formatUnits(value, 16)}%`; }
 /** fxSAVE's own expense and harvester ratios have 1e9 precision (a 0.01% bounty reads 100000). */
 function formatVaultRatio(value: bigint): string { return `${formatDisplayAmount(value, 7, 7)}%`; }
 function formatCooldown(seconds: bigint): string {

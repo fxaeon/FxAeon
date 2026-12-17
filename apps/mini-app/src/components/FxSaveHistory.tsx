@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ExternalLink, RefreshCw } from 'lucide-react';
 import { FX_SAVE_SHARE_HISTORY_SOURCE, HISTORY_DAY_MS } from '@/lib/fxSaveShareHistory';
-import { HISTORY_TARGET_TOLERANCE_MS, navHistoryRange, navPeriodReturn, trailingNavReturns, type NavHistoryPoint, type ReturnPoint } from '@/lib/fxSavePerformance';
+import { meanReturn, navHistoryRange, navPeriodReturn, trailingNavReturns, type NavHistoryPoint, type ReturnPoint } from '@/lib/fxSavePerformance';
 import { historyQuery } from '@/lib/fxSaveHistoryQuery';
 
 import { InfoHelp, MetricLabel } from './InfoHelp';
@@ -34,16 +34,6 @@ function useFreshObservation(timestamp: number | undefined) {
     return () => clearTimeout(timer);
   }, [timestamp]);
   return timestamp !== undefined && timestamp !== expiredAt && Date.now() - timestamp <= 3 * HISTORY_DAY_MS;
-}
-
-// A missing UTC daily observation invalidates its window. The first endpoint
-// is the baseline and is excluded from the arithmetic mean.
-function meanReturn(points: ReturnPoint[], days: number, latest: number) {
-  const dayOf = (timestamp: number) => Math.floor((timestamp + HISTORY_TARGET_TOLERANCE_MS) / HISTORY_DAY_MS);
-  const lastDay = dayOf(latest);
-  const window = points.filter(point => dayOf(point.timestamp) > lastDay - days);
-  return window.length === days && window.every((point, index) => dayOf(point.timestamp) === lastDay - days + 1 + index)
-    ? window.reduce((sum, point) => sum + point.value, 0) / days : null;
 }
 
 const minimumObservations = 6;
@@ -106,9 +96,8 @@ export function FxSaveHistory({ currentApy }: { currentApy?: ReactNode }) {
     const x = (timestamp: number) => 8 + (timestamp - start) / Math.max(1, latest - start) * (width - 16);
     const y = (value: number) => 126 - (value - minimum) / (maximum - minimum) * 112;
     const ticks: [string, string, string] = [format(maximum), format((minimum + maximum) / 2), format(minimum)];
-    const periodMean = isApy ? meanReturn(points, range, latest) : null;
-    const average = periodMean ?? values.reduce((sum, value) => sum + value, 0) / values.length;
-    const guide = y(average);
+    const average = isApy ? meanReturn(points, range, latest) : values.reduce((sum, value) => sum + value, 0) / values.length;
+    const guide = average === null ? null : y(average);
 
     // Trace and fill share the same rounded coordinates and gaps.
     const segments: ReturnPoint[][] = [];
@@ -129,10 +118,10 @@ export function FxSaveHistory({ currentApy }: { currentApy?: ReactNode }) {
           ? <circle key={from.timestamp} cx={x(from.timestamp)} cy={y(from.value)} r="2" fill="currentColor" />
           : <polygon key={from.timestamp} fill={`url(#${id}-fill)`} points={`${x(from.timestamp)},126 ${coordinates[index].join(' ')} ${x(to.timestamp)},126`} />;
       })}
-      <line x1={8} x2={width - 8} y1={guide} y2={guide} className={plot.averageGuide} />
+      {guide !== null && <line x1={8} x2={width - 8} y1={guide} y2={guide} className={plot.averageGuide} />}
       <path d={line} className={plot.trace} vectorEffect="non-scaling-stroke" />
     </>;
-    return { x, y, ticks, drawing, average: format(average), segmentIndex };
+    return { x, y, ticks, drawing, average: average === null ? null : format(average), segmentIndex };
   }, [ready, points, isApy, range, start, latest, width, format, id]);
 
   // Both reads must cover the same end date to contribute a breakdown value.
@@ -161,7 +150,7 @@ export function FxSaveHistory({ currentApy }: { currentApy?: ReactNode }) {
           return <>
             <header className={controls.header}>
               <div className={controls.summary}>
-                <h3 className={earn.readout} aria-labelledby={id + '-label ' + id + '-value'} aria-describedby={series ? id + '-mean' : undefined}>
+                <h3 className={earn.readout} aria-labelledby={id + '-label ' + id + '-value'} aria-describedby={series?.average ? id + '-mean' : undefined}>
                   <span id={id + '-label'}>{label}</span>
                   <InfoHelp minimal label={label}>
                     <span>{isApy
@@ -173,7 +162,7 @@ export function FxSaveHistory({ currentApy }: { currentApy?: ReactNode }) {
                   <span className={earn.figures}>
                     <strong id={id + '-value'}>{observedValue ??
                       <MissingValue width="sm" status={historyPending ? 'loading' : 'unavailable'} label={`${label} ${historyPending ? 'loading' : 'unavailable'}`} announce={false} />}</strong>
-                    {series && <span id={id + '-mean'} className={active ? 'sr-only' : earn.mean}>Avg {series.average}</span>}
+                    {series?.average && <span id={id + '-mean'} className={active ? 'sr-only' : earn.mean}>Avg {series.average}</span>}
                     {sampled && active && <time className={earn.sampleDate} dateTime={sampled.toISOString()}>{sampleDate.format(active.timestamp)}</time>}
                   </span>
                 </h3>

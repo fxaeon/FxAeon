@@ -1,6 +1,6 @@
 import type { Address } from 'viem';
 import { getEthereumClient } from './clients';
-import { publicBorrowPoolConfiguration, readBorrowPoolConfiguration } from './borrowPoolConfiguration';
+import { publicBorrowPoolSnapshot, readBorrowPoolSnapshot, readPoolConfigurationAtBlock } from './borrowPoolConfiguration';
 import { positionPoolAddress } from './policy';
 import { FX_READ_DEADLINE_MS, withReadDeadline } from './readFacade';
 import type { FxSdkMarket } from './tokens';
@@ -32,31 +32,37 @@ export type BorrowFundingRate = {
 
 /** A chain-bound public read, not a debt APR, quote guarantee or signing term. */
 export async function readBorrowFundingRate(market: FxSdkMarket, client?: FxPublicClient): Promise<BorrowFundingRate> {
-  return readFundingRate(market, client ?? getEthereumClient(), readBorrowPoolConfiguration);
+  return readFundingRate(market, client ?? getEthereumClient(), readBorrowPoolSnapshot);
 }
 
 export async function readPublicBorrowFundingRate(market: FxSdkMarket, client?: FxPublicClient): Promise<BorrowFundingRate> {
-  return readFundingRate(market, client ?? getEthereumClient(), publicBorrowPoolConfiguration);
+  return readFundingRate(market, client ?? getEthereumClient(), publicBorrowPoolSnapshot);
 }
 
-function readFundingRate(market: FxSdkMarket, reader: FxPublicClient, configurationFor: typeof readBorrowPoolConfiguration): Promise<BorrowFundingRate> {
-  const readAt = Date.now();
-  return withReadDeadline((async () => {
-    const pool = positionPoolAddress(market, 'long');
-    const configuration = await configurationFor(market, reader);
-    const grossRead = reader.readContract({ address: configuration, abi: FUNDING_ABI, functionName: 'getLongPoolFundingRatio', args: [pool] });
-    // Start the optional offset beside the gross read. Its deadline leaves a
-    // small return margin inside the overall budget, including a slow chain
-    // or configuration read. It must never discard independently proven cost.
-    const offsetBudget = Math.min(4_000, Math.max(0, readAt + FX_READ_DEADLINE_MS - Date.now() - 1));
-    const offsetRead = offsetBudget > 0
-      ? withReadDeadline(Promise.resolve().then(() => reader.readContract({ address: configuration, abi: SHORT_FUNDING_ABI, functionName: 'getShortPoolFundingRatio', args: [positionPoolAddress(market, 'short')] })), offsetBudget).catch(() => undefined)
-      : Promise.resolve(undefined);
-    const ratio = await grossRead;
-    if (typeof ratio !== 'bigint' || ratio < 0n || ratio >= 2n ** 256n) throw new Error('Borrow funding ratio unavailable');
-    const shortRatio = await offsetRead;
-    return { market, pool, ratio, ...(shortRatio === 0n ? { netRatio: ratio } : {}), readAt };
+async function readShortRatio(market: FxSdkMarket, reader: FxPublicClient, blockNumber: bigint) {
+  const pool = positionPoolAddress(market, 'short');
+  const address = await readPoolConfigurationAtBlock(reader, pool, blockNumber);
+  return reader.readContract({ address, abi: SHORT_FUNDING_ABI, functionName: 'getShortPoolFundingRatio', args: [pool], blockNumber });
+}
+
+async function readFundingRate(market: FxSdkMarket, reader: FxPublicClient, snapshotFor: typeof readBorrowPoolSnapshot): Promise<BorrowFundingRate> {
+  const pool = positionPoolAddress(market, 'long');
+  const { ratio, offset, readAt } = await withReadDeadline((async () => {
+    const { address, blockNumber, readAt } = await snapshotFor(market, reader);
+    const remaining = readAt + FX_READ_DEADLINE_MS - Date.now();
+    if (remaining <= 0) throw new Error('Borrow funding read expired');
+    const gross = reader.readContract({ address, abi: FUNDING_ABI, functionName: 'getLongPoolFundingRatio', args: [pool], blockNumber });
+    // An unpinned zero cannot prove the offset at the time of the gross read.
+    const offset = blockNumber !== undefined && remaining > 1
+      ? withReadDeadline(readShortRatio(market, reader, blockNumber), Math.min(4_000, remaining - 1)).catch(() => undefined)
+      : undefined;
+    return { ratio: await gross, offset, readAt };
   })());
+  if (typeof ratio !== 'bigint' || ratio < 0n || ratio >= 2n ** 256n) throw new Error('Borrow funding ratio unavailable');
+  const shortRatio = await offset;
+  const rate = { market, pool, ratio, ...(shortRatio === 0n ? { netRatio: ratio } : {}), readAt };
+  if (!borrowFundingIsFresh(rate, market)) throw new Error('Borrow funding read expired');
+  return rate;
 }
 
 export function borrowFundingIsFresh(rate: BorrowFundingRate | null | undefined, market: FxSdkMarket, now = Date.now()): rate is BorrowFundingRate {

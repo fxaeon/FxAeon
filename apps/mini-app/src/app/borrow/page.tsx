@@ -4,7 +4,7 @@ import { useNavigationInputs } from '@/lib/useNavigationInputs';
 import { revealDetailHeading } from '@/lib/revealDetailHeading';
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AppShell } from '@/components/ui';
 import { formatUnits } from 'viem';
 import Link from 'next/link';
@@ -23,6 +23,11 @@ import { withReadDeadline } from '@/lib/fx/readFacade';
 import { copyText } from '@/lib/clipboard';
 import { positionPoolAddress } from '@/lib/fx/policy';
 import { BorrowLimitMeter, BorrowRiskSummary } from './BorrowRiskSummary';
+import { checkRepaymentQuote, fullWithdrawal, managementLimit, repaymentInput, RepaymentQuoteError } from './borrowManagement';
+import { calculateProtocolFee } from '@/lib/fx/protocolFee';
+import { readEthLongAccounting } from '@/lib/fx/ethLongAccounting';
+import { parseStEthPerWstEth } from '@/lib/fx/wstEthRate';
+import { getEthereumClient } from '@/lib/fx/clients';
 import { borrowFundingDisplay, formatBorrowFundingEightHour } from '@/lib/fx/borrowFunding';
 import { BorrowMarketCosts, BorrowMean, borrowFeesQuery } from './BorrowMarketCosts';
 import { oracleObservationQuery } from '@/lib/fx/useOracleObservation';
@@ -159,6 +164,11 @@ const EMPTY_POSITIONS: UiPosition[] = [];
 const ETH_COLLATERAL_TOKENS = ETH_MARKET_TOKENS.filter((item) => !['USDC', 'USDT', 'fxUSD'].includes(item));
 const BTC_COLLATERAL_TOKENS = BTC_MARKET_TOKENS.filter((item) => item === 'WBTC');
 const COLLATERAL_TOKENS = [...ETH_COLLATERAL_TOKENS, ...BTC_COLLATERAL_TOKENS];
+
+function borrowAmount(value: string, token: UiToken): bigint | null {
+  const input = value.trim();
+  return decimalInputError(input, tokenDecimals(token), { allowZero: true }) ? null : parseZeroAmount(input, token);
+}
 
 function collateralTokensForMarket(market: UiMarket): readonly UiToken[] {
   return market === 'ETH' ? ETH_COLLATERAL_TOKENS : BTC_COLLATERAL_TOKENS;
@@ -524,12 +534,35 @@ export default function BorrowPage() {
     if (!activeTokenOptions.includes(token)) setToken(activeTokenOptions[0]);
   }, [activeTokenOptions, token]);
 
+  const existingDebt = selected?.info.rawDebts ?? 0n;
+  const repayAll = repay.trim().toLowerCase() === 'all';
+  const repayWei = repayAll ? existingDebt : borrowAmount(repay, 'fxUSD');
+  const withdrawWei = borrowAmount(withdraw, token);
+  const depositWei = borrowAmount(deposit, token);
+  const mintWei = borrowAmount(mint, 'fxUSD');
+  const closing = mode === 'manage' && existingDebt > 0n && repayWei === existingDebt;
+  const rateQuery = useQuery({
+    queryKey: ['borrow-wsteth-rate'],
+    enabled: closing && token === 'wstETH',
+    queryFn: async () => {
+      const rate = await readEthLongAccounting({ client: getEthereumClient() });
+      return parseStEthPerWstEth(rate.stEthPerWstEth) ?? null;
+    },
+    staleTime: 30_000,
+    refetchInterval: 30_000,
+    retry: false,
+  });
+  const fullAmount = closing && selected
+    ? fullWithdrawal(selected.info.rawColls, positionCollateralDecimals(selected), token, rateQuery.isStale ? undefined : rateQuery.data ?? undefined)
+    : null;
+  const validClose = closing && fullAmount !== null && fullAmount > 0n && withdrawWei === fullAmount;
+  const repayBalance = balanceStateFor('fxUSD');
+  const availableFxUsd = repayBalance?.status === 'ready' ? repayBalance.amount : undefined;
+
   const planBuilder = useMemo(() => {
     if (!wallet.address) return null;
     if (!selectedActionable) return null;
     if (mode === 'mint') {
-      const depositWei = parseZeroAmount(deposit, token);
-      const mintWei = parseZeroAmount(mint, 'fxUSD');
       if (depositWei === null || mintWei === null || (depositWei === 0n && mintWei === 0n) || selectedKey === 'new' && depositWei === 0n) return null;
       return () => planDepositAndMint({
         market,
@@ -540,21 +573,24 @@ export default function BorrowPage() {
         mintAmount: mintWei,
       });
     }
-    if (!selected) return null;
-    const repayWei = repay.toLowerCase() === 'all' ? selected.info.rawDebts : parseZeroAmount(repay, 'fxUSD');
-    const withdrawWei = parseZeroAmount(withdraw, token);
-    if (repayWei === null || withdrawWei === null || (repayWei === 0n && withdrawWei === 0n)) return null;
-    return () => planRepayAndWithdraw({
-      market: selected.market,
-      positionId: selected.info.positionId,
-      userAddress: wallet.address!,
-      repayAmount: repayWei,
-      withdrawAmount: withdrawWei,
-      withdrawTokenAddress: tokenAddress(token),
-    });
-  }, [deposit, market, mint, mode, repay, selected, selectedActionable, selectedKey, token, wallet.address, withdraw]);
+    if (!selected || repayWei === null || withdrawWei === null || (!repayWei && !withdrawWei)
+      || repayWei > existingDebt || (closing && !validClose)) return null;
+    return async () => {
+      const route = await planRepayAndWithdraw({
+        market: selected.market,
+        positionId: selected.info.positionId,
+        userAddress: wallet.address!,
+        repayAmount: repayWei,
+        withdrawAmount: withdrawWei,
+        withdrawTokenAddress: tokenAddress(token),
+      });
+      return repayWei === 0n ? route : checkRepaymentQuote(route, repayWei, closing,
+        availableFxUsd == null ? undefined : { status: 'ready', amount: availableFxUsd });
+    };
+  }, [availableFxUsd, closing, depositWei, existingDebt, market, mintWei, mode, repayWei, selected, selectedActionable, selectedKey, token, validClose, wallet.address, withdrawWei]);
 
   const borrowCheckFailure = useCallback((cause: unknown) => {
+    if (cause instanceof RepaymentQuoteError) return cause.message;
     const reason = normalizeFxProtocolError(
       cause,
       'The transaction could not be prepared. Check the inputs and network, then try again.',
@@ -572,8 +608,8 @@ export default function BorrowPage() {
   const positionReadUnavailable = Boolean(walletAddress)
     && longPoolReadUnavailable
     && positions.length === 0;
-  const repayRequested = repay.trim().toLowerCase() === 'all' || (parseZeroAmount(repay, 'fxUSD') ?? 0n) > 0n;
-  const withdrawalRequested = (parseZeroAmount(withdraw, token) ?? 0n) > 0n;
+  const repayRequested = repayAll || (repayWei ?? 0n) > 0n;
+  const withdrawalRequested = (withdrawWei ?? 0n) > 0n;
   const manageOperationLabel = repayRequested && withdrawalRequested
     ? 'Repay fxUSD and withdraw collateral'
     : repayRequested
@@ -622,11 +658,15 @@ export default function BorrowPage() {
   const rebalance = useBorrowRebalance(limitMarket, showPublicDetails);
   const showRepay = mode === 'manage' && (managementAction === 'repay' || managementAction === 'combined');
   const showWithdraw = mode === 'manage' && (managementAction === 'withdraw' || managementAction === 'combined');
-  const existingCollateralUsd = selected ? valueUsd(selected.info.rawColls, positionCollateralDecimals(selected), selected.info.rawCollsToken) : 0n;
-  const existingDebt = selected?.info.rawDebts ?? 0n;
-  const depositWei = parseZeroAmount(deposit, token);
-  const mintWei = parseZeroAmount(mint, 'fxUSD');
-  const depositUsd = depositWei === null ? null : valueUsd(depositWei, tokenDecimals(token), token);
+  const feeQuery = useQuery({ ...borrowFeesQuery(limitMarket), enabled: showRepay || showDeposit });
+  const fees = !feeQuery.isStale && feeQuery.data?.market === limitMarket && feeQuery.data.readAt <= Date.now()
+    ? feeQuery.data : null;
+  const existingCollateralUsd = selected
+    ? valueUsd(selected.info.rawColls, positionCollateralDecimals(selected), positionCollateralSymbol(selected)) : 0n;
+  // On zap-in the fee base is the converted collateral. Pro-rate the input
+  // for this display estimate and leave the actual conversion to the SDK.
+  const netDeposit = depositWei && fees ? depositWei - calculateProtocolFee(depositWei, fees.supply) : depositWei;
+  const depositUsd = netDeposit === null ? null : netDeposit === 0n ? 0n : valueUsd(netDeposit, tokenDecimals(token), token);
   const collateralAfterUsd = mode === 'mint' && existingCollateralUsd !== null && depositUsd !== null ? existingCollateralUsd + depositUsd : null;
   const capacity = debtRange && collateralAfterUsd !== null && collateralAfterUsd > 0n ? borrowCapacity({ collateralUsd: collateralAfterUsd, existingDebt, range: debtRange }) : null;
   const limitBps = debtRange ? debtRange.max * (10_000n - BORROW_LIMIT_GUARD_BPS) / 10n ** 18n : 0n;
@@ -647,7 +687,8 @@ export default function BorrowPage() {
   const fxUsdMinimum = (value: bigint) => formatSignificantDecimalUp(formatUnits(value, 18), 4);
   const symbol = tokenSymbol(token);
   const collateralBalance = balanceStateFor(token);
-  const repayBalance = balanceStateFor('fxUSD');
+  const estimatedPayment = repayWei && fees ? repaymentInput(repayWei, closing, fees.repay) : null;
+  const paymentDisplay = estimatedPayment === null ? null : positionTokenPresentation(estimatedPayment, 18, true);
   const optionalCollateral = !newPosition && showMint;
   const reviewLabel = mode === 'mint' ? 'Review borrowing' : repayRequested && !withdrawalRequested ? 'Review repayment' : 'Review position changes';
   const mintBlocker = (): string | null => {
@@ -656,60 +697,61 @@ export default function BorrowPage() {
       if (depositIssue === 'Enter an amount') { if (newPosition) return 'Enter collateral'; }
       else if (depositIssue) return depositIssue;
     }
-    if (showMint && mint.trim() && mintWei === null) return 'Enter a valid amount';
+    if (showMint && mintWei === null) return 'Enter a valid amount';
     if (newPosition && !mintWei) return 'Enter an amount to borrow';
     if (!mintWei && !depositWei) return 'Enter an amount';
     if (capacity && mintWei) {
       if (mintWei > capacity.maxAdditional) return capacity.maxAdditional > 0n ? `Borrow at most ${fxUsdLimit(capacity.maxAdditional)} fxUSD` : 'Add collateral to borrow';
-      if (mintWei < capacity.minAdditional) return `Borrow at least ${fxUsdMinimum(capacity.minAdditional)} fxUSD`;
+      if (newPosition && mintWei < capacity.minAdditional) return `Borrow at least ${fxUsdMinimum(capacity.minAdditional)} fxUSD`;
+    }
+    if (selected && (!depositWei || fees)) {
+      const limit = managementLimit(debtAfter, collateralAfterUsd, debtRange);
+      if (limit === 'low') return 'Add less collateral or borrow more';
+      if (limit === 'high') return 'Add more collateral to reach the pool limit';
     }
     return null;
   };
+  // The SDK sizes ETH, WETH and stETH withdrawals in stETH units.
+  const withdrawalPrice = limitPrice(token === 'ETH' || token === 'WETH' ? 'stETH' : token);
+  const remainingDebt = repayWei === null || repayWei > existingDebt ? null : existingDebt - repayWei;
+  const withdrawLimitWei = selected && existingCollateralUsd !== null && debtRange && remainingDebt !== null && !closing
+    ? tokenAmountForUsdWad(withdrawableCollateralUsd(existingCollateralUsd, remainingDebt, debtRange), tokenDecimals(token), withdrawalPrice)
+    : null;
   const manageBlocker = (): string | null => {
     if (!selected) return null;
-    const repayAll = repay.trim().toLowerCase() === 'all';
-    const repayWei = repayAll ? selected.info.rawDebts : parseZeroAmount(repay, 'fxUSD');
-    const withdrawWei = parseZeroAmount(withdraw, token);
-    if (repay.trim() && repayWei === null) return 'Enter a valid amount';
-    if (withdraw.trim() && withdrawWei === null) return 'Enter a valid amount';
-    if (repayWei && repayWei > selected.info.rawDebts) return 'Repay at most your debt';
+    if (repayWei === null || withdrawWei === null) return 'Enter a valid amount';
+    if (remainingDebt === null) return 'Repay at most your debt';
     if (showRepay) {
-      const repayment = repayAll ? formatUnits(selected.info.rawDebts, 18) : repay;
-      const repayIssue = amountBlocker(repayment, 18, 'fxUSD', repayBalance, { emptyLabel: reviewLabel, optional: showWithdraw });
-      if (repayIssue === 'Enter an amount') return 'Enter an amount to repay';
-      if (repayIssue) return repayIssue;
+      const payment = estimatedPayment ?? repayWei;
+      const repayment = payment > 0n ? formatUnits(payment, 18) : repay;
+      const issue = amountBlocker(repayment, 18, 'fxUSD', repayBalance, { emptyLabel: reviewLabel, optional: showWithdraw });
+      if (issue === 'Enter an amount') return 'Enter an amount to repay';
+      if (issue) return issue;
     }
     if (!repayWei && !withdrawWei) return showWithdraw && !showRepay ? 'Enter an amount to withdraw' : 'Enter an amount';
-    if (withdrawWei && existingCollateralUsd !== null && debtRange) {
-      const withdrawableUsd = withdrawableCollateralUsd(existingCollateralUsd, selected.info.rawDebts - (repayWei ?? 0n), debtRange);
-      const withdrawUsd = valueUsd(withdrawWei, tokenDecimals(token), token);
-      if (withdrawUsd !== null && withdrawUsd > withdrawableUsd) {
-        const withdrawableWei = tokenAmountForUsdWad(withdrawableUsd, tokenDecimals(token), limitPrice(token));
-        if (withdrawableUsd === 0n || withdrawableWei === null || withdrawableWei === 0n) return 'Repay debt to withdraw';
-        return `Withdraw at most ${formatSignificantDecimal(formatUnits(withdrawableWei, tokenDecimals(token)), 4)} ${symbol}`;
-      }
+    if (closing) {
+      if (fullAmount === null) return 'Check the wstETH rate to close';
+      return validClose ? null : 'Withdraw all collateral to close';
+    }
+    if (withdrawWei && withdrawLimitWei !== null && withdrawWei > withdrawLimitWei) {
+      if (withdrawLimitWei === 0n) return 'Repay debt to withdraw';
+      return `Withdraw at most ${formatSignificantDecimal(formatUnits(withdrawLimitWei, tokenDecimals(token)), 4)} ${symbol}`;
+    }
+    const withdrawnUsd = withdrawWei === 0n ? 0n : collateralUsdWad(withdrawWei, tokenDecimals(token), withdrawalPrice);
+    if (existingCollateralUsd !== null && withdrawnUsd !== null) {
+      const limit = managementLimit(remainingDebt, existingCollateralUsd - withdrawnUsd, debtRange);
+      if (limit === 'low') return 'Repay less or withdraw more collateral';
+      if (limit === 'high') return 'Repay more to reach the pool limit';
     }
     return null;
   };
-  // The collateral that can leave at current prices, after any repayment entered
-  // beside it: the withdrawal hint and its blocker name the same figure.
-  const withdrawLimitWei = (() => {
-    if (!selected || existingCollateralUsd === null) return null;
-    const repaid = repay.trim().toLowerCase() === 'all' ? selected.info.rawDebts : parseZeroAmount(repay, 'fxUSD') ?? 0n;
-    const remainingDebt = selected.info.rawDebts > repaid ? selected.info.rawDebts - repaid : 0n;
-    if (!debtRange) return remainingDebt === 0n ? tokenAmountForUsdWad(existingCollateralUsd, tokenDecimals(token), limitPrice(token)) : null;
-    return tokenAmountForUsdWad(withdrawableCollateralUsd(existingCollateralUsd, remainingDebt, debtRange), tokenDecimals(token), limitPrice(token));
-  })();
   // A BTC position has one collateral asset: the field then names it rather than offering a one-row picker.
   const picker = activeTokenOptions.length > 1 ? <TokenSelect compact label={mode === 'manage' ? 'Receive collateral as' : 'Collateral asset'} value={token}
     options={activeTokenOptions} onChange={changeToken} balances={wallet.address ? balanceSnapshot.balances : undefined}
     balanceStatus={wallet.address ? balanceStatus : 'disconnected'} /> : undefined;
   const showPositionEstimate = mode === 'mint' && mintWei !== null && depositWei !== null && !selectedStale && (newPosition || Boolean(selected)) && (mintWei > 0n || depositWei > 0n);
-  const repayPreviewWei = repay.trim().toLowerCase() === 'all' ? existingDebt : parseZeroAmount(repay, 'fxUSD');
-  const withdrawPreviewWei = parseZeroAmount(withdraw, token);
   const showManageEstimate = mode === 'manage' && selected && !selectedStale
-    && repayPreviewWei !== null && repayPreviewWei <= existingDebt && withdrawPreviewWei !== null
-    && (repayPreviewWei > 0n || withdrawPreviewWei > 0n);
+    && remainingDebt !== null && withdrawWei !== null && (repayRequested || withdrawalRequested);
   const previousLtv = newPosition ? 'No position' : existingCollateralUsd !== null && existingCollateralUsd > 0n
     ? borrowLtvCeiling(existingDebt, existingCollateralUsd) : null;
   const actionTitle = managementAction === 'combined'
@@ -763,20 +805,30 @@ export default function BorrowPage() {
     {showRepay && <AmountField compact label="Repay amount" symbol="fxUSD" value={repay} onChange={setRepay} allowAll allowZero maxDecimals={18}
       emptyBalanceAction={(!showWithdraw || repayRequested) && <Link href="/qr">Receive fxUSD</Link>}
       balanceState={repayBalance} showPercentages={false} hint={selected ? `Debt: ${formatReviewFactValue({ label: 'Debt', value: formatPositionDebt(selected) }).display}` : undefined} />}
+    {closing && !validClose && fullAmount !== null && fullAmount > 0n && <button type="button" className={presentation.combined}
+      onClick={() => {
+        setManagementAction('combined');
+        setWithdraw(formatUnits(fullAmount, tokenDecimals(token)));
+      }}>Withdraw all {symbol} and close position</button>}
+    {closing && token === 'wstETH' && fullAmount === null && !rateQuery.isFetching &&
+      <button type="button" className={presentation.combined} onClick={() => void rateQuery.refetch()}>Retry wstETH rate</button>}
     {showWithdraw && <AmountField compact label="Collateral to withdraw" symbol={token} value={withdraw} onChange={setWithdraw}
       allowZero maxDecimals={tokenDecimals(token)} showMax={false} showPercentages={false} tokenSelector={picker}
-      hint={withdrawLimitWei === null ? undefined
+      hint={closing && fullAmount !== null ? `Full withdrawal: ${positionTokenPresentation(fullAmount, tokenDecimals(token), true).text} ${symbol}`
+        : withdrawLimitWei === null ? undefined
         : withdrawLimitWei > 0n ? `Up to ${formatSignificantDecimal(formatUnits(withdrawLimitWei, tokenDecimals(token)), 4)} ${symbol} at current prices`
         : 'Repay debt to withdraw collateral'} />}
     {newPosition ? <BorrowRiskSummary hasCollateral={hasDraftCollateral} collateralUsd={collateralAfterUsd} debt={draftDebt}
       poolMaxRatio={debtRange?.max ?? null} limitPending={limitPending} limitBps={limitBps} retryLimit={retryLimit} /> : borrowingOutcome}
     {showManageEstimate && <section className={presentation.outcome} aria-label="Position changes">
       <dl className={presentation.outcomeRows} aria-label="Current amounts and estimated amounts after this action">
-        <div><dt>Total debt</dt><dd><span><ReviewFactValue fact={{ label: 'Current debt', value: `${positionTokenPresentation(existingDebt, 18).text} fxUSD` }} /></span><span aria-hidden="true"> → </span><strong><InlineAmount beside amount={formatUnits(existingDebt - repayPreviewWei!, 18)} symbol="fxUSD" token={<ReviewFactValue fact={{ label: 'After debt', value: `${positionTokenPresentation(existingDebt - repayPreviewWei!, 18).text} fxUSD` }} />} /></strong></dd></div>
-        {withdrawPreviewWei! > 0n && <div><dt>Receive asset</dt><dd>{symbol}</dd></div>}
+        {(!closing || validClose) && <div><dt>Total debt</dt><dd><span><ReviewFactValue fact={{ label: 'Current debt', value: `${positionTokenPresentation(existingDebt, 18).text} fxUSD` }} /></span><span aria-hidden="true"> → </span><strong><InlineAmount beside amount={formatUnits(remainingDebt!, 18)} symbol="fxUSD" token={<ReviewFactValue fact={{ label: 'After debt', value: `${positionTokenPresentation(remainingDebt!, 18).text} fxUSD` }} />} /></strong></dd></div>}
+        {paymentDisplay && <div><dt>Estimated wallet payment</dt><dd title={`${paymentDisplay.exact} fxUSD`}>{paymentDisplay.text} fxUSD</dd></div>}
+        {closing && <div><dt>Full repayment</dt><dd>Includes a 0.000000001 fxUSD buffer before fees</dd></div>}
+        {withdrawalRequested && <div><dt>Receive asset</dt><dd>{symbol}</dd></div>}
       </dl>
     </section>}
-    {withdrawalRequested && <p className={presentation.helper}>Withdrawing collateral can increase liquidation risk.</p>}
+    {withdrawalRequested && !closing && <p className={presentation.helper}>Withdrawing collateral can increase liquidation risk.</p>}
     {!newPosition && managementAction !== 'combined' && <button type="button" className={presentation.combined} onClick={() => setManagementAction('combined')}>
       {mode === 'mint' ? 'Add collateral and borrow together' : 'Repay and withdraw together'}
     </button>}

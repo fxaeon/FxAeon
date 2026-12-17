@@ -9,7 +9,8 @@ import type { WalletBalancesResult } from '../fx/balances';
 import type { WalletDataConfig } from './config';
 import { CANONICAL_MOVE_ASSETS, canonicalMoveSourceTokenAddress, type CanonicalMoveBalanceMap } from '../moveBalances';
 import type { CanonicalAssetRead } from '../walletAssets';
-import { assertConfiguredPublicClientChain } from '../fx/clients';
+import { assertConfiguredPublicClientChain, getEthereumClient } from '../fx/clients';
+import { confirmEarnCooldown } from '../earnState';
 import { getFxReadFacade, withReadDeadline } from '../fx/readFacade';
 
 export const WALLET_QUERY_ROOT = 'fxaeon-wallet';
@@ -106,6 +107,11 @@ export function fxSaveClaimableQueryOptions(
   address: string,
   read = (userAddress: string) => getFxReadFacade().getFxSaveClaimable({ userAddress: assertWalletAddress(userAddress) }),
   verifyChain = () => assertConfiguredPublicClientChain(1),
+  readBlockTime = async () => {
+    const client = getEthereumClient();
+    if (!client.getBlock) throw new Error('Ethereum block time unavailable.');
+    return (await client.getBlock({ blockTag: 'latest' })).timestamp;
+  },
 ) {
   return queryOptions({
     queryKey: fxSaveClaimableQueryKey(session, address),
@@ -113,9 +119,15 @@ export function fxSaveClaimableQueryOptions(
       signal.throwIfAborted();
       await withReadDeadline(verifyChain());
       signal.throwIfAborted();
-      const result = await withReadDeadline(read(address));
-      signal.throwIfAborted();
-      return result;
+      // Earn, Portfolio and the wallet must agree on the same unlock.
+      return withReadDeadline((async () => {
+        const result = await read(address);
+        signal.throwIfAborted();
+        if (!result.isCooldownComplete) return result;
+        const isCooldownComplete = await confirmEarnCooldown(result, readBlockTime);
+        signal.throwIfAborted();
+        return { ...result, isCooldownComplete };
+      })());
     },
     staleTime: FX_SAVE_CLAIMABLE_STALE_MS,
   });

@@ -21,6 +21,7 @@ const mocks: Record<string, string> = {
   '@/lib/fx/clients': `export const assertPublicClientChain = async () => {};
     export const getEthereumClient = () => ({readContract: async ({functionName, args}) => {
       if (functionName === 'configuration') return '0x16b334f2644cc00b85DB1A1efF0C2C395e00C28d';
+      if (functionName === 'stEthPerToken') return 1250000000000000000n;
       if (functionName !== 'getPoolFeeRatio' || args[1] !== '0xB753366082466c4B5984312f0c4Bb97554be067E') throw Error('Unexpected fee read');
       if (args[0] === '0x6Ecfa38FeE8a5277B91eFdA204c235814F0122E8') return [0n, 0n, 5000000n, 2000000n];
       if (args[0] === '0xAB709e26Fa6B0A30c119D8c55B887DeD24952473') return globalThis.__btcFeeTuple ?? [0n, 0n, 1250000n, 0n];
@@ -216,7 +217,8 @@ async function changeSnapshot(page: import('@playwright/test').Page, update: (ha
 
 test('collateral sensitivity illustrates entered amounts without changing borrowing intent', async ({ page }) => {
   await mount(page);
-  await changeSnapshot(page, harness => { harness.prices = { ETH: 2400, fxUSD: 1 }; });
+  // A new ETH deposit is an input estimate. Existing positions use stETH accounting.
+  await changeSnapshot(page, harness => { harness.prices = { ETH: 2400, stETH: 2000, fxUSD: 1 }; });
   const sensitivity = page.getByRole('region', { name: 'Collateral sensitivity', exact: true });
   const details = page.getByRole('group', { name: 'Borrow details', exact: true });
   await expect(details.getByRole('button', { name: 'Market', exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -284,13 +286,13 @@ test('borrowing position share uses the card LTV and keeps its manager separate'
   });
   await page.route('**/fonts/manrope-variable.woff2', route => route.fulfill({ path: resolve(root, 'apps/mini-app/public/fonts/manrope-variable.woff2') }));
   await open(393, 852);
-  await changeSnapshot(page, h => { h.prices = { ETH: 2400, fxUSD: 0.99 }; });
+  await changeSnapshot(page, h => { h.prices = { ETH: 2400, stETH: 2400, fxUSD: 0.99 }; });
   await page.getByRole('button', { name: 'Your positions', exact: true }).click();
   const share = page.getByRole('button', { name: 'Share ETH borrow position' });
   await share.click();
   const sheet = page.getByRole('dialog', { name: 'Share position' });
   const preview = sheet.getByRole('img');
-  await expect(preview).toHaveAccessibleName(/ETH Borrow.*Loan-to-value ≈ 2.06%.*Collateral asset stETH/);
+  await expect(preview).toHaveAccessibleName(/ETH Borrow.*Loan-to-value ≈ 2\.08%.*Collateral asset stETH/);
   await expect(preview).not.toHaveAccessibleName(/Collateral amount|0x|#17|Estimated PnL|\bUTC\b|\bfees\b|\d{4}-\d{2}-\d{2}/i);
   const download = sheet.getByRole('button', { name: 'Download PNG' });
   const [file] = await Promise.all([page.waitForEvent('download'), download.click()]);
@@ -887,12 +889,12 @@ test('pointer-selected funding sample remains selected when the chart receives f
 
 test('the withdrawal field names how much collateral can leave before review', async ({ page }) => {
   await mount(page);
-  await changeSnapshot(page, (harness) => { harness.prices = { ETH: 2400, fxUSD: 1 }; });
+  await changeSnapshot(page, (harness) => { harness.prices = { ETH: 2000, stETH: 2400, fxUSD: 1 }; });
   await page.getByRole('button', { name: 'Your positions' }).click();
   await page.getByRole('button', { name: /^Manage (ETH|BTC) position #/ }).first().click();
   await page.getByRole('group', { name: 'Manage collateral position' }).getByRole('button', { name: 'Withdraw collateral', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Withdraw collateral', exact: true })).toBeVisible();
-  // 2 ETH at $2,400 holding 100 fxUSD of debt under the 83.79% limit: 1.9502… ETH can leave, shown rounded down.
+  // 2 stETH at $2,400 holding 100 fxUSD of debt under the 83.79% limit: 1.9502… ETH can leave, shown rounded down.
   const hint = page.locator('[data-hint="Collateral to withdraw"]');
   await expect(hint).toHaveText('Up to 1.95 ETH at current prices');
   const review = page.getByRole('button', { name: 'Review position changes' });
@@ -901,21 +903,21 @@ test('the withdrawal field names how much collateral can leave before review', a
   await page.getByLabel('Collateral to withdraw', { exact: true }).fill('1.95');
   await expect(review).toBeEnabled();
   // Without a price, omit the capacity hint instead of guessing.
-  await changeSnapshot(page, (harness) => { harness.prices = {}; });
+  await changeSnapshot(page, (harness) => { harness.prices = { ETH: 2400 }; });
   await expect(hint).toHaveCount(0);
 });
 
 test('an existing position hands the review its loan-to-value against the live limit, rounded toward safety', async ({ page }) => {
   await mount(page);
-  await changeSnapshot(page, (harness) => { harness.prices = { ETH: 2400, fxUSD: 1 }; });
+  await changeSnapshot(page, (harness) => { harness.prices = { ETH: 2000, stETH: 2400, fxUSD: 1 }; });
   await page.getByRole('button', { name: 'Your positions' }).click();
   await page.getByRole('button', { name: /^Manage (ETH|BTC) position #/ }).first().click();
   await page.getByRole('button', { name: 'Borrow more' }).click();
   const before = page.locator('[data-decision-before]');
-  // 100 fxUSD against 2 ETH at $2,400 is 2.083…%, bounded above by 2.09%; the limit remains exactly 83.79%.
+  // 100 fxUSD against 2 stETH at $2,400 is 2.083…%, bounded above by 2.09%; the limit remains exactly 83.79%.
   await expect(before).toContainText('Loan-to-value: ≤ 2.09% of 83.79% limit');
   await expect(before).toContainText('Debt: 100 fxUSD');
-  await changeSnapshot(page, harness => { harness.prices = { ETH: 2400, stETH: 2400, fxUSD: 1 }; });
+  await changeSnapshot(page, harness => { harness.prices = { stETH: 2400, fxUSD: 1 }; });
   await page.getByRole('button', { name: 'Use borrowing maximum' }).click();
   const outcome = page.getByRole('region', { name: 'Borrowing outcome' });
   await expect(outcome.getByRole('meter')).toHaveAttribute('aria-valuenow', '83.79');
@@ -1030,17 +1032,84 @@ test('repayment outcomes use the selected position debt and clear invalid input'
   await expect(outcome).toContainText('Total debt100 fxUSD → 60 fxUSD');
   await expect(outcome).not.toContainText('Before conversion and fees');
   const review = page.getByRole('button', { name: 'Review repayment' });
-  await changeSnapshot(page, (harness) => { harness.balances = { fxUSD: { status: 'ready', amount: '0' } }; });
-  await expect(review).toBeDisabled();
-  await page.getByLabel('Repay amount', { exact: true }).fill('all');
-  await expect(review).toBeDisabled();
-  await changeSnapshot(page, (harness) => { harness.balances = { fxUSD: { status: 'ready', amount: '100' } }; });
+  await expect(outcome).toContainText('Estimated wallet payment40.08 fxUSD');
+  await changeSnapshot(page, harness => { harness.balances = { fxUSD: { status: 'ready', amount: '40' } }; });
+  await expect(review).toHaveAttribute('data-blocker', 'Insufficient fxUSD');
+  await changeSnapshot(page, harness => { harness.balances = { fxUSD: { status: 'ready', amount: '40.08' } }; });
   await expect(review).toBeEnabled();
+  await page.getByLabel('Repay amount', { exact: true }).fill('all');
+  await changeSnapshot(page, harness => { harness.balances = { fxUSD: { status: 'ready', amount: '100' } }; });
+  await expect(review).toBeDisabled();
+  await expect(outcome).not.toContainText('→ 0 fxUSD');
+  await expect(outcome.getByTitle('100.200000001002 fxUSD')).toHaveText('≈ 100.2 fxUSD');
+  await expect(outcome).not.toContainText('SDK');
+  await changeSnapshot(page, harness => { harness.balances = { fxUSD: { status: 'ready', amount: '100.200000001002' } }; });
+  await expect(review).toHaveAttribute('data-blocker', 'Withdraw all collateral to close');
+  await page.getByRole('button', { name: 'Withdraw all ETH and close position' }).click();
+  await expect(page.getByLabel('Collateral to withdraw', { exact: true })).toHaveValue('2');
+  const combined = page.getByRole('button', { name: 'Review position changes' });
+  await expect(combined).toBeEnabled();
   await expect(outcome).toContainText('Total debt100 fxUSD → 0 fxUSD');
+  await changeSnapshot(page, harness => { harness.balances = { fxUSD: { status: 'ready', amount: '100.200000001001999999' } }; });
+  await expect(combined).toHaveAttribute('data-blocker', 'Insufficient fxUSD');
   await page.getByLabel('Repay amount', { exact: true }).fill('101');
   await expect(outcome).toHaveCount(0);
   await page.getByLabel('Repay amount', { exact: true }).fill('bad');
   await expect(outcome).toHaveCount(0);
+});
+
+test('add-only and repayment enforce the actual pool minimum and accept combined corrections', async ({ page }) => {
+  await mount(page);
+  await changeSnapshot(page, harness => {
+    harness.prices = { ETH: 2000, stETH: 1250 };
+    harness.balances = { ETH: { status: 'ready', amount: '5' }, fxUSD: { status: 'ready', amount: '1000' } };
+  });
+  await page.getByRole('button', { name: 'Your positions' }).click();
+  await page.getByRole('button', { name: 'Manage ETH position #17' }).click();
+  const actions = page.getByRole('group', { name: 'Manage collateral position' });
+  await actions.getByRole('button', { name: 'Add collateral', exact: true }).click();
+  const deposit = page.getByLabel('Collateral to add', { exact: true });
+  const borrow = page.getByRole('button', { name: 'Review borrowing' });
+  // 100 / (2 × 1250 + .703125 × 2000) is exactly the pool's 2.56% minimum.
+  await deposit.fill('0.703125');
+  await expect(borrow).toBeEnabled();
+  await deposit.fill('0.703125000000000001');
+  await expect(borrow).toHaveAttribute('data-blocker', 'Add less collateral or borrow more');
+  await page.getByRole('button', { name: 'Add collateral and borrow together' }).click();
+  await page.getByLabel('Additional fxUSD to borrow').fill('0.01');
+  await expect(borrow).toBeEnabled();
+
+  await actions.getByRole('button', { name: 'Repay debt', exact: true }).click();
+  const repay = page.getByLabel('Repay amount', { exact: true });
+  const repayment = page.getByRole('button', { name: 'Review repayment' });
+  await repay.fill('36');
+  await expect(repayment).toBeEnabled();
+  await repay.fill('36.000000000000000001');
+  await expect(repayment).toHaveAttribute('data-blocker', 'Repay less or withdraw more collateral');
+  await page.getByRole('button', { name: 'Repay and withdraw together' }).click();
+  await page.getByLabel('Collateral to withdraw', { exact: true }).fill('0.1');
+  await expect(page.getByRole('button', { name: 'Review position changes' })).toBeEnabled();
+
+  await page.getByLabel('Receive collateral as').selectOption('wstETH');
+  await repay.fill('100');
+  await page.getByRole('button', { name: 'Withdraw all wstETH and close position' }).click();
+  await expect(page.getByLabel('Collateral to withdraw', { exact: true })).toHaveValue('1.6');
+  await expect(page.getByRole('button', { name: 'Review position changes' })).toBeEnabled();
+});
+
+test('WBTC capacity uses the net supply and gross debt, including nonzero fees', async ({ page }) => {
+  await mount(page);
+  await page.evaluate(() => Object.assign(window, { __btcFeeTuple: [10000000n, 0n, 5000000n, 0n] }));
+  await changeSnapshot(page, harness => { harness.prices = { WBTC: 100_000 }; });
+  await page.getByLabel('Collateral asset', { exact: true }).selectOption('WBTC');
+  await page.getByLabel('Collateral', { exact: true }).fill('0.04');
+  await expect(page.getByRole('region', { name: 'Borrowing cost breakdown' })).toContainText('0.5%');
+  await page.getByRole('button', { name: 'Use borrowing maximum' }).click();
+  // 0.04 WBTC less 1% supply fee at $100,000, times 83.79%.
+  await expect(page.getByLabel('fxUSD to borrow', { exact: true })).toHaveValue('3318.084');
+  await expect(page.getByRole('button', { name: /^Borrow [\d,.]+ fxUSD$/ })).toBeEnabled();
+  await page.getByLabel('fxUSD to borrow', { exact: true }).fill('3318.084000000000000001');
+  await expect(page.getByRole('button', { name: 'Review borrowing' })).toBeDisabled();
 });
 
 test('Borrow contract metadata stays on one row and copies the selected pool address', async ({ page }) => {

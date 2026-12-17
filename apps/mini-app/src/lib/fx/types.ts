@@ -246,7 +246,7 @@ export type FxPublicClient = Pick<
   PublicClient,
   "simulateCalls" | "getTransactionCount" | "getTransactionReceipt" | "getTransaction" | "getBlockNumber" | "getChainId" | "getBalance" | "readContract"
   | "getBytecode" | "getLogs"
-> & {
+> & Partial<Pick<PublicClient, "getBlock">> & {
   chain?: { id?: number };
   /** Optional fee actions used by the route gas estimator. Existing read-only
    * test clients may omit these and receive an explicit unavailable estimate. */

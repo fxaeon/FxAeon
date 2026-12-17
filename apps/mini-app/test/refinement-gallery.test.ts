@@ -46,9 +46,11 @@ test('gallery never supports wallet signing or transaction broadcasts', () => {
 test('funded and empty-wallet gallery states supply pool-bound funding and live borrowing limits', async () => {
   for (const state of ['funded', 'zero'] as const) {
     const reader = { chain: { id: 1 }, getChainId: async () => 1,
-      readContract: async (input: { address: Address; abi: Abi; functionName: string; args?: readonly unknown[] }) => {
+      getBlockNumber: async () => BigInt(galleryRpcResult('eth_blockNumber', [], 1, state) as string),
+      readContract: async (input: { address: Address; abi: Abi; functionName: string; args?: readonly unknown[]; blockNumber?: bigint }) => {
         const data = encodeFunctionData({ abi: input.abi, functionName: input.functionName, args: input.args });
-        const result = galleryRpcResult('eth_call', [{ to: input.address, data }, 'latest'], 1, state) as `0x${string}`;
+        const block = input.blockNumber === undefined ? 'latest' : `0x${input.blockNumber.toString(16)}`;
+        const result = galleryRpcResult('eth_call', [{ to: input.address, data }, block], 1, state) as `0x${string}`;
         return decodeFunctionResult({ abi: input.abi, functionName: input.functionName, data: result });
       },
     } as unknown as FxPublicClient;
@@ -70,7 +72,9 @@ test('gallery funding history works through the real market-specific loader and 
   for (const market of ['ETH', 'BTC'] as const) {
     const history = await readBorrowFundingHistory(market, { now, fetch: async (url, options) => Response.json(galleryGoldskyResult(String(url), JSON.parse(options!.body as string), 'funded', now)) });
     assert.equal(history.market, market);
-    assert.equal(history.snapshots.length, 32);
+    assert.equal(history.snapshots.length, 31);
+    assert.equal(history.snapshots[0].timestamp, history.startAt - 86_400);
+    assert.equal(history.snapshots[1].timestamp, history.startAt);
     assert.equal(history.snapshots[0].ratio, 0n);
     assert.equal(history.snapshots.at(-1)!.ratio, 45_318_576_060_452_136n);
     assert.ok(history.averageRatio! > 0n);

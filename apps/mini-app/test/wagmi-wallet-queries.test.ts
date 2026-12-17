@@ -292,6 +292,23 @@ test("reuses a fresh Ethereum read across portfolio/profile navigation without c
   queryClient.clear();
 });
 
+test("shared claim status uses Ethereum time even when the SDK accepts a fast device clock", async () => {
+  const queryClient = createWalletQueryClient();
+  const claim = { hasPendingRedeem: true, pendingSharesWei: 4n, redeemableAt: 2000, isCooldownComplete: true, cooldownPeriodSeconds: 3600n };
+  const read = (timestamp: bigint) => queryClient.fetchQuery({
+    ...fxSaveClaimableQueryOptions("session-a", wallet, async () => claim, async () => undefined, async () => timestamp),
+    staleTime: 0, retry: false,
+  });
+  try {
+    assert.equal((await read(1999n)).isCooldownComplete, false);
+    assert.equal(claim.isCooldownComplete, true);
+    await assert.rejects(read(0n), /block time unavailable/);
+    assert.equal((await read(2000n)).isCooldownComplete, true);
+  } finally {
+    queryClient.clear();
+  }
+});
+
 test("fxSAVE claimability is shared, receipt-invalidated, and isolated by session", async () => {
   const queryClient = createWalletQueryClient();
   let reads = 0;
