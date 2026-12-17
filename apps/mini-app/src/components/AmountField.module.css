@@ -79,7 +79,8 @@
   font-family: var(--font-sans), sans-serif;
   font-size: clamp(14px, calc(100cqi / (var(--amount-entry-length, 4) * 0.62 + 0.4)), var(--amount-max-size, var(--fs-amount)));
   font-weight: 650;
-  line-height: 1.15;
+  /* A taller native text line can scroll inside the input and consume wheel gestures. */
+  line-height: 1;
   text-align: left;
   font-variant-numeric: tabular-nums;
   letter-spacing: -.035em;

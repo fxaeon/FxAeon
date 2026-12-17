@@ -954,9 +954,10 @@ for (const width of [320, 390, 840, 1440]) {
         const first = boxes.find(node => getComputedStyle(node).gridArea.split(' / ')[0] === area)!;
         const action = [...first.parentElement!.children].find(node => ['order', 'action'].includes(getComputedStyle(node).gridArea.split(' / ')[0]))!;
         const a = first.getBoundingClientRect(), b = action.getBoundingClientRect();
-        return { sideBySide: b.left >= a.right, stacked: b.top >= a.bottom, overflow: root.scrollWidth - root.clientWidth };
+        return { sideBySide: b.left >= a.right, stacked: b.top >= a.bottom && Math.abs(b.left - a.left) <= 1, overflow: root.scrollWidth - root.clientWidth };
       }, firstArea);
-      const split = width >= (path === '/trade' ? 900 : 840);
+      // Earn keeps the summary directly above the form even in its two-column layout.
+      const split = path !== '/earn' && width >= (path === '/trade' ? 900 : 840);
       expect(grid, path).toEqual({ sideBySide: split, stacked: !split, overflow: 0 });
       if (path === '/trade') await expect(content.locator('.market-chart-content')).toBeVisible({ visible: width >= 900 });
     }

@@ -42,16 +42,6 @@
   transform: translateX(50%);
   background: var(--mut);
 }
-/* The tick layer immediately precedes the input and has zero height at
-   the rail center. Keep the measured tick positions and thumb clearance. */
-.control div:has(+ input[type='range']) > i {
-  bottom: 0;
-  width: 4px;
-  height: 4px;
-  margin-left: 0;
-  border-radius: 50%;
-  transform: translate(-50%, 50%);
-}
 /* Keep the thumb's measured box fixed as its center grows on press.
    The shared range supplies the keyboard focus ring. */
 .control input[type='range'] + span[aria-hidden] {
@@ -62,7 +52,6 @@
   .control > :has(> input[type='range']) > div:first-child > i:first-child {
     background: var(--mint);
   }
-  .control div:has(+ input[type='range']) > i { background: var(--mut); }
   .control [data-dragging] > input[type='range'] + span { border-width: 1px; }
 }
 .selection {

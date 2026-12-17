@@ -63,7 +63,6 @@
   font-weight: 500;
 }
 .balanceCopy > p { justify-content: flex-end; }
-.balanceCopy > p > span { flex-direction: row-reverse; }
 .balanceTop :global([data-info-help-trigger]) { min-width: 32px; width: 32px; }
 @container (max-width: 340px) {
   .balanceTop { column-gap: 8px; }
