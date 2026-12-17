@@ -135,7 +135,9 @@ for (const width of [320, 393, 768, 1440]) test(`Move form keeps amount, quote p
   await expect(page.getByRole('region', { name: 'Bridge quote' })).toHaveCount(0);
   const [sendBox, receiveBox] = await Promise.all([source.boundingBox(), received.boundingBox()]);
   const mobile = width <= 640;
-  expect(sendBox!.height).toBeCloseTo(mobile ? 122 : 110, 0);
+  expect(sendBox!.height).toBeCloseTo(122, 0);
+  await expect(source).toHaveCSS('padding-bottom', '12px');
+  await expect(received).toHaveCSS('padding-bottom', '12px');
   expect(receiveBox!.height).toBeCloseTo(sendBox!.height, 1);
   await expect(source).toHaveCSS('border-radius', '16px');
   await expect(received).toHaveCSS('border-radius', '16px');
