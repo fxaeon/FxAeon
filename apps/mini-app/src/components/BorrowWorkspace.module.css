@@ -51,8 +51,10 @@
 .metrics > :first-child dd { font-size: 24px; font-weight: 650; }
 /* Keep both help targets between the labels as the overview scrolls past the header actions. */
 @container (max-width: 320px) {
-  .metrics { grid-template-columns: minmax(0, 45fr) minmax(0, 55fr); column-gap: 0; }
-  .metrics dd, .metrics > :first-child dd { font-size: clamp(18px, 7cqi, 22px); }
+  .metrics { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: 8px; }
+  .metrics dd, .metrics > :first-child dd { font-size: clamp(18px, 6.4cqi, 21px); }
+  /* The status is the only item on the third line. It can use the space under both values. */
+  .metrics small { width: max-content; max-width: 100cqi; }
   .metrics > :last-child dt > span { width: 100%; justify-content: space-between; }
 }
 @container (min-width: 480px) {
