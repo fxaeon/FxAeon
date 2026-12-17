@@ -61,7 +61,7 @@ export function TradeSilhouette() {
     <header className={`${trade.heading} trade-page-heading ${s.routeTitle}`}><h1>Trade</h1><Bar /></header>
     <div className={trade.layout}>
       <div className={`${trade.market} ${trading.marketColumn}`}>
-        <div className={`${chart.marketChart} market-chart-panel`}>
+        <div className={`${chart.marketChart} market-chart-panel`} data-mobile-expanded="false">
           <div className="market-chart-header"><div className={s.instrument}><span className="market-chart-token"><Bar className={s.icon} /></span><Bar /></div>
             <div className={chart.quote}><p className={`text-display ${s.price}`}><Bar /></p><Bar className={s.short} /></div>
           </div>

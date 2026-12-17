@@ -188,23 +188,35 @@
   .marketChart :global(.market-chart-header) { padding-block: 8px 6px; }
   .marketChart:global([data-mobile-expanded='false']) { padding-bottom: 8px; }
 }
-/* A short screen has room for one market row. Keep the full label and
-   toggle name available to assistive technology and restore them on expand. */
-@media (min-width: 360px) and (max-width: 640px) and (max-height: 830px),
+/* Keep the pair, quote and both controls on one row on short screens.
+   On narrow phones, identify the markets by icon and label the active pair. */
+@media (min-width: 310px) and (max-width: 640px) and (max-height: 830px),
        (min-width: 641px) and (max-width: 899px) and (max-height: 875px) {
   .marketChart:global([data-mobile-expanded='false']) {
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: 4px;
+    gap: 12px;
     padding: 6px 8px;
   }
   .marketChart:global([data-mobile-expanded='false']) :global(.market-chart-header) {
     grid-area: 1 / 2;
-    justify-content: end;
+    flex-wrap: wrap;
+    gap: 0 10px;
     min-width: 0;
     padding: 0;
   }
-  .marketChart:global([data-mobile-expanded='false']) :global(.market-chart-header > div:first-child),
+  .marketChart:global([data-mobile-expanded='false']) :global(.market-chart-header h2) {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 16px;
+    letter-spacing: -.02em;
+  }
+  .marketChart:global([data-mobile-expanded='false']) :global(.market-chart-token),
+  .marketChart:global([data-mobile-expanded='false']) :global(.market-option-icon + span) { display: none; }
+  .marketChart:global([data-mobile-expanded='false']) :global(.market-chart-market-switch .segmented-option) {
+    min-width: 44px;
+    padding-inline: 4px;
+  }
   .marketChart:global([data-mobile-expanded='false']) :global(.market-chart-toggle > span) {
     position: absolute;
     width: 1px;
@@ -225,7 +237,6 @@
   .marketChart:global([data-mobile-expanded='false']) .quote > :global(.text-display) { font-size: clamp(17px, 5.4vw, 22px); }
   @media (min-width: 520px) {
     .marketChart:global([data-mobile-expanded='false']) {
-      column-gap: 16px;
       padding: 10px 14px;
     }
     .marketChart:global([data-mobile-expanded='false']) :global(.market-chart-toggle) {
@@ -239,9 +250,23 @@
       clip-path: none;
     }
   }
-  @media (max-width: 379px) {
-    .marketChart:global([data-mobile-expanded='false']) :global(.market-chart-market-switch .segmented-option) { min-width: 44px; padding-inline: 4px; }
-    .marketChart:global([data-mobile-expanded='false']) :global(.market-option-icon) { display: none; }
+  @media (max-width: 429px) {
+    .marketChart:global([data-mobile-expanded='false']) :global(.market-chart-header) {
+      flex-direction: column;
+      gap: 0;
+    }
+    .marketChart:global([data-mobile-expanded='false']) :global(.market-chart-header h2) {
+      font-size: 12px;
+      font-weight: 550;
+      line-height: 16px;
+      letter-spacing: normal;
+      color: var(--mut);
+    }
+    .marketChart:global([data-mobile-expanded='false']) .quote { gap: 0; justify-items: center; }
+    .marketChart:global([data-mobile-expanded='false']) .quoteDetail { line-height: 16px; }
+  }
+  @media (max-height: 720px) {
+    .marketChart:global([data-mobile-expanded='false']) { padding-block: 4px; }
   }
 }
 @media (max-width: 300px) {

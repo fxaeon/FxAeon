@@ -236,6 +236,8 @@
 
 @media (min-width: 840px) {
   .workspace { min-height: 100%; width: min(100%, 1056px); justify-content: flex-start; padding-block: 16px 32px; --page-sections-width: 100%; }
+  .editor[data-mode='deposit'] > .outcome { padding-block: 12px; }
+  .estimateRow strong { font-size: 15px; font-weight: 600; }
   .vaultLayout:not([data-review='true']) {
     grid-template-columns: minmax(0, 1fr) minmax(330px, 38%);
     grid-template-areas: 'identity .' 'summary action' 'information action';
@@ -529,7 +531,17 @@
   .vaultTools button[aria-haspopup='dialog'] { min-width: 44px; padding-inline: 0; }
   .vaultTools button[data-chip] > span { display: none; }
 }
+@container vault-heading (max-width: 299px) {
+  .vaultIdentity .vaultMark { max-width: 26px; max-height: 26px; }
+  .titleRow { gap: 2px; }
+  .titleRow h2 { font-size: 20px; }
+  .vaultStandard { padding-inline-start: 4px; }
+}
 
+@media (max-height: 720px) and (max-width: 640px) {
+  .overview { padding-block: 0 6px; }
+  .balanceTop { padding-bottom: 6px; }
+}
 @media (max-height: 620px) and (max-width: 640px) {
   .workspace { padding-top: 0; }
   .vaultLayout[data-review='false'] { row-gap: 4px; }

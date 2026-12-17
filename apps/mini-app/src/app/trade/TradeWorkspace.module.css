@@ -44,6 +44,9 @@
 @media (max-width: 760px) {
   .workspace .layout { gap: 10px; }
 }
+@media (max-width: 899px) and (max-height: 800px) {
+  .workspace, .workspace .layout { gap: 6px; }
+}
 @media (max-width: 359px) {
   .order .ticketHead :global(.segmented-option) { column-gap: 4px; padding-inline: 3px; }
   .order .ticketHead :global(.segmented-option > span:first-child) { font-size: 14px; }
@@ -53,8 +56,8 @@
 @media (min-width: 900px) {
   .workspace { container: trade / inline-size; }
 }
-/* Allow for the market switch and chart toggle, the gap, and the ticket. */
-@container trade (min-width: 772px) {
+/* The market, gutter and ticket need 384 + 20 + 360px. */
+@container trade (min-width: 764px) {
   .layout:not([data-review]) {
     --trade-side-by-side: 1;
     grid-template-columns: minmax(384px, 1fr) minmax(360px, 400px);
@@ -63,7 +66,7 @@
   }
   .order { position: sticky; top: 0; }
 }
-@container trade (width < 772px) {
+@container trade (width < 764px) {
   .root .workspace .heading,
   .layout:not([data-review]) { width: min(100%, 568px); margin-inline: auto; }
 }

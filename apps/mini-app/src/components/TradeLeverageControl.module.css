@@ -6,7 +6,7 @@
   /* Line up the track ends with the amount inset and center the
      preset targets on those same endpoints. */
   --lever-ground: var(--surface);
-  padding: 6px 10px 4px;
+  padding-inline: 10px;
   grid-template-columns: minmax(0, 1fr);
 }
 .control[data-side='short'] { --selection-color: var(--short); }
@@ -57,9 +57,15 @@
 @media (prefers-reduced-motion: no-preference) {
   .presets button > span { transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease; }
 }
-@media (max-width: 640px) {
+@media (max-width: 899px) {
   .control { padding-block: 2px; }
   .presets button { font-size: 12px; }
+}
+@media (max-width: 899px) and (max-height: 800px) {
+  .control { padding-block: 0; }
+  /* Use the space above the thumb for the fractional readout. Keep the
+     full slider and preset hit areas, including when the value changes. */
+  .selection { margin-block-end: -6px; pointer-events: none; }
 }
 @media (hover: hover) {
   .presets button:hover > span { background: var(--surface-3); color: var(--text); }
