@@ -3,9 +3,11 @@ import { test } from 'node:test';
 import { averageBorrowFundingRatio, BORROW_FUNDING_HISTORY_URL, readAnnualBorrowIndex, readBorrowFundingHistory, warmBorrowFundingHistory } from '../src/lib/fx/borrowFundingHistory';
 
 const now = 1_792_852_224_000;
-const start = now / 1000 - 365 * 86_400;
+const indexedAt = now / 1000 - 60;
+const start = indexedAt - 365 * 86_400;
+const queryStart = now / 1000 - 366 * 86_400;
 const row = (timestamp: number, ratio: string, type = 'wstETH') => ({ timestamp: String(timestamp), fundingRate: ratio, fundingId: { type } });
-const result = (snapshots: unknown[] = [row(start + 1000, '45318576060452136')], previous: unknown[] = [row(start - 100, '0')]) => ({ data: { _meta: { block: { number: 26263102, timestamp: now / 1000 - 60 }, hasIndexingErrors: false }, previous, snapshots } });
+const result = (snapshots: unknown[] = [row(start + 1000, '45318576060452136')], previous: unknown[] = [row(queryStart - 100, '0')]) => ({ data: { _meta: { block: { number: 26263102, timestamp: indexedAt }, hasIndexingErrors: false }, previous, snapshots } });
 const fetcher = (reply: unknown) => (async () => Response.json(reply)) as typeof fetch;
 
 test('startup hands the matching public index request to the chart and respects cancellation', async t => {
@@ -125,7 +127,7 @@ test('history uses the official source and exact market-specific snapshots', asy
     const history = await readBorrowFundingHistory(market, { now, fetch: async (url, options) => {
       assert.equal(url, BORROW_FUNDING_HISTORY_URL);
       query = JSON.parse(options!.body as string).query;
-      return Response.json(result([row(start + 1000, '45318576060452136', market === 'ETH' ? 'wstETH' : 'WBTC')], [row(start - 100, '0', market === 'ETH' ? 'wstETH' : 'WBTC')]));
+      return Response.json(result([row(start + 1000, '45318576060452136', market === 'ETH' ? 'wstETH' : 'WBTC')], [row(queryStart - 100, '0', market === 'ETH' ? 'wstETH' : 'WBTC')]));
     } });
     assert.match(query, new RegExp(`type: "${market === 'ETH' ? 'wstETH' : 'WBTC'}"`));
     assert.equal(history.market, market);
@@ -142,21 +144,38 @@ test('supported range bounds use the selected period and retain a preceding base
     ['1M', 30 * 86_400], ['3M', 90 * 86_400], ['6M', 180 * 86_400], ['1Y', 365 * 86_400],
   ] as const;
   for (const [range, seconds] of windows) {
-    const rangeStart = nowAt - seconds;
+    const rangeStart = indexedAt - seconds;
+    const paddedStart = nowAt - seconds - 86_400;
     let query = '';
     const history = await readBorrowFundingHistory('ETH', { now, range, fetch: async (_url, options) => {
       query = JSON.parse(options!.body as string).query;
       return Response.json(result([
+        row(rangeStart - 90, '500'), row(rangeStart - 10, '0'),
         row(rangeStart + 5, '100'), row(nowAt - 65, '200'),
-      ], [row(rangeStart - 10, '0')]));
+      ], [row(paddedStart - 10, '600')]));
     } });
-    assert.match(query, new RegExp(`timestamp_gte: "${rangeStart}"`));
+    assert.match(query, new RegExp(`timestamp_gte: "${paddedStart}"`));
     assert.match(query, /timestamp_lt:/);
+    assert.equal(history.snapshots[0].timestamp, rangeStart - 10);
     assert.equal(history.startAt, rangeStart);
+    assert.equal(history.endAt - history.startAt, seconds);
     assert.equal(history.endAt, nowAt - 60);
     const expected = (100n * BigInt(history.endAt - rangeStart - 10) + 200n * 5n) / BigInt(history.endAt - rangeStart);
     assert.equal(history.averageRatio, expected);
   }
+});
+
+test('an index delay cannot drop a rate change at the beginning of a 365-day window', async () => {
+  const annual = 10n ** 18n;
+  const reply = result([
+    row(start - 2, annual.toString()), row(start + 30, '0'),
+  ], [row(queryStart - 1, '0')]);
+  const history = await readBorrowFundingHistory('ETH', { now, fetch: fetcher(reply) });
+  assert.equal(history.averageRatio, annual * 30n / (365n * 86_400n));
+  assert.equal(history.averageRatio, averageBorrowFundingRatio(history.snapshots, indexedAt - 365 * 86400, indexedAt));
+  const partial = await readBorrowFundingHistory('ETH', { now, fetch: fetcher(result([row(start + 30, '1')], [])) });
+  assert.equal(partial.startAt, start + 30);
+  assert.equal(partial.averageRatio, null);
 });
 
 test('All loads from the first indexed observation and time-weights the full long interval', async () => {
@@ -177,6 +196,26 @@ test('All loads from the first indexed observation and time-weights the full lon
   assert.equal(history.endAt, endAt);
   const expected = (100n * BigInt(last - middle) + 200n * BigInt(endAt - last)) / BigInt(endAt - 100);
   assert.equal(history.averageRatio, expected);
+});
+
+test('All keeps reading at the same block when the index passes 8,000 rows', async () => {
+  const page = (offset: number) => Array.from({ length: 1000 }, (_, i) => row(start + offset + i, '123'));
+  const calls: string[] = [];
+  const history = await readBorrowFundingHistory('ETH', { now, range: 'All', fetch: async (_url, options) => {
+    const query = JSON.parse(options!.body as string).query;
+    calls.push(query);
+    if (calls.length === 1) return Response.json(result(page(0), []));
+    if (calls.length === 2) {
+      return Response.json({ data: Object.fromEntries(Array.from({ length: 7 }, (_, i) => [
+        'p' + (i + 1), page(1000 * (i + 1)),
+      ])) });
+    }
+    assert.match(query, /p8: snapshots\(first: 1000, skip: 8000, block: \{number: 26263102\}/);
+    return Response.json({ data: { p8: [row(start + 8000, '123')] } });
+  } });
+  assert.equal(calls.length, 3);
+  assert.equal(history.snapshots.length, 8001);
+  assert.equal(history.averageRatio, 123n);
 });
 
 test('time weighted averages preserve zero periods and stop at the indexed block', () => {

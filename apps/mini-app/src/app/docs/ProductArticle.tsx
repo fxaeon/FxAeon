@@ -196,7 +196,7 @@ export const productSections: { id: string; title: string; aliases?: string[]; c
     <p>Under certain market conditions, f(x) can apply temporary funding charges to the <strong>entire collateral</strong>. For example, a $1 charge on $400 of collateral is 0.25% of collateral. If you borrowed $100, that same charge is 1% of your debt.</p>
     <ul>
       <li><strong>Funding Rate</strong> shows the current charge per eight hours. Open its info icon to check the basis. FxAeon shows gross funding unless it verifies that the short-pool offset is zero. An unavailable rate means the cost is unknown.</li>
-      <li><strong>Avg Funding Cost (1Y)</strong> shows the time-weighted gross APR on collateral over the past 365 days. In <strong>Rates</strong>, choose a period and switch between APR and the eight-hour rate.</li>
+      <li><strong>Avg Funding Cost (1Y)</strong> shows the time-weighted gross APR on collateral for the 365 days ending at the latest indexed block. It includes periods at 0% and excludes fees and short-pool offsets. The average on f(x) Advanced can differ because it includes earlier history. In <strong>Rates</strong>, choose a period and switch between APR and the eight-hour rate.</li>
     </ul>
     <p>Funding can change while the loan is open. Check the current review and the <ExternalLink href="https://fxprotocol.gitbook.io/fx-docs/f-x-protocol-mechanisms/fxmint-borrowing-fxusd-against-your-btc-and-eth">fxMINT borrowing rules</ExternalLink>.</p>
     <h3 id="borrow-manage">Manage collateral and debt</h3>

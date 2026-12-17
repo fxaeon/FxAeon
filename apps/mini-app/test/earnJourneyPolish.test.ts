@@ -7,7 +7,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Check, ExternalLink, Info, RefreshCw } from 'lucide-react';
 import { formatUnits, parseUnits } from 'viem';
-import { formatBalanceDecimal } from '../src/lib/amount';
+import { decimalToUnits, formatBalanceDecimal } from '../src/lib/amount';
 import { fxSaveApyObservationIsCurrent } from '../src/lib/fxSaveApyCache';
 import { formatVaultUsd } from '../src/lib/formatVaultUsd';
 import { fxSaveShareUsdValue } from '../src/lib/fxSaveShareValue';
@@ -67,7 +67,7 @@ function evaluate<T>(code: string, bindings: object = {}): T {
   return runInNewContext(js, {
     React, Check, ExternalLink, Info, RefreshCw, InfoHelp: () => null, MetricLabel, TokenIcon, ChainIcon, MissingValue, ValueOrSkeleton,
     fxSaveApyObservationIsCurrent, fxSaveShareUsdValue,
-    claimAvailability, selectWalletTasks, formatUsd, formatVaultUsd, formatUnits, presentation, styles: {},
+    claimAvailability, selectWalletTasks, decimalToUnits, formatUsd, formatVaultUsd, formatUnits, presentation, styles: {},
     // Without a price provider an amount renders only its token text.
     useAmountInUnit: () => ({ usd: null }), ...bindings,
   }) as T;
@@ -223,7 +223,6 @@ function editor(token: 'fxUSD' | 'fxUSDBasePool', instant: boolean, config: obje
     props, ChoiceCards, AmountField: ({ emptyBalanceAction }: { emptyBalanceAction?: React.ReactNode }) => emptyBalanceAction ?? null,
     TokenSelect: () => null, labelToken: (key: string) => key === 'fxUSDBasePool' ? 'fxSP' : key,
     Link: ({ href, children }: { href: string; children: React.ReactNode }) => React.createElement('a', { href }, children),
-    parseAmount: (value: string) => value ? parseUnits(value, 18) : null,
   }));
 }
 const config = { cooldownPeriodSeconds: 5400n, instantRedeemFeeRatio: 2n * 10n ** 16n, totalAssetsWei: 12n * 10n ** 18n, totalSupplyWei: 10n * 10n ** 18n };
@@ -235,7 +234,7 @@ test('Earn keeps the shared percentage and Max defaults for deposits and whole-s
       configLoading: false, onRetryConfig() {}, onTokenChange() {}, onAmountChange() {}, onSharesChange() {}, onWithdrawalMethodChange() {}, onDeposit() {}, balanceUnavailable: false };
     renderToStaticMarkup(evaluate<React.ReactNode>([helpers, declaration(page, 'directFxSaveEstimate'), declaration(page, 'EstimateRow'), declaration(page, 'VaultTermsRetry'), declaration(page, 'EarnActionEditor'), 'EarnActionEditor(props);'].join('\n'), {
       props, ChoiceCards: () => null, AmountField: (field: Record<string, unknown>) => { fields.push(field); return null; }, TokenSelect: () => null,
-      labelToken: (key: string) => key, parseAmount: (value: string) => value ? parseUnits(value, 18) : null,
+      labelToken: (key: string) => key,
     }));
     assert.equal(fields.length, 1);
     assert.equal(fields[0].showShortcuts, undefined);
@@ -262,6 +261,25 @@ test('withdrawal fees, configured cooldown, queued payout units and unknown term
   assert.doesNotMatch(missing, /Fee unavailable/);
   assert.match(missing, /aria-label="Retry vault terms"/);
   assert.doesNotMatch(missing, /24h|1% fee|0% fee/);
+});
+
+test('instant fee preserves positive dust and exact zero at the review scale', () => {
+  for (const instantRedeemFeeRatio of [0n, 1n, 10_000_000_000n, 12_345_678_900_000_000n]) {
+    const html = editor('fxUSD', true, { ...config, instantRedeemFeeRatio });
+    assert.ok(html.includes(`Instant ${formatUnits(instantRedeemFeeRatio, 16)}% fee`));
+  }
+});
+
+test('direct fxSP estimates reject excess precision and preserve exact all-share withdrawals', () => {
+  const estimate = evaluate<(mode: string, token: string, amount: string, shares: string, terms: object, balance?: bigint) => bigint | undefined>(
+    declaration(page, 'directFxSaveEstimate') + '\ndirectFxSaveEstimate;',
+  );
+  const terms = { totalAssetsWei: 3n, totalSupplyWei: 2n };
+  const invalid = '1.0000000000000000009';
+  assert.equal(estimate('deposit', 'fxUSDBasePool', invalid, '', terms), undefined);
+  assert.equal(estimate('withdraw', 'fxUSDBasePool', '', invalid, terms), undefined);
+  assert.equal(estimate('deposit', 'fxUSDBasePool', '0.000000000000000003', '', terms), 2n);
+  assert.equal(estimate('withdraw', 'fxUSDBasePool', '', 'all', terms, 3n), 4n);
 });
 
 test('instant option retains the numeric fee during refresh and stays quiet without config', () => {

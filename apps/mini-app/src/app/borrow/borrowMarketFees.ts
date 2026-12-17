@@ -1,6 +1,6 @@
 import { parseAbi } from 'viem';
 import { getEthereumClient } from '@/lib/fx/clients';
-import { publicBorrowPoolConfiguration } from '@/lib/fx/borrowPoolConfiguration';
+import { publicBorrowPoolSnapshot } from '@/lib/fx/borrowPoolConfiguration';
 import { FX_MINT_ROUTER_ADDRESS, positionPoolAddress } from '@/lib/fx/policy';
 import { withReadDeadline } from '@/lib/fx/readFacade';
 import type { FxSdkMarket } from '@/lib/fx/tokens';
@@ -11,11 +11,10 @@ const feesAbi = parseAbi([
 
 /** Match the pool and router used by depositAndMint and repayAndWithdraw in the SDK. */
 export async function readBorrowMarketFees(market: FxSdkMarket, client = getEthereumClient()) {
-  const readAt = Date.now();
   const pool = positionPoolAddress(market, 'long');
   return withReadDeadline((async () => {
-    const address = await publicBorrowPoolConfiguration(market, client);
-    const ratios = await client.readContract({ address, abi: feesAbi, functionName: 'getPoolFeeRatio', args: [pool, FX_MINT_ROUTER_ADDRESS] });
+    const { address, blockNumber, readAt } = await publicBorrowPoolSnapshot(market, client);
+    const ratios = await client.readContract({ address, abi: feesAbi, functionName: 'getPoolFeeRatio', args: [pool, FX_MINT_ROUTER_ADDRESS], blockNumber });
     if (!Array.isArray(ratios) || ratios.length !== 4 || ratios.some(value => typeof value !== 'bigint' || value < 0n || value > 1_000_000_000n)) {
       throw new Error('Invalid fxMINT fee schedule');
     }

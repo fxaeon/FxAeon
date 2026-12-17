@@ -3,8 +3,9 @@ import { isLocalForkMode } from './config';
 import { BORROW_HISTORY_API, BORROW_HISTORY_PAGES_HOST, borrowEntryCollateral } from './borrowHistoryEntry';
 
 /** Public funding index used by https://fx.aladdin.club/v2/fxmint Advanced.
- * Verified against its deployed fxmint-da8f9e44ac276187.js bundle (2026-10-24).
- * Snapshots are annual 1e18 ratios; the official chart divides by 365 * 3.
+ * fxmint-df1703717b039b2f.js (2026-12-17) averages its entire combined
+ * history. Here each fixed range measures exactly that many seconds.
+ * Snapshots are annual 1e18 ratios. The 8h view divides by 365 * 3.
  * These are gross collateral charges, not yield or the net short-pool offset. */
 export const BORROW_FUNDING_HISTORY_URL = 'https://api.goldsky.com/api/public/project_cmgz5g9sl0065xhp2aqd9c6sv/subgraphs/fx-v2-funding/v0.0.2/gn';
 export type BorrowFundingHistoryRange = '1M' | '3M' | '6M' | '1Y' | 'All';
@@ -15,7 +16,10 @@ export const BORROW_FUNDING_HISTORY_RANGE_SECONDS: Readonly<Record<Exclude<Borro
   '1Y': 365 * 86_400,
 };
 const PAGE_SIZE = 1000;
-const MAX_PAGES = 8;
+// The full index is approaching 8,000 rows. Bound total work separately
+// from the size of an individual GraphQL batch.
+const MAX_PAGES = 16;
+const BATCH_PAGES = 7;
 export const BORROW_HISTORY_MAX_INDEX_AGE_SECONDS = 24 * 60 * 60;
 
 export type BorrowFundingSnapshot = { timestamp: number; ratio: bigint };
@@ -63,6 +67,19 @@ export function averageBorrowFundingRatio(snapshots: readonly BorrowFundingSnaps
   return weighted / BigInt(endAt - startAt);
 }
 
+function rangeStart(range: BorrowFundingHistoryRange, endAt: number) {
+  return range === 'All' ? 1 : endAt - BORROW_FUNDING_HISTORY_RANGE_SECONDS[range];
+}
+
+// Live, edge and saved reads must share the same verified end and denominator.
+// Keep partial series inspectable without reporting a partial mean as a full year.
+function fundingWindow(market: FxSdkMarket, range: BorrowFundingHistoryRange, endAt: number, indexedAt: number, snapshots: BorrowFundingSnapshot[]): BorrowFundingHistory {
+  const requestedStart = range === 'All' ? snapshots[0].timestamp : rangeStart(range, endAt);
+  const startAt = Math.max(requestedStart, snapshots[0].timestamp);
+  const averageRatio = averageBorrowFundingRatio(snapshots, requestedStart, endAt);
+  return { market, snapshots, startAt, endAt, indexedAt, averageRatio };
+}
+
 const maxStoredRows = PAGE_SIZE * MAX_PAGES;
 // Each pair holds a Unix timestamp and up to 78 decimal digits of uint256.
 const maxStoredLength = 1024 + 104 * maxStoredRows;
@@ -90,9 +107,9 @@ function parseFundingSnapshot(raw: string | null, market: FxSdkMarket, range: Bo
     if (!positiveInteger(readAt) || readAt > now || !positiveInteger(indexedAt)
       || !Array.isArray(rows) || !rows.length || rows.length > maxStoredRows) return;
     const at = Math.floor(readAt / 1000);
-    const start = range === 'All' ? 1 : at - BORROW_FUNDING_HISTORY_RANGE_SECONDS[range];
-    if (indexedAt <= start || indexedAt > at + 60 || now >= (indexedAt + BORROW_HISTORY_MAX_INDEX_AGE_SECONDS) * 1000) return;
+    if (indexedAt > at + 60 || now >= (indexedAt + BORROW_HISTORY_MAX_INDEX_AGE_SECONDS) * 1000) return;
     const endAt = Math.min(at, indexedAt);
+    const start = rangeStart(range, endAt);
     const snapshots: BorrowFundingSnapshot[] = [];
     let previous = 0;
     for (const row of rows) {
@@ -102,8 +119,7 @@ function parseFundingSnapshot(raw: string | null, market: FxSdkMarket, range: Bo
       snapshots.push({ timestamp, ratio: uint(ratio) });
       previous = timestamp;
     }
-    const startAt = Math.max(start, snapshots[0].timestamp);
-    return { readAt, history: { market, indexedAt, startAt, endAt, snapshots, averageRatio: averageBorrowFundingRatio(snapshots, startAt, endAt) } };
+    return { readAt, history: fundingWindow(market, range, endAt, indexedAt, snapshots) };
   } catch { return; }
 }
 
@@ -226,9 +242,10 @@ async function fetchHistory(market: FxSdkMarket, options: ReadOptions, batchRema
   const now = Math.floor(readAt / 1000);
   const range = options.range ?? '1Y';
   if (range !== 'All' && !Object.hasOwn(BORROW_FUNDING_HISTORY_RANGE_SECONDS, range)) throw new Error('Funding history range unavailable');
-  // Unix timestamp 1 includes every indexed record without asking the indexer
-  // for a predecessor that cannot exist before the beginning of time.
-  const startAt = range === 'All' ? 1 : now - BORROW_FUNDING_HISTORY_RANGE_SECONDS[range];
+  // The first request also discovers the indexed block. Include the maximum
+  // allowed lag so a rate change near the opening boundary cannot hide the
+  // effective baseline. Trim the extra observations before caching.
+  const queryStart = rangeStart(range, now - BORROW_HISTORY_MAX_INDEX_AGE_SECONDS);
   const type = market === 'ETH' ? 'wstETH' : 'WBTC';
   const controller = new AbortController();
   const abort = () => controller.abort(options.signal?.reason);
@@ -252,46 +269,54 @@ async function fetchHistory(market: FxSdkMarket, options: ReadOptions, batchRema
       return data;
     };
     const fields = 'fundingRate timestamp fundingId { type }';
-    const previousField = range === 'All' ? '' : `previous: snapshots(first: 1, orderBy: timestamp, orderDirection: desc, where: {timestamp_lt: "${startAt}", fundingId_: {type: "${type}"}}) { ${fields} }`;
-    const initial = await request(`{ _meta { block { number timestamp } hasIndexingErrors } ${previousField} snapshots(first: ${PAGE_SIZE}, orderBy: timestamp, orderDirection: asc, where: {timestamp_gte: "${startAt}", fundingId_: {type: "${type}"}}) { ${fields} } }`);
+    const previousField = range === 'All' ? '' : `previous: snapshots(first: 1, orderBy: timestamp, orderDirection: desc, where: {timestamp_lt: "${queryStart}", fundingId_: {type: "${type}"}}) { ${fields} }`;
+    const initial = await request(`{ _meta { block { number timestamp } hasIndexingErrors } ${previousField} snapshots(first: ${PAGE_SIZE}, orderBy: timestamp, orderDirection: asc, where: {timestamp_gte: "${queryStart}", fundingId_: {type: "${type}"}}) { ${fields} } }`);
     const meta = record(initial._meta);
     const block = record(meta?.block);
     const indexedAt = block?.timestamp;
     const blockNumber = block?.number;
     if (meta?.hasIndexingErrors !== false || typeof indexedAt !== 'number' || !Number.isSafeInteger(indexedAt)
-      || indexedAt <= startAt || indexedAt > now + 60 || now - indexedAt >= BORROW_HISTORY_MAX_INDEX_AGE_SECONDS
+      || indexedAt <= queryStart || indexedAt > now + 60 || now - indexedAt >= BORROW_HISTORY_MAX_INDEX_AGE_SECONDS
       || typeof blockNumber !== 'number' || !Number.isSafeInteger(blockNumber) || blockNumber <= 0) throw new Error('Funding history index is not current');
     const endAt = Math.min(indexedAt, now);
     const previous = range === 'All' ? [] : initial.previous;
     if (!Array.isArray(previous) || previous.length > 1 || !Array.isArray(initial.snapshots)) throw new Error('Funding history is incomplete');
     const rows: BorrowFundingSnapshot[] = previous.map(value => parseSnapshot(value, type, endAt));
-    if (rows.some(row => row.timestamp >= startAt)) throw new Error('Funding history baseline is invalid');
+    if (rows.some(row => row.timestamp >= queryStart)) throw new Error('Funding history baseline is invalid');
     let page = initial.snapshots;
     let pinnedPages: Record<string, unknown> | undefined;
-    const pageField = (index: number) => `snapshots(first: ${PAGE_SIZE}, skip: ${index * PAGE_SIZE}, block: {number: ${blockNumber}}, orderBy: timestamp, orderDirection: asc, where: {timestamp_gte: "${startAt}", fundingId_: {type: "${type}"}}) { ${fields} }`;
+    const pageField = (index: number) => `snapshots(first: ${PAGE_SIZE}, skip: ${index * PAGE_SIZE}, block: {number: ${blockNumber}}, orderBy: timestamp, orderDirection: asc, where: {timestamp_gte: "${queryStart}", fundingId_: {type: "${type}"}}) { ${fields} }`;
     for (let index = 0; index < MAX_PAGES; index += 1) {
       if (page.length > PAGE_SIZE) throw new Error('Funding history is incomplete');
       for (const value of page) {
         const row = parseSnapshot(value, type, endAt);
-        if (row.timestamp < startAt || (rows.length && row.timestamp < rows[rows.length - 1].timestamp)) throw new Error('Funding history is out of order');
+        if (row.timestamp < queryStart || (rows.length && row.timestamp < rows[rows.length - 1].timestamp)) throw new Error('Funding history is out of order');
         rows.push(row);
       }
       if (page.length < PAGE_SIZE) {
         if (!rows.length) throw new Error('Funding history has no observations');
-        const coveredStart = Math.max(startAt, rows[0].timestamp);
+        const start = rangeStart(range, endAt);
+        let baseline = 0;
+        while (baseline + 1 < rows.length && rows[baseline + 1].timestamp < start) baseline++;
+        if (baseline > 0) rows.splice(0, baseline);
         if (!options.fetch && !controller.signal.aborted) saveFundingSnapshot(market, range, readAt, indexedAt, rows);
-        return { market, snapshots: rows, startAt: coveredStart, endAt, indexedAt, averageRatio: averageBorrowFundingRatio(rows, coveredStart, endAt) };
+        return fundingWindow(market, range, endAt, indexedAt, rows);
       }
       if (index === MAX_PAGES - 1) throw new Error('Funding history exceeds the supported window');
-      if (batchRemaining && index === 0) {
+      if ((batchRemaining || range === 'All') && index % BATCH_PAGES === 0) {
         // Some indexers reject high offsets even if an earlier page ends the series.
         // Retry just the pages we need, pinned to the same block and deadline.
-        const aliases = Array.from({ length: MAX_PAGES - 1 }, (_, n) => `p${n + 1}: ${pageField(n + 1)}`);
+        const length = Math.min(BATCH_PAGES, MAX_PAGES - index - 1);
+        const aliases = Array.from({ length }, (_, n) => {
+          const pageIndex = index + n + 1;
+          return `p${pageIndex}: ${pageField(pageIndex)}`;
+        });
         try {
           pinnedPages = await request(`{ ${aliases.join(' ')} }`);
         } catch (error) {
           controller.signal.throwIfAborted();
           if (!(error instanceof FundingQueryLimitError)) throw error;
+          pinnedPages = undefined;
         }
       }
       const next = pinnedPages

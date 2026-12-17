@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { formatUnits } from 'viem';
 import { RefreshCw } from 'lucide-react';
@@ -11,8 +12,12 @@ import styles from './BorrowMarketDetails.module.css';
 type HistoryProps = { data: BorrowFundingHistory | null; loading: boolean };
 
 export function BorrowMean({ days, data, loading, overview }: HistoryProps & { days: number; overview?: boolean }) {
-  // An indexed interval needs an effective observation at or before its start.
-  const mean = data ? averageBorrowFundingRatio(data.snapshots, data.endAt - days * 86400, data.endAt) : null;
+  const mean = useMemo(() => {
+    if (!data) return null;
+    const startAt = data.endAt - days * 86_400;
+    if (data.averageRatio !== null && data.startAt === startAt) return data.averageRatio;
+    return averageBorrowFundingRatio(data.snapshots, startAt, data.endAt);
+  }, [data, days]);
   if (mean !== null) return <span title={formatUnits(mean, 16) + '% gross APR'}>{overview ? formatBorrowOverviewApr(mean) : formatBorrowFundingApr(mean)}</span>;
   return <MissingValue width="sm" loading={loading} label={`${days}-day mean funding cost ${loading ? 'loading' : 'unavailable'}`} announce={false} />;
 }

@@ -22,6 +22,7 @@ import type {
   ReviewedActionIntent,
 } from "../src/lib/fx/types";
 import { validateRoute } from "../src/lib/fx/validation";
+import { checkRepaymentQuote, RepaymentQuoteError } from "../src/app/borrow/borrowManagement";
 
 const WALLET = "0x1111111111111111111111111111111111111111" as Address;
 const OTHER = "0x2222222222222222222222222222222222222222" as Address;
@@ -406,6 +407,15 @@ test("repay approval is bound to fee-adjusted action amount, not the raw form va
     approvalDestinations: [FX_TOKENS.fxUSD.address, pool],
   });
   assert.doesNotThrow(() => validateRoute(route("repayAndWithdraw", [approval(102n), action]), reviewed));
+
+  // With approval already granted, the action still spends the full 102 wei.
+  const approvedRoute = { ...route("repayAndWithdraw", [action]), policy: reviewed };
+  const balance = (amount: string) => ({ status: "ready", amount });
+  assert.equal(checkRepaymentQuote(approvedRoute, 100n, false, balance("0.000000000000000102")), approvedRoute);
+  assert.throws(
+    () => checkRepaymentQuote(approvedRoute, 100n, false, balance("0.000000000000000101")),
+    RepaymentQuoteError,
+  );
   assert.throws(
     () => validateRoute(route("repayAndWithdraw", [approval(100n), action]), reviewed),
     /decoded protocol action/,

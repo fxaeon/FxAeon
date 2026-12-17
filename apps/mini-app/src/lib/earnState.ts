@@ -50,13 +50,35 @@ export type ClaimAvailability =
   | { status: 'cooldown'; canReview: false; message: string }
   | { status: 'ready'; canReview: true; message: string };
 
+/** SDK 1.0.5 also accepts the device clock and discards its block timestamp.
+ * Only a positive SDK result needs independent Ethereum time confirmation. */
+export async function confirmEarnCooldown(
+  claim: ClaimableLike,
+  readBlockTime: () => Promise<bigint>,
+): Promise<boolean> {
+  if (!claim.hasPendingRedeem || claim.pendingSharesWei <= 0n || !claim.isCooldownComplete) return false;
+  const unlock = claim.redeemableAt;
+  if (unlock === null || !Number.isSafeInteger(unlock) || unlock <= 0) throw new Error('Withdrawal unlock time unavailable.');
+  const timestamp = await readBlockTime();
+  if (typeof timestamp !== 'bigint' || timestamp <= 0n) throw new Error('Ethereum block time unavailable.');
+  return timestamp >= BigInt(unlock);
+}
+
+/** Reuse the confirmed unlock only for the same wallet's unchanged request. */
+export function assertSameEarnClaim(confirmed: ClaimableLike, fresh: ClaimableLike) {
+  if (!claimAvailability(confirmed).canReview || !claimAvailability(fresh).canReview
+    || confirmed.redeemableAt !== fresh.redeemableAt || confirmed.pendingSharesWei !== fresh.pendingSharesWei) {
+    throw new Error('Withdrawal status changed. Refresh the withdrawal before reviewing.');
+  }
+}
+
 /** A true pending request always has a positive share amount. */
 export function claimAvailability(claimable: ClaimableLike | null | undefined): ClaimAvailability {
   if (!claimable) return { status: 'unavailable', canReview: false, message: 'Claim status is unavailable. Refresh to try again.' };
   if (!claimable.hasPendingRedeem || claimable.pendingSharesWei <= 0n) {
     return { status: 'empty', canReview: false, message: 'No queued redemption is available to claim.' };
   }
-  if (!claimable.isCooldownComplete) {
+  if (!claimable.isCooldownComplete || !Number.isSafeInteger(claimable.redeemableAt) || !claimable.redeemableAt || claimable.redeemableAt < 0) {
     return {
       status: 'cooldown',
       canReview: false,
@@ -69,8 +91,7 @@ export function claimAvailability(claimable: ClaimableLike | null | undefined): 
 }
 
 /**
- * Foreground polling is deliberately bounded. The SDK remains authoritative
- * for completion; this only chooses when to ask it again near unlock time.
+ * The device clock only schedules foreground refreshes near unlock time.
  */
 export function cooldownRefreshDelayMs(redeemableAt: number | null, nowMs = Date.now()): number | null {
   if (redeemableAt == null) return null;

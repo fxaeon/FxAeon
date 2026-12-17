@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
-import { createEarnReadGuard, earnSlippageBlocker } from '../src/lib/earnState';
+import { assertSameEarnClaim, claimAvailability, createEarnReadGuard, earnSlippageBlocker } from '../src/lib/earnState';
+import { decimalToUnits } from '../src/lib/amount';
 import { MAX_FX_SLIPPAGE_PERCENT } from '../src/lib/fx/validation';
 
 const source = ts.createSourceFile('earn.tsx', readFileSync(new URL('../src/app/earn/page.tsx', import.meta.url), 'utf8'), ts.ScriptTarget.ES2020, true, ts.ScriptKind.TSX);
@@ -36,9 +37,60 @@ function harness() {
   const sdk = { getFxSaveConfig: () => { calls.config++; return reads.config.promise; }, getFxSaveBalance: () => { calls.balance++; return reads.balance.promise; }, getFxSaveRedeemStatus: () => { calls.redeem++; return reads.redeem.promise; } };
   const bindings = { wallet, dataRef, readGuard: { current: guard }, setLoading: setter('loading'), setReadPending: setter('readPending'), setError: setter('error'), setData: setter('data'), publishConfig: setter('config'), setReadWarnings: setter('readWarnings'), withReadDeadline: (value: unknown) => value, assertConfiguredPublicClientChain: () => chain, getFxReadFacade: () => sdk, userSafeError: () => 'Read unavailable' };
   const load = runInNewContext(callback('load'), bindings) as (force?: boolean) => Promise<void>;
-  const planner = (slippage = '0.291') => (runInNewContext(callback('planBuilder'), { ...state, walletData: state.data?.walletAddress === wallet.address ? state.data : null, wallet, mode: 'deposit', amount: '1', token: 'fxUSD', slippage, slippageIssue: earnSlippageBlocker(Number(slippage), true, MAX_FX_SLIPPAGE_PERCENT), parseAmount: () => 1n, planDepositFxSave: (request: unknown) => request }) as () => unknown)();
+  const planner = (slippage = '0.291') => (runInNewContext(callback('planBuilder'), { ...state, walletData: state.data?.walletAddress === wallet.address ? state.data : null, wallet, mode: 'deposit', depositWei: 1n, token: 'fxUSD', slippage, slippageIssue: earnSlippageBlocker(Number(slippage), true, MAX_FX_SLIPPAGE_PERCENT), planDepositFxSave: (request: unknown) => request }) as () => unknown)();
   return { reads, calls, state, guard, wallet, dataRef, load, planner, setChain: (value: Promise<unknown>) => { chain = value; } };
 }
+
+test('Earn uses the exact same validated deposit units for public previews and review', () => {
+  const earned = source.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'EarnPage');
+  assert.ok(earned && ts.isFunctionDeclaration(earned) && earned.body);
+  const input = earned.body.statements.find(node => ts.isVariableStatement(node)
+    && node.declarationList.declarations.some(declaration => declaration.name.getText(source) === 'depositWei'));
+  assert.ok(input);
+  const code = ts.transpileModule(input.getText(source) + '\ndepositWei;', { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
+  const plan = callback('planBuilder');
+  for (const [token, amount, expected] of [
+    ['usdc', '1.0000009', null], ['usdc', '1.000001', 1_000_001n],
+    ['fxUSD', '1.0000000000000000009', null], ['fxUSDBasePool', '1.0000000000000000009', null],
+    ['fxUSD', '1.000000000000000001', 1_000_000_000_000_000_001n],
+  ] as const) {
+    const depositWei = runInNewContext(code, { mode: 'deposit', token, amount, decimalToUnits });
+    assert.equal(depositWei, expected);
+    const build = runInNewContext(plan, {
+      wallet: { address: '0x1111111111111111111111111111111111111111' }, walletData: {},
+      config: {}, readPending: {}, readWarnings: [], mode: 'deposit', token, depositWei, slippageIssue: null,
+      slippage: '0.5', planDepositFxSave: (request: { amount: bigint }) => request.amount,
+    })();
+    assert.equal(build ? build() : null, expected);
+  }
+});
+
+test('claim planner shares one fresh preview read and rejects a changed, locked or unavailable withdrawal', async () => {
+  const confirmed = { hasPendingRedeem: true, pendingSharesWei: 2n, redeemableAt: 1000, isCooldownComplete: true };
+  let reads = 0;
+  let plans = 0;
+  let fresh: typeof confirmed | null = confirmed;
+  const plan = runInNewContext(callback('planBuilder'), {
+    wallet: { address: '0x1111111111111111111111111111111111111111' }, walletData: { claimable: confirmed },
+    config: {}, readPending: {}, readWarnings: [], mode: 'claim', claimableQuery: { status: 'ready' },
+    slippageIssue: null, claimAvailability, assertSameEarnClaim,
+    getFxReadFacade: () => ({ getFxSaveClaimable: async () => {
+      reads++;
+      if (!fresh) throw new Error('claim unavailable');
+      return fresh;
+    } }),
+    planRedeem: async () => { plans++; return 'planned'; },
+    planClaimWithPreview: async (build: () => Promise<string>, read: () => Promise<unknown>) =>
+      (await Promise.all([build(), read().catch(() => null)]))[0],
+  })();
+  assert.equal(await plan(), 'planned');
+  assert.equal(reads, 1);
+  for (fresh of [{ ...confirmed, redeemableAt: 1001 }, { ...confirmed, pendingSharesWei: 3n },
+    { ...confirmed, isCooldownComplete: false }, null]) {
+    await assert.rejects(plan(), /Withdrawal status changed|claim unavailable/);
+  }
+  assert.equal(plans, 1);
+});
 
 test('Earn publishes config and balance before slow redemption; planners wait only for required successful reads', async () => {
   const h = harness();

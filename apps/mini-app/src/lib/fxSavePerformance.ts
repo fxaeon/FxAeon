@@ -36,6 +36,15 @@ export function trailingNavReturns(points: readonly NavHistoryPoint[]): ReturnPo
   return result;
 }
 
+/** Exclude the baseline and require one observation for every UTC day. */
+export function meanReturn(points: readonly ReturnPoint[], days: number, latest: number): number | null {
+  const dayOf = (timestamp: number) => Math.floor((timestamp + HISTORY_TARGET_TOLERANCE_MS) / HISTORY_DAY_MS);
+  const lastDay = dayOf(latest);
+  const window = points.filter(point => dayOf(point.timestamp) > lastDay - days);
+  return window.length === days && window.every((point, index) => dayOf(point.timestamp) === lastDay - days + 1 + index)
+    ? window.reduce((sum, point) => sum + point.value, 0) / days : null;
+}
+
 /** UTC boundaries are stable across range changes; the warmup stays hidden. */
 export function navHistoryRange<T extends { timestamp: number }>(points: readonly T[], days: 30 | 90, latest: number): T[] {
   const cutoff = Math.floor((latest + HISTORY_TARGET_TOLERANCE_MS) / HISTORY_DAY_MS) * HISTORY_DAY_MS - days * HISTORY_DAY_MS - HISTORY_TARGET_TOLERANCE_MS;

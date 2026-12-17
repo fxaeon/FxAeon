@@ -32,7 +32,7 @@ test('the annual reader validates the shared snapshot and retains its market, bi
   const readAt = Date.now() - 1800;
   const at = Math.floor(readAt / 1000) - 10;
   onPages(t);
-  const payload = { market: 'BTC', range: '1Y', readAt, indexedAt: at, rows: [[at - 100, '10000000000000001'], [at, '0']] };
+  const payload = { market: 'BTC', range: '1Y', readAt, indexedAt: at, rows: [[at - 365 * 86_400, '10000000000000001'], [at, '0']] };
   let requests = 0;
   t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
     requests++;
@@ -46,6 +46,7 @@ test('the annual reader validates the shared snapshot and retains its market, bi
   assert.equal(requests, 1);
   assert.equal(data.market, 'BTC');
   assert.equal(data.endAt, at);
+  assert.equal(data.startAt, at - 365 * 86_400);
   assert.equal(data.averageRatio, 10000000000000001n);
   assert.equal(data.snapshots[1].ratio, 0n);
   payload.market = 'ETH';

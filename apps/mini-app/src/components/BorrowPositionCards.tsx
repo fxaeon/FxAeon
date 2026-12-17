@@ -33,7 +33,14 @@ function usePositionFigures(position: UiPosition, stale = false) {
     debtPrice: !stale && debtKey ? prices[debtKey] : undefined,
   };
   const valuation = calculatePositionUsdPresentation(valuationInput);
-  const ltv = stale ? null : debtCollateralRatioPercent(valuationInput);
+  // BasePool counts the face amount of fxUSD against stETH or WBTC.
+  // Keep the market marks above for the dollar equivalents and net equity.
+  const poolUnit = priceKeyForSymbol(positionCollateralSymbol(position));
+  const ltv = stale || debtKey !== 'fxUSD' || !poolUnit ? null : debtCollateralRatioPercent({
+    ...valuationInput,
+    collateralPrice: prices[poolUnit],
+    debtPrice: 1,
+  });
   return {
     ...valuation, ltv,
     collateralUsdText: stale ? null : valuation.collateralUsdText,

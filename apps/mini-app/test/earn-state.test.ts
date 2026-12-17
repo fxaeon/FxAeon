@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { claimAvailability, cooldownRefreshDelayMs, createEarnReadGuard, earnCheckFailure, earnSlippageBlocker } from '../src/lib/earnState';
+import { claimAvailability, confirmEarnCooldown, cooldownRefreshDelayMs, createEarnReadGuard, earnCheckFailure, earnSlippageBlocker } from '../src/lib/earnState';
 
 const pending = {
   hasPendingRedeem: true,
@@ -41,6 +41,26 @@ test('claim requires both a positive pending amount and authoritative cooldown c
   assert.equal(claimAvailability({ ...pending, pendingSharesWei: 0n }).status, 'empty');
   assert.equal(claimAvailability(pending).canReview, false);
   assert.equal(claimAvailability({ ...pending, isCooldownComplete: true }).canReview, true);
+});
+
+test('a fast device clock cannot advance the SDK claim past Ethereum time', async t => {
+  t.mock.method(Date, 'now', () => 1_001_000);
+  const claim = { ...pending, redeemableAt: 1000, isCooldownComplete: true };
+  assert.equal(await confirmEarnCooldown(claim, async () => 999n), false);
+  assert.equal(await confirmEarnCooldown(claim, async () => 1000n), true);
+  assert.equal(await confirmEarnCooldown(claim, async () => 1001n), true);
+  await assert.rejects(confirmEarnCooldown(claim, async () => { throw new Error('timeout'); }), /timeout/);
+  await assert.rejects(confirmEarnCooldown(claim, async () => 0n), /block time unavailable/);
+  for (const redeemableAt of [null, NaN, 0, -1, 1.5]) {
+    await assert.rejects(confirmEarnCooldown({ ...claim, redeemableAt }, async () => 1001n), /unlock time unavailable/);
+  }
+});
+
+test('empty or SDK-locked requests never need another block read', async () => {
+  const unexpected = async () => assert.fail('unexpected block read');
+  assert.equal(await confirmEarnCooldown(pending, unexpected), false);
+  assert.equal(await confirmEarnCooldown({ ...pending, isCooldownComplete: true, hasPendingRedeem: false }, unexpected), false);
+  assert.equal(await confirmEarnCooldown({ ...pending, isCooldownComplete: true, pendingSharesWei: 0n }, unexpected), false);
 });
 
 test('cooldown polling is bounded and retries promptly once unlock is due', () => {

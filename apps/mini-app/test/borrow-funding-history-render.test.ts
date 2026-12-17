@@ -57,12 +57,12 @@ test('returning Borrow renders the verified period on its very first render with
   t.after(() => { if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow); else Reflect.deleteProperty(globalThis, 'window'); });
   const readAt = Date.now() - 360_000;
   const at = Math.floor(readAt / 1000);
-  const start = at - 365 * 86400;
   const indexedAt = at - 31;
+  const start = indexedAt - 365 * 86400;
   const row = (timestamp: number, fundingRate: string) => ({ timestamp: String(timestamp), fundingRate, fundingId: { type: 'wstETH' } });
   const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ data: {
     _meta: { block: { number: 123, timestamp: indexedAt }, hasIndexingErrors: false },
-    previous: [row(start - 12, '0')], snapshots: [row(start + 100, '45318576060452136'), row(indexedAt, '0')],
+    previous: [row(start - 86400, '0')], snapshots: [row(start - 12, '0'), row(start + 100, '45318576060452136'), row(indexedAt, '0')],
   } }));
   const firstRender = (market: 'ETH' | 'BTC') => {
     const client = new QueryClient();
@@ -73,6 +73,8 @@ test('returning Borrow renders the verified period on its very first render with
   };
   assert.match(firstRender('ETH').html, /Loading funding history/);
   const live = await readBorrowFundingHistory('ETH', { now: readAt });
+  assert.equal(live.startAt, start);
+  assert.equal(live.snapshots[0].timestamp, start - 12);
   assert.equal(storage.size, 1);
   fetch.mock.mockImplementation(async () => { throw Error('offline'); });
   const returning = firstRender('ETH');

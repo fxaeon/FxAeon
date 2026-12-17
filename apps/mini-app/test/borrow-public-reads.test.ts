@@ -12,16 +12,23 @@ const nextTurn = () => new Promise<void>(resolve => setImmediate(resolve));
 test('public funding and fees share only same-market discovery, independent of a live planning read', async () => {
   let chain = 1;
   let chainChecks = 0;
-  const discoveries: string[] = [];
+  const discoveries: Array<[string, bigint | undefined]> = [];
+  let head = 100n;
   let releaseEth!: (address: string) => void;
   const ethConfiguration = new Promise<string>(resolve => { releaseEth = resolve; });
   const eth = positionPoolAddress('ETH', 'long');
   const btc = positionPoolAddress('BTC', 'long');
+  const ethShort = positionPoolAddress('ETH', 'short');
+  const btcShort = positionPoolAddress('BTC', 'short');
   const client = {
     getChainId: async () => { chainChecks++; return chain; },
-    readContract: async ({ functionName, address, args }: { functionName: string; address: string; args?: string[] }) => {
+    getBlockNumber: async ({ cacheTime }: { cacheTime: number }) => {
+      assert.equal(cacheTime, 0);
+      return head++;
+    },
+    readContract: async ({ functionName, address, args, blockNumber }: { functionName: string; address: string; args?: string[]; blockNumber?: bigint }) => {
       if (functionName === 'configuration') {
-        discoveries.push(address);
+        discoveries.push([address, blockNumber]);
         return address === eth ? ethConfiguration : configuration;
       }
       if (functionName === 'getLongPoolFundingRatio') return args?.[0] === eth ? 0n : 20n;
@@ -35,7 +42,7 @@ test('public funding and fees share only same-market discovery, independent of a
   const btcFunding = await readPublicBorrowFundingRate('BTC', client);
   assert.equal(btcFunding.pool, btc);
   assert.equal(btcFunding.netRatio, 20n);
-  assert.deepEqual(discoveries, [eth, btc]);
+  assert.deepEqual(discoveries, [[eth, 100n], [btc, 101n], [btcShort, 101n]]);
   assert.equal(chainChecks, 2);
 
   chain = 8453;
@@ -46,7 +53,34 @@ test('public funding and fees share only same-market discovery, independent of a
   assert.equal((await ethFunding).netRatio, 0n);
   chain = 1;
   await readBorrowFundingRate('ETH', client);
-  assert.deepEqual(discoveries, [eth, btc, eth]);
+  assert.deepEqual(discoveries, [[eth, 100n], [btc, 101n], [btcShort, 101n], [ethShort, 100n], [eth, 102n], [ethShort, 102n]]);
+});
+
+test('a public read joining fee discovery retains its block and original freshness window', async context => {
+  const start = 1_800_000_000_000;
+  context.mock.timers.enable({ apis: ['Date'], now: start });
+  let head = 100n;
+  let release!: (address: string) => void;
+  const discovery = new Promise<string>(resolve => { release = resolve; });
+  const fundingBlocks: bigint[] = [];
+  const client = {
+    getChainId: async () => 1,
+    getBlockNumber: async () => head++,
+    readContract: async ({ functionName, blockNumber }: { functionName: string; blockNumber: bigint }) => {
+      fundingBlocks.push(blockNumber);
+      if (functionName === 'getPoolFeeRatio') return [0n, 0n, 0n, 0n];
+      return functionName === 'configuration' ? discovery : 0n;
+    },
+  } as unknown as FxPublicClient;
+  const fees = readBorrowMarketFees('ETH', client);
+  await nextTurn();
+  context.mock.timers.tick(3_000);
+  const joined = readPublicBorrowFundingRate('ETH', client);
+  release(configuration);
+  assert.equal((await fees).readAt, start);
+  assert.equal((await joined).readAt, start);
+  assert.equal((await readPublicBorrowFundingRate('ETH', client)).readAt, start + 3_000);
+  assert.deepEqual(fundingBlocks, [100n, 100n, 100n, 100n, 100n, 101n, 101n, 101n, 101n]);
 });
 
 test('displayed rebalance thresholds resolve in parallel and cannot supply ETH accounting to a live quote', async () => {

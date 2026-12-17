@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { annualizedNavReturn, trailingNavReturns, navHistoryRange, navPeriodReturn, HISTORY_DAY_MS, RETURN_WINDOW_MS } from '../src/lib/fxSavePerformance';
+import { annualizedNavReturn, meanReturn, trailingNavReturns, navHistoryRange, navPeriodReturn, HISTORY_DAY_MS, RETURN_WINDOW_MS } from '../src/lib/fxSavePerformance';
 const end = Date.UTC(2026, 10, 3);
 const point = (ago: number, price: number) => ({ timestamp: end - ago, price });
 
@@ -52,6 +52,22 @@ test('warmup never appears in the selected plot and actual period return is not 
   assert.equal(period.days, 30);
   assert.ok(Math.abs(period.percent - 1) < 1e-12);
   assert.equal(navPeriodReturn([point(0, 1)]), null);
+});
+
+test('APY means exclude the baseline and reject a missing or duplicated UTC day', () => {
+  for (const days of [7, 30, 90]) {
+    const points = Array.from({ length: days + 1 }, (_, index) => ({
+      timestamp: end - (days - index) * HISTORY_DAY_MS - (index % 2 ? 13_000 : 1_000),
+      value: index === 0 ? 10 : 5,
+    }));
+    const latest = points.at(-1)!.timestamp;
+    assert.equal(meanReturn(points, days, latest), 5);
+    assert.equal(meanReturn(points.slice(1), days, latest), 5);
+    assert.equal(meanReturn(points.filter((_, i) => i !== 3), days, latest), null);
+    assert.equal(meanReturn(points.slice(0, -1), days, latest), null);
+    points[3] = points[2];
+    assert.equal(meanReturn(points, days, latest), null);
+  }
 });
 
 test('block times just before UTC midnight do not expose an extra warmup day', () => {
