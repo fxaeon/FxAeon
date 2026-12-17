@@ -555,16 +555,16 @@
   .overview { padding-block: 0 6px; }
   .balanceTop { padding-bottom: 6px; }
 }
-/* On a short single column, put the withdrawal decision ahead of vault
-   statistics. Keep the vault tools next to the title at every height. */
-@media (max-width: 839px) and (max-height: 879px) {
-  .vaultLayout[data-review='false'][data-mode='withdraw'] {
+/* Size the shared editor for the longer withdrawal flow. The loading shell,
+   Deposit and Withdraw must all place the switcher on the same row. */
+@media (max-width: 839px) and (max-height: 799px) {
+  .vaultLayout[data-review='false'] {
     grid-template-areas: 'identity' 'action' 'summary' 'information';
     reading-flow: grid-rows;
   }
 }
 @media (max-width: 839px) and (max-height: 719px) {
-  .vaultLayout[data-review='false'][data-mode='withdraw'] {
+  .vaultLayout[data-review='false'] {
     container: vault-heading / inline-size;
     grid-template-columns: auto minmax(0, 1fr);
     grid-template-areas: 'mark title' 'action action' 'metadata metadata' 'summary summary' 'information information';
@@ -575,6 +575,11 @@
     & .titleRow { grid-area: title; }
     & .metadata { grid-area: metadata; }
   }
+}
+@media (max-width: 839px) and (800px <= height < 860px) {
+  .overview { padding-block: 0 4px; }
+  .balanceTop { padding-bottom: 6px; }
+  .supplyRow { padding-block: 4px; }
 }
 @media (max-height: 659px) and (max-width: 839px) {
   .workspace { padding-top: 0; }

@@ -954,9 +954,8 @@ test('Earn keeps the decision before its detail tabs on phones and beside the su
     const [summaryBox, formBox, historyBox] = await Promise.all([summary.boundingBox(), form.boundingBox(), history.boundingBox()]);
     expect(summaryBox).not.toBeNull(); expect(formBox).not.toBeNull(); expect(historyBox).not.toBeNull();
     await expect(duplicateBalance).toHaveCount(0);
-    if (width < 840) expect(formBox!.y - summaryBox!.y - summaryBox!.height).toBeLessThanOrEqual(12);
+    expect(historyBox!.y).toBeGreaterThanOrEqual(summaryBox!.y + summaryBox!.height - 1);
     if (width < 840) expect(historyBox!.y).toBeGreaterThanOrEqual(formBox!.y + formBox!.height - 1);
-    else expect(historyBox!.y).toBeGreaterThanOrEqual(summaryBox!.y + summaryBox!.height - 1);
     const order = await page.evaluate(() => {
       const history = document.querySelector('[aria-label="fxSAVE performance"]')!;
       const form = document.querySelector('[data-flow-stage]')!;
@@ -967,8 +966,13 @@ test('Earn keeps the decision before its detail tabs on phones and beside the su
       expect(Math.abs(summaryBox!.y - formBox!.y)).toBeLessThanOrEqual(2);
       expect(summaryBox!.x + summaryBox!.width).toBeLessThanOrEqual(formBox!.x);
       expect(Math.abs(historyBox!.x - summaryBox!.x)).toBeLessThanOrEqual(2);
+    } else if (height === 568) {
+      expect(formBox!.y + formBox!.height).toBeLessThanOrEqual(addressBox!.y + 1);
+      expect(addressBox!.y + addressBox!.height).toBeLessThanOrEqual(summaryBox!.y + 1);
     } else {
-      expect(summaryBox!.y + summaryBox!.height).toBeLessThanOrEqual(formBox!.y + 1);
+      const gap = formBox!.y - summaryBox!.y - summaryBox!.height;
+      expect(gap).toBeGreaterThanOrEqual(-1);
+      expect(gap).toBeLessThanOrEqual(12);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     if (width < 840) {
