@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ChevronRight, Wallet } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useEffect, useRef, type PointerEvent, type ReactNode } from 'react';
 import TokenIcon, { ChainIcon } from './TokenIcon';
 import styles from './PortfolioExplore.module.css';
@@ -40,10 +40,7 @@ export function PortfolioExploreView({ markets, apy }: Props) {
   return <div id="overview" data-portfolio-explore className={styles.explore}
     onPointerDown={beginTouch} onPointerMove={moveTouch} onPointerUp={clearTouch}
     onPointerCancel={clearTouch} onLostPointerCapture={clearTouch} onContextMenu={clearTouch}>
-    <header className={styles.intro}>
-      <h1 id="portfolio-explore-heading" data-page-heading>Portfolio</h1>
-      <span className={styles.walletState}><Wallet size={16} aria-hidden="true" />Wallet disconnected</span>
-    </header>
+    <h1 id="portfolio-explore-heading" data-page-heading className="sr-only">Portfolio</h1>
     <div className={styles.discoveryBody}>
       <section className={styles.markets} aria-labelledby="portfolio-markets-heading">
         <div className={styles.marketHeading}>

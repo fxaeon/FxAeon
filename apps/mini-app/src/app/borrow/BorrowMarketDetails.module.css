@@ -79,8 +79,7 @@
 }
 .asset { flex-wrap: wrap; justify-content: end; }
 .asset img { flex: none; }
-.marks { flex: none; gap: 0; }
-.marks > :not(:first-child) { margin-inline-start: -3px; border-radius: 50%; box-shadow: 0 0 0 2px var(--surface); }
+.marks > span { display: flex; }
 .copyStatus:empty { display: none; }
 .copyStatus { flex-basis: 100%; user-select: text; }
 .iconAction {
@@ -150,7 +149,6 @@
   .thresholds dd { font-size: var(--fs-body); line-height: 20px; text-align: end; }
 }
 @container borrow-facts (max-width: 336px) {
-  .marks { display: none; }
   .guides a, .heading a { font-size: var(--fs-caption); }
   .rateComparison dd { font-size: var(--fs-title); line-height: 24px; }
   .rateComparison dt { font-size: var(--fs-caption); line-height: 16px; }

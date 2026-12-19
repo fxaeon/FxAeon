@@ -58,9 +58,10 @@ export function BorrowMarketTerms({ market, collateral, poolMax, formMax, rebala
         </dd>
       </div>
       <div><dt>Collateral</dt>
-        <dd className={styles.asset}>
-          <span className={styles.marks} aria-hidden="true">{collateral.map(symbol => <TokenIcon key={symbol} symbol={symbol} size={15} />)}</span>
-          <span>{collateral.join(' · ')}</span>
+        <dd className={styles.marks}>
+          {collateral.map(symbol => (
+            <span key={symbol} title={symbol}><TokenIcon symbol={symbol} size={22} /></span>
+          ))}
         </dd>
       </div>
     </dl>

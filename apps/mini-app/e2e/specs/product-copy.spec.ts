@@ -21,7 +21,7 @@ test.describe('product copy and session visibility', () => {
 
   test('routes keep one unanimated accessible title with the intended visible hierarchy', async ({ page, requests }) => {
     const titles = [
-      ['/portfolio', 'Portfolio', true], ['/positions', 'Positions', true], ['/earn', 'Earn', false], ['/borrow', 'Borrow', false],
+      ['/portfolio', 'Portfolio', false], ['/positions', 'Positions', true], ['/earn', 'Earn', false], ['/borrow', 'Borrow', false],
       ['/move', 'Move', false], ['/history', 'History', true], ['/more', 'More', true], ['/settings', 'Wallet & account', true],
     ] as const;
     for (const [route, title, visible] of titles) {
