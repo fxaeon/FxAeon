@@ -364,21 +364,22 @@
   .quoteSummary dd { column-gap: 4px; font-size: var(--fs-caption); }
   .quoteSummary dl > div { column-gap: 4px; }
 }
-/* For large transfers the switch shows one denomination at a time.
-   Keep the alternate amount as its accessible name. */
+/* A narrow quote or a large transfer only has room for one denomination.
+   Keep the alternate amount as the switch's accessible name. */
+@container (max-width: 300px) {
+  .quoteSummary dd { --quote-alternate-size: 0px; }
+}
 @container (max-width: 400px) {
-  .quoteSummary[data-long-amount] dd { align-items: center; }
-  .quoteSummary[data-long-amount] dd [data-unit-swap] {
-    width: 24px;
+  .quoteSummary[data-long-amount] dd { --quote-alternate-size: 0px; }
+  .quoteSummary dd { align-items: center; }
+  .quoteSummary dd [data-unit-swap] {
+    min-width: 24px;
     justify-content: center;
-    color: var(--mint-text);
   }
-  .quoteSummary[data-long-amount] dd [data-unit-swap] > span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
+  .quoteSummary dd [data-unit-swap] > span {
+    max-width: var(--quote-alternate-size, none);
+    max-height: var(--quote-alternate-size, none);
     overflow: hidden;
-    clip-path: inset(50%);
   }
 }
 @container (max-width: 220px) { .quoteSummary dt { flex-basis: 100%; } }

@@ -13,8 +13,9 @@ export function PositionLeverage({ position }: { position: Parameters<typeof pos
 export function PositionTokenAmount({ raw, decimals, symbol, compact = true, smallUnit = false, unitClassName }: { raw: bigint; decimals: number; symbol: string; compact?: boolean; smallUnit?: boolean; unitClassName?: string }) {
   const presentation = positionTokenPresentation(raw, decimals, compact);
   if (presentation.exact === null) return <span><MissingValue width="sm" status="unavailable" label={`${symbol} amount unavailable`} /> {symbol}</span>;
-  return <span title={compact ? `${presentation.exact} ${symbol}` : undefined}>
-    <span aria-hidden={compact || undefined}>{presentation.text} {smallUnit ? <small>{symbol}</small> : unitClassName ? <span className={unitClassName}>{symbol}</span> : symbol}</span>
-    {compact && <span className="sr-only">Exact amount: {presentation.exact} {symbol}</span>}
+  const abbreviated = compact && presentation.text.replaceAll(',', '') !== presentation.exact;
+  return <span title={abbreviated ? `${presentation.exact} ${symbol}` : undefined}>
+    <span aria-hidden={abbreviated || undefined}>{presentation.text} {smallUnit ? <small>{symbol}</small> : unitClassName ? <span className={unitClassName}>{symbol}</span> : symbol}</span>
+    {abbreviated && <span className="sr-only">Exact amount: {presentation.exact} {symbol}</span>}
   </span>;
 }

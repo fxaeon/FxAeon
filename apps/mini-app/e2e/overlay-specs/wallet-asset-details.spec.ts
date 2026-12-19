@@ -56,13 +56,17 @@ async function mount(page: Page, fixture: 'Fresh price' | 'Stale price' | 'Dust 
   return sheet;
 }
 
-test('the asset sheet states the exact balance beside its value, never a rounded one', async ({ page }) => {
+test('the asset sheet keeps the exact balance on compact amounts, including dust', async ({ page }) => {
   const sheet = await mount(page);
   await expect(sheet.getByText('$2,961,600.00', { exact: true })).toBeVisible();
-  await expect(sheet.getByText('1,234.000000000000000001 ETH', { exact: true })).toBeVisible();
+  const balance = sheet.getByText('1,234 ETH', { exact: true });
+  await expect(balance).toBeVisible();
+  await expect(balance).toHaveAttribute('title', '1234.000000000000000001 ETH');
 
-  await mount(page, 'Dust balance');
-  await expect(page.getByRole('dialog').getByText('0.000000000000000001 ETH', { exact: true })).toBeVisible();
+  const dustSheet = await mount(page, 'Dust balance');
+  const dust = dustSheet.getByText('<0.000001 ETH', { exact: true });
+  await expect(dust).toBeVisible();
+  await expect(dust).toHaveAttribute('title', '0.000000000000000001 ETH');
 });
 
 test('the price is shown only while it is fresh', async ({ page }) => {

@@ -228,7 +228,9 @@ test('catalogs deterministic data states through the real provider-independent a
   await select(page, 'positive');
   await expect(page.getByText('Balance available')).toBeVisible();
   for (const button of await shortcuts.getByRole('button').all()) await expect(button).toBeEnabled();
-  await expect(page.getByText('Available:')).toContainText('1,234.56789 ETH');
+  const available = page.getByText('Available:');
+  await expect(available).toHaveText('Available: 1,234.56 ETH');
+  await expect(available).toHaveAttribute('title', '1234.56789 ETH');
   await expect(page.getByText('$4,267,629.59')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Action consequences' })).toContainText('Estimated debt');
   const receipt = page.getByRole('region', { name: 'Receipt detail fixtures' });

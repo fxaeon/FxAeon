@@ -671,7 +671,11 @@ test('keyboard focus belongs to the active field or button without nested frames
   await page.keyboard.press('Tab');
   const preset = view.getByRole('button', { name: 'Use 100% of available balance', exact: true });
   await preset.focus();
-  await expect(preset).toHaveCSS('outline-style', 'solid');
+  await expect(preset).toBeFocused();
+  await expect(preset).toHaveCSS('outline-style', 'none');
+  const pill = preset.locator(':scope > span');
+  await expect(pill).toHaveCSS('outline-style', 'solid');
+  await expect(pill).toHaveCSS('outline-width', '2px');
   await expect(field).toHaveCSS('outline-style', 'none');
   await preset.click();
   const asset = field.getByRole('button', { name: /Input asset/ });
