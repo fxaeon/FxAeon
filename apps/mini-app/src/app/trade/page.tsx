@@ -7,10 +7,10 @@ import { isReviewInputStage } from '@/components/review/actionReviewTypes';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DestinationLink } from '@/components/WorkspaceNavigation';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ChevronRight, Layers2 } from 'lucide-react';
+import { ChevronRight, Layers2, TrendingDown, TrendingUp } from 'lucide-react';
 import { AppShell, Card } from '@/components/ui';
 import { TransactionSettings } from '@/components/TransactionSettings';
-import { TradeSections } from '@/components/ProductSections';
+import { TradePositionsTitle, TradeSections } from '@/components/ProductSections';
 import { ActionWorkspace } from '@/components/ProductLayout';
 import { ActionReview, type ActionReviewStage } from '@/components/ActionReview';
 import { TradeMarketChart } from '@/components/MarketChart';
@@ -634,8 +634,7 @@ export default function TradePage() {
   const marketPositions = positionState.positions.filter((position) => position.market === market);
   const marketHasPendingPosition = positionState.pendingPositions.some((hint) => hint.market === market);
   const showPositionSection = Boolean(wallet.address && (
-    marketPositions.length > 0 || marketHasPendingPosition
-      || positionState.status === 'partial' || positionState.status === 'unavailable'
+    marketPositions.length > 0 || marketHasPendingPosition || positionState.status !== 'ready'
   ));
   const highlightedPosition = marketPositions.find((position) => positionKey(position) === highlightedPositionKey);
   const previewPositions = highlightedPosition
@@ -699,8 +698,8 @@ export default function TradePage() {
           <Card data-result-container className={`${styles.tradeTicket} trade-ticket ${isReviewInputStage(reviewStage) ? '' : styles.tradeTicketReview}`}>
             {isReviewInputStage(reviewStage) && <div className={`${styles.sideControl} ${workspace.ticketHead}`} inert={reviewStage === 'planning'}>
               <Segmented tone="sides" value={side} onChange={changeSide} ariaLabel="Position side" options={[
-                { value: 'long', label: 'Long', sub: 'Price rises' },
-                { value: 'short', label: 'Short', sub: 'Price falls' },
+                { value: 'long', label: 'Long', icon: <TrendingUp size={16} aria-hidden="true" /> },
+                { value: 'short', label: 'Short', icon: <TrendingDown size={16} aria-hidden="true" /> },
               ]} />
             </div>}
             <ActionReview
@@ -739,15 +738,13 @@ export default function TradePage() {
             />
           </Card>
         </div>
-        {isReviewInputStage(reviewStage) && <div className={workspace.context}><TradeSections market={market} side={side}
-          openPositions={wallet.address && positionState.status === 'ready' ? marketPositions.length : null}
-          positionsStatus={!wallet.address ? 'disconnected' : positionState.status === 'ready' ? 'ready' : positionState.status === 'idle' || positionState.status === 'loading' ? 'loading' : 'unavailable'} /></div>}
+        {isReviewInputStage(reviewStage) && <div className={workspace.context}><TradeSections market={market} side={side} /></div>}
         </div>
 
         {isReviewInputStage(reviewStage) && showPositionSection && (
           <section aria-labelledby="trade-open-positions-title" className="flex flex-col gap-2.5">
             <div className="flex items-center justify-between gap-3">
-              <h2 id="trade-open-positions-title" className="text-[15px] font-semibold">Your positions</h2>
+              <TradePositionsTitle market={market} count={marketPositions.length} status={positionState.status} />
               <DestinationLink href="/positions" className="glass-press inline-flex min-h-11 items-center gap-1 px-1 text-[13px] font-semibold text-mint">Manage all <ChevronRight className="h-4 w-4" aria-hidden="true" /></DestinationLink>
             </div>
             <ProtocolPositionNotice status={positionState.status} failedGroups={positionState.failedGroups} hasPositions={positionState.positions.length + positionState.pendingPositions.length > 0} refreshing={positionState.refreshing} onRefresh={() => void positionState.refresh()} compact />

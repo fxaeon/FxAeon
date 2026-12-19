@@ -53,25 +53,14 @@
   .labelRow > label { font-size: var(--fs-caption); }
 }
 .entryRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; min-width: 0; min-height: 52px; }
-/* Give the amount a readable measure when a narrow card cannot fit both.
- * The asset wraps below instead of squeezing exact balances into a sliver. */
-@container (max-width: 280px) {
-  .entryRow { display: flex; flex-wrap: wrap; }
-  /* A short amount can share the row with its asset even on a 320px phone. */
-  .entryRow .entryFit {
-    --entry-measure: clamp(92px, calc(var(--amount-entry-length, 4) * 22px), 128px);
-    flex-basis: var(--entry-measure);
-    min-width: min(var(--entry-measure), 100%);
-  }
-  .token { margin-left: auto; }
-}
 /* The figure sizes to its own width at every phone size: each extra digit
  * steps the type down, so exact amounts never run under the asset pill. */
-.entryFit { position: relative; display: flex; min-width: 0; flex: 1 1 128px; container-type: inline-size; }
+.entryFit { position: relative; display: flex; min-width: 0; container-type: inline-size; }
 .entryFit > input {
   width: 100%;
   min-width: 0;
   min-height: 52px;
+  padding: 0;
   border: 0;
   outline: none;
   background: transparent;
@@ -92,15 +81,8 @@
 /* The real input always owns its exact value. Only its resting paint is
  * shortened; focusing reveals every digit without changing form state. */
 .entryFit[data-amount-preview]:not(:focus-within) > input { color: transparent; }
-.entryPreview { position: absolute; inset: 0; display: flex; align-items: center; overflow: hidden; white-space: nowrap; pointer-events: none; color: var(--text); font-size: clamp(14px, calc(100cqi / (var(--amount-preview-length) * 0.62 + 0.4)), var(--amount-max-size, var(--fs-amount))); font-weight: 650; line-height: 1.15; font-variant-numeric: tabular-nums; letter-spacing: -.035em; }
+.entryPreview { position: absolute; inset: 0; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; color: var(--text); font-size: clamp(14px, calc(100cqi / (var(--amount-preview-length) * 0.62 + 0.4)), var(--amount-max-size, var(--fs-amount))); font-weight: 650; line-height: 1.15; font-variant-numeric: tabular-nums; letter-spacing: -.035em; }
 .entryFit:focus-within > .entryPreview { visibility: hidden; }
-/* Expanded entries keep their geometry after blur: the next action must not
- * move between pointer-down and click. Shortening or clearing the draft resets
- * the layout. Unshortenable dust always retains this readable full line. */
-.entryRow:has(.entryFit[data-amount-expanded]),
-.entryRow:has(.entryFit[data-amount-long]:not([data-amount-preview])) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
-.entryRow .entryFit[data-amount-expanded],
-.entryRow .entryFit[data-amount-long]:not([data-amount-preview]) { min-width: 0; }
 .token { display: flex; align-items: center; justify-content: flex-end; min-width: 0; max-width: 100%; }
 .token :global(button[aria-haspopup='dialog']) {
   min-height: 44px;
@@ -117,12 +99,15 @@
 /* Fixed denominations sit directly on the amount surface. */
 .tokenLabel { display: flex; min-width: 0; align-items: center; gap: 8px; font-size: var(--fs-body); font-weight: 600; }
 .tokenLabel > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container (max-width: 280px) {
+  .tokenLabel { gap: 4px; font-size: 14px; }
+}
 .usd { display: flex; min-width: 0; justify-content: space-between; flex-wrap: wrap; gap: 6px; min-height: 20px; margin-top: 2px; color: var(--mut); font-size: var(--fs-small); line-height: 1.45; font-variant-numeric: tabular-nums; }
 .error { margin: 8px 4px 0; color: var(--danger); font-size: var(--fs-caption); line-height: 1.5; animation: errorIn var(--dur-base) var(--ease-out) both; }
 @keyframes errorIn { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
 .field[data-compact] .labelRow { margin-bottom: 0; }
 .field[data-compact] .usd { gap: 4px; min-height: 18px; margin-top: 2px; font-size: var(--fs-caption); }
-@media (max-width: 360px) { .field .surface:global(.amount-control) { padding-inline: 12px; } .entryRow { gap: 6px; } .labelRow { gap: 8px; } }
+@media (max-width: 360px) { .field .surface:global(.amount-control) { padding-inline: 12px; } .entryRow { gap: 4px; } .labelRow { gap: 8px; } }
 /* The compact Trade ticket shares the first phone screen with its action. */
 @media (max-width: 640px) {
   .field[data-compact] .labelRow { min-height: 28px; }
@@ -164,7 +149,7 @@
   .field[data-compact] .token :global(button[aria-haspopup='dialog']) { gap: 5px; padding-inline: 7px; font-size: 14px; }
 }
 
-.maxSpinner { display: inline-block; width: 10px; height: 10px; margin-left: 4px; border: 1.5px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: middle; animation: max-spin .8s linear infinite; }
+.maxSpinner { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: max-spin .8s linear infinite; }
 @keyframes max-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .maxSpinner, .error { animation: none; } .entryFit > input { transition: none; } }
 

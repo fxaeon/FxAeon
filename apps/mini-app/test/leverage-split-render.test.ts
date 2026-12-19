@@ -91,7 +91,6 @@ test('Disconnected Trade shows pool conditions and protection for both markets a
     for (const side of ['long', 'short'] as const) {
       const html = renderToStaticMarkup(React.createElement(TradeSections, {
         market, side,
-        openPositions: null, positionsStatus: 'disconnected',
       }));
       assert.doesNotMatch(html, /Your existing exposure|trade-scenario-change/);
       assert.match(html, new RegExp((side === 'long' ? 'Long' : 'Short') + ' pool gross funding charge'));
@@ -101,24 +100,24 @@ test('Disconnected Trade shows pool conditions and protection for both markets a
   }
 });
 
-test('Trade only omits connected exposure for a confirmed empty market', async () => {
-  const { TradeSections } = await import('../src/components/ProductSections');
-  const render = (positionsStatus: 'ready' | 'loading' | 'unavailable', openPositions: number | null) =>
-    renderToStaticMarkup(React.createElement(TradeSections, { market: 'BTC', side: 'short', positionsStatus, openPositions }));
-  assert.doesNotMatch(render('ready', 0), /Your existing exposure|No open BTC|View positions/);
-  assert.match(render('loading', 0), /Loading existing exposure/);
-  assert.match(render('unavailable', 0), /Existing exposure unavailable/);
-  assert.match(render('ready', null), /Existing exposure unavailable/);
-  const active = render('ready', 2);
-  assert.match(active, /View 2 open BTC positions/);
-  assert.equal(active.match(/href="\/positions"/g)?.length, 1);
+test('Trade shows one market count only after a complete position read', async () => {
+  const { TradeSections, TradePositionsTitle } = await import('../src/components/ProductSections');
+  const render = (status: 'ready' | 'loading' | 'partial' | 'unavailable', count: number) =>
+    renderToStaticMarkup(React.createElement(TradePositionsTitle, { market: 'BTC', status, count }));
+  assert.match(render('loading', 0), /Loading positions/);
+  assert.doesNotMatch(render('ready', 0), />0<|No open BTC/);
+  assert.doesNotMatch(render('partial', 2), />2</);
+  assert.doesNotMatch(render('unavailable', 2), />2</);
+  assert.match(render('ready', 2), /BTC positions.*>2</);
+  const context = renderToStaticMarkup(React.createElement(TradeSections, { market: 'BTC', side: 'short' }));
+  assert.doesNotMatch(context, /href="\/positions"|Your existing exposure/);
 });
 
 test('Trade, Earn and Borrow keep their live facts and f(x) explainer, and leave steps and questions to one Docs link', async () => {
   const { BorrowSections, EarnSections, TradeSections } = await import('../src/components/ProductSections');
   const pages = [
-    { docs: 'trade', html: renderToStaticMarkup(React.createElement(TradeSections, { market: 'ETH', side: 'long', openPositions: 2, positionsStatus: 'ready' })),
-      keeps: ['Market conditions', 'Funding Rate', 'fxUSD', 'Your existing exposure', 'How protection works'] },
+    { docs: 'trade', html: renderToStaticMarkup(React.createElement(TradeSections, { market: 'ETH', side: 'long' })),
+      keeps: ['Market conditions', 'Funding Rate', 'fxUSD', 'How protection works'] },
     { docs: 'earn', html: renderToStaticMarkup(React.createElement(EarnSections, { cooldown: '1h', instantFee: '1%', vaultStatus: 'unavailable' })),
       keeps: ['Withdrawal terms', '1h', 'Instant withdrawal fee', 'How fxSAVE earns yield', 'stability pool shares', 'The APY is variable'] },
     { docs: 'borrow', html: renderToStaticMarkup(React.createElement(BorrowSections, { ltvLimit: '85.4%' })),

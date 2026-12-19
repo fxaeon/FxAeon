@@ -4,7 +4,7 @@ const req=createRequire(path.join(repo,'apps/mini-app/package.json')),esbuild=cr
 const mocks={
   // This fixture proves the real ticket/review SDK path; public context panels
   // are covered by built-route tests and must not add a query-client boundary.
-  "@/components/ProductSections": "export const TradeSections = () => null;",
+  "@/components/ProductSections": "export const TradeSections = () => null; export const TradePositionsTitle = () => null;",
   "next/link": "import React from 'react'; export default ({children,...props}) => <a {...props}>{children}</a>;",
   "@/components/MarketChart": "import React from 'react'; export const TradeMarketChart = ({market,onMarketChange}) => <div role='radiogroup' aria-label='Market'>{['ETH','BTC'].map(item=><button type='button' role='radio' aria-checked={market===item} key={item} onClick={()=>onMarketChange(item)}>{item}</button>)}</div>;",
   "@/components/PriceProvider": "export const useUsdPrices = () => ({refresh:async()=>{},...(globalThis.__longReview.prices ?? {status:'unavailable',prices:{}})}); export const useLiveMarketQuote = () => ({ quote: null, status: 'unavailable', isFresh: false });",

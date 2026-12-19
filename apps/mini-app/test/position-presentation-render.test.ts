@@ -133,15 +133,16 @@ test('Borrow renders exact small debt and rational LTV while amount values stay 
   assert.doesNotMatch(card, /<details|Loading/);
   const tiny = position('BTC', 'long', 1n, 1n);
   const compact = render(React.createElement(BorrowPositionCard, { position: tiny, stale: false, onOpen: () => undefined }));
-  assert.match(visibleText(compact), /0\.000000000000000001 WBTC/);
-  assert.match(visibleText(compact), /0\.000000000000000001 fxUSD/);
+  assert.match(visibleText(compact), /&lt;0\.000001 WBTC/);
+  assert.match(visibleText(compact), /&lt;0\.000001 fxUSD/);
   assert.doesNotMatch(compact, /title="0\.000000000000000001 WBTC"/);
   assert.equal(tiny.info.rawColls, 1n);
   assert.equal(tiny.info.rawDebts, 1n);
   const manager = render(React.createElement(BorrowPositionManager, { position: tiny, stale: false, inputStage: true, locked: false, triggerRef: { current: null }, onClose: () => undefined, children: null }));
   const facts = manager.slice(manager.indexOf('<dl>'));
-  assert.match(visibleText(facts), /Collateral 0\.000000000000000001 WBTC/);
-  assert.match(visibleText(facts), /Outstanding debt 0\.000000000000000001 fxUSD/);
+  assert.match(facts, /title="0\.000000000000000001 WBTC"/);
+  assert.match(visibleText(facts), /Collateral &lt;0\.000001 WBTC/);
+  assert.match(visibleText(facts), /Outstanding debt &lt;0\.000001 fxUSD/);
   assert.equal((manager.match(/<details/g) ?? []).length, 1);
 });
 
@@ -201,7 +202,7 @@ test('negative subcent net value keeps its sign, while exact compact quantities 
   const html = render(React.createElement(ProtocolPositionCard, { position: p }));
   assert.match(visibleText(html), /Negative &lt;\$0\.01/);
   const amount = render(React.createElement(PositionTokenAmount, { raw: 123456789n, decimals: 9, symbol: 'fxUSD', compact: true }));
-  assert.match(amount, /aria-hidden="true">≈ 0\.12345678 fxUSD/);
+  assert.match(amount, /aria-hidden="true">≈ 0\.12345 fxUSD/);
   assert.match(amount, /class="sr-only">Exact amount: 0\.123456789 fxUSD/);
 });
 

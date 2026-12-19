@@ -15,10 +15,10 @@ test('day headers read Today, Yesterday, then a short weekday date', () => {
   assert.notEqual(activityDayKey(at(9, 6)), activityDayKey(at(9, 5)));
 });
 
-test('row times are relative today and absolute before', () => {
-  assert.equal(activityRelativeTime(now - 20_000, now), 'Just now');
-  assert.equal(activityRelativeTime(now - 5 * 60_000, now), '5m ago');
-  assert.equal(activityRelativeTime(now - 2 * 3_600_000, now), '2h ago');
+test('rows show local times under day headings and dates in older previews', () => {
+  assert.equal(activityRelativeTime(now - 20_000, now), '3:29 PM');
+  assert.equal(activityRelativeTime(now - 5 * 60_000, now), '3:25 PM');
+  assert.equal(activityRelativeTime(now - 2 * 3_600_000, now, true), '1:30 PM');
   assert.equal(activityRelativeTime(at(9, 5, 22), now), 'Yesterday');
   assert.equal(activityRelativeTime(at(9, 4), now), 'Oct 4');
   assert.equal(activityRelativeTime(at(9, 4, 15, 42), now, true), '3:42 PM');

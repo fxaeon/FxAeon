@@ -596,10 +596,18 @@ for (const [width, disconnected] of [[320, false], [320, true], [393, false], [1
     await record('loading');
     // The first response spent 20s of its 30s TTL in transit.
     await page.evaluate(() => (globalThis as any).__moveForm.finish(20_000));
-    await expect(minimum).toContainText('1,234,567.89123456 fxUSD');
+    await expect(minimum).toContainText('1,234,567.89 fxUSD');
     await expect(minimum).toContainText('$1,234,567.89');
-    await expect(fee).toContainText('0.49876543 ETH');
+    await expect(fee).toContainText('0.4988 ETH');
+    await expect(fee.locator('[title="0.49876543 ETH"]')).toBeVisible();
+    await expect(minimum.locator('[title="1234567.89123456 fxUSD"]')).toBeVisible();
     await expect(fee).toContainText('$1,246.91');
+    expect((await minimum.boundingBox())!.height).toBeCloseTo(28, 0);
+    expect((await fee.boundingBox())!.height).toBeCloseTo(28, 0);
+    if (!disconnected) {
+      const balance = page.getByRole('button', { name: /^Bal:/ });
+      expect((await balance.boundingBox())!.height).toBeCloseTo(44, 0);
+    }
     await record('ready');
     await page.clock.fastForward(10_001);
     await expect(quote.getByText(/Bridge quote expired/)).toBeAttached();
@@ -613,7 +621,7 @@ for (const [width, disconnected] of [[320, false], [320, true], [393, false], [1
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await expect.poll(readCount).toBe(3);
     await page.evaluate(() => (globalThis as any).__moveForm.finish(0));
-    await expect(minimum).toContainText('1,234,567.89123456 fxUSD');
+    await expect(minimum).toContainText('1,234,567.89 fxUSD');
     await expect(minimum).toContainText('$1,234,567.89');
     await expect(submit).toBeEnabled();
     await noOverflow(page);
@@ -621,7 +629,7 @@ for (const [width, disconnected] of [[320, false], [320, true], [393, false], [1
     const units = minimum.locator('button[data-unit-swap]');
     const settled = await quote.boundingBox();
     await units.click();
-    await expect(units).toContainText('1,234,567.89123456 fxUSD');
+    await expect(units).toContainText('1,234,567.89 fxUSD');
     expect((await quote.boundingBox())!.height).toBeCloseTo(settled!.height, 0);
     if (width === 320 && !disconnected) {
       await enlargeFormText(page);
@@ -722,7 +730,7 @@ test('Move current asset is a no-op and real asset changes retain recipient whil
   await expect(page.getByRole('button', {name: 'Set recipient', exact: true})).toBeVisible();
 });
 
-for (const width of [320, 390]) test(`Move shared shortcuts use selected token balances at ${width}px`, async ({ page }) => {
+for (const width of [320, 390]) test(`Move shared shortcuts use selected token balances at ${width}px`, async ({ page }, info) => {
   await mount(page, width);
   const shortcuts = page.getByRole('group', { name: 'Amount shortcuts', exact: true });
   const input = page.getByRole('textbox', { name: 'Amount in fxUSD', exact: true });
@@ -745,12 +753,32 @@ for (const width of [320, 390]) test(`Move shared shortcuts use selected token b
   const max = shortcuts.getByRole('button', { name: 'Use 100% of available balance', exact: true });
   await page.mouse.move(0, 0);
   await expect(max).toHaveAttribute('aria-pressed', 'true');
-  // The selected fill is painted by the shortcut's inset pseudo-element.
-  await expect.poll(async () => {
-    return shortcuts.getByRole('button').evaluateAll(buttons => buttons.map(button => getComputedStyle(button.querySelector('span')!, '::before').opacity));
-  }).toEqual(['0', '0', '0', '1']);
-  await max.focus();
+  const selected = max.locator('span');
+  const colors = await shortcuts.evaluate(group => {
+    const sample = document.createElement('span');
+    sample.style.cssText = 'background-color: var(--text); color: var(--on-selection)';
+    group.append(sample);
+    const { backgroundColor, color } = getComputedStyle(sample);
+    sample.remove();
+    return { backgroundColor, color };
+  });
+  await expect(selected).toHaveCSS('background-color', colors.backgroundColor);
+  await expect(selected).toHaveCSS('color', colors.color);
+  for (const pill of await shortcuts.locator('button[aria-pressed="false"] > span').all()) {
+    await expect(pill).not.toHaveCSS('background-color', colors.backgroundColor);
+  }
+  await shortcuts.getByRole('button', { name: '75%', exact: true }).press('Tab');
   await expect(max).toBeFocused();
+  await expect(selected).toHaveCSS('outline-style', 'solid');
+  await expect(selected).toHaveCSS('outline-width', '2px');
+  const quote = page.getByRole('region', { name: 'Bridge quote', exact: true });
+  await expect(quote).toContainText('199.99 fxSAVE');
+  for (const row of await quote.locator('dd').all()) {
+    const boxes = await row.evaluate(node => [...node.children].map(child => child.getBoundingClientRect()));
+    expect(boxes[0].bottom).toBeGreaterThan(boxes[1].top);
+    expect(boxes[1].bottom).toBeGreaterThan(boxes[0].top);
+  }
+  await page.screenshot({ path: info.outputPath('selected-max.png') });
   await noOverflow(page);
   const fieldGeometry = await page.locator('[data-amount-field]').evaluate(field => ({
     width: field.clientWidth,
@@ -971,16 +999,23 @@ test('Move price ticks preserve the exact entered token quantity in dollar view'
   const send = page.getByRole('region', { name: 'Send assets' });
   await chooseBridgeAsset(page, 'fxSAVE');
   const tokens = send.getByRole('textbox', { name: 'Amount in fxSAVE' });
-  const amount = '1.234567890123456789';
+  const amount = '1.573275025765343';
   await tokens.fill(amount);
+  await tokens.blur();
+  const preview = send.getByText('1.5732', { exact: true });
+  await expect(preview).toBeVisible();
+  await expect(tokens).toHaveValue(amount);
+  await tokens.focus();
+  await expect(preview).toBeHidden();
+  await expect(tokens).toHaveValue(amount);
   const quotes = () => page.evaluate(() => (globalThis as any).__moveForm.quotes);
-  const expected = [{ amount: '1234567890123456789', token: 'fxSAVE', sourceChainId: 1 }];
+  const expected = [{ amount: '1573275025765343000', token: 'fxSAVE', sourceChainId: 1 }];
   await expect.poll(quotes).toEqual(expected);
   await send.getByRole('button', { name: 'Enter amount in US dollars' }).click();
   const dollars = send.getByRole('textbox', { name: 'Amount in US dollars' });
-  await expect(dollars).toHaveValue('1.28');
+  await expect(dollars).toHaveValue('1.63');
   await page.evaluate(() => (globalThis as any).__moveForm.setQuote({ prices: { fxSAVE: 2 }, updatedAt: Date.now(), status: 'ready' }));
-  await expect(dollars).toHaveValue('2.46');
+  await expect(dollars).toHaveValue('3.14');
   await send.getByRole('button', { name: 'Enter amount in fxSAVE' }).click();
   await expect(tokens).toHaveValue(amount);
   expect(await quotes()).toEqual(expected);
@@ -1002,7 +1037,7 @@ test('Move USD shortcuts floor the displayed cents and quote exact balance fract
     ['50%', '0.99', '999999999999999999'],
     [max, '1.99', '1999999999999999999'],
     ['75%', '1.49', '1499999999999999999'],
-    ['Bal: 1.99999999 fxSAVE', '1.99', '1999999999999999999'],
+    ['Bal: 1.9999 fxSAVE', '1.99', '1999999999999999999'],
   ]) {
     await send.getByRole('button', { name: shortcut, exact: true }).click();
     await expect(send.getByRole('textbox', { name: 'Amount in US dollars' })).toHaveValue(usd);

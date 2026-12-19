@@ -102,8 +102,8 @@ function HistorySilhouette() {
       <section className={activity.section} data-full-history>
         <div className={activity.filters}>
           {['All activity', 'All networks'].map(label => <div key={label} className={filter.root}><button type="button" role="combobox" aria-expanded="false" tabIndex={-1} className={filter.trigger}><span>{label}</span><ChevronDown size={16} aria-hidden="true" /></button></div>)}
-          <button type="button" tabIndex={-1} className={activity.refresh}><RefreshCw size={16} aria-hidden="true" /></button>
           <label className={activity.search}><Search size={16} aria-hidden="true" /><input tabIndex={-1} placeholder="Search activity" readOnly /></label>
+          <button type="button" tabIndex={-1} className={activity.refresh}><RefreshCw size={16} aria-hidden="true" /></button>
         </div>
         <span className={`skeleton ${activity.skeletonDay}`} />
         <ActivityRows count={5} />

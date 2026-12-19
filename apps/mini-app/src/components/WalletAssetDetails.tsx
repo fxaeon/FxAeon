@@ -9,7 +9,7 @@ import { ValueOrSkeleton } from '@/components/MissingValue';
 import { GroupedAddress } from '@/components/GroupedAddress';
 import type { WalletAsset } from '@/lib/walletAssets';
 import { formatUsd, formatUsdPrice } from '@/lib/prices';
-import { formatExactDecimal } from '@/lib/amount';
+import { formatSignificantDecimal } from '@/lib/amount';
 import { compactAddress } from '@/lib/addressPresentation';
 import { tokenSymbol } from '@/lib/fx/tokenPresentation';
 import { haptic, openExternalLink } from '@/lib/telegram';
@@ -30,7 +30,7 @@ export default function WalletAssetDetails({ asset, walletAddress, onNavigate }:
   const symbol = tokenSymbol(asset.symbol);
   const network = networkLabel(asset.chainId);
   const [tokenFirst, setTokenFirst] = useState(false);
-  const exactBalance = `${formatExactDecimal(asset.balance, Math.min(Math.max(asset.decimals, 0), 35))} ${symbol}`;
+  const balance = <span title={`${asset.balance} ${symbol}`}>{formatSignificantDecimal(asset.balance)} {symbol}</span>;
   const usd = <ValueOrSkeleton value={formatUsd(asset.usdValue)} width="md" status="unavailable" label="Holding value unavailable" />;
   const explorer = asset.chainId === 8453 ? 'https://basescan.org' : 'https://etherscan.io';
   const explorerName = asset.chainId === 8453 ? 'BaseScan' : 'Etherscan';
@@ -62,8 +62,8 @@ export default function WalletAssetDetails({ asset, walletAddress, onNavigate }:
           aria-label={tokenFirst ? 'Show holding in US dollars' : `Show holding in ${symbol}`}>
           {tokenFirst ? 'Token balance' : 'Holding value'} <ArrowUpDown size={14} aria-hidden="true" />
         </button>
-        <strong className={styles.holdingValue} translate="no">{tokenFirst ? exactBalance : usd}</strong>
-        <span className={styles.holdingQuantity} translate="no">{tokenFirst ? usd : exactBalance}</span>
+        <strong className={styles.holdingValue} translate="no">{tokenFirst ? balance : usd}</strong>
+        <span className={styles.holdingQuantity} translate="no">{tokenFirst ? usd : balance}</span>
       </div>
     </div>
 

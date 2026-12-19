@@ -38,7 +38,7 @@ type PendingAddress = {
 function noticeText(notice: ConnectNotice): string {
   if (notice.kind === 'error') return notice.message;
   if (notice.kind === 'unavailable') return 'Still waiting for the wallet provider.';
-  return 'No response from your wallet yet. Try again when you’re ready.';
+  return 'Wallet didn’t respond. Try again.';
 }
 
 /** Opens the configured wallet selector over the current route. */

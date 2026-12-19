@@ -20,7 +20,8 @@ import { withWalletChainLock } from '@/lib/fx/lock';
 import { readGasTier, SETTINGS_KEY, SETTINGS_UPDATED_EVENT, type GasTier } from '@/lib/settings';
 import { userSafeError } from '@/lib/errors';
 import { canonicalAsset } from '@/lib/walletAssets';
-import { decimalInputError, decimalToUnits, formatBalanceDecimal, formatSignificantDecimalUp, groupDigits } from '@/lib/amount';
+import { decimalInputError, decimalToUnits, formatSignificantDecimal, formatSignificantDecimalUp, groupDigits } from '@/lib/amount';
+import { compactAmountEntry } from '@/lib/amountEntryPresentation';
 import { AmountUsd } from '@/components/review/AmountUsd';
 import { CompactSubmissionFooter } from '@/components/review/CompactSubmissionFooter';
 import { formatUsd } from '@/lib/prices';
@@ -148,6 +149,9 @@ function SendForm() {
   };
   const symbol = asset ? displayAssetSymbol(asset.symbol) : '';
   const trimmedAmount = amount.trim();
+  // A draft can precede the wallet response. Apply the supported display limit
+  // until the selected token supplies its own precision for validation.
+  const preview = compactAmountEntry(trimmedAmount, asset?.decimals ?? 35);
   const amountProblem = asset && trimmedAmount ? decimalInputError(trimmedAmount, asset.decimals) : null;
   const amountUnits = asset && trimmedAmount && !amountProblem ? decimalToUnits(trimmedAmount, asset.decimals) : null;
   // The action names the one thing still missing, so a disabled button is never a mystery.
@@ -228,7 +232,7 @@ function SendForm() {
     <section className={`${styles.card} ${styles.done}`} aria-label="Send submitted">
       <span className={styles.doneMark} aria-hidden="true"><Clock3 /></span>
       <h2>Submitted</h2>
-      <p className={styles.doneAmount}><strong>{groupDigits(quote.input.amount)} {quote.symbol}</strong> to {shortAddress(quote.input.recipient)}</p>
+      <p className={styles.doneAmount}><strong title={`${quote.input.amount} ${quote.symbol}`}>{formatSignificantDecimal(quote.input.amount)} {quote.symbol}</strong> to {shortAddress(quote.input.recipient)}</p>
       <p className={styles.doneNote}>Track network confirmation in History.</p>
       <CompactSubmissionFooter chainId={quote.input.chainId} hash={hash} />
       <Link className={`button button-primary ${styles.action}`} href="/history">View history</Link>
@@ -293,14 +297,21 @@ function SendForm() {
             </div>
           </div>
           <div className={styles.amountRow}>
-            <span className={styles.amountFit}><DecimalInput id="send-amount" className={styles.amountInput} style={{ '--amount-length': Math.max(trimmedAmount.length, 4) } as CSSProperties} autoComplete="off" spellCheck={false} placeholder="0.00" value={amount} disabled={busy} aria-invalid={Boolean(amountProblem || amountEntryError) || undefined} onKeyDown={reviewOnEnter} onInvalidInput={setAmountEntryError} onValueChange={(next) => { nativeMax.cancel(); setAmount(next); setError(''); setAmountEntryError(''); }} maxLength={100} /></span>
+            <span className={styles.amountFit}>
+              <DecimalInput id="send-amount" className={styles.amountInput} title={preview ? amount : undefined}
+                style={{ '--amount-length': Math.max(trimmedAmount.length, 4) } as CSSProperties}
+                autoComplete="off" spellCheck={false} placeholder="0.00" value={amount} disabled={busy}
+                aria-invalid={Boolean(amountProblem || amountEntryError) || undefined} onKeyDown={reviewOnEnter}
+                onInvalidInput={setAmountEntryError} onValueChange={(next) => { nativeMax.cancel(); setAmount(next); setError(''); setAmountEntryError(''); }} maxLength={100} />
+              {preview && <span className={styles.amountInput} aria-hidden="true" style={{ '--amount-length': preview.length } as CSSProperties}>{preview}</span>}
+            </span>
             <WalletAssetPicker label="Asset to send" assets={tokens} value={asset} disabled={busy} missing={balanceStatus} onChange={(next) => { nativeMax.cancel(); setSelectedAsset(next); setAmount(''); setError(''); setAmountEntryError(''); }} />
           </div>
           {amountEntryError ? <p className={styles.hint} role="alert">{amountEntryError}</p>
             : amountProblem && trimmedAmount !== '.' ? <p className={styles.hint}>{amountProblem}</p>
             : <p className={styles.balance}>{missingBalance || !asset && balanceStatus
               ? <MissingValue width="lg" status={balanceStatus} label={refreshing ? 'Loading balance' : 'Balance unavailable'} />
-              : asset && <>{fundedAsset && !selectedNetworkReady ? 'Last checked' : 'Available'}: <span title={fundedAsset ? `${fundedAsset.balance} ${symbol}` : undefined}>{fundedAsset ? formatBalanceDecimal(fundedAsset.balance, 8) : '0'} {symbol}</span>
+              : asset && <>{fundedAsset && !selectedNetworkReady ? 'Last checked' : 'Available'}: <span title={fundedAsset ? `${fundedAsset.balance} ${symbol}` : undefined}>{fundedAsset ? formatSignificantDecimal(fundedAsset.balance) : '0'} {symbol}</span>
                 {fundedAsset && <span className={styles.balanceUsd}>{fundedAsset.usdValue != null && selectedNetworkReady ? formatUsd(fundedAsset.usdValue)
                   : <MissingValue width="sm" loading={refreshing} label={refreshing ? 'Loading balance value' : 'Balance value unavailable'} />}</span>}</>}</p>}
         </div>

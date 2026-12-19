@@ -9,7 +9,7 @@ import { formatUsd } from '@/lib/prices';
 import presentationStyles from '@/components/review/ActionReviewPresentation.module.css';
 import { createPortal } from 'react-dom';
 import { readableReviewAmount } from '@/components/review/reviewHierarchy';
-import { decimalToUnits, formatBalanceDecimal, groupDigits } from '@/lib/amount';
+import { decimalToUnits, formatSignificantDecimal, formatSignificantDecimalUp, groupDigits } from '@/lib/amount';
 import { compactAddress } from '@/lib/addressPresentation';
 import { useVerifiedWalletName } from '@/components/AccountControls';
 import { isReviewInputStage } from '@/components/review/actionReviewTypes';
@@ -749,8 +749,7 @@ export default function MovePage() {
                   {quotePending ? <MissingValue width="sm" announce={false} label="Loading receive value" />
                     : received !== undefined && !advanced ? receiveUnit.showUsd ? `${receiveDisplay} ${token}` : receiveUsd
                       ?? <MissingValue width="sm" status="unavailable" label="USD value unavailable" />
-                    : advanced ? 'Custom route checked at review'
-                    : canEstimate ? <MissingValue width="sm" status="unavailable" announce={false} label="Receive value unavailable" /> : null}
+                    : !advanced && canEstimate ? <MissingValue width="sm" status="unavailable" announce={false} label="Receive value unavailable" /> : null}
                 </p>
               </section>
             </div>
@@ -758,7 +757,7 @@ export default function MovePage() {
               draft={recipientDraft} error={recipientError} destinationChainId={destinationChainId} destinationName={destinationName}
               onEdit={setRecipientDraft} onSelect={selectRecipient} />
             {amountWei !== null && <section className={moveStyles.quoteSummary} aria-label="Bridge quote"
-              data-long-amount={formatBalanceDecimal(formatUnits(amountWei, 18)).length > 5 || undefined}>
+              data-long-amount={(!advanced && formatSignificantDecimal(formatUnits(amountWei, 18)).length > 6) || undefined}>
               {previewStatus === 'expired' && <span className="sr-only" role="status">Bridge quote expired. A fresh quote is required at review.</span>}
               <dl>
                 <QuoteRow label="Minimum received" amount={preview?.minimumReceived} symbol={token} pending={quotePending} deferred={advanced} />
@@ -841,11 +840,11 @@ function MoveRecipient({ walletAddress, savedAddress, draft, error, destinationC
           </span>
         </strong>
       </div>
-      <button ref={trigger} type="button" className={moveStyles.recipientChange}
+      <button ref={trigger} type="button" className={moveStyles.recipientChange} aria-label="Set recipient"
         aria-expanded={editing} aria-controls="move-recipient-address"
         aria-describedby={externalAddress ? 'move-saved-recipient' : undefined}
         onClick={() => onEdit(savedAddress ?? '')}>
-        <span><Pencil size={13} aria-hidden="true" />Set recipient</span>
+        <Pencil size={15} aria-hidden="true" />
       </button>
     </div>}
     <div id="move-recipient-address" hidden={!editing}>
@@ -1002,7 +1001,8 @@ function QuoteRow({ label, amount, symbol, pending, deferred }: {
     value = deferred ? <span className={moveStyles.quoteStatus}>At review</span>
       : <MissingValue width="md" status="unavailable" announce={false} label={`${label} unavailable`} />;
   } else {
-    const tokenValue = <span title={`${exact} ${symbol}`}>{formatBalanceDecimal(exact)} {symbol}</span>;
+    const display = fee ? formatSignificantDecimalUp(exact, 4) : formatSignificantDecimal(exact);
+    const tokenValue = <span title={`${exact} ${symbol}`}>{display} {symbol}</span>;
     const usd = unit.usd === null ? null : <span><span className="sr-only">Estimated US dollar value </span>{formatUsd(unit.usd)}</span>;
     const usdLeads = !fee && unit.showUsd;
     value = <>{usdLeads ? usd : tokenValue}

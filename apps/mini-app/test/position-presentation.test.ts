@@ -54,8 +54,8 @@ test('position quantities retain exact units and never make positive raw values 
   }
   assert.equal(positionTokenPresentation(10n ** 12n, 18, true).text, '0.000001');
   assert.equal(positionTokenPresentation(10n ** 15n, 18, true).text, '0.001');
-  assert.deepEqual(positionTokenPresentation(1n, 18, true), { text: '<0.00000001', exact: '0.000000000000000001' });
-  assert.deepEqual(positionTokenPresentation(123456789n, 9, true), { text: '≈ 0.12345678', exact: '0.123456789' });
+  assert.deepEqual(positionTokenPresentation(1n, 18, true), { text: '<0.000001', exact: '0.000000000000000001' });
+  assert.deepEqual(positionTokenPresentation(123456789n, 9, true), { text: '≈ 0.12345', exact: '0.123456789' });
   assert.equal(positionTokenPresentation(-1n, 18).exact, null);
   for (const decimals of [-1, 1.5, NaN, 256]) assert.equal(positionTokenPresentation(1n, decimals).text, 'Unavailable');
   assert.equal(positionTokenDecimals(position('BTC', 'long', 1n, 1n, 2), 'collateral'), 18);

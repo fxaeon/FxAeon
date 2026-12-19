@@ -1,6 +1,10 @@
 .workspace { width: min(100%, 520px); margin-inline: auto; padding-block: 12px; }
 .workspace[data-transfer-workspace='receive'] { max-width: 440px; }
 .workspace > header { margin-bottom: 16px; }
+@media (max-height: 610px) and (max-width: 600px) {
+  .workspace[data-transfer-workspace='receive'] { padding-top: 4px; }
+  .workspace[data-transfer-workspace='receive'] > header { margin-bottom: 8px; }
+}
 .workspace > header h1 { font-size: clamp(29px, 4vw, 30px); line-height: 1.2; font-weight: 700; letter-spacing: -.045em; }
 .otherTransfer {
   display: inline-flex;

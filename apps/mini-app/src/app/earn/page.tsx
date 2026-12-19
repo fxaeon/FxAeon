@@ -44,7 +44,7 @@ import { formatVaultUsd } from '@/lib/formatVaultUsd';
 import { formatAmount, type SaveToken } from '@/app/trade/fxUi';
 import { tokenSymbol } from '@/lib/fx/tokenPresentation';
 import { formatUnits } from 'viem';
-import { decimalToUnits, formatBalanceDecimal } from '@/lib/amount';
+import { decimalToUnits, formatBalanceDecimal, formatSignificantDecimal, formatSignificantDecimalUp } from '@/lib/amount';
 import { amountBlocker } from '@/lib/formBlockers';
 import presentation from '@/components/SavingsWorkspace.module.css';
 import { ActionWorkspace } from '@/components/ProductLayout';
@@ -812,16 +812,16 @@ function EarnActionEditor({ mode, token, onTokenChange, amount, onAmountChange, 
         emptyBalanceAction={zeroExternalBalance && <Link href="/qr">Receive assets on Ethereum</Link>} />
       <section className={presentation.outcome} aria-label="Deposit outcome">
         {depositEstimate != null ?
-        <EstimateRow label="Estimated fxSAVE received" amount={depositEstimate} symbol="fxSAVE"
+        <EstimateRow label="Estimated output" amount={depositEstimate} symbol="fxSAVE"
           note={token === 'fxUSDBasePool' ? 'Based on current vault assets and share supply.' : undefined} />
-        : <div className={presentation.outcomeRow}><span><TokenIcon symbol="fxSAVE" size={15} />Estimated fxSAVE received</span>
+        : <div className={presentation.outcomeRow}><span><TokenIcon symbol="fxSAVE" size={15} />Estimated output</span>
           <strong>{amount ? <MissingValue width="lg" status={estimateLoading ? 'loading' : 'unavailable'} label={estimateLoading ? 'Loading deposit estimate' : 'Deposit estimate unavailable'} /> : '0 fxSAVE'}</strong></div>}
       </section>
     </>}
     {mode === 'withdraw' && <>
       <AmountField referenceStyle label="Amount" labelContent="Withdraw" symbol="fxSAVE" value={shares} onChange={onSharesChange}
         compact balanceState={shareBalance} allowAll maxDecimals={18} />
-      {zeroShareBalance && <p className={presentation.fundingGuide}><button type="button" onClick={onDeposit}>Switch to Deposit</button> to use fxUSD, USDC, or fxSP.</p>}
+      {zeroShareBalance && <p className={presentation.fundingGuide}><button type="button" onClick={onDeposit}>Switch to Deposit</button></p>}
       <section className={presentation.outcome} aria-label="Withdrawal outcome">
         <div className={presentation.withdrawOptions}>
           <ChoiceCards value={direct ? 'direct' : instant ? 'instant' : 'cooldown'}
@@ -832,7 +832,7 @@ function EarnActionEditor({ mode, token, onTokenChange, amount, onAmountChange, 
             ]} />
         </div>
         <div className={presentation.withdrawResult}>
-          {direct ? <EstimateRow label="Estimated fxSP received" amount={directEstimate} symbol="fxSP" loading={configLoading} note="Based on current vault assets and share supply." />
+          {direct ? <EstimateRow label="Estimated payout" amount={directEstimate} symbol="fxSP" loading={configLoading} note="Based on current vault assets and share supply." />
             : instant ? <div className={presentation.instantPayout}>
               <div className={presentation.receiveRow}><span>Receive asset</span>{picker}</div>
               <div className={presentation.outcomeRow}><span>Estimated payout</span><strong>{shares ? 'Quoted at review' : `0 ${labelToken(token)}`}</strong></div>
@@ -869,15 +869,15 @@ function directFxSaveEstimate(
   return undefined;
 }
 
-function VaultAmount({ value, symbol, decimals = 18, estimate = false }: { value: bigint; symbol: string; decimals?: number; estimate?: boolean }) {
-  const { usd, showUsd, toggle } = useAmountInUnit(formatUnits(value, decimals), symbol);
-  const fullAmount = formatDisplayAmount(value, decimals, decimals);
-  const exact = `${fullAmount} ${symbol}`;
-  const amount = estimate ? formatDisplayAmount(value, decimals, 5) : fullAmount;
-  const token = amount !== fullAmount ? <span title={exact}>
+function VaultAmount({ value, symbol, decimals = 18 }: { value: bigint; symbol: string; decimals?: number }) {
+  const raw = formatUnits(value, decimals);
+  const { usd, showUsd, toggle } = useAmountInUnit(raw, symbol);
+  const exact = `${raw} ${symbol}`;
+  const amount = formatSignificantDecimal(raw);
+  const token = amount.replaceAll(',', '') !== raw ? <span title={exact}>
     <span className="sr-only">{exact}</span>
-    <span aria-hidden="true">{value > 0n && amount === '0' ? '< 0.00001' : amount} {symbol}</span>
-  </span> : exact;
+    <span aria-hidden="true">{amount} {symbol}</span>
+  </span> : `${amount} ${symbol}`;
   if (usd === null) return <>{token}</>;
   const dollars = <span title="Estimated USD value"><span className="sr-only">Estimated USD value </span>{formatUsd(usd)}</span>;
   return <>
@@ -891,7 +891,7 @@ function VaultAmount({ value, symbol, decimals = 18, estimate = false }: { value
 function EstimateRow({ label, amount, symbol, note, loading }: { label: string; amount?: bigint; loading?: boolean; symbol: 'fxSP' | 'fxSAVE'; note?: string }) {
   return <div className={presentation.estimateRow}>
     <div><span><TokenIcon symbol={symbol} size={15} /><MetricLabel minimalHelp label={label} help={note} /></span>
-      <strong>{amount !== undefined ? <VaultAmount estimate value={amount} symbol={symbol} /> : <MissingValue width="lg" status={loading ? 'loading' : 'unavailable'} label={label + (loading ? ' loading' : ' unavailable')} />}</strong></div>
+      <strong>{amount !== undefined ? <VaultAmount value={amount} symbol={symbol} /> : <MissingValue width="lg" status={loading ? 'loading' : 'unavailable'} label={`Estimated ${symbol} received ${loading ? 'loading' : 'unavailable'}`} />}</strong></div>
   </div>;
 }
 
@@ -912,8 +912,7 @@ function ClaimState({ data, loading, retry }: { data: SaveData; loading: boolean
       <span className={presentation.claimResultIcon}><Check size={23} aria-hidden="true" /></span>
       <div className={presentation.claimResultCopy}>
         <h3>{ready ? 'Withdrawal ready' : 'Withdrawal queued'}</h3>
-        {ready ? <p>Your queued redemption can now be claimed.</p>
-          : <p className={presentation.claimProduct}><TokenIcon symbol="fxSAVE" size={14} />fxSAVE<span aria-hidden="true">·</span><ChainIcon chainId={1} size={14} />Ethereum</p>}
+        <p className={presentation.claimProduct}><TokenIcon symbol="fxSAVE" size={14} />fxSAVE<span aria-hidden="true">·</span><ChainIcon chainId={1} size={14} />Ethereum</p>
       </div>
     </div>
     <dl className={presentation.claimRows}>
@@ -928,10 +927,8 @@ function ClaimState({ data, loading, retry }: { data: SaveData; loading: boolean
       </>}
     </dl>
     <p className={presentation.claimCaveat}>
-      {!ready && <>No payout yet. </>}
-      {preview ? 'A fresh read is required before review. ' : 'Claimable amounts require fresh contract reads before review. '}
-      {!ready && !redeemableAt && <>Waiting for the configured cooldown. </>}
-      Final amounts may change.
+      {!ready && (redeemableAt ? 'No payout yet. ' : 'Cooldown in progress. ')}
+      We check the payout before review.{(ready || preview) && ' Final amounts may change.'}
     </p>
   </section>;
 }
@@ -949,9 +946,9 @@ function VaultExchangeRate({ config }: { config: SaveConfig }) {
 
 function VaultDetails({ config, loading, retry }: { config: SaveConfig | null; loading: boolean; retry?: () => void }) {
   const missing = (label: string, width: 'sm' | 'md' | 'lg' | 'xl') => <MissingValue width={width} status={loading ? 'loading' : 'unavailable'} label={label + (loading ? ' loading' : ' unavailable')} />;
-  const amount = (wei: bigint, unit: 'fxSP' | 'fxSAVE', digits = 2) => {
+  const amount = (wei: bigint, unit: 'fxSP' | 'fxSAVE', minimum = false) => {
     const exact = formatUnits(wei, 18);
-    const value = formatBalanceDecimal(exact, digits);
+    const value = minimum ? formatSignificantDecimalUp(exact, 5) : formatBalanceDecimal(exact, 2);
     return <span title={`${exact} ${unit}`}>{value} <small>{unit}</small></span>;
   };
   return <section aria-label="Vault details & transparency">
@@ -970,7 +967,7 @@ function VaultDetails({ config, loading, retry }: { config: SaveConfig | null; l
         { label: 'Total Supply', value: config ? amount(config.totalSupplyWei, 'fxSAVE') : missing('Total Supply', 'lg') },
       ]} />
       <MetricRows label="Vault parameters" rows={[
-        { label: 'Batch Deposit Threshold', value: config ? amount(config.threshold, 'fxSP', 18) : missing('Batch Deposit Threshold', 'lg') },
+        { label: 'Batch Deposit Threshold', value: config ? amount(config.threshold, 'fxSP', true) : missing('Batch Deposit Threshold', 'lg') },
         { label: 'Performance fee', value: config ? <span className={config.expenseRatio === 0n ? presentation.zeroFee : undefined}>{formatVaultRatio(config.expenseRatio)}</span> : missing('Performance fee', 'sm') },
         { label: 'Harvester bounty', value: config ? formatVaultRatio(config.harvesterRatio) : missing('Harvester bounty', 'sm') },
       ]} />

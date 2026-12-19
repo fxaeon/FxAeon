@@ -89,7 +89,7 @@ function WalletQr() {
 
       <div className={styles.receiveNotice} role="note">
         <AlertTriangle aria-hidden="true" />
-        <p><strong>Check the network before sending.</strong> Use Ethereum or Base, then confirm the token is supported on that network.</p>
+        <p>Check the token and network.</p>
       </div>
     </div>
   );

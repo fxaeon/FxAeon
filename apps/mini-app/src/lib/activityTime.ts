@@ -2,8 +2,7 @@
 
 const startOfDay = (value: Date) => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
 
-// Grouped rows show only the local hour and minute. Reuse the browser's own
-// en-US label for that wall-clock minute across renders and calendar days.
+// Key by local wall-clock minute so the cache survives a change of time zone.
 const localClockLabels: string[] = [];
 
 function groupedClockLabel(day: Date): string {
@@ -34,20 +33,12 @@ export function activityDayLabel(timestamp: number, now = Date.now()): string {
   });
 }
 
-/**
- * Row time. Today reads relatively ("Just now", "5m ago", "2h ago"). Under a
- * day header an older row shows its clock time; without headers it names the day.
- */
+/** Show the local time under a day heading and the date in older preview rows. */
 export function activityRelativeTime(timestamp: number, now = Date.now(), grouped = false): string {
-  const elapsed = now - timestamp;
-  const difference = daysAgo(timestamp, now);
-  if (difference <= 0) {
-    if (elapsed < 60_000) return 'Just now';
-    if (elapsed < 3_600_000) return `${Math.floor(elapsed / 60_000)}m ago`;
-    return `${Math.floor(elapsed / 3_600_000)}h ago`;
-  }
   const day = new Date(timestamp);
   if (grouped) return groupedClockLabel(day);
+  const difference = daysAgo(timestamp, now);
+  if (difference <= 0) return groupedClockLabel(day);
   if (difference === 1) return 'Yesterday';
   return day.toLocaleDateString('en-US', {
     month: 'short', day: 'numeric',

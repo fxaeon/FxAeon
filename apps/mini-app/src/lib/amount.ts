@@ -105,7 +105,8 @@ export const DISPLAY_DUST = '0.000001';
  * exact one. Callers add direction signs; the input's own sign is kept.
  */
 export function formatSignificantDecimal(value: string, significant = 5): string {
-  const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(value.trim());
+  const decimal = value.trim().replace(/^\.(?=\d)/, '0.');
+  const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(decimal);
   if (!match || !Number.isInteger(significant) || significant < 1 || significant > 30) return value;
   const [, sign, rawInteger, rawFraction = ''] = match;
   const integer = rawInteger.replace(/^0+(?=\d)/, '');
@@ -127,7 +128,7 @@ const group = (integer: string) => integer.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 
 /**
  * A balance a user can spend, as display copy: grouped, at most
- * `maxFractionDigits` decimals (eight, as Portfolio shows holdings), rounded
+ * `maxFractionDigits` decimals (eight by default), rounded
  * down so it never reads as more than the wallet holds. A positive balance
  * below the last place reads "<0.00000001", never zero.
  */

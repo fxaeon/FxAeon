@@ -14,11 +14,14 @@
   min-height: 44px;
   padding-inline: 12px;
   border-radius: var(--radius-full);
-  box-shadow: 0 0 0 5px var(--surface);
+  box-shadow: 0 0 0 3px var(--surface), inset 0 0 0 1px var(--line);
   background: var(--surface-2);
   color: var(--text);
   font-size: 13px;
   font-weight: 600;
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease;
 }
-.retry:hover { background: var(--surface-3); }
+.retry svg { color: var(--mint-text); }
+@media (hover: hover) { .retry:enabled:hover { background: var(--surface-3); } }
+.retry:enabled:active { background: var(--mint-dim); color: var(--mint-text); }
 .retry:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }

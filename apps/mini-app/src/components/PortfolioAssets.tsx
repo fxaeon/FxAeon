@@ -3,7 +3,7 @@
 // Static export: small allowlisted token logos use native lazy loading and a
 // local fallback, without an image-optimization server.
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Check, ChevronDown, ChevronRight, Coins, Layers2, Search } from 'lucide-react';
 import { AssetIcon, AssetListSkeleton, AssetQuantity, displayAssetSymbol, networkLabel } from '@/components/AssetPresentation';
@@ -113,14 +113,16 @@ export function PortfolioAssets({ snapshot, loading, pricesLoading = false, netw
   const assetDescriptionId = useId();
   const [expanded, setExpanded] = useState(false);
   const [selection, setSelection] = useState<{ wallet: string; id: string } | null>(null);
-  const displaySnapshot = snapshot ? summarizeWalletAssets(filterSupportedWalletAssets(snapshot)) : null;
+  const supported = useMemo(() => snapshot && filterSupportedWalletAssets(snapshot), [snapshot]);
+  // Recheck freshness on every render, even when only the search changed.
+  const displaySnapshot = supported && summarizeWalletAssets(supported);
   const selected = selection?.wallet === displaySnapshot?.walletAddress ? displaySnapshot?.assets.find((asset) => asset.id === selection?.id) : undefined;
   useEffect(() => { setSelection(null); setSearch(''); setExpanded(false); }, [snapshot?.walletAddress]);
   useEffect(() => { setExpanded(false); }, [network]);
   const query = search.trim().toLowerCase();
-  const assets = (displaySnapshot?.assets ?? []).filter((asset) => asset.balanceWei > 0n && (network === 'all' || asset.chainId === network)
-    && (!query || [asset.symbol, asset.name, asset.tokenAddress ?? '', networkLabel(asset.chainId)].some((text) => text.toLowerCase().includes(query))))
-    .sort((a, b) => (b.usdValue ?? -1) - (a.usdValue ?? -1) || a.symbol.localeCompare(b.symbol) || a.chainId - b.chainId);
+  const holdings = displaySnapshot?.assets.filter(asset => asset.balanceWei > 0n) ?? [];
+  const assets = holdings.filter(asset => (network === 'all' || asset.chainId === network)
+    && (!query || [asset.symbol, asset.name, asset.tokenAddress ?? '', networkLabel(asset.chainId)].some(text => text.toLowerCase().includes(query))));
   const networks = network === 'all' ? [1, 8453] as const : [network];
   const incomplete = Boolean(displaySnapshot && networks.some((chain) => displaySnapshot.networks[chain].status !== 'ready'));
   const countState = !displaySnapshot
@@ -129,11 +131,15 @@ export function PortfolioAssets({ snapshot, loading, pricesLoading = false, netw
       : networks.some((chain) => displaySnapshot.networks[chain].status === 'pending') ? 'loading'
         : networks.some((chain) => displaySnapshot.networks[chain].status === 'unavailable') ? 'unavailable' : 'partial';
 
-  const showSearch = search.length > 0 || (displaySnapshot?.assets.filter((asset) => asset.balanceWei > 0n).length ?? 0) > 6;
+  const showSearch = search.length > 0 || holdings.length > 6;
   // Unknown/stale values always stay in the main list. A failed price is never dust.
   const groupingNow = Date.now();
-  const lowValueAssets = query ? [] : assets.filter((asset) => isLowValuePortfolioAsset(asset, groupingNow));
-  const mainAssets = query ? assets : assets.filter((asset) => !isLowValuePortfolioAsset(asset, groupingNow));
+  const lowValueAssets: WalletAsset[] = [];
+  const mainAssets: WalletAsset[] = [];
+  for (const asset of assets) {
+    if (!query && isLowValuePortfolioAsset(asset, groupingNow)) lowValueAssets.push(asset);
+    else mainAssets.push(asset);
+  }
   const visibleAssets = expanded || query ? mainAssets : mainAssets.slice(0, 6);
   const balancesPending = countState === 'loading' && (!displaySnapshot || networks.some(chain => displaySnapshot.networks[chain].status === 'pending'
     && !displaySnapshot.assets.some(asset => asset.chainId === chain && asset.source === 'canonical' && asset.balanceUpdatedAt !== null)));
@@ -159,7 +165,7 @@ export function PortfolioAssets({ snapshot, loading, pricesLoading = false, netw
           <ValueOrSkeleton value={formatUsdPrice(asset.priceStatus === 'fresh' ? asset.priceUsd : null)}
             width="sm" status={pricesLoading ? 'loading' : 'unavailable'} label={pricesLoading ? 'Loading unit price' : 'Unit price unavailable'} />
         </span>
-        <span className={styles.quantity} id={`${rowId}-quantity`}><AssetQuantity asset={asset} compact /></span>
+        <span className={styles.quantity} id={`${rowId}-quantity`}><AssetQuantity asset={asset} /></span>
         <span className={styles.assetValue}>
           <span id={`${rowId}-value`}><ValueOrSkeleton value={formatUsd(asset.usdValue)} width="sm" status={loading || pricesLoading ? 'loading' : 'unavailable'} label={loading || pricesLoading ? 'Loading holding value' : 'Holding value unavailable'} /></span>
           <ChevronRight className={styles.rowArrow} size={14} aria-hidden="true" />
@@ -183,7 +189,7 @@ export function PortfolioAssets({ snapshot, loading, pricesLoading = false, netw
             <button type="button" onClick={() => setSearch('')}>Clear search</button>
           </> : <>
             <Coins size={20} aria-hidden="true" />
-            <strong>No supported assets{where} yet</strong>
+            <strong>No supported assets{where}</strong>
             <Link href="/qr" aria-label="Receive assets">Receive <ChevronRight size={14} aria-hidden="true" /></Link>
           </>}
         </div>

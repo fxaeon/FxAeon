@@ -620,7 +620,7 @@ test('empty wallet actions stay compact and keyboard accessible on a small phone
   await open(page, 'empty');
   const assets = page.getByRole('region', { name: 'Wallet assets' });
   const receive = assets.getByRole('link', { name: 'Receive assets', exact: true });
-  await expect(assets.getByText('No supported assets yet', { exact: true })).toBeVisible();
+  await expect(assets.getByText('No supported assets', { exact: true })).toBeVisible();
   await expect(assets.locator('.skeleton, .missing-value-bar')).toHaveCount(0);
   await expect(receive).toHaveAttribute('href', '/qr');
   const network = page.getByRole('button', { name: /^Portfolio network:/ });

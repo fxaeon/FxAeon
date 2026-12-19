@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { useOverlayDialog } from '@/lib/useOverlayDialog';
 import { useExitPresence } from '@/lib/useExitPresence';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { ChevronDown, Info, Search } from 'lucide-react';
+import { Check, ChevronDown, Info, Search, X } from 'lucide-react';
 import TokenIcon from '@/components/TokenIcon';
 import { useUsdPrices } from '@/components/PriceProvider';
 import { useWalletBalances } from '@/components/WalletDataProvider';
@@ -303,9 +303,10 @@ export function TokenSelect<T extends string>({
   const closingRef = useRef(false);
   const filteredOptions = useMemo(() => {
     const normalised = query.trim().toLowerCase();
-    if (!normalised) return [...options];
+    if (!normalised) return options;
     return options.filter((option) => `${displayTokenSymbol(option)} ${displayTokenName(option)}`.toLowerCase().includes(normalised));
   }, [options, query]);
+  const selectedIndex = Math.max(0, filteredOptions.indexOf(value));
 
   const closePicker = () => {
     closingRef.current = true;
@@ -317,7 +318,6 @@ export function TokenSelect<T extends string>({
   useEffect(() => {
     if (!open) return;
     closingRef.current = false;
-    const selectedIndex = Math.max(0, filteredOptions.indexOf(value));
     window.requestAnimationFrame(() => {
       if (closingRef.current || !overlayRef.current) return;
       if (options.length > 4) searchRef.current?.focus();
@@ -394,7 +394,9 @@ export function TokenSelect<T extends string>({
               <div>
                 <p id={dialogTitleId} className={styles.tokenPickerTitle}>{label}</p>
               </div>
-              <button type="button" aria-label="Close asset picker" onClick={closePicker} className={`${styles.tokenPickerClose} glass-press`}>×</button>
+              <button type="button" aria-label="Close asset picker" onClick={closePicker} className={`${styles.tokenPickerClose} glass-press`}>
+                <X size={18} aria-hidden="true" />
+              </button>
             </div>
             {options.length > 4 && (
               <label data-focus-field className={styles.tokenPickerSearch}>
@@ -432,7 +434,7 @@ export function TokenSelect<T extends string>({
                     aria-selected={active}
                     aria-label={`${tokenSymbol(option)} ${tokenName(option)} (${tokenPresentation(option).role})${active ? ' selected' : ''}`}
                     aria-describedby={showBalanceColumn ? `${balanceId} ${balanceUsdId}` : undefined}
-                    tabIndex={(filteredOptions.includes(value) ? active : index === 0) ? 0 : -1}
+                    tabIndex={index === selectedIndex ? 0 : -1}
                     onClick={() => choose(option)}
                     onKeyDown={(event) => {
                       if (event.key === 'ArrowDown') { event.preventDefault(); moveFocus(index, 'next'); }
@@ -457,7 +459,7 @@ export function TokenSelect<T extends string>({
                       </span>
                     )}
                     <span className={styles.tokenPickerCheckWrap}>
-                      <span className={`${styles.tokenPickerCheck} ${active ? styles.tokenPickerCheckActive : ''}`} aria-hidden="true">{active ? '✓' : ''}</span>
+                      {active && <Check size={18} strokeWidth={2.5} aria-hidden="true" />}
                     </span>
                   </button>
                 );
@@ -465,8 +467,6 @@ export function TokenSelect<T extends string>({
               {filteredOptions.length === 0 && (
                 <div role="status" className="px-4 py-8 text-center">
                   <p className="text-[13px] font-semibold">No matching assets</p>
-                  {/* Suggest only what this picker offers: a symbol it does not list would fail too. */}
-                  <p className="mt-1 text-[12px] text-mut">Try {listOfSymbols(options.slice(0, 3).map(displayTokenSymbol))}.</p>
                 </div>
               )}
             </div>
@@ -701,11 +701,6 @@ export function LeverageField({
 
 function displayTokenSymbol(symbol: string): string { return tokenSymbol(symbol); }
 function displayTokenName(symbol: string): string { return tokenName(symbol); }
-/** "ETH", "ETH or WETH", "ETH, WETH, or stETH". */
-function listOfSymbols(symbols: readonly string[]): string {
-  if (symbols.length < 3) return symbols.join(' or ');
-  return `${symbols.slice(0, -1).join(', ')}, or ${symbols[symbols.length - 1]}`;
-}
 
 function optionBalanceLabel(balance: TokenBalanceView | undefined, symbol: string, listStatus?: string): ReactNode {
   const display = displayTokenSymbol(symbol);

@@ -174,7 +174,7 @@ export function ActionReview(props: ActionReviewProps) {
         {readyTriggerLabel && <span id={triggerDescriptionId} className="sr-only">Opens transaction review.</span>}
         {disconnected ? (
           <ConnectWalletButton
-            className={`button button-primary glass-press ${styles.primaryAction} flex w-full items-center justify-center`}
+            className={`button button-primary glass-press ${styles.primaryAction} flex w-full items-center justify-center gap-2`}
             // ConnectWalletButton queues while the provider hydrates; only
             // the action's own disabled state should block that intent.
             disabled={disabled}

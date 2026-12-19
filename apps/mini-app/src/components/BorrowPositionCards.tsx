@@ -111,11 +111,10 @@ export function BorrowPositionsState({ kind, refreshing, onRetry, children }: {
       action={onRetry && <button type="button" className={styles.close} disabled={loading} aria-label="Reload positions" title="Reload positions" onClick={onRetry}><RefreshCw size={16} aria-hidden="true" /></button>} />;
   }
   const Icon = kind === 'disconnected' ? Wallet : Layers3;
-  const title = kind === 'disconnected' ? 'Your borrowing positions' : 'No borrowing positions yet';
-  const description = kind === 'disconnected' ? 'Connect your wallet to view and manage your collateral.' : 'Borrow fxUSD against your ETH or BTC.';
+  const title = kind === 'disconnected' ? 'View your positions' : 'No open positions';
   return <section className={styles.state}>
     <span className={styles.stateIcon}><Icon size={23} aria-hidden="true" /></span>
-    <div role="status"><h2>{title}</h2><p>{description}</p></div>
+    <div role="status"><h2>{title}</h2></div>
     {children}
   </section>;
 }

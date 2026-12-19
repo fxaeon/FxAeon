@@ -38,7 +38,7 @@ export type AdmissionScreenProps = CommonProps & (
 );
 
 type Action = { label: string; action: AdmissionAction };
-type Copy = { title: string; lead: string; primary: Action; secondary?: Action };
+type Copy = { title: string; lead?: string; primary: Action; secondary?: Action };
 
 const waiting: Copy = {
   title: 'You’re on the waitlist.',
@@ -56,36 +56,36 @@ const COPY: Record<Exclude<AdmissionScreenState, 'passkey'>, Copy> = {
     primary: { label: 'Join the waitlist', action: 'join' }, secondary: web,
   },
   full: {
-    title: 'Early access is full.', lead: 'Join the waitlist for the next available place.',
+    title: 'Early access is full.',
     primary: { label: 'Join the waitlist', action: 'join' }, secondary: web,
   },
   waiting,
   'alerts-off': waiting,
   verified: { ...waiting, lead: 'Your email is confirmed. Check it for your invite once you’re approved.' },
   email: {
-    title: 'Add your email.', lead: '',
+    title: 'Add your email.',
     primary: { label: 'Send confirmation link', action: 'submit-email' },
     secondary: { label: 'Back', action: 'back-to-waitlist' },
   },
   verify: {
-    title: 'Confirmation requested.', lead: 'Use the confirmation link when your email arrives.',
+    title: 'Confirmation requested.', lead: 'Follow the link in your email.',
     primary: { label: 'Check email status', action: 'check-email-status' }, secondary: back,
   },
   invited: {
-    title: 'You’re invited.', lead: 'Your place is ready. Set up your wallet with a passkey.',
+    title: 'You’re invited.', lead: 'Set up your wallet with a passkey.',
     primary: { label: 'Set up my wallet', action: 'setup-wallet' },
     secondary: { label: 'Do this later', action: 'defer-setup' },
   },
   deferred: {
-    title: 'Your invite is saved.', lead: 'You can set up your wallet whenever you’re ready.',
+    title: 'Your invite is saved.',
     primary: { label: 'Return to invitation', action: 'back-to-invitation' }, secondary: web,
   },
   ready: {
-    title: 'You’re all set.', lead: 'Your wallet is ready.',
+    title: 'Your wallet is ready.',
     primary: { label: 'Open FxAeon', action: 'open-app' },
   },
   'setup-error': {
-    title: 'Setup interrupted.', lead: 'Try again to check your wallet setup.',
+    title: 'Wallet setup interrupted.',
     primary: { label: 'Try again', action: 'retry-setup' },
     secondary: { label: 'Set up later', action: 'defer-setup' },
   },
@@ -97,14 +97,14 @@ const COPY: Record<Exclude<AdmissionScreenState, 'passkey'>, Copy> = {
 
 const EMAIL_COPY: Record<Exclude<AdmissionEmailDelivery, 'verified'>, Copy> = {
   unknown: COPY.verify,
-  pending: { ...COPY.verify, title: 'Email queued.', lead: 'Your confirmation email is waiting to be sent.' },
-  accepted: { title: 'Check your inbox.', lead: 'Use the confirmation link to verify your email address.',
+  pending: { ...COPY.verify, title: 'Email queued.', lead: undefined },
+  accepted: { title: 'Check your inbox.', lead: 'Follow the link to verify your email.',
     primary: back, secondary: changeEmail },
-  failed: { title: 'Email couldn’t be sent.', lead: 'Try again, or use a different email address.',
+  failed: { title: 'Email couldn’t be sent.',
     primary: { label: 'Try again', action: 'retry-email' }, secondary: changeEmail },
-  uncertain: { title: 'Email status unconfirmed.', lead: 'We couldn’t confirm whether your email was sent.',
+  uncertain: { title: 'Email status unconfirmed.',
     primary: { label: 'Request another email', action: 'retry-email' }, secondary: back },
-  expired: { title: 'Confirmation link expired.', lead: 'Request a new link to verify your email address.',
+  expired: { title: 'Confirmation link expired.',
     primary: { label: 'Request a new link', action: 'retry-email' }, secondary: changeEmail },
   not_requested: { ...COPY.email, primary: { label: 'Add email', action: 'add-email' }, secondary: back },
 };

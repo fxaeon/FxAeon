@@ -1,5 +1,5 @@
 import { formatUnits } from 'viem';
-import { formatBalanceDecimal, groupDigits } from '@/lib/amount';
+import { formatSignificantDecimal, groupDigits } from '@/lib/amount';
 
 /** Render-only states. Never use this presentation to seed targets or plan an action. */
 export function positionLeveragePresentation(position: {
@@ -33,6 +33,6 @@ export function positionTokenPresentation(raw: bigint, decimals: number, compact
   const exact = formatUnits(raw, decimals);
   const full = groupDigits(exact);
   if (!compact) return { text: full, exact };
-  const shortened = formatBalanceDecimal(exact, 8);
+  const shortened = formatSignificantDecimal(exact);
   return { text: shortened === full || shortened.startsWith('<') ? shortened : `≈ ${shortened}`, exact };
 }

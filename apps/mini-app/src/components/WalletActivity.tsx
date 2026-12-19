@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import {
@@ -16,7 +16,7 @@ import { BridgeTracker } from './BridgeTracker';
 import { AmountUsd } from '@/components/review/AmountUsd';
 import { useUsdPrices } from '@/components/PriceProvider';
 import { priceDemandRegistry } from '@/lib/priceDemand';
-import { freshDisplayPrices } from '@/lib/displayPrices';
+import { freshDisplayPrice } from '@/lib/displayPrices';
 import { useWalletActivity } from '@/lib/useWalletActivity';
 import { mergeWalletActivity, operationTitle, type WalletActivity as Activity } from '@/lib/walletActivity';
 import {
@@ -30,7 +30,7 @@ import { useExitPresence } from '@/lib/useExitPresence';
 import { compactAddress } from '@/lib/addressPresentation';
 import { openExternalLink } from '@/lib/telegram';
 import { copyText } from '@/lib/clipboard';
-import { formatUsd, usdValueForUnits, type UsdPriceMap } from '@/lib/prices';
+import { formatUsd, usdValueForUnits, type UsdPriceSnapshot } from '@/lib/prices';
 import type { FxTokenKey } from '@/lib/fx/tokens';
 import { loadActivityReceipt } from '@/lib/activityReceipt';
 import { readableReviewAmount } from './review/reviewHierarchy';
@@ -47,8 +47,10 @@ const GLYPHS: Record<ActivityGlyph, LucideIcon> = {
 };
 
 export default function WalletActivity({ walletAddress, compact = false, inDialog = false }: { walletAddress: Address; compact?: boolean; inDialog?: boolean }) {
-  // A new account owns a new selection/filter state as well as a separate query cache.
-  return <ActivityFeed key={walletAddress.toLowerCase()} walletAddress={walletAddress} compact={compact || inDialog} inDialog={inDialog} />;
+  // Keep query subscriptions and draft storage reads outside the search input's render cycle.
+  const activity = useWalletActivity(walletAddress);
+  return <ActivityFeed key={walletAddress.toLowerCase()} walletAddress={walletAddress} activity={activity}
+    compact={compact || inDialog} inDialog={inDialog} />;
 }
 
 /**
@@ -61,8 +63,8 @@ export function HistoryFeedSkeleton() {
     <h2 className="sr-only">History</h2>
     <div className={styles.filters} aria-hidden="true" inert>
       {['All activity', 'All networks'].map(label => <div key={label} className={filterStyles.root}><button type="button" role="combobox" aria-expanded="false" tabIndex={-1} className={filterStyles.trigger}><span>{label}</span><ChevronDown size={16} aria-hidden="true" /></button></div>)}
-      <button type="button" tabIndex={-1} className={styles.refresh}><RefreshCw size={16} aria-hidden="true" /></button>
       <label data-focus-field className={styles.search}><Search size={16} aria-hidden="true" /><input tabIndex={-1} placeholder="Search activity" readOnly /></label>
+      <button type="button" tabIndex={-1} className={styles.refresh}><RefreshCw size={16} aria-hidden="true" /></button>
     </div>
     <span className={`skeleton ${styles.skeletonDay}`} aria-hidden="true" />
     <ActivityRowsSkeleton count={5} label="Loading history" />
@@ -88,12 +90,15 @@ function byDay(rows: readonly Activity[]): { key: string; label: string; rows: A
   return groups;
 }
 
-function ActivityFeed({ walletAddress, compact, inDialog }: { walletAddress: Address; compact: boolean; inDialog: boolean }) {
-  const activity = useWalletActivity(walletAddress);
+function ActivityFeed({ walletAddress, activity, compact, inDialog }: {
+  walletAddress: Address;
+  activity: ReturnType<typeof useWalletActivity>;
+  compact: boolean;
+  inDialog: boolean;
+}) {
   // Direct History visits need display prices independently of the wallet balance queries.
   useEffect(() => priceDemandRegistry.acquire(), []);
   const priceSnapshot = useUsdPrices();
-  const prices = freshDisplayPrices(priceSnapshot);
   const [search, setSearch] = useState('');
   const [chain, setChain] = useState('all');
   const [filter, setFilter] = useState('all');
@@ -109,13 +114,27 @@ function ActivityFeed({ walletAddress, compact, inDialog }: { walletAddress: Add
     positionTransfers: data.positionTransfers ?? [], calls: data.calls ?? {},
   }), [data.views, data.protocol, data.transfers, data.positionTransfers, data.calls, walletAddress]);
   const query = search.trim().toLowerCase();
-  const filtered = rows.filter((item) => (chain === 'all' || String(item.chainId) === chain)
-    // Indexed rows are mined transfers; they belong with confirmed activity.
-    && (filter === 'all' || item.status === filter || (filter === 'confirmed' && item.status === 'indexed'))
-    && (!query || searchText(item).includes(query)));
-  const verified = filtered.filter((item) => !item.spamSuspect);
-  const unverified = filtered.filter((item) => item.spamSuspect);
-  const visible = compact ? verified.slice(0, 3) : verified;
+  const searching = query.length > 0;
+  const searchIndex = useMemo(() => searching ? rows.map(searchText) : null, [rows, searching]);
+  const { verified, unverified } = useMemo(() => {
+    const verified: Activity[] = [];
+    const unverified: Activity[] = [];
+    for (const [index, item] of rows.entries()) {
+      if (chain !== 'all' && String(item.chainId) !== chain) continue;
+      // Indexed rows are mined transfers and belong with confirmed activity.
+      if (filter !== 'all' && item.status !== filter && !(filter === 'confirmed' && item.status === 'indexed')) continue;
+      if (searchIndex && !searchIndex[index].includes(query)) continue;
+      if (item.spamSuspect) unverified.push(item);
+      else verified.push(item);
+      if (compact && verified.length === 3) break;
+    }
+    return { verified, unverified };
+  }, [rows, chain, filter, searchIndex, query, compact]);
+  const open = useCallback((item: Activity, trigger: HTMLButtonElement) => {
+    triggerRef.current = trigger;
+    setSelected(item);
+    setDetailOpen(true);
+  }, []);
   const drafts = data.drafts ?? [];
   const settledWithoutRows = !activity.isPending && rows.length === 0;
   const unavailable = settledWithoutRows && data.partial;
@@ -123,17 +142,16 @@ function ActivityFeed({ walletAddress, compact, inDialog }: { walletAddress: Add
   const narrowed = Boolean(query) || filter !== 'all' || chain !== 'all';
   // The wallet dialog keeps its own History row, so it only previews rows that exist.
   if (inDialog && !activity.isPending && !data.partial && verified.length === 0) return null;
-  const open = (item: Activity) => (event: React.MouseEvent<HTMLButtonElement>) => { triggerRef.current = event.currentTarget; setSelected(item); setDetailOpen(true); };
   const retry = () => void Promise.allSettled([activity.refetch(), priceSnapshot.refresh()]);
   const waitingRows = <>{!compact && <span className={`skeleton ${styles.skeletonDay}`} aria-hidden="true" />}<ActivityRowsSkeleton count={compact ? 3 : 5} label="Loading history" /></>;
   const refresh = <button type="button" className={styles.refresh} aria-label="Refresh history" title="Refresh history" disabled={activity.isFetching} onClick={retry}>
     <RefreshCw size={16} className={activity.isFetching ? 'animate-spin' : ''} aria-hidden="true" />
   </button>;
   const list = (items: readonly Activity[]) => compact
-    ? <ul className={styles.list}>{items.map((item) => <li key={item.id}><ActivityRow item={item} prices={prices} grouped={false} onOpen={open(item)} /></li>)}</ul>
+    ? <ul className={styles.list}>{items.map((item) => <li key={item.id}><ActivityRow item={item} grouped={false} onOpen={open} /></li>)}</ul>
     : byDay(items).map((day) => <Fragment key={day.key}>
       <h3 className={styles.day}>{day.label}</h3>
-      <ul className={styles.list}>{day.rows.map((item) => <li key={item.id}><ActivityRow item={item} prices={prices} grouped onOpen={open(item)} /></li>)}</ul>
+      <ul className={styles.list}>{day.rows.map((item) => <li key={item.id}><ActivityRow item={item} grouped onOpen={open} /></li>)}</ul>
     </Fragment>);
   return <section className={styles.section} data-full-history={!compact || undefined} aria-label={compact ? 'Recent history' : 'Transaction history'}>
     {!compact ? <h2 className="sr-only">History</h2>
@@ -152,8 +170,8 @@ function ActivityFeed({ walletAddress, compact, inDialog }: { walletAddress: Add
     {!compact && <div className={styles.filters}>
       <FilterSelect label="Activity status" value={filter} onChange={setFilter} options={[{ value: 'all', label: 'All activity' }, { value: 'confirmed', label: 'Confirmed' }, { value: 'pending', label: 'Pending' }, { value: 'failed', label: 'Failed' }]} />
       <FilterSelect label="Activity network" value={chain} onChange={setChain} options={[{ value: 'all', label: 'All networks' }, { value: '1', label: 'Ethereum' }, { value: '8453', label: 'Base' }]} />
-      {refresh}
       <label data-focus-field className={styles.search}><Search size={16} aria-hidden="true" /><input aria-label="Search activity" placeholder="Search activity" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+      {refresh}
     </div>}
     {!compact && drafts.length > 0 && <details className={styles.drafts}><summary>Drafts <span>({drafts.length})</span></summary>
       {drafts.map((draft) => <div key={draft.id}><span>{operationTitle(draft.operation)}</span><small>Unsubmitted</small>
@@ -161,19 +179,19 @@ function ActivityFeed({ walletAddress, compact, inDialog }: { walletAddress: Add
     </details>}
     {activity.isPending && rows.length === 0 ? waitingRows
       : unavailable ? <AccountReadFailure label="History unavailable" onRetry={retry} retrying={activity.isFetching}>{waitingRows}</AccountReadFailure>
-      : verified.length > 0 ? list(visible)
+      : verified.length > 0 ? list(verified)
       : empty ? !compact && <div className={styles.empty}>
         <History size={24} aria-hidden="true" />
-        <strong>No activity yet</strong><span>Trades, vault deposits, bridges and wallet transfers appear here.</span>
+        <strong>No activity yet</strong>
         <Link href="/qr">Receive assets</Link>
       </div>
       : narrowed && !unverified.length ? <div className={styles.empty}>
-        <strong>No matching activity</strong><span>None of the loaded activity matches these filters.</span>
+        <strong>No matching activity</strong>
         <button type="button" onClick={() => { setSearch(''); setFilter('all'); setChain('all'); }}>Clear filters</button>
       </div>
       : <div className={styles.empty} data-compact={compact || undefined}>
-        <strong>{narrowed ? 'Only unverified activity matches' : 'Only unverified tokens so far'}</strong>
-        <span>{compact ? 'Tokens FxAeon doesn’t recognize stay in the full history.' : 'Tokens FxAeon doesn’t recognize are kept below and may be spam.'}</span>
+        <strong>{narrowed ? 'Only unverified matches' : 'Only unverified tokens'}</strong>
+        {!showUnverified && <span>These tokens may be spam.</span>}
       </div>}
     {rows.length > 0 && data.partial && <AccountReadFailure label="Some history unavailable" onRetry={retry} retrying={activity.isFetching}><ActivityRowsSkeleton count={1} label="History" /></AccountReadFailure>}
     {!compact && (loadingMore ? <ActivityRowsSkeleton count={1} label="Loading older history" />
@@ -187,18 +205,18 @@ function ActivityFeed({ walletAddress, compact, inDialog }: { walletAddress: Add
         {showUnverified ? 'Hide' : 'Show'} unverified ({unverified.length})<ChevronDown size={16} aria-hidden="true" data-open={showUnverified || undefined} />
       </button>
       {showUnverified && <div className={styles.unverifiedList}>
-        <p>Tokens FxAeon does not recognize. They may be spam; never interact with links in their names.</p>
+        <p>These tokens may be spam. Avoid links in token names.</p>
         {list(unverified)}
       </div>}
     </>}
     {selected && <ActivityDetail key={selected.id} item={rows.find((item) => item.id === selected.id) ?? selected} open={detailOpen}
-      onClose={() => setDetailOpen(false)} triggerRef={triggerRef} prices={prices} />}
+      onClose={() => setDetailOpen(false)} triggerRef={triggerRef} prices={priceSnapshot} />}
   </section>;
 }
 
-function priceFor(flow: ActivityFlow, prices: UsdPriceMap): number | null {
+function priceFor(flow: ActivityFlow, prices: UsdPriceSnapshot): number | null {
   if (!flow.verified || flow.decimals === null) return null;
-  return usdValueForUnits(flow.amountRaw, flow.decimals, prices[flow.symbol as FxTokenKey]);
+  return usdValueForUnits(flow.amountRaw, flow.decimals, freshDisplayPrice(prices, flow.symbol as FxTokenKey));
 }
 
 /** Display-only rounding matches review/receipts; original exact values stay available. */
@@ -212,8 +230,7 @@ function displayLegText(leg: ActivityLeg) {
   return <>{displayLegAmount(leg)} {flowSymbolText(leg.flow)}</>;
 }
 
-function MissingActivityUsd() {
-  const loading = useUsdPrices().status === 'loading';
+function MissingActivityUsd({ loading }: { loading: boolean }) {
   return <MissingValue width="sm" loading={loading} label={loading ? 'Loading current USD value' : 'Current USD value unavailable'} />;
 }
 
@@ -223,7 +240,7 @@ type Secondary = { text: React.ReactNode; tone?: 'warn' | 'danger'; title?: stri
 const exactLegText = (leg: ActivityLeg) => `${leg.direction === 'in' ? '+' : '−'}${leg.flow.exact ?? leg.flow.amount ?? '?'} ${flowSymbolText(leg.flow)}${leg.flow.verified ? '' : ' (unverified)'}`;
 
 /** The right side of a row: a signed headline amount and one quiet line beneath it. Never blank. */
-function rowOutcome(item: Activity, prices: UsdPriceMap): { primary?: ActivityLeg; secondary?: Secondary } {
+function rowOutcome(item: Activity): { primary?: ActivityLeg; secondary?: Secondary } {
   const { classification } = item;
   const { primary, others } = activityLegs(classification);
   if (item.status === 'pending') return { primary, secondary: { text: item.statusLabel || 'Pending', tone: 'warn' } };
@@ -237,11 +254,18 @@ function rowOutcome(item: Activity, prices: UsdPriceMap): { primary?: ActivityLe
       title: others.map(exactLegText).join(' · '),
     } };
   }
-  const usd = primary ? priceFor(primary.flow, prices) : null;
-  if (usd !== null) return { primary, secondary: { text: `${formatUsd(usd)} now` } };
+  if (primary) return { primary, secondary: { text: <ActivityUsd flow={primary.flow} unlimited={classification.approval?.unlimited} /> } };
   if (classification.approval?.unlimited) return { primary, secondary: { text: 'Unlimited' } };
-  if (primary) return { primary, secondary: { text: <MissingActivityUsd /> } };
   return { secondary: { text: item.statusLabel || (item.status === 'indexed' ? 'No tokens moved' : 'Confirmed') } };
+}
+
+// Price updates only need to repaint the estimate, not the token marks or activity details.
+function ActivityUsd({ flow, unlimited }: { flow: ActivityFlow; unlimited?: boolean }) {
+  const prices = useUsdPrices();
+  const usd = priceFor(flow, prices);
+  if (usd === null) return unlimited ? 'Unlimited' : <MissingActivityUsd loading={prices.status === 'loading'} />;
+  const value = formatUsd(usd);
+  return <><span title={`${value} at current prices`}>{value}</span><span className="sr-only"> at current prices</span></>;
 }
 
 function TokenMark({ symbol, size }: { symbol: string; size: number }) {
@@ -262,23 +286,33 @@ function ActivityIcon({ classification, size = 40 }: { classification: ActivityC
   </span>;
 }
 
-function ActivityRow({ item, prices, grouped, onOpen }: { item: Activity; prices: UsdPriceMap; grouped: boolean; onOpen: (event: React.MouseEvent<HTMLButtonElement>) => void }) {
+const ActivityRow = memo(function ActivityRow({ item, grouped, onOpen }: {
+  item: Activity;
+  grouped: boolean;
+  onOpen: (item: Activity, trigger: HTMLButtonElement) => void;
+}) {
   const { classification } = item;
-  const { primary, secondary } = rowOutcome(item, prices);
+  const { primary, secondary } = rowOutcome(item);
   const network = networkName(item.chainId);
-  const where = classification.counterparty
-    ? [classification.counterparty.label, item.chainId === 8453 ? network : null] : [network];
-  const subtitle = [...where, activityRelativeTime(item.timestamp, Date.now(), grouped)].filter(Boolean).join(' · ');
-  return <button type="button" className={styles.row} onClick={onOpen}>
+  const party = classification.counterparty?.label;
+  const time = activityRelativeTime(item.timestamp, Date.now(), grouped);
+  return <button type="button" className={styles.row} onClick={event => onOpen(item, event.currentTarget)}>
     <ActivityIcon classification={classification} />
-    <span className={styles.label}><strong>{item.title}</strong><span title={subtitle}>{subtitle}</span></span>
+    <span className={styles.label}>
+      <strong>{item.title}</strong>
+      <span className={styles.meta} title={[party, network, time].filter(Boolean).join(' · ')}>
+        {party && <span className={styles.counterparty}>{party} · </span>}
+        {(!party || item.chainId === 8453) && <span className={styles.network} data-base={item.chainId === 8453 || undefined}>{network} · </span>}
+        <time>{time}</time>
+      </span>
+    </span>
     <span className={styles.outcome}>
       {primary && <strong className={styles.amount} data-direction={primary.direction} title={exactLegText(primary)}>{displayLegText(primary)}</strong>}
       {secondary && <span className={styles.secondary} data-tone={secondary.tone} title={secondary.title ?? (typeof secondary.text === 'string' ? secondary.text : undefined)}>{secondary.text}</span>}
     </span>
     <ChevronRight size={15} className={styles.chevron} aria-hidden="true" />
   </button>;
-}
+});
 
 const explorerHost = (chainId: 1 | 8453) => chainId === 1 ? 'https://etherscan.io' : 'https://basescan.org';
 
@@ -289,7 +323,7 @@ function ExplorerLink({ href, children, label }: { href: string; children: React
   </a>;
 }
 
-function FlowList({ label, legs, prices }: { label: string; legs: ActivityLeg[]; prices: UsdPriceMap }) {
+function FlowList({ label, legs, prices }: { label: string; legs: ActivityLeg[]; prices: UsdPriceSnapshot }) {
   return <section className={styles.flows} aria-label={label}>
     <h3>{label}</h3>
     <ul>{legs.map((leg) => {
@@ -299,7 +333,7 @@ function FlowList({ label, legs, prices }: { label: string; legs: ActivityLeg[];
         <span className={styles.flowAmount}>
           <strong data-direction={leg.direction} title={leg.flow.exact ?? undefined}>{displayLegAmount(leg)} <span className={styles.flowUnit} title={leg.flow.token ?? undefined}>{flowSymbolText(leg.flow)}</span></strong>
           <span className={styles.flowMeta}>
-            {leg.flow.verified && <small>{usd !== null ? `${formatUsd(usd)} at current prices` : <MissingActivityUsd />}</small>}
+            {leg.flow.verified && <small>{usd !== null ? `${formatUsd(usd)} at current prices` : <MissingActivityUsd loading={prices.status === 'loading'} />}</small>}
             {!leg.flow.verified && <span className={styles.unverified}>Unverified</span>}
           </span>
         </span>
@@ -316,7 +350,7 @@ function counterpartyTerm(classification: ActivityClassification): string {
   return 'With';
 }
 
-function ActivityDetail({ item, open, onClose, triggerRef, prices }: { item: Activity; open: boolean; onClose: () => void; triggerRef: React.RefObject<HTMLButtonElement | null>; prices: UsdPriceMap }) {
+function ActivityDetail({ item, open, onClose, triggerRef, prices }: { item: Activity; open: boolean; onClose: () => void; triggerRef: React.RefObject<HTMLButtonElement | null>; prices: UsdPriceSnapshot }) {
   const simulation = useTransactionEvidence() === 'simulation';
   const closeRef = useRef<HTMLButtonElement>(null);
   const [copied, setCopied] = useState(false);
