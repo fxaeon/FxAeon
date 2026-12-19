@@ -1,11 +1,16 @@
 .header { display: grid; min-width: 0; gap: 8px; }
 .header nav { display: flex; margin-block: -8px 0; }
 .back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 8px; margin-left: -8px; border-radius: var(--radius-xs); color: var(--mut); font-size: 13px; font-weight: 500; }
-.back:hover { color: var(--text); background: var(--surface-2); }
 .row { display: flex; flex-wrap: wrap; min-width: 0; align-items: center; justify-content: space-between; gap: 12px; }
 .row h1 { margin: 0; color: var(--text); font: 700 var(--fs-display)/1.2 var(--font-sans), sans-serif; letter-spacing: var(--tracking-display); outline: none; }
 .create { display: inline-flex; flex-shrink: 0; min-height: 44px; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; border: 0; border-radius: var(--radius-full); background: var(--surface-2); color: var(--text); font-size: var(--fs-small); font-weight: 550; }
-.create:hover { background: var(--surface-3); }
+.back, .create { transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease; }
+.create svg { color: var(--mint-text); }
+@media (hover: hover) {
+  .back:hover { color: var(--text); background: var(--surface-2); }
+  .create:hover { background: var(--surface-3); }
+}
+.back:active, .create:active { background: var(--mint-dim); color: var(--mint-text); }
 .network { display: inline-flex; align-items: center; gap: 8px; color: var(--mut); font-size: var(--fs-small); }
 .header :is(a, button):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 @media (max-width: 600px) {

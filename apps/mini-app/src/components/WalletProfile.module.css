@@ -23,7 +23,6 @@
    loaded name; it still yields on the narrowest headers. */
 .triggerName { flex: 0 1 auto; width: 82px; min-width: 28px; height: 10px; border-radius: var(--radius-full); }
 .iconButton { display: inline-grid; flex: 0 0 auto; min-width: 44px; min-height: 44px; place-items: center; border-radius: 50%; color: var(--mut); transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease, transform var(--dur-slow) var(--ease-spring); }
-.iconButton:hover:not(:disabled) { color: var(--text); background: var(--surface-2); }
 .body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 22px 22px; }
 .valueTop { display: flex; align-items: center; justify-content: flex-start; gap: 8px; color: var(--mut); font-size: var(--fs-small); font-weight: 500; }
 .valueTop > div { display: flex; align-items: center; gap: 6px; }
@@ -38,15 +37,11 @@
 }
 .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 16px 0 0; }
 .actions > a { display: flex; min-width: 0; min-height: 52px; align-items: center; justify-content: center; gap: 8px; padding: 10px; border: 0; border-radius: var(--radius-md); background: var(--surface-2); color: var(--text); font-size: var(--fs-body); font-weight: 600; text-align: center; transition: background-color var(--dur-fast) ease, transform var(--dur-slow) var(--ease-spring); }
-.actions > a:hover { background: var(--surface-3); }
 .actions > a:first-child { background: var(--mint); color: var(--on-accent); }
-.actions > a:first-child:hover { background: color-mix(in srgb, var(--mint) 90%, white); }
 .actions .primaryAction > svg { box-sizing: content-box; padding: 0; color: inherit; }
 .portfolioLink { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; margin-top: 8px; border: 0; border-radius: 999px; color: var(--mint-text); font-size: var(--fs-small); font-weight: 600; transition: background-color var(--dur-fast) ease; }
-.portfolioLink:hover { background: var(--mint-dim); }
 /* Portfolio's own "View all" for the sheet's shortened asset list. */
 .moreAssets { display: flex; width: 100%; min-height: 44px; align-items: center; justify-content: center; border-radius: 12px; color: var(--mint-text); font-size: var(--fs-small); font-weight: 600; transition: background-color var(--dur-fast) ease; }
-.moreAssets:hover { background: var(--surface-3); }
 .summary { padding: 8px 0 0; }
 .summary .total { margin-block: 6px 0; }
 .assets { margin-top: 16px; padding: 0 8px; border: 0; border-radius: var(--radius-md); background: var(--surface-2); }
@@ -62,17 +57,25 @@
 .assets[open] .sectionHeading { border-bottom: 1px solid var(--hairline); border-radius: 0; }
 .assetList { list-style: none; padding: 0; margin: 0; }
 .assetDetails { display: flex; width: 100%; min-height: 64px; align-items: center; gap: 12px; border: 0; background: transparent; color: inherit; cursor: pointer; padding: 8px; border-radius: var(--radius-md); text-align: left; transition: background-color var(--dur-fast) ease, transform var(--dur-slow) var(--ease-spring); }
-.assetDetails:hover { background: var(--surface-3); }
 .positions { margin: 6px 0 0; padding: 0; }
 .positions > [data-position-key] { margin-bottom: 8px; }
 .links :global(a), .positions > :global(a) { padding-inline: 8px; border-radius: var(--radius-md); }
 .links { margin-top: 0; }
-.links :global(a:hover), .positions > :global(a:hover) { background: var(--surface-2); }
 .explorer { display: flex; min-height: 48px; align-items: center; justify-content: center; gap: 7px; margin: 10px 0 4px; border-radius: 999px; color: var(--mut); font-size: var(--fs-small); font-weight: 500; transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease; }
-.explorer:hover { background: var(--surface-2); color: var(--text); }
 .disconnect { margin-top: 4px; padding-top: 4px; }
 .disconnect button { display: flex; min-height: 48px; width: 100%; align-items: center; justify-content: center; gap: 9px; color: var(--danger); font-size: var(--fs-small); font-weight: 600; border-radius: 999px; transition: background-color var(--dur-fast) ease; }
-.disconnect button:hover:not(:disabled) { background: var(--danger-dim); }
+@media (hover: hover) {
+  .iconButton:enabled:hover, .explorer:hover { color: var(--text); background: var(--surface-2); }
+  .actions > a:hover, .moreAssets:hover, .assetDetails:hover { background: var(--surface-3); }
+  .actions > a:first-child:hover { background: color-mix(in srgb, var(--mint) 95%, white); }
+  .portfolioLink:hover { background: var(--mint-dim); }
+  .links :global(a:hover), .positions > :global(a:hover) { background: var(--surface-2); }
+  .disconnect button:enabled:hover { background: var(--danger-dim); }
+}
+.iconButton:enabled:active, .actions > a:active, .assetDetails:active,
+.moreAssets:active, .portfolioLink:active, .explorer:active { background: var(--surface-3); }
+.actions > a:first-child:active { background: color-mix(in srgb, var(--mint) 90%, black); }
+.disconnect button:enabled:active { background: var(--danger-dim); }
 .error { color: var(--danger); font-size: var(--fs-caption); line-height: 1.5; margin: 8px 0; }
 .helper { color: var(--mut); font-size: var(--fs-caption); line-height: 1.5; margin: 12px 0; }
 .sheet :where(a, button, summary):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }

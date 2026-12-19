@@ -8,6 +8,7 @@ import { MissingValue } from '../src/components/MissingValue';
 import { Check, Info, RefreshCw } from 'lucide-react';
 import ts from 'typescript';
 import { formatUnits } from 'viem';
+import { formatSignificantDecimal } from '../src/lib/amount';
 import TokenIcon, { ChainIcon } from '../src/components/TokenIcon';
 import { claimAvailability, type ClaimableLike } from '../src/lib/earnState';
 import { isReviewInputStage, type ActionReviewStage } from '../src/components/review/actionReviewTypes';
@@ -37,7 +38,7 @@ const functions = [
 ].join('\n');
 function evaluate<T>(code: string, bindings: object): T {
   const js = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS } }).outputText;
-  return runInNewContext(js, { React, Check, Info, RefreshCw, MissingValue, TokenIcon, ChainIcon, claimAvailability, formatUnits, presentation, styles: {}, useAmountInUnit: () => ({ usd: null }), ...bindings }) as T;
+  return runInNewContext(js, { React, Check, Info, RefreshCw, MissingValue, TokenIcon, ChainIcon, claimAvailability, formatUnits, formatSignificantDecimal, presentation, styles: {}, useAmountInUnit: () => ({ usd: null }), ...bindings }) as T;
 }
 
 type ClaimRead = ClaimableLike & { previewReceive?: { amountYieldOutWei: bigint; amountStableOutWei: bigint } };
@@ -60,12 +61,12 @@ test('queued card groups the real fxSP amount and waiting status without local-c
   const html = render(pending);
   assert.match(html, /aria-label="Withdrawal details" data-claim-status="cooldown"/);
   assert.match(html, /<h3>Withdrawal queued<\/h3>/);
-  assert.match(html, /<dt>Amount queued<\/dt><dd>2\.3456789 fxSP<\/dd>/);
-  assert.doesNotMatch(html, /title="2\.3456789 fxSP"/);
+  assert.match(html, /<dt>Amount queued<\/dt><dd><span title="2\.3456789 fxSP"/);
+  assert.match(html, /aria-hidden="true">2\.3456 fxSP/);
   assert.match(html, /<dt>Claim status<\/dt><dd>Waiting<\/dd>/);
   assert.match(html, /Available to claim/);
   assert.match(html, /No payout yet/);
-  assert.match(html, /fresh contract reads before review/);
+  assert.match(html, /We check the payout before review/);
   assert.match(html, /\/token-icons\/fxsave\.svg/);
   assert.match(html, /\/chain-icons\/ethereum\.png/);
   assert.doesNotMatch(html, /200 fxSAVE|2\.34567 fxSAVE|Ready to claim|Withdrawal ready/);
@@ -77,7 +78,8 @@ test('queued shares retain their exact precision while non-zero amounts that wou
   assert.match(exact, /<dd>2,000 fxSP<\/dd>/);
   assert.doesNotMatch(exact, /<dd[^>]*title=/);
   const tiny = render({ ...pending, pendingSharesWei: 1n });
-  assert.match(tiny, /<dd>0\.000000000000000001 fxSP<\/dd>/);
+  assert.match(tiny, /title="0\.000000000000000001 fxSP"/);
+  assert.match(tiny, /&lt;0\.000001 fxSP/);
   assert.doesNotMatch(tiny, /<dd[^>]*title=|<details|<summary/);
 });
 
@@ -89,7 +91,8 @@ test('ready card preserves separate approximate fxUSD and USDC amounts and final
   assert.match(html, /class="claimReady">Ready to claim/);
   assert.match(html, /Estimated fxUSD payout<\/dt><dd>3\.125 fxUSD/);
   assert.match(html, /Estimated USDC payout<\/dt><dd>0\.75 USDC/);
-  assert.match(html, /A fresh read is required before review/);
+  assert.match(html, /We check the payout before review/);
+  assert.doesNotMatch(html, /Your queued redemption/);
   assert.match(html, /Final amounts may change/);
   assert.doesNotMatch(html, /Available to claim|No payout yet|Minimum|received<\/dt>/);
 });
@@ -109,10 +112,10 @@ test('a zero individual payout asset stays explicit and never becomes a fake com
 
 test('missing amounts and unknown unlock time remain unknown, not zero or ready', () => {
   const ready = render({ ...pending, isCooldownComplete: true });
-  assert.match(ready, /Claimable amounts require fresh contract reads/);
+  assert.match(ready, /We check the payout before review/);
   assert.doesNotMatch(ready, /Estimated fxUSD payout|Estimated USDC payout|>0 (?:fxUSD|USDC)</);
   const queued = render({ ...pending, redeemableAt: null });
-  assert.match(queued, /Waiting for the configured cooldown/);
+  assert.match(queued, /Cooldown in progress/);
   assert.doesNotMatch(queued, /Available to claim|Ready to claim/);
 });
 

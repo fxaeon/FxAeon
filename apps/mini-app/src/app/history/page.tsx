@@ -32,10 +32,7 @@ export default function HistoryPage() {
         onBack={origin ? () => router.back() : undefined} visible />
       <div className={`${styles.workspace} ${styles.activitySection} ${styles.activityCompactWorkspace}`} data-history-route-content data-continued={continued || undefined}>
         {ready && !wallet.authenticated ? <section className={presentation.connectState}>
-          <div>
-            <h2><History size={20} aria-hidden="true" />Wallet activity</h2>
-            <p>View trades, transfers and vault transactions.</p>
-          </div>
+          <h2><History size={20} aria-hidden="true" />Wallet activity</h2>
           <div><ConnectWalletButton className="button button-primary">Connect wallet</ConnectWalletButton></div>
         </section> : !ready || !wallet.address ? (
           <WalletConnectCTA compact ready={ready} authenticated={wallet.authenticated} body="Choose a wallet to see its activity." placeholder={<HistoryFeedSkeleton />} />

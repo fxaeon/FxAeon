@@ -111,12 +111,11 @@
   align-items: center;
   justify-content: center;
   border-radius: 999px;
+  background: var(--surface-2);
   color: var(--mut);
-  font-size: 22px;
-  line-height: 1;
   transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease;
 }
-.tokenPickerClose:hover { background: var(--surface-2); color: var(--text); }
+.tokenPickerClose:active { background: var(--surface-3); color: var(--text); }
 
 .tokenPickerSearch {
   display: flex;
@@ -160,42 +159,28 @@
   padding: 8px 12px;
   color: var(--mut);
   text-align: left;
-  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease, transform var(--dur-slow) var(--ease-spring);
-  animation: rowIn var(--dur-slow) var(--ease-out) both;
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease;
 }
-.tokenPickerRow:nth-child(2) { animation-delay: 20ms; }
-.tokenPickerRow:nth-child(3) { animation-delay: 40ms; }
-.tokenPickerRow:nth-child(4) { animation-delay: 60ms; }
-.tokenPickerRow:nth-child(5) { animation-delay: 80ms; }
-.tokenPickerRow:nth-child(n + 6) { animation-delay: 100ms; }
-@keyframes rowIn { from { opacity: 0; } to { opacity: 1; } }
-.tokenPickerRow:hover,
-.tokenPickerRow:focus-visible { background: var(--surface-2); color: var(--text); }
-.tokenPickerRow:active { transform: scale(0.985); transition-duration: var(--dur-press); }
+.tokenPickerRow:focus-visible { outline-offset: -2px; }
 .tokenPickerRowActive { background: var(--mint-dim); color: var(--text); }
-.tokenPickerRowActive:hover { background: color-mix(in srgb, var(--mint) 16%, transparent); }
+@media (hover: hover) {
+  .tokenPickerClose:hover { background: var(--surface-3); color: var(--text); }
+  .tokenPickerRow:hover { background: var(--surface-2); color: var(--text); }
+  .tokenPickerRowActive:hover { background: color-mix(in srgb, var(--mint) 16%, transparent); }
+}
+.tokenPickerRow:active { background: var(--surface-3); transition-duration: var(--dur-press); }
 .tokenPickerRowCopy { min-width: 0; flex: 1; }
 .tokenPickerSymbol { display: block; color: var(--text); font-size: var(--fs-body); font-weight: 600; }
 .tokenPickerName { display: block; margin-top: 2px; color: var(--mut); font-size: var(--fs-small); }
 .tokenPickerValue { display: flex; min-width: 0; max-width: 46%; flex-shrink: 0; flex-direction: column; align-items: flex-end; text-align: right; }
 .tokenPickerBalance { display: block; color: var(--text); font-size: var(--fs-small); font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .tokenPickerBalanceUsd { display: block; max-width: 100%; margin-top: 2px; color: var(--mut); font-size: var(--fs-caption); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.tokenPickerCheckWrap { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; }
-.tokenPickerCheck {
-  display: flex;
-  height: 20px;
-  width: 20px;
-  align-items: center;
-  justify-content: center;
-  margin-left: auto;
-  border: 1.5px solid var(--line-strong);
-  border-radius: 999px;
-  color: var(--on-accent, var(--bg));
-  font-size: 12px;
-  font-weight: 700;
-  transition: background-color var(--dur-base) ease, border-color var(--dur-base) ease, transform var(--dur-slow) var(--ease-spring);
+.tokenPickerCheckWrap {
+  display: grid;
+  place-items: center;
+  flex: 0 0 18px;
+  color: var(--mint-text);
 }
-.tokenPickerCheckActive { border-color: var(--mint); background: var(--mint); transform: scale(1.05); }
 
 @media (min-width: 640px) {
   .tokenPickerBackdrop { align-items: center; padding: 20px; }
@@ -203,8 +188,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tokenPickerDialog,
-  .tokenPickerRow { animation: none; }
+  .tokenPickerDialog { animation: none; }
   .tokenPickerBackdrop[data-state='closed'],
   .tokenPickerBackdrop[data-state='closed'] .tokenPickerDialog { animation: none; }
   .tokenPickerRow { transition: none; }

@@ -9,11 +9,11 @@ export function PositionLeverage({ position }: { position: Parameters<typeof pos
   return <span data-position-leverage={presentation.state}>{presentation.text}<span className="sr-only">. {presentation.explanation}</span></span>;
 }
 
-/** Exact accessible text accompanies compact copy; managers show the full value visibly. */
-export function PositionTokenAmount({ raw, decimals, symbol, compact = false, smallUnit = false, unitClassName }: { raw: bigint; decimals: number; symbol: string; compact?: boolean; smallUnit?: boolean; unitClassName?: string }) {
+/** The visible figure fits a row, with the exact quantity available on hover and to screen readers. */
+export function PositionTokenAmount({ raw, decimals, symbol, compact = true, smallUnit = false, unitClassName }: { raw: bigint; decimals: number; symbol: string; compact?: boolean; smallUnit?: boolean; unitClassName?: string }) {
   const presentation = positionTokenPresentation(raw, decimals, compact);
   if (presentation.exact === null) return <span><MissingValue width="sm" status="unavailable" label={`${symbol} amount unavailable`} /> {symbol}</span>;
-  return <span>
+  return <span title={compact ? `${presentation.exact} ${symbol}` : undefined}>
     <span aria-hidden={compact || undefined}>{presentation.text} {smallUnit ? <small>{symbol}</small> : unitClassName ? <span className={unitClassName}>{symbol}</span> : symbol}</span>
     {compact && <span className="sr-only">Exact amount: {presentation.exact} {symbol}</span>}
   </span>;

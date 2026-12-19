@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium, expect as playwrightExpect, type Locator, type Page, type Route } from '@playwright/test';
 import { configuredBrowserChannel } from '../../../../scripts/e2e_browser_channel.cjs';
 import { createPublicClient, decodeFunctionData, decodeFunctionResult, encodeFunctionData, formatUnits, http, multicall3Abi, parseAbi, parseUnits, type Address, type Hex } from 'viem';
-import { formatBalanceDecimal, groupDigits } from '../../src/lib/amount';
+import { formatBalanceDecimal, formatSignificantDecimal, groupDigits } from '../../src/lib/amount';
 import { formatAmount, readPositionGroupWithDirectFallback, tokenAddress } from '../../src/app/trade/fxUi';
 import { readCanonicalPositionInfo } from '../../src/app/trade/canonicalPositionReader';
 import { DIRECT_POSITION_SCAN_MAX_IDS, DIRECT_POSITION_SCAN_BATCH_SIZE } from '../../src/app/trade/directPositionDiscovery';
@@ -1153,7 +1153,7 @@ async function runProof(captureStage: string) {
       await ensureInputAssetPickerOpen();
       await page.getByRole('option', { name: /^USDC\b/i }).click();
       const remainingUsdc = await client.readContract({ address: usdc, abi: tokenAbi, functionName: 'balanceOf', args: [wallet] });
-      await expect(page.locator('.trade-ticket')).toContainText(`Available: ${formatBalanceDecimal(formatUnits(remainingUsdc, 6), 8)} USDC`);
+      await expect(page.locator('.trade-ticket')).toContainText(`Available: ${formatSignificantDecimal(formatUnits(remainingUsdc, 6))} USDC`);
       // Supporting rows stay off the focused result screen. Returning to the
       // editor must expose the canonical position despite the withheld index.
       await expect(positionCard).toBeVisible({ timeout: 180_000 });

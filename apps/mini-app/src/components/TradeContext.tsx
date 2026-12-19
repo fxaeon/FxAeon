@@ -31,9 +31,8 @@ export function formatOracleDifference(percent: number): string {
   return `${rounded === '-0.00' ? '0.00' : percent > 0 && rounded !== '0.00' ? `+${rounded}` : rounded}%`;
 }
 
-export function TradeContext({ market, side, openPositions, positionsStatus }: {
-  market: 'ETH' | 'BTC'; side: 'long' | 'short'; openPositions: number | null;
-  positionsStatus: 'disconnected' | 'loading' | 'unavailable' | 'ready';
+export function TradeContext({ market, side }: {
+  market: 'ETH' | 'BTC'; side: 'long' | 'short';
 }) {
   const prices = useUsdPrices();
   const funding = useTradeFundingRate(market, side);
@@ -43,7 +42,6 @@ export function TradeContext({ market, side, openPositions, positionsStatus }: {
   const oracleDifference = useOracleMarketDifference(oracle.value, prices);
   const fundingDisplay = funding.rate ? tradeFundingDisplay(funding.rate) : null;
   const fundingState = funding.rate && (funding.rate.ratio === 0n ? 'Off' : 'On');
-  const positionCount = positionsStatus === 'ready' ? openPositions : null;
   const observed = prices.updatedAts?.fxUSD ?? prices.updatedAt;
   const fxUSD = prices.status !== 'stale' && prices.status !== 'unavailable' && observed && Date.now() >= observed && Date.now() - observed < USD_PRICE_MAX_AGE_MS && typeof prices.prices.fxUSD === 'number' && Number.isFinite(prices.prices.fxUSD) && prices.prices.fxUSD > 0 ? prices.prices.fxUSD : undefined;
   return <div className={styles.context}>
@@ -64,16 +62,12 @@ export function TradeContext({ market, side, openPositions, positionsStatus }: {
         <div><dt><MetricLabel minimalHelp label="Oracle difference" help="The selected pool's anchor oracle price relative to the market USD quote for the same token: (oracle ÷ market − 1) × 100. ETH long compares stETH; ETH short inverts its oracle to USD/wstETH. BTC compares WBTC. Oracle reads expire after 60 seconds; market quotes and observation times must be within five minutes. This comparison is separate from the pool's liquidation price." /></dt><dd>{oracleDifference ? formatOracleDifference(oracleDifference.percent) : <MissingValue announce={false} width="md" status={oracle.status === 'loading' || prices.status === 'loading' ? 'loading' : 'unavailable'} label="Oracle and token market price difference" />}</dd></div>
       </dl>
     </section>
-    <details className={styles.protection}><summary><ShieldCheck size={19} />How protection works<ChevronDown size={17} /></summary><div className={styles.protectionBody}><p className={styles.note}>When a position reaches its rebalance threshold, f(x) can reduce its leverage. Even after rebalancing, losses and liquidation remain possible.</p><Link href="/docs/guide/trade">How rebalancing works <ChevronRight size={15} /></Link></div></details>
-    {positionsStatus !== 'disconnected' && positionCount !== 0 && (
-      <section className={styles.exposure} aria-label="Your existing exposure">
-        {positionCount === null && <MissingValue announce={false} width="xl" status={positionsStatus === 'loading' ? 'loading' : 'unavailable'}
-          label={positionsStatus === 'loading' ? 'Loading existing exposure' : 'Existing exposure unavailable'} />}
-        <Link href="/positions" title="Includes long and short positions">
-          {positionCount === null ? 'View positions' : `View ${positionCount} open ${market} position${positionCount === 1 ? '' : 's'}`}
-          <ChevronRight size={15} aria-hidden="true" />
-        </Link>
-      </section>
-    )}
+    <details className={styles.protection}>
+      <summary><ShieldCheck size={19} />How protection works<ChevronDown size={17} /></summary>
+      <div className={styles.protectionBody}>
+        <p className={styles.note}>At the rebalance threshold, f(x) can reduce your leverage. Losses and liquidation are still possible.</p>
+        <Link href="/docs/guide/trade">How rebalancing works <ChevronRight size={15} /></Link>
+      </div>
+    </details>
   </div>;
 }

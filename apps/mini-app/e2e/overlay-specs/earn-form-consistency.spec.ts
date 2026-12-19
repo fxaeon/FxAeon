@@ -105,7 +105,7 @@ const mocks: Record<string, string> = {
     });`,
   '@/components/TokenIcon': `export { default, ChainIcon } from 'real:components/TokenIcon';`,
   '@/components/PriceProvider': `export const useUsdPrices = () => ({status:'ready',updatedAt:globalThis.__earnFreshPrices ? Date.now() : undefined,prices:{fxSAVE:1,fxUSDBasePool:1,fxUSD:1},refresh:async () => {}});`,
-  '@/lib/displayPrices': `export const freshDisplayPrices = snapshot => snapshot.prices;`,
+  '@/lib/displayPrices': `export { freshDisplayPrice } from 'real:lib/displayPrices'; export const freshDisplayPrices = snapshot => snapshot.prices;`,
   '@/lib/fxSaveApy': `import { fetchFxSaveApy as fetchOfficial } from 'real:lib/fxSaveApy';
     export const FX_SAVE_TOKEN_ADDRESS = ${JSON.stringify(FX_SAVE_TOKEN_ADDRESS)}; export const fetchFxSaveApy = async signal => {
     if (globalThis.__earnStartup) {
@@ -540,7 +540,7 @@ test('Earn shows disabled deposit and withdrawal presets until a balance is avai
   await page.getByRole('button', { name: 'Deposit', exact: true }).click();
   await page.getByRole('textbox', { name: /^Amount in (fxUSD|USDC|fxSP|fxSAVE)$/ }).fill('12');
   const outcome = page.getByRole('region', { name: 'Deposit outcome' });
-  await expect(outcome.getByText('Estimated fxSAVE received', { exact: true })).toBeVisible();
+  await expect(outcome.getByText('Estimated output', { exact: true })).toBeVisible();
   await expect(outcome.getByText('24 fxSAVE', { exact: true })).toBeVisible();
   await expect(page.getByText(/No fxUSD available|No fxSAVE yet/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Connect wallet', exact: true }).click();
@@ -1361,12 +1361,12 @@ test('direct base-pool routes show config-based share estimates and verified emp
   await page.getByLabel('Earn asset', { exact: true }).selectOption('fxUSDBasePool');
   await expect(page.getByRole('region', { name: 'Deposit outcome', exact: true })).toContainText('0 fxSAVE');
   await page.getByRole('textbox', { name: /^Amount in (fxUSD|USDC|fxSP|fxSAVE)$/ }).fill('10');
-  await expect(page.getByText('Estimated fxSAVE received', { exact: true })).toBeVisible();
+  await expect(page.getByText('Estimated output', { exact: true })).toBeVisible();
   await expect(page.getByText('10 fxSAVE', { exact: true })).toBeVisible();
-  const estimateHelp = page.getByRole('button', { name: 'About Estimated fxSAVE received', exact: true });
+  const estimateHelp = page.getByRole('button', { name: 'About Estimated output', exact: true });
   await estimateHelp.focus();
   await estimateHelp.press('Enter');
-  const estimateExplanation = page.getByRole('dialog', { name: 'Estimated fxSAVE received', exact: true });
+  const estimateExplanation = page.getByRole('dialog', { name: 'Estimated output', exact: true });
   await expect(estimateExplanation).toBeVisible();
   await expect(estimateExplanation).toBeFocused();
   await expect(estimateExplanation).toHaveAccessibleDescription('Based on current vault assets and share supply.');
@@ -1376,7 +1376,7 @@ test('direct base-pool routes show config-based share estimates and verified emp
   // Explaining a display-only estimate must not build or confirm a transaction.
   expect(await latestPlan(page)).toBeUndefined();
   await expect(page.getByRole('region', { name: 'Earn review' })).toHaveCount(0);
-  await expect(page.getByText('Estimated fxSAVE received', { exact: true })).toHaveCount(1);
+  await expect(page.getByText('Estimated output', { exact: true })).toHaveCount(1);
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     const geometry = await page.evaluate(() => {
@@ -1392,7 +1392,7 @@ test('direct base-pool routes show config-based share estimates and verified emp
   await page.getByRole('button', { name: 'Withdraw', exact: true }).click();
   await page.getByRole('radio', { name: /^fxSP/ }).locator('..').click();
   await page.getByRole('textbox', { name: /^Amount in (fxUSD|USDC|fxSP|fxSAVE)$/ }).fill('10');
-  await expect(page.getByText('Estimated fxSP received', { exact: true })).toBeVisible();
+  await expect(page.getByText('Estimated payout', { exact: true })).toBeVisible();
   await expect(page.getByText('10 fxSP', { exact: true })).toBeVisible();
 
   await mount(page, false, '2', 'deposit', { noExternal: true });

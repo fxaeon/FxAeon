@@ -7,7 +7,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Check, ExternalLink, Info, RefreshCw } from 'lucide-react';
 import { formatUnits, parseUnits } from 'viem';
-import { decimalToUnits, formatBalanceDecimal } from '../src/lib/amount';
+import { decimalToUnits, formatBalanceDecimal, formatSignificantDecimal, formatSignificantDecimalUp } from '../src/lib/amount';
 import { fxSaveApyObservationIsCurrent } from '../src/lib/fxSaveApyCache';
 import { formatVaultUsd } from '../src/lib/formatVaultUsd';
 import { fxSaveShareUsdValue } from '../src/lib/fxSaveShareValue';
@@ -67,7 +67,7 @@ function evaluate<T>(code: string, bindings: object = {}): T {
   return runInNewContext(js, {
     React, Check, ExternalLink, Info, RefreshCw, InfoHelp: () => null, MetricLabel, TokenIcon, ChainIcon, MissingValue, ValueOrSkeleton,
     fxSaveApyObservationIsCurrent, fxSaveShareUsdValue,
-    claimAvailability, selectWalletTasks, decimalToUnits, formatUsd, formatVaultUsd, formatUnits, presentation, styles: {},
+    claimAvailability, selectWalletTasks, decimalToUnits, formatUsd, formatVaultUsd, formatUnits, formatSignificantDecimal, formatSignificantDecimalUp, presentation, styles: {},
     // Without a price provider an amount renders only its token text.
     useAmountInUnit: () => ({ usd: null }), ...bindings,
   }) as T;
@@ -296,7 +296,7 @@ test('instant option retains the numeric fee during refresh and stays quiet with
 
 test('direct fxSP redemption keeps no-cooldown terms visible outside optional estimate help', () => {
   const html = editor('fxUSDBasePool', false, config);
-  assert.match(html, /Estimated fxSP received/);
+  assert.match(html, /Estimated payout/);
   assert.match(html, /2\.4 fxSP/);
   assert.match(html, /Settlement<\/span><strong>No cooldown or claim/);
   assert.match(html, /Instant 2% fee/);

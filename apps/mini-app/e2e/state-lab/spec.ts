@@ -46,19 +46,21 @@ test('unfocused long shortcuts stay compact until the exact amount is edited', a
     await page.goto('/?amountBalance=0.008793346701694145');
     const input = page.getByRole('textbox', { name: 'Amount in ETH', exact: true });
     const field = page.locator('[data-amount-field="unified"]');
-    const entry = field.locator('[data-amount-preview]');
+    const entry = field.locator('[class*="entryPreview"]');
     await field.getByRole('button', { name: 'Use 100% of available balance', exact: true }).click();
     await expect(input).toHaveValue('0.008793346701694145');
-    await expect(entry).not.toHaveAttribute('data-amount-expanded');
-    await expect(field.locator('[class*="entryPreview"]')).toBeVisible();
+    await expect(entry).toBeVisible();
+    const height = (await field.boundingBox())!.height;
     await field.screenshot({ path: resolve(captures, `amount-max-${width}.png`) });
     await field.getByRole('button', { name: '50%', exact: true }).click();
     await expect(input).toHaveValue('0.004396673350847072');
-    await expect(entry).not.toHaveAttribute('data-amount-expanded');
+    await expect(entry).toBeVisible();
     await input.focus();
-    await expect(entry).toHaveAttribute('data-amount-expanded', '');
+    await expect(entry).toBeHidden();
+    expect((await field.boundingBox())!.height).toBe(height);
     await input.blur();
-    await expect(entry).toHaveAttribute('data-amount-expanded', '');
+    await expect(entry).toBeVisible();
+    expect((await field.boundingBox())!.height).toBe(height);
   }
 });
 
@@ -103,8 +105,8 @@ test('long amount previews preserve exact editing and focus/blur never rewrites 
       await input.fill(value);
       await input.blur();
       await expect(input).toHaveValue(value);
-      await expect(preview).toHaveCount(0);
-      expect(await input.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+      await expect(preview).toHaveText('<0.000001');
+      await expect(input).toHaveAttribute('title', value);
     }
     await field.evaluate(node => {
       const action = document.createElement('button');

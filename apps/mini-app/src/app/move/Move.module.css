@@ -42,7 +42,7 @@
 .sourceHeader button > span { min-width: 36px; padding-inline: 4px; }
 .sourceHeader button:enabled > span { background: var(--surface-2); }
 .entryRow { min-height: 44px; gap: 8px; }
-.amountEntry { flex: 1; min-width: 0; display: flex; align-items: baseline; }
+.amountEntry { position: relative; container-type: inline-size; flex: 1; min-width: 0; display: flex; align-items: baseline; }
 .amountEntry > span, .amountEntry input, .receiveAmount {
   font-family: var(--font-sans), sans-serif;
   font-size: var(--move-size, 36px);
@@ -56,7 +56,20 @@
 .amountEntry input::placeholder { color: var(--mut-2); opacity: 1; }
 .amountEntry input { width: 100%; min-width: 0; min-height: 44px; padding: 0; border: 0; }
 .amountEntry input:not(:focus) { text-overflow: ellipsis; }
-.amountEntry input[data-precise] { font-size: clamp(19px,5.1vw,25px); }
+.amountEntry > span, .amountEntry input {
+  font-size: clamp(16px, calc(100cqi / (var(--entry-length) * .62 + .4)), var(--move-size));
+}
+.amountEntry input:not(:focus):has(+ .entryPreview) { color: transparent; }
+.entryPreview {
+  position: absolute;
+  inset: 0;
+  align-content: center;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.amountEntry:focus-within .entryPreview { visibility: hidden; }
 .entryFooter, .receiveCaption {
   flex-wrap: wrap;
   min-height: 18px;
@@ -169,7 +182,6 @@
 .recipientIdentity bdi { display: block; overflow: hidden; text-overflow: ellipsis; }
 .recipientChange, .saveRecipient, .recipientTextAction, .cancelRecipient { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; gap: 6px; font-size: 13px; font-weight: 550; }
 .recipientChange { flex: none; margin-inline-start: auto; border-radius: var(--radius-xs); color: var(--mint-text); }
-.recipientChange > span { display: flex; align-items: center; gap: 4px; line-height: 16px; white-space: nowrap; }
 .recipientEditor { padding: 12px var(--move-inset) 6px; }
 .recipientEditorHead { flex-wrap: wrap; justify-content: space-between; min-height: 22px; margin-bottom: 8px; }
 .recipientEditorHead .routeIdentity { gap: 5px; color: var(--mut); font-size: 12px; font-weight: 500; }
@@ -263,6 +275,11 @@
 }
 @container bridge (max-width: 332px) {
   .moveFormFields { --move-inset: 12px; }
+  .entryFooter { letter-spacing: -.015em; }
+  .entryRow button[aria-haspopup='dialog'] { padding-inline: 6px 8px; gap: 6px; font-size: 14px; }
+  .entryRow button[aria-haspopup='dialog'] > span { gap: 5px; }
+  /* The selected token already labels this balance directly above it. */
+  .balanceUnit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .routeNode .chainLogo { width: 16px; height: 16px; }
   .sourceHeader .routeNode { font-size: 12px; }
   .recipientIdentity strong { font-size: 13px; }
@@ -341,32 +358,28 @@
   font-weight: 500;
 }
 @media (max-width: 359px) {
-  .quoteSummary { margin-top: 8px; }
+  .quoteSummary { margin: 8px 6px 0; }
+  .quoteSummary [data-info-help-trigger] { width: 24px; min-width: 24px; }
   .quoteSummary dl, .quoteSummary dd [data-usd-state] { font-size: var(--fs-caption); }
-  .quoteSummary dd { column-gap: 4px; font-size: var(--fs-small); }
+  .quoteSummary dd { column-gap: 4px; font-size: var(--fs-caption); }
   .quoteSummary dl > div { column-gap: 4px; }
 }
-/* Reserve the value's own line height, the row gap and the inline unit switch
-   while loading. Long amounts can wrap even at the widest ticket size. */
-.quoteSummary[data-long-amount] dl > div:first-child dd {
-  min-height: calc(1lh + 2px + 24px);
-}
-@container (max-width: 320px) {
-  .quoteSummary dl > div:first-child dd { min-height: calc(1lh + 2px + 24px); }
-  .quoteSummary dl > div:last-child dd { min-height: calc(2lh + 2px); }
-  .quoteSummary[data-long-amount] dd [data-unit-swap] { font-size: 12px; }
-}
-@media (max-height: 720px) {
-  .moveCard .quoteSummary:not([data-long-amount]) dl > div dd { min-height: 28px; }
-}
-@container (min-width: 221px) and (max-width: 400px) {
-  /* Leave space for the swap icon beside either denomination. */
-  .quoteSummary[data-long-amount] dl > div:first-child {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2.5fr);
+/* For large transfers the switch shows one denomination at a time.
+   Keep the alternate amount as its accessible name. */
+@container (max-width: 400px) {
+  .quoteSummary[data-long-amount] dd { align-items: center; }
+  .quoteSummary[data-long-amount] dd [data-unit-swap] {
+    width: 24px;
+    justify-content: center;
+    color: var(--mint-text);
   }
-  .quoteSummary[data-long-amount] dl > div:first-child dt > span { flex-wrap: nowrap; }
-  .quoteSummary[data-long-amount] dl > div:first-child dd { min-width: 0; }
+  .quoteSummary[data-long-amount] dd [data-unit-swap] > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 @container (max-width: 220px) { .quoteSummary dt { flex-basis: 100%; } }
 .feedback {

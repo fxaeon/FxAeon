@@ -12,9 +12,9 @@ const entry = resolve(root, 'apps/mini-app/e2e/harness/trade-native-max-entry.ts
 
 const mocks: Record<string, string> = {
   // Native Max owns the ticket; public below-form analytics have built-route coverage.
-  '@/components/ProductSections': `export const TradeSections = () => null;`,
+  '@/components/ProductSections': `export const TradeSections = () => null; export const TradePositionsTitle = () => null;`,
 
-  'next/link': `import React from 'react'; export default ({children,...props}) => <a {...props}>{children}</a>;`,
+  'next/link': `import React from 'react'; export default ({children,prefetch,...props}) => <a {...props}>{children}</a>;`,
   'next/navigation': `export const useRouter = () => ({ push: () => {}, prefetch: () => {} }); export const useSearchParams = () => new URLSearchParams(window.location.search);`,
   '@/components/ui': `import React from 'react'; export const AppShell = ({children}) => <main>{children}</main>; export const Card = ({children,...props}) => <section {...props}>{children}</section>;`,
   '@/components/ProductUI': `import React from 'react'; export const Disclosure = ({children}) => <>{children}</>;`,
@@ -38,7 +38,7 @@ const mocks: Record<string, string> = {
   '@/lib/fx/gasCost': `export const routeGasCostCache = { getOrRefresh: async () => ({}) };`,
   '@/lib/fx/routePrefetch': `export { LatestOnlyWarmupQueue } from '${src.replaceAll('\\', '/')}/lib/fx/routePrefetch.ts'; export class RoutePrefetchStore { invalidate(){} prime(){return Promise.resolve();} get(){return null;} }`,
   '@/lib/wallet': `export const usePrivyWallet = () => ({ready:true,authenticated:true,address:globalThis.__tradeMaxHarness.address,chainId:globalThis.__tradeMaxHarness.chainId,connectionVersion:1,isEmbedded:true,wallets:[],sendTransaction:async()=>({})});`,
-  '@/lib/amount': `export const positiveDecimal = (value) => /^\\d+(\\.\\d*)?$/.test(value); export const calculateFractionDecimal=(value,fraction)=>value; export const compareExactDecimals=(left,right)=>Number(left)-Number(right); export const decimalInputError=()=>null; export const formatExactDecimal=(value)=>String(value); export const formatBalanceDecimal=(value)=>String(value); export const groupDigits=(value)=>String(value); export const normalizeAmountInput=(value)=>value; export const tokenAmountForUsd=()=>''; export const usdEntryForToken=()=>'';`,
+  '@/lib/amount': `export const positiveDecimal = (value) => /^\\d+(\\.\\d*)?$/.test(value); export const calculateFractionDecimal=(value,fraction)=>value; export const compareExactDecimals=(left,right)=>Number(left)-Number(right); export const decimalInputError=()=>null; export const formatExactDecimal=(value)=>String(value); export const formatSignificantDecimal=(value)=>String(value); export const formatBalanceDecimal=(value)=>String(value); export const groupDigits=(value)=>String(value); export const normalizeAmountInput=(value)=>value; export const tokenAmountForUsd=()=>''; export const usdEntryForToken=()=>'';`,
   '@/lib/prices': `export { USD_PRICE_MAX_AGE_MS } from '${src.replaceAll('\\', '/')}/lib/prices.ts'; export const formatUsd=()=> '$0.00'; export const formatUsdPrice=()=> '$0.00'; export const priceKeyForSymbol=()=> null; export const usdValueForDecimal=()=> null;`,
   '@/lib/fx/tokenPresentation': `export const tokenSymbol=(value)=>value; export const tokenName=(value)=>value; export const tokenPresentation=(value)=>({symbol:value});`,
   '@/lib/telegram': `export const haptic=()=>{}; export const openExternalLink=()=>false;`,
@@ -102,10 +102,13 @@ test('StrictMode Max calculation resolves into the amount field', async ({ page 
   const max = page.getByRole('button', { name: 'Calculate 100% after gas reserve' });
   await max.click();
   await expect(max).toBeDisabled();
+  await expect(max).toHaveAttribute('aria-busy', 'true');
   await expect.poll(async () => page.evaluate(() => (globalThis as typeof globalThis & { __tradeMaxHarness: Control }).__tradeMaxHarness.requests.length)).toBe(1);
   await resolveRequest(page, 0, '0.9');
   await expect(page.getByRole('textbox', { name: 'Amount in ETH' })).toHaveValue('0.9');
   await expect(max).toBeEnabled();
+  await expect(max).not.toHaveAttribute('aria-busy', 'true');
+  await expect(max).toHaveText('Max');
 });
 
 test('Enter in the amount asks for the review, as a form submit would, only once it is ready', async ({ page }) => {

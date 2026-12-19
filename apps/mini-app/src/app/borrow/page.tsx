@@ -3,7 +3,7 @@
 import { useNavigationInputs } from '@/lib/useNavigationInputs';
 import { revealDetailHeading } from '@/lib/revealDetailHeading';
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AppShell } from '@/components/ui';
 import { formatUnits } from 'viem';
@@ -160,6 +160,7 @@ function restoreBorrowDraft(search: string, walletAddress: string): BorrowDraftR
   return undefined;
 }
 
+const FundingChart = memo(BorrowFundingHistory);
 const EMPTY_POSITIONS: UiPosition[] = [];
 const ETH_COLLATERAL_TOKENS = ETH_MARKET_TOKENS.filter((item) => !['USDC', 'USDT', 'fxUSD'].includes(item));
 const BTC_COLLATERAL_TOKENS = BTC_MARKET_TOKENS.filter((item) => item === 'WBTC');
@@ -881,7 +882,7 @@ export default function BorrowPage() {
                   : <div className={presentation.positionGrid}>
                     {positions.map(position => <BorrowPositionCard key={positionKey(position)} position={position} stale={positionIsStale(position, sharedPositions.failedGroups)} onOpen={trigger => { managerTriggerRef.current = trigger; changePosition(positionKey(position)); }} />)}
                   </div>}
-          {!selected && selectedKey && positions.length > 0 && !initialRead && !positionReadUnavailable && <StatusNotice title="Choose a current position">The selected position is no longer available. Choose another position to manage.</StatusNotice>}
+          {!selected && selectedKey && positions.length > 0 && !initialRead && !positionReadUnavailable && <StatusNotice title="Choose another position">The selected position is no longer available.</StatusNotice>}
         </section>
         {managerOpen && managerPosition && <BorrowPositionManager position={managerPosition} stale={selectedStale} inputStage={inputStage} locked={reviewStage === 'executing'} triggerRef={managerTriggerRef} onClose={closeManager}
           limitAction={inputStage && (showMint || showWithdraw) ? <span className={presentation.limitAction}>{retryLimit}</span> : null}>
@@ -938,7 +939,7 @@ export default function BorrowPage() {
         </div>
         <div id="borrow-detail-panel" className={presentation.detailPanel}>
           {detail !== 'risk' && <div>
-            <BorrowFundingHistory market={limitMarket} overview={detail === 'market'} />
+            <FundingChart market={limitMarket} overview={detail === 'market'} />
             <BorrowMarketCosts market={limitMarket} data={yearly.data} loading={yearly.loading} funding={funding.rate} fundingLoading={funding.status === 'loading'} />
           </div>}
           {detail !== 'rates' && <BorrowMarketTerms market={limitMarket} collateral={collateralTokensForMarket(limitMarket)} poolMax={poolMax}

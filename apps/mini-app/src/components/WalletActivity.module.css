@@ -1,11 +1,18 @@
 /* Wallet activity: rows that say what happened, amount-first outcomes, one detail sheet. */
 .section { min-width: 0; }
-.section[data-full-history] { padding: 16px; border: 0; border-radius: var(--radius-xl); background: var(--surface); --activity-ring: var(--surface); }
+.section[data-full-history] { container: history / inline-size; padding: 16px; border: 0; border-radius: var(--radius-xl); background: var(--surface); --activity-ring: var(--surface); }
 .section[data-full-history] .list { margin-inline: -8px; }
-.section[data-full-history] .row { min-height: 76px; }
-.section[data-full-history] .skeletonRow { min-height: 76px; }
-.section[data-full-history] .list li + li { border-top: 1px solid var(--hairline); }
-.section[data-full-history] .filters { margin-bottom: 20px; }
+.section[data-full-history] .row, .section[data-full-history] .skeletonRow { min-height: 68px; padding-inline: 8px; }
+.section[data-full-history] .list li + li { position: relative; }
+.section[data-full-history] .list li + li::before {
+  content: '';
+  position: absolute;
+  inset: 0 8px auto calc(48px + var(--activity-gap));
+  height: 1px;
+  background: var(--hairline);
+  pointer-events: none;
+}
+.section[data-full-history] .filters { margin-bottom: 16px; }
 .section[data-full-history] .empty { padding-block: 40px; gap: 8px; }
 .section[data-full-history] .empty > svg { box-sizing: content-box; margin-bottom: 8px; padding: 14px; border-radius: 16px; background: var(--surface-2); }
 @media (min-width: 700px) { .section[data-full-history] { padding: 22px; } }
@@ -22,33 +29,30 @@
 .refresh, .drafts button { min-width: 44px; min-height: 44px; display: grid; place-items: center; border-radius: 50%; color: var(--mut); transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease; }
 .refresh:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
 
-.filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: 8px; margin-bottom: 12px; }
-.search { grid-column: 1 / -1; display: flex; min-height: 48px; align-items: center; gap: 10px; border: 1px solid transparent; border-radius: var(--radius-md); padding: 0 14px; background: var(--surface-2); color: var(--mut); font-size: var(--fs-small); transition: border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease; }
+.filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 8px; margin-bottom: 12px; }
+.filters > .refresh { grid-column: 2; grid-row: 2; justify-self: end; margin-right: 4px; z-index: 1; }
+.search { grid-column: 1 / -1; grid-row: 2; display: flex; min-width: 0; min-height: 48px; align-items: center; gap: 10px; border-radius: var(--radius-md); padding: 0 52px 0 14px; background: var(--surface-2); color: var(--mut); font-size: var(--fs-small); }
 .search:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 .search input { width: 100%; min-width: 0; min-height: 44px; background: transparent; outline: none; color: var(--text); font-size: 16px; }
 .search input::placeholder { color: var(--mut-2); }
-@media (max-width: 480px) {
-  .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .filters > .refresh { grid-column: 2; grid-row: 2; justify-self: end; margin-right: 4px; z-index: 1; }
-  .filters > .search { grid-row: 2; padding-right: 52px; }
+@container history (min-width: 548px) {
+  .filters { grid-template-columns: repeat(2, minmax(144px, 1fr)) minmax(0, 1.75fr) 44px; }
+  .filters > .refresh { grid-area: auto; margin: 0; }
+  .filters > .search { grid-area: auto; min-height: 44px; padding-right: 14px; }
 }
 
 /* Day headers group the full list; the preview reads as one short list. */
-.day { margin: 20px 0 4px; font-size: 13px; font-weight: 550; line-height: 1.4; color: var(--mut); }
+.day { margin: 18px 0 2px; font-size: 13px; font-weight: 550; line-height: 1.4; color: var(--mut); }
 .section > .day:first-of-type { margin-top: 4px; }
 .list { list-style: none; margin: 0 -10px; padding: 0; }
-.row { display: flex; align-items: center; width: 100%; min-width: 0; min-height: 64px; padding: 10px; gap: 12px; text-align: left; border-radius: var(--radius-md); transition: background-color var(--dur-fast) ease, transform var(--dur-fast) ease; animation: row-in var(--dur-slow) var(--ease-out) both; }
-.list li:nth-child(2) .row { animation-delay: 25ms; }
-.list li:nth-child(3) .row { animation-delay: 50ms; }
-.list li:nth-child(n + 4) .row { animation-delay: 75ms; }
-@keyframes row-in { from { opacity: 0; } to { opacity: 1; } }
+.row { display: flex; align-items: center; width: 100%; min-width: 0; min-height: 64px; padding: 10px; gap: var(--activity-gap); text-align: left; border-radius: var(--radius-md); transition: background-color var(--dur-fast) ease, transform var(--dur-fast) ease; }
 .row:hover { background: var(--surface-2); }
-.row:focus-visible, .section button:focus-visible, .filters :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.section button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 /* Token marks: one token, or two overlapping, with a small action badge.
    --activity-ring matches whatever surface the mark sits on. */
-.section { --activity-ring: var(--portfolio-row, var(--bg)); }
+.section { --activity-ring: var(--portfolio-row, var(--bg)); --activity-gap: 12px; }
 .sheet { --activity-ring: var(--surface); }
 .row:hover { --activity-ring: var(--surface-2); }
 .icon { position: relative; display: block; flex-shrink: 0; }
@@ -62,9 +66,24 @@
 .badge[data-tone='danger'] { color: var(--danger); }
 .unverifiedMark { display: grid; place-items: center; flex-shrink: 0; border-radius: 50%; background: var(--surface-3); color: var(--warn); font-weight: 700; line-height: 1; }
 
-.label { min-width: 0; flex: 1; }
+.label { min-width: 0; flex: 1; container: activity-label / inline-size; }
 .label strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-size: var(--fs-body); font-weight: 550; line-height: 1.3; overflow-wrap: anywhere; letter-spacing: -.012em; }
-.label > span { display: block; overflow: hidden; margin-top: 3px; font-size: var(--fs-caption); color: var(--mut); white-space: nowrap; text-overflow: ellipsis; }
+.meta { display: flex; align-items: baseline; gap: 4px; margin-top: 3px; font-size: var(--fs-caption); color: var(--mut); white-space: nowrap; }
+.counterparty { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.meta time { flex: none; font-variant-numeric: tabular-nums; }
+/* Omit a shortened address as a unit, keeping the time readable even beside a long amount. */
+@container activity-label (max-width: 224px) {
+  .meta:has([data-base]) .counterparty { display: none; }
+}
+@container activity-label (max-width: 159px) {
+  .counterparty { display: none; }
+}
+@container activity-label (max-width: 130px) {
+  .network:not([data-base]) { display: none; }
+}
+@container activity-label (max-width: 100px) {
+  .network[data-base] { display: none; }
+}
 .outcome { display: flex; min-width: 0; max-width: 46%; flex-shrink: 0; flex-direction: column; align-items: flex-end; gap: 3px; text-align: right; }
 .amount, .secondary { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .amount { font-size: var(--fs-body); font-weight: 600; color: var(--text); letter-spacing: -.015em; }
@@ -78,7 +97,7 @@
 /* Waiting rows keep a real row's geometry: the 40px mark, title over place,
    amount over detail, 64px tall inside the list's padding. */
 .loading { min-width: 0; }
-.skeletonRow { display: flex; min-height: 64px; align-items: center; gap: 12px; padding: 10px; }
+.skeletonRow { display: flex; min-height: 64px; align-items: center; gap: var(--activity-gap, 12px); padding: 10px; }
 .skeletonMark { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 50%; }
 .skeletonLines { display: grid; min-width: 0; flex: 1; gap: 8px; }
 .skeletonLines > span { display: block; width: 46%; max-width: 168px; height: 11px; border-radius: var(--radius-full); }
@@ -169,7 +188,7 @@
   .handle { display: block; width: 36px; height: 4px; margin: 10px auto 0; background: var(--line-strong); border-radius: 4px; flex-shrink: 0; }
   .sheet footer { padding-bottom: 16px; }
   .sheet header { padding-top: 14px; }
-  .row, .skeletonRow { gap: 10px; }
+  .section { --activity-gap: 10px; }
   .chevron { display: none; }
 }
 @media (max-width: 360px) {
@@ -182,7 +201,7 @@
   .sheet footer button:active { transform: scale(0.98); transition-duration: var(--dur-press); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sheet, .backdrop, .backdrop[data-state='closed'], .backdrop[data-state='closed'] .sheet, .row { animation: none; }
+  .sheet, .backdrop, .backdrop[data-state='closed'], .backdrop[data-state='closed'] .sheet { animation: none; }
   .row, .unverifiedToggle svg { transition: none; }
 }
 @supports (interpolate-size: allow-keywords) {

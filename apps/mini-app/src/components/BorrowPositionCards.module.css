@@ -36,7 +36,6 @@
 .state { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 32px 20px; text-align: center; }
 .stateIcon { display: grid; width: 32px; height: 32px; place-items: center; color: var(--mut); }
 .state h2 { font: 700 19px/24px var(--font-sans), sans-serif; margin: 0; }
-.state p { max-width: 36ch; margin: 8px 0 0; font-size: 13px; line-height: 1.6; color: var(--mut); }
 .state > button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; gap: 8px; padding-inline: 20px; border-radius: 12px; font-size: 14px; }
 .backdrop { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 20px; background: var(--scrim); animation: scrim-in var(--dur-base) var(--ease-out) both; }
 .manager { display: flex; flex-direction: column; width: 420px; max-width: 100%; max-height: calc(100dvh - 40px); overflow: hidden; border: 0; border-radius: var(--radius-xl); background: var(--surface); color: var(--text); box-shadow: var(--elevation-2); }

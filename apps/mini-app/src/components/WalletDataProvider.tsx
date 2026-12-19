@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createContext, useCallback, useContext, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { WagmiProvider, useConfig, useWatchBlockNumber } from 'wagmi';
 import { usePrivyWallet } from '@/lib/wallet';
@@ -88,6 +88,46 @@ export function useRealtimeChainState(chainId?: FxChainId): Record<FxChainId, Re
   return chainId ? state[chainId] : state;
 }
 
+/** The lifetime of a subscription follows one address on one chain. */
+function useWalletPulse(chainId: FxChainId, address: string | undefined, handleEvent: (event: RealtimeChainEvent) => void) {
+  const [state, setState] = useState(EMPTY_CHAIN_STATE[chainId]);
+  const onEvent = useEffectEvent((source: string, event: RealtimeChainEvent) => {
+    if (address === source) handleEvent(event);
+  });
+  useEffect(() => {
+    const idle = EMPTY_CHAIN_STATE[chainId];
+    setState(idle);
+    if (!address) return;
+    let disposed = false;
+    let controller: ReturnType<typeof createAlchemyChainPulse>;
+    try {
+      controller = createAlchemyChainPulse({
+        chainId, walletAddress: address,
+        onState: next => { if (!disposed) setState(next); },
+        onEvent: event => { if (!disposed) onEvent(address, event); },
+      });
+    } catch {
+      setState({ ...idle, status: 'unavailable' });
+      return;
+    }
+    const update = () => controller.setActive(document.visibilityState === 'visible' && navigator.onLine);
+    update();
+    document.addEventListener('visibilitychange', update);
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', update);
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+      controller.stop();
+    };
+    // React updates the Effect Event at commit. Reconnecting on each new handler would drop live updates.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [address, chainId]);
+  return address ? state : EMPTY_CHAIN_STATE[chainId];
+}
+
 function WalletAssetLayer({ address, enabled, expandedAssets, chainPulse, children }: { address?: string; enabled: boolean; expandedAssets: boolean; chainPulse: boolean; children: React.ReactNode }) {
   const config = useConfig<WalletDataConfig>();
   const client = useQueryClient();
@@ -95,9 +135,9 @@ function WalletAssetLayer({ address, enabled, expandedAssets, chainPulse, childr
   const { prices, status: priceStatus, updatedAt: priceUpdatedAt, updatedAts: priceUpdatedAts } = useUsdPrices();
   const priceRef = useRef({ prices, status: priceStatus, updatedAt: priceUpdatedAt, updatedAts: priceUpdatedAts });
   priceRef.current = { prices, status: priceStatus, updatedAt: priceUpdatedAt, updatedAts: priceUpdatedAts };
-  const active = enabled && expandedAssets && Boolean(address) && session !== 'disconnected' && session.split(':')[0] === address?.toLowerCase();
-  const pulseActive = enabled && chainPulse && Boolean(address) && session !== 'disconnected' && session.split(':')[0] === address?.toLowerCase();
-  const [chainStates, setChainStates] = useState<Record<FxChainId, RealtimeChainState>>(EMPTY_CHAIN_STATE);
+  const connected = enabled && Boolean(address) && session !== 'disconnected' && session.split(':')[0] === address?.toLowerCase();
+  const active = connected && expandedAssets;
+  const pulseActive = connected && chainPulse;
   const mergedRef = useRef<WalletAssetSnapshot | null>(null);
   const requestRef = useRef(new Map<string, { controller: AbortController; promise: Promise<WalletAssetSnapshot | undefined>; session: string; address: string }>());
   const [blockRefreshGate] = useState(() => createWalletBlockRefreshGate(
@@ -108,13 +148,26 @@ function WalletAssetLayer({ address, enabled, expandedAssets, chainPulse, childr
 
   useEffect(() => { blockRefreshGate.reset(); }, [blockRefreshGate, session]);
 
+  // Portfolio needs both chains. Opening a Trade or Borrow form only releases Base.
+  function handlePulse(event: RealtimeChainEvent) {
+    if (!address) return;
+    if (event.kind === 'block') void blockRefreshGate.refresh(address, event.chainId);
+    else void refresh(event.chainId).catch(() => undefined);
+  }
+  const ethereumPulse = useWalletPulse(1, pulseActive ? address : undefined, handlePulse);
+  const basePulse = useWalletPulse(8453, pulseActive && active ? address : undefined, handlePulse);
+  const chainStates = useMemo(() => ({ 1: ethereumPulse, 8453: basePulse }), [ethereumPulse, basePulse]);
+
   // Keep a bounded per-chain HTTP fallback while its websocket is reconnecting
   // or unavailable. One chain's outage must not add polling to the healthy
   // chain, and the interval remains a safety net if block polling fails.
   const ethereumFallbackInterval = chainStates[1].status === 'live' ? false : 30_000;
   const baseFallbackInterval = chainStates[8453].status === 'live' ? false : 30_000;
-  const ethereum = useQuery({ ...canonicalWalletAssetQueryOptions(config, session, address ?? '', 1), enabled: active, refetchInterval: ethereumFallbackInterval });
-  const base = useQuery({ ...canonicalWalletAssetQueryOptions(config, session, address ?? '', 8453), enabled: active, refetchInterval: baseFallbackInterval });
+  // Query result wrappers are new on every render, even when just a block number changed.
+  const { data: ethData, isFetching: ethFetching, isError: ethError, isPending: ethPending } =
+    useQuery({ ...canonicalWalletAssetQueryOptions(config, session, address ?? '', 1), enabled: active, refetchInterval: ethereumFallbackInterval });
+  const { data: baseData, isFetching: baseFetching, isError: baseError, isPending: basePending } =
+    useQuery({ ...canonicalWalletAssetQueryOptions(config, session, address ?? '', 8453), enabled: active, refetchInterval: baseFallbackInterval });
 
   const failedRead = useCallback((chainId: FxChainId, query: { data?: CanonicalAssetRead; isError: boolean; isPending: boolean }): CanonicalAssetRead | null => {
     if (query.data) return query.data;
@@ -129,7 +182,7 @@ function WalletAssetLayer({ address, enabled, expandedAssets, chainPulse, childr
     // successful result. Keep that result in the read so the merger can retain
     // the verified rows while marking the network pending. An empty pending
     // read would look like an authoritative zero balance.
-    const read = (chainId: FxChainId, query: typeof ethereum) => {
+    const read = (chainId: FxChainId, query: { data?: CanonicalAssetRead; isFetching: boolean; isError: boolean; isPending: boolean }) => {
       if (query.data) return {
         ...query.data,
         // A background refetch still has a last verified result. Keep that
@@ -141,8 +194,11 @@ function WalletAssetLayer({ address, enabled, expandedAssets, chainPulse, childr
         ? { chainId, balances: [], failedTokens: [], updatedAt: Date.now(), status: 'pending' as const }
         : failedRead(chainId, query);
     };
-    return [read(1, ethereum), read(8453, base)].filter((item): item is CanonicalAssetRead => Boolean(item));
-  }, [base, ethereum, failedRead]);
+    return [
+      read(1, { data: ethData, isFetching: ethFetching, isError: ethError, isPending: ethPending }),
+      read(8453, { data: baseData, isFetching: baseFetching, isError: baseError, isPending: basePending }),
+    ].filter((item): item is CanonicalAssetRead => Boolean(item));
+  }, [ethData, ethFetching, ethError, ethPending, baseData, baseFetching, baseError, basePending, failedRead]);
   const merged = useMemo(() => {
     if (!active || !address) return null;
     if (mergedRef.current?.walletAddress !== address.toLowerCase()) mergedRef.current = null;
@@ -202,53 +258,6 @@ function WalletAssetLayer({ address, enabled, expandedAssets, chainPulse, childr
     return promise;
   }, [active, address, client, config, session]);
 
-  const triggerRefresh = useCallback((event?: RealtimeChainEvent) => {
-    void refresh(event?.chainId).catch(() => undefined);
-  }, [refresh]);
-  useEffect(() => {
-    if (!pulseActive || !address) {
-      setChainStates(EMPTY_CHAIN_STATE);
-      return;
-    }
-    const controllers: Partial<Record<FxChainId, ReturnType<typeof createAlchemyChainPulse>>> = {};
-    // Positions and protocol forms use Ethereum only. Base has live consumers
-    // when the portfolio/profile requests expanded assets; otherwise its heads
-    // and wallet logs would be a paid feed with nobody reading the results.
-    const chains: readonly FxChainId[] = active ? [1, 8453] : [1];
-    if (!active) setChainStates((current) => ({ ...current, 8453: EMPTY_CHAIN_STATE[8453] }));
-    let disposed = false;
-    const update = () => {
-      const foreground = document.visibilityState === 'visible' && navigator.onLine;
-      for (const chainId of chains) controllers[chainId]?.setActive(foreground);
-    };
-    for (const chainId of chains) {
-      try {
-        const controller = createAlchemyChainPulse({
-          chainId, walletAddress: address,
-          onState: (next) => { if (!disposed) setChainStates((current) => ({ ...current, [chainId]: next })); },
-          onEvent: (event) => {
-            if (disposed) return;
-            if (event.kind === 'block') void blockRefreshGate.refresh(address, chainId);
-            else triggerRefresh(event);
-          },
-        });
-        controllers[chainId] = controller;
-      } catch {
-        setChainStates((current) => ({ ...current, [chainId]: { ...current[chainId], status: 'unavailable' } }));
-      }
-    }
-    update();
-    document.addEventListener('visibilitychange', update);
-    window.addEventListener('online', update);
-    window.addEventListener('offline', update);
-    return () => {
-      disposed = true;
-      document.removeEventListener('visibilitychange', update);
-      window.removeEventListener('online', update);
-      window.removeEventListener('offline', update);
-      Object.values(controllers).forEach((controller) => controller?.stop());
-    };
-  }, [active, address, blockRefreshGate, client, pulseActive, refresh, triggerRefresh]);
   useEffect(() => {
     for (const [key, request] of requestRef.current) {
       if (request.session !== session) {
@@ -266,9 +275,10 @@ function WalletAssetLayer({ address, enabled, expandedAssets, chainPulse, childr
     : merged ? Object.values(merged.networks).some((network) => network.status === 'pending') ? 'loading'
       : Object.values(merged.networks).some((network) => network.status === 'unavailable') ? 'unavailable'
         : Object.values(merged.networks).some((network) => network.status === 'partial') ? 'partial' : 'ready'
-      : ethereum.isError && base.isError ? 'unavailable' : 'loading';
+      : ethError && baseError ? 'unavailable' : 'loading';
   const error = '';
-  const value = useMemo<WalletAssetsHookResult>(() => ({ data: merged, status, isFetching: ethereum.isFetching || base.isFetching, error, refresh }), [base.isFetching, error, ethereum.isFetching, merged, refresh, status]);
+  const isFetching = ethFetching || baseFetching;
+  const value = useMemo<WalletAssetsHookResult>(() => ({ data: merged, status, isFetching, error, refresh }), [error, isFetching, merged, refresh, status]);
   return <WalletAssetsContext.Provider value={value}><RealtimeChainContext.Provider value={chainStates}><BalanceBlockWatcher chainId={1} /><BalanceBlockWatcher chainId={8453} />{children}</RealtimeChainContext.Provider></WalletAssetsContext.Provider>;
 }
 

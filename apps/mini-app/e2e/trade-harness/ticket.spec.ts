@@ -753,8 +753,11 @@ test('390px Trade restores the full-width direction switch ahead of the amount f
   await sides.getByRole('radio', { name: 'Long' }).press('End');
   await expect(sides.getByRole('radio', { name: 'Short' })).toBeFocused();
   await expect(sides.getByRole('radio', { name: 'Short' })).toBeChecked();
-  await expect(sides.getByRole('radio', { name: 'Long' })).toContainText('Price rises');
-  await expect(sides.getByRole('radio', { name: 'Short' })).toContainText('Price falls');
+  for (const direction of ['Long', 'Short']) {
+    const option = sides.getByRole('radio', { name: direction, exact: true });
+    await expect(option).toHaveText(direction);
+    await expect(option.locator('svg[aria-hidden="true"]')).toBeVisible();
+  }
   await ticket.screenshot({ path: info.outputPath('ticket-390.png'), animations: 'disabled' });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });

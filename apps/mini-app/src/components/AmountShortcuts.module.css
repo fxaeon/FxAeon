@@ -15,47 +15,39 @@
   min-height: 44px;
   padding: 4px 2px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-full);
+  touch-action: manipulation;
   background: transparent;
   color: inherit;
   font: 600 12px/1.25 var(--font-sans), sans-serif;
   font-variant-numeric: tabular-nums;
 }
 .shortcuts button > span {
-  position: relative;
-  isolation: isolate;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 36px;
+  min-width: 38px;
   min-height: 28px;
   padding-inline: 6px;
   background: color-mix(in srgb, var(--text) 7%, transparent);
   border-radius: inherit;
   transition: background-color var(--dur-fast), color var(--dur-fast), transform var(--dur-fast) var(--ease-out);
 }
-.shortcuts button > span::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--text);
-  opacity: 0;
-  transform: scale(.94);
-  transition: transform 180ms var(--ease-out), opacity var(--dur-fast);
-}
 @media (hover: hover) {
   .shortcuts button:enabled:hover > span { color: var(--text); background: color-mix(in srgb, var(--surface-3) 90%, var(--text)); }
 }
-.shortcuts button:enabled:active > span { transform: scale(.94); }
-.shortcuts button[aria-pressed='true']:enabled > span { color: var(--on-selection, #111); }
-.shortcuts button[aria-pressed='true']:enabled > span::before { opacity: 1; transform: none; }
-.shortcuts button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.shortcuts button:enabled:active > span { transform: scale(.94); transition-duration: var(--dur-press); }
+.shortcuts button[aria-pressed='true']:enabled > span { background: var(--text); color: var(--on-selection); }
+.shortcuts button:focus-visible { outline: none; }
+.shortcuts button:focus-visible > span { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 .shortcuts button:disabled { color: var(--mut); cursor: default; opacity: 1; }
 .shortcuts button:disabled > span { background: color-mix(in srgb, var(--text) 4%, transparent); }
-@media (forced-colors: active) { .shortcuts button[aria-pressed='true'] > span { outline: 1px solid Highlight; } }
+.shortcuts button[aria-busy='true'] { color: var(--mint-text); cursor: progress; }
+@media (forced-colors: active) {
+  .shortcuts button[aria-pressed='true'] > span { border: 1px solid Highlight; }
+  .shortcuts button:focus-visible > span { outline-color: Highlight; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .shortcuts button > span, .shortcuts button > span::before { transition: none; }
+  .shortcuts button > span { transition: none; }
   .shortcuts button:enabled:active > span { transform: none; }
 }

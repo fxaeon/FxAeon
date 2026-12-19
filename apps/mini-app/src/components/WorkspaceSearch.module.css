@@ -12,29 +12,24 @@
   display: flex;
   flex-direction: column;
   width: min(480px, 100%);
-  height: min(640px, 100%);
-  padding: 14px 22px 22px;
+  align-self: start;
+  margin-top: max(0px, 50dvh - 300px);
+  max-height: min(568px, 100%);
+  padding: 8px 10px 10px;
   overflow: hidden;
   border-radius: var(--radius-xl);
   background: var(--surface);
   color: var(--text);
-  box-shadow: var(--elevation-2);
+  box-shadow: inset 0 0 0 1px var(--line), var(--elevation-2);
 }
-.heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 -4px 8px 0; }
-.heading h2 {
-  margin: 0;
-  font-family: var(--font-sans), sans-serif;
-  font-size: 20px;
-  line-height: 1.25;
-  font-weight: 700;
-  letter-spacing: -.035em;
-}
-.heading button {
+.entry button {
   display: grid;
+  flex: none;
   place-items: center;
   width: 44px;
   height: 44px;
-  background: transparent;
+  background: var(--surface-2);
+  border: 0;
   color: var(--mut);
   border-radius: var(--radius-full);
 }
@@ -44,8 +39,15 @@
   min-height: 48px;
   align-items: center;
   gap: 12px;
-  padding-inline: 12px;
   color: var(--mut);
+}
+.entry {
+  min-height: 56px;
+  padding: 0 0 8px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.menuTrigger {
+  padding-inline: 12px;
   background: var(--surface-2);
   border-radius: var(--radius-md);
 }
@@ -63,15 +65,16 @@
   font-size: 16px;
 }
 .entry input::placeholder { color: var(--mut-2); }
-.entry:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.entry:focus-within > svg { color: var(--mint-text); }
+.entry:has(input:focus-visible) { border-color: var(--mint-text); }
+.entry:has(input:focus-visible) > svg { color: var(--mint-text); }
+.entry input:focus-visible { outline: none; }
 .menuTrigger { width: 100%; border: 0; text-align: left; }
 .menuTrigger svg:last-child { margin-left: auto; color: var(--mut-2); }
 .menuTrigger strong { font-size: var(--fs-body); font-weight: 500; color: var(--text); }
 
 .results {
   min-height: 0;
-  margin-top: 12px;
+  margin-top: 8px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-padding-block: 4px;
@@ -80,26 +83,27 @@
 }
 .results a {
   display: flex;
-  min-height: 60px;
+  min-height: 48px;
   align-items: center;
   gap: 12px;
   padding: 8px 12px;
   border-radius: var(--radius-md);
   color: var(--text);
+  transition: background-color var(--dur-press), color var(--dur-press);
 }
-.mark { display: grid; place-items: center; width: 32px; flex: none; color: var(--mut); }
-.description { display: grid; min-width: 0; gap: 4px; overflow-wrap: anywhere; }
-.description strong { font-size: var(--fs-body); line-height: 20px; font-weight: 550; }
-.description small { color: var(--mut); font-size: var(--fs-small); line-height: 20px; }
-.panel > p { margin: 16px 12px; color: var(--mut); font-size: var(--fs-body); line-height: 1.5; }
+.mark { display: grid; place-items: center; width: 24px; flex: none; color: var(--mut); }
+.results strong { font-size: var(--fs-body); line-height: 20px; font-weight: 550; }
+.results small { margin-left: auto; color: var(--mut); font-size: var(--fs-small); text-align: right; }
+.empty { display: grid; justify-items: center; padding: 28px 0 16px; color: var(--mut); font-size: var(--fs-body); }
+.empty button { padding-inline: 12px; min-height: 44px; border-radius: var(--radius-sm); font-weight: 550; color: var(--mint-text); }
 @media (hover: hover) {
-  .results a:hover, .heading button:hover { color: var(--text); background: var(--surface-2); }
-  .menuTrigger:hover { background: var(--surface-3); }
+  .results a:hover, .empty button:hover { background: var(--surface-2); }
+  .menuTrigger:hover, .entry button:hover { color: var(--text); background: var(--surface-3); }
 }
-.menuTrigger:active, .heading button:active, .results a:active { background: var(--surface-3); }
 .results a[aria-selected="true"] { background: var(--mint-dim); }
 .results a[aria-selected="true"] :is(.mark, strong) { color: var(--mint-text); }
-.menuTrigger:focus-visible, .heading button:focus-visible, .results a:focus-visible {
+.menuTrigger:active, .entry button:active, .results a:active, .empty button:active { background: var(--surface-3); }
+.menuTrigger:focus-visible, .panel button:focus-visible, .results a:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
@@ -109,15 +113,21 @@
 @media (max-width: 600px) {
   .backdrop { align-items: end; padding: max(16px, env(safe-area-inset-top)) 0 0; }
   .panel {
+    align-self: end;
+    margin-top: 0;
     width: 100%;
     height: min(680px, 100%);
+    max-height: 100%;
     border-radius: var(--radius-xl) var(--radius-xl) 0 0;
     padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-    padding-inline: 16px;
   }
+}
+@media (max-width: 359px) {
+  .results a { padding-inline: 8px; gap: 8px; }
+  .results small { font-size: 12px; }
 }
 @media (max-height: 400px) {
   .panel { padding-block: 4px 8px; }
-  .heading { margin-bottom: 4px; }
-  .results { margin-top: 8px; }
+  .entry { min-height: 48px; padding-bottom: 0; }
+  .results { margin-top: 4px; }
 }

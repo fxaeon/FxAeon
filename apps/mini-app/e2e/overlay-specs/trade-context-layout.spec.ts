@@ -25,7 +25,7 @@ let bundle: { script: string; css: string };
 test.beforeAll(async () => {
   test.setTimeout(120_000);
   const result = await esbuild.build({
-    stdin: { contents: `import React from 'react';import{createRoot}from'react-dom/client';import{TradeContext}from './src/components/TradeContext';createRoot(document.getElementById('root')).render(<TradeContext market="ETH" side="long" openPositions={globalThis.__positions ?? 0} positionsStatus={globalThis.__tradeDisconnected?'disconnected':'ready'}/>);`, loader: 'tsx', resolveDir: app },
+    stdin: { contents: `import React from 'react';import{createRoot}from'react-dom/client';import{TradeContext}from './src/components/TradeContext';createRoot(document.getElementById('root')).render(<TradeContext market="ETH" side="long"/>);`, loader: 'tsx', resolveDir: app },
     bundle: true, write: false, outdir: 'trade-context-fixture', format: 'iife', platform: 'browser', target: 'es2022', jsx: 'automatic', loader: { '.module.css': 'local-css' },
     plugins: [{ name: 'trade-context-fixtures', setup(build: any) {
       build.onResolve({ filter: /^\.\/(PriceProvider|TokenIcon)$/ }, ({ path }: { path: string }) => ({ path: `@/components/${path.slice(2)}`, namespace: 'fixture' }));
@@ -64,17 +64,8 @@ test('protection disclosure toggles and retains its risk warning', async ({ page
   await page.setViewportSize({ width: 390, height: 900 });
   await page.setContent('<html data-theme="dark"><body><div id="root"></div></body></html>');
   await page.addStyleTag({ content: bundle.css });
-  await page.evaluate(() => { (globalThis as typeof globalThis & { __positions: number }).__positions = 1; });
   await page.addScriptTag({ content: bundle.script });
-  const exposure = page.getByRole('region', { name: 'Your existing exposure' });
-  await expect(exposure).toHaveText('View 1 open ETH position');
-  await expect(exposure.getByRole('link', { name: 'View 1 open ETH position' })).toHaveAttribute('href', '/positions');
-  await expect(exposure).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  for (const width of [320, 1280, 390]) {
-    await page.setViewportSize({ width, height: 900 });
-    expect(await exposure.evaluate(element => Math.abs(element.clientWidth - element.parentElement!.clientWidth))).toBeLessThanOrEqual(1);
-    expect(await exposure.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
-  }
+  await expect(page.locator('a[href="/positions"]')).toHaveCount(0);
   const details = page.locator('details').filter({ has: page.locator('summary', { hasText: 'How protection works' }) });
   const summary = details.locator('summary');
   const body = details.locator('div').first();
@@ -82,7 +73,11 @@ test('protection disclosure toggles and retains its risk warning', async ({ page
   await expect(body).toBeHidden();
   await summary.click();
   await expect(details).toHaveAttribute('open', '');
-  await expect(body).toContainText('losses and liquidation remain possible');
+  await expect(body).toContainText('Losses and liquidation are still possible.');
+  for (const width of [320, 1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await details.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+  }
   await expect(body.getByRole('link', { name: 'How rebalancing works' })).toBeVisible();
   await summary.press('Enter');
   await expect(body).toBeHidden();
@@ -93,7 +88,6 @@ test('supporting facts do not depend on the exposure section being present', asy
   await page.setViewportSize({ width: 390, height: 900 });
   await page.setContent('<html data-theme="dark"><body><div id="root"></div></body></html>');
   await page.addStyleTag({ content: bundle.css });
-  await page.evaluate(() => { (globalThis as typeof globalThis & { __tradeDisconnected: boolean }).__tradeDisconnected = true; });
   await page.addScriptTag({ content: bundle.script });
   const facts = page.getByRole('region', { name: 'Market conditions' });
   await expect(facts).toBeVisible();

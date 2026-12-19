@@ -33,7 +33,7 @@ test('Trade retains exact capacity units in titles and preserves the underlying 
   const value = { collateralRemaining: parseUnits('494685.3288', 18), debtRemaining: parseUnits('140289268.9555', 18) };
   const before = { ...value };
   const nothing = () => null;
-  const tree = evaluate(['formatCapacityDisplay', 'TradeContext'], "TradeContext({ market: 'ETH', side: 'short', openPositions: null, positionsStatus: 'disconnected' });", {
+  const tree = evaluate(['formatCapacityDisplay', 'TradeContext'], "TradeContext({ market: 'ETH', side: 'short' });", {
     useUsdPrices: () => ({ status: 'ready', prices: {}, updatedAt: null }), useTradeFundingRate: () => ({ rate: null, status: 'unavailable' }),
     usePoolCapacity: () => ({ value, status: 'ready' }), poolCapacityUnits: () => ({ collateralDecimals: 18, debtDecimals: 18, collateralSymbol: 'fxUSD', debtSymbol: 'stETH' }),
     useOracleObservation: () => ({ value: null, status: 'unavailable' }), useOracleMarketDifference: () => null,

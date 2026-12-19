@@ -435,7 +435,8 @@ test('send distinguishes loading, failed and verified empty holdings; retry pres
   });
   await page.getByRole('button', { name: 'Test send' }).click();
   await expect(page.getByRole('button', { name: 'Loading assets', exact: true })).toBeDisabled();
-  await page.getByLabel('Amount', { exact: true }).fill('0.25');
+  const draft = '1.573275025765343';
+  await page.getByLabel('Amount', { exact: true }).fill(draft);
   await page.getByLabel('Recipient address').fill('0x2222222222222222222222222222222222222222');
   for (const status of ['unavailable', 'partial']) {
     await page.evaluate((status) => { const h = (window as unknown as { H: SendHarness }).H; h.assets.status = status; h.render(); }, status);
@@ -448,6 +449,9 @@ test('send distinguishes loading, failed and verified empty holdings; retry pres
     const retry = page.getByRole('button', { name: 'Retry balances', exact: true });
     await expect(retry).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const preview = page.locator('#send-amount + span');
+    await expect(preview).toHaveText('1.5732');
+    expect(await preview.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await page.screenshot({ path: info.outputPath(`send-unavailable-${width}.png`) });
   }
   const fieldsAndAction = () => page.locator('#send-amount, #send-recipient, .button-primary').evaluateAll(nodes =>
@@ -466,7 +470,7 @@ test('send distinguishes loading, failed and verified empty holdings; retry pres
   await expect(page.getByRole('button', { name: 'No assets to send', exact: true })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Retry balances', exact: true })).toHaveCount(0);
   expect(await fieldsAndAction()).toEqual(beforeRetry);
-  await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('0.25');
+  await expect(page.getByLabel('Amount', { exact: true })).toHaveValue(draft);
   await expect(page.getByLabel('Recipient address')).toHaveValue('0x2222222222222222222222222222222222222222');
 });
 
@@ -514,7 +518,8 @@ test('partial history keeps the verified transfer and recovers its missing row o
   });
   const row = page.getByRole('button').filter({ hasText: 'Received' });
   await expect(row).toContainText('+0.123 ETH');
-  await expect(row).toContainText('$246.00 now');
+  await expect(row.getByText('$246.00', { exact: true })).toBeVisible();
+  await expect(row).not.toContainText(/\bnow\b/i);
   await page.evaluate(() => {
     const { H } = window as unknown as { H: { prices: object; render(): void } };
     H.prices = {};
@@ -605,7 +610,10 @@ test('history detail fits short/mobile/desktop, closes with focus restored, and 
   for(const size of [{width:320,height:568},{width:393,height:852},{width:1280,height:800}]) {
     await page.setViewportSize(size);
     const row=page.getByRole('button').filter({hasText:'Received'});
-    await expect(row).toContainText('$246.00 now');
+    await expect(row.getByText('$246.00', { exact: true })).toBeVisible();
+    const clock = row.locator('time');
+    await expect(clock).toHaveText(/\d{1,2}:\d{2}\s[AP]M/);
+    expect(await clock.evaluate(el => el.getBoundingClientRect().right <= el.parentElement!.getBoundingClientRect().right + 1)).toBe(true);
     await row.click();
     const dialog=page.getByRole('dialog',{name:'Transaction details'});
     await expect(dialog).toContainText('$246.00 at current prices');
@@ -646,10 +654,17 @@ test('send reviews the exact amount it signs, rounds its cost up, and opens on E
   await expect(page.getByText('Available: 1 ETH')).toBeVisible();
   const amount=page.getByLabel('Amount',{exact:true});
   await amount.fill('0.123456789012345678');
+  await amount.blur();
+  const preview = page.locator('#send-amount + span');
+  await expect(preview).toHaveText('0.12345');
+  expect(await preview.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath('send-compact-320.png') });
+  await amount.focus();
+  await expect(amount).toHaveValue('0.123456789012345678');
   const picker = page.getByRole('button', { name: 'Asset to send: ETH on Ethereum', exact: true });
   const network = picker.getByText('Ethereum', { exact: true });
   await expect(network).toBeVisible();
-  expect(await network.evaluate(label => label.scrollWidth - label.clientWidth)).toBeLessThanOrEqual(1);
+  expect(await network.evaluate(label => label.scrollWidth <= label.clientWidth)).toBe(true);
   const [fieldBox, pickerBox] = await Promise.all([amount.boundingBox(), picker.boundingBox()]);
   expect(Math.abs(fieldBox!.y + fieldBox!.height / 2 - pickerBox!.y - pickerBox!.height / 2)).toBeLessThan(2);
   // The recipient is still missing: Enter does nothing and the action names what is needed.

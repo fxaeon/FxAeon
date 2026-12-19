@@ -139,7 +139,6 @@
   line-height: 20px;
 }
 .receiveNotice > svg { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--warn); }
-.receiveNotice strong { display: block; margin-bottom: 4px; color: var(--warn); font-weight: 600; }
 
 @media (max-width: 640px) {
   .utilityWorkspace { gap: 12px; }
@@ -152,6 +151,11 @@
 @media (max-height: 700px) and (max-width: 600px) {
   .qrWorkspace .receiveCard { gap: 12px; padding-block: 12px; }
   .qrTile { padding: 8px; }
-  .qrTile > svg, .qrPlaceholder { width: min(176px, 54vw); }
+  .qrTile > svg, .qrPlaceholder { width: min(54vw, clamp(148px, 100svh - 492px, 176px)); }
   .utilityWorkspace.qrWorkspace { gap: 12px; }
+}
+@media (max-height: 610px) and (max-width: 600px) {
+  .qrWorkspace .receiveCard { gap: 8px; padding-block: 8px; }
+  .qrTile { padding: 4px; }
+  .utilityWorkspace.qrWorkspace { gap: 8px; }
 }

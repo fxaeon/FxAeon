@@ -27,14 +27,6 @@
   letter-spacing: -.035em;
 }
 .connectState h2 svg { flex: none; color: var(--mut); }
-.connectState p {
-  max-width: 44ch;
-  margin-top: 8px;
-  color: var(--mut);
-  font-size: var(--fs-body);
-  line-height: 1.5;
-  text-wrap: pretty;
-}
 .connectState :global(.button) {
   width: 100%;
   min-height: 52px;
@@ -49,7 +41,6 @@
 }
 @media (min-width: 700px) {
   .connectState { grid-template-columns: minmax(0, 1fr) auto; }
-  .connectState p { margin-left: 32px; }
 }
 @media (min-width: 840px) {
   .workspace { padding-block: 24px; gap: 20px; }

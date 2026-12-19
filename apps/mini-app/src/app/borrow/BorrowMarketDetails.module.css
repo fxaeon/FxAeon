@@ -71,6 +71,7 @@
   line-height: 28px;
   overflow-wrap: anywhere;
 }
+.rateComparison dd { font-size: 20px; line-height: 24px; }
 .rateComparison :global(.missing-value), .thresholds :global(.missing-value) {
   max-width: 100%;
   height: 1lh;

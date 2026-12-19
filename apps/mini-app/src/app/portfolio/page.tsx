@@ -33,7 +33,7 @@ import RecentActivityPreview from '@/components/RecentActivityPreview';
 import TokenIcon from '@/components/TokenIcon';
 import { AppShell } from '@/components/ui';
 import { PageHeading, StatusNotice } from '@/components/ProductUI';
-import { formatExactDecimal } from '@/lib/amount';
+import { formatSignificantDecimal } from '@/lib/amount';
 import { freshDisplayPrices } from '@/lib/displayPrices';
 import presentation from '@/components/PortfolioWorkspace.module.css';
 import balancePresentation from '@/components/BalanceSummary.module.css';
@@ -382,7 +382,7 @@ function EarnPositionCard({ protocol, loading, prices, pricesLoading = false, on
   const valueStatus = pricesLoading ? 'loading' : 'unavailable';
   return earnSection(
     <details className={presentation.earnCard}>
-      <summary className={presentation.earnTop} aria-label="fxSAVE savings details"><TokenIcon symbol="fxSAVE" size={42} /><div><h3>fxSAVE vault</h3><p>{formatExactDecimal(protocol.fxSaveShares, 6)} fxSAVE</p></div><strong className={presentation.earnValue}><ValueOrSkeleton value={formatUsd(value)} width="md" status={valueStatus} label="fxSAVE position value" /></strong><ChevronDown size={16} aria-hidden="true" /></summary>
+      <summary className={presentation.earnTop} aria-label="fxSAVE savings details"><TokenIcon symbol="fxSAVE" size={42} /><div><h3>fxSAVE vault</h3><p title={`${protocol.fxSaveShares} fxSAVE`}>{formatSignificantDecimal(protocol.fxSaveShares)} fxSAVE</p></div><strong className={presentation.earnValue}><ValueOrSkeleton value={formatUsd(value)} width="md" status={valueStatus} label="fxSAVE position value" /></strong><ChevronDown size={16} aria-hidden="true" /></summary>
       <div className={presentation.earnActions}><Link href="/earn?mode=deposit">Deposit</Link><Link href="/earn?mode=withdraw">Withdraw</Link>
         {claimAvailability(protocol.claimable).status === 'ready' && <Link href="/earn?mode=claim">Review claim</Link>}</div>
     </details>,

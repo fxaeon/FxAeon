@@ -5,18 +5,13 @@ import { useState } from 'react';
 import TokenIcon from '@/components/TokenIcon';
 import { ValueOrSkeleton } from '@/components/MissingValue';
 import { formatUsd } from '@/lib/prices';
-import { formatExactDecimal } from '@/lib/amount';
+import { formatSignificantDecimal } from '@/lib/amount';
 import type { WalletAsset } from '@/lib/walletAssets';
 import { tokenSymbol } from '@/lib/fx/tokenPresentation';
 import styles from './AssetPresentation.module.css';
 
 export const networkLabel = (chainId: number) => chainId === 8453 ? 'Base' : chainId === 1 ? 'Ethereum' : `Network ${chainId}`;
 export const displayAssetSymbol = (symbol: string) => tokenSymbol(symbol);
-export function compactAssetQuantity(value: string, digits = 8): string {
-  const formatted = formatExactDecimal(value, digits);
-  if (formatted === '0' && /[1-9]/.test(value)) return digits > 0 ? `<0.${'0'.repeat(digits - 1)}1` : '<1';
-  return formatted;
-}
 export function AssetIcon({ asset, size = 36 }: { asset: WalletAsset; size?: number }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   if (asset.canonicalKey) return <TokenIcon symbol={asset.canonicalKey} size={size} />;
@@ -34,10 +29,10 @@ export function AssetNetworkIcon({ asset, size = 36 }: { asset: WalletAsset; siz
     <span className={styles.chainBadge} aria-hidden="true"><img src={`/chain-icons/${asset.chainId === 8453 ? 'base' : 'ethereum'}.png`} width="14" height="14" alt="" /></span>
   </span>;
 }
-export function AssetQuantity({ asset, compact = false }: { asset: WalletAsset; compact?: boolean }) {
+export function AssetQuantity({ asset }: { asset: WalletAsset }) {
   const symbol = displayAssetSymbol(asset.symbol);
   return <span className={styles.quantity} title={`${asset.balance} ${symbol}`}>
-    {compact ? compactAssetQuantity(asset.balance) : asset.balance} <span>{symbol}</span>
+    {formatSignificantDecimal(asset.balance)} <span>{symbol}</span>
   </span>;
 }
 /** Identical asset hierarchy in Portfolio and the account drawer. */
@@ -47,7 +42,7 @@ export function AssetRowContent({ asset, loading = false }: { asset: WalletAsset
     <span className={styles.name}><strong>{displayAssetSymbol(asset.symbol)}</strong><small>{networkLabel(asset.chainId)}</small></span>
     <span className={styles.worth}>
       <strong><ValueOrSkeleton value={formatUsd(asset.usdValue)} width="sm" status={loading ? 'loading' : 'unavailable'} label={loading ? 'Loading holding value' : 'Holding value unavailable'} /></strong>
-      <AssetQuantity asset={asset} compact />
+      <AssetQuantity asset={asset} />
     </span>
   </>;
 }

@@ -57,14 +57,18 @@ export function canonicalAsset(chainId: WalletAssetChain, address: Address | nul
 
 /** Strip rows retained by older caches that predate the supported-token filter. */
 export function filterSupportedWalletAssets(snapshot: WalletAssetSnapshot): WalletAssetSnapshot {
-  let changed = false;
-  const assets = snapshot.assets.flatMap((asset) => {
+  let assets: WalletAsset[] | undefined;
+  for (const [index, asset] of snapshot.assets.entries()) {
     const canonical = canonicalAsset(asset.chainId, asset.tokenAddress);
-    if (!canonical) { changed = true; return []; }
-    if (asset.canonicalKey !== canonical.key || asset.decimals !== canonical.decimals) changed = true;
-    return [{ ...asset, canonicalKey: canonical.key, decimals: canonical.decimals }];
-  });
-  return changed ? summarizeWalletAssets({ ...snapshot, assets }) : snapshot;
+    if (canonical && asset.canonicalKey === canonical.key && asset.decimals === canonical.decimals) {
+      assets?.push(asset);
+      continue;
+    }
+    // Only older snapshots need a replacement array.
+    assets ??= snapshot.assets.slice(0, index);
+    if (canonical) assets.push({ ...asset, canonicalKey: canonical.key, decimals: canonical.decimals });
+  }
+  return assets ? summarizeWalletAssets({ ...snapshot, assets }) : snapshot;
 }
 
 export function parseAssetBalance(value: unknown): bigint | null {

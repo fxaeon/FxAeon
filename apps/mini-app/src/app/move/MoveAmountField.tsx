@@ -1,15 +1,16 @@
 'use client';
 
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ArrowUpDown } from 'lucide-react';
 import shortcutStyles from '@/components/AmountShortcuts.module.css';
 import { DecimalInput } from '@/components/DecimalInput';
 import { MissingValue } from '@/components/MissingValue';
 import { useUsdPrices } from '@/components/PriceProvider';
 import type { TokenBalanceView } from '@/components/ProtocolForm';
-import { calculateFractionDecimal, compareExactDecimals, decimalInputError, decimalToUnits, formatBalanceDecimal, positiveDecimal, tokenAmountForUsd } from '@/lib/amount';
+import { calculateFractionDecimal, compareExactDecimals, decimalInputError, decimalToUnits, formatSignificantDecimal, positiveDecimal, tokenAmountForUsd } from '@/lib/amount';
 import { useAmountUnit } from '@/lib/amountUnit';
-import { freshDisplayPrices } from '@/lib/displayPrices';
+import { compactAmountEntry } from '@/lib/amountEntryPresentation';
+import { freshDisplayPrice } from '@/lib/displayPrices';
 import { priceKeyForSymbol } from '@/lib/prices';
 import { formatUsdCents } from '@/lib/positionValuation';
 import { haptic } from '@/lib/telegram';
@@ -55,7 +56,7 @@ export function MoveAmountField({ amount, onChange, symbol, balance, network, as
   }, [unit]);
   const prices = useUsdPrices();
   const key = priceKeyForSymbol(symbol);
-  const price = key ? freshDisplayPrices(prices)[key] : undefined;
+  const price = key ? freshDisplayPrice(prices, key) : undefined;
   const worth = dollarValue(amount, price);
   const dollars = unit === 'usd' && price !== undefined && worth !== null;
   const [cash, setCash] = useState<{ raw: string; token: string; price: number; symbol: string } | null>(null);
@@ -65,12 +66,17 @@ export function MoveAmountField({ amount, onChange, symbol, balance, network, as
   const spendable = Boolean(available && positiveDecimal(available, 18));
   const valid = positiveDecimal(amount, 18);
   const issue = inputError || decimalInputError(amount, 18)
-    || (available && valid && compareExactDecimals(amount, available, 18) === 1 ? `Amount exceeds your available ${formatBalanceDecimal(available)} ${symbol}.` : '');
-  const presets = percentages.map(pct => calculateFractionDecimal(available, pct, 18));
-  const selected = valid ? presets.map(preset => compareExactDecimals(preset, valid, 18)).lastIndexOf(0) : -1;
+    || (available && valid && compareExactDecimals(amount, available, 18) === 1 ? `Amount exceeds your available ${formatSignificantDecimal(available)} ${symbol}.` : '');
+  const presets = useMemo(() => percentages.map(pct => {
+    const value = calculateFractionDecimal(available, pct, 18);
+    return { value, enabled: Boolean(positiveDecimal(value, 18)) };
+  }), [available]);
+  const selected = valid ? presets.map(preset => compareExactDecimals(preset.value, valid, 18)).lastIndexOf(0) : -1;
   const matchingDraft = cash?.token === amount && cash.price === price && cash.symbol === symbol;
   if (cash && !matchingDraft) setCash(null);
   const shown = dollars ? (matchingDraft ? cash.raw : worth.entry) : amount;
+  const preview = dollars ? null : compactAmountEntry(shown, 18);
+  const balanceDisplay = available != null ? formatSignificantDecimal(available) : null;
 
   function applyPreset(value: string) {
     haptic('selection');
@@ -92,16 +98,16 @@ export function MoveAmountField({ amount, onChange, symbol, balance, network, as
     <div className={styles.sourceHeader}>
       <label htmlFor={id}>{network}</label>
       <div className={shortcutStyles.shortcuts} role="group" aria-label="Amount shortcuts">
-        {percentages.map((pct, index) => <button key={pct} type="button" disabled={!positiveDecimal(presets[index], 18)}
+        {percentages.map((pct, index) => <button key={pct} type="button" disabled={!presets[index].enabled}
           aria-pressed={selected === index} aria-label={pct === 100 ? 'Use 100% of available balance' : undefined}
-          onClick={() => applyPreset(presets[index])}><span>{pct === 100 ? 'Max' : `${pct}%`}</span></button>)}
+          onClick={() => applyPreset(presets[index].value)}><span>{pct === 100 ? 'Max' : `${pct}%`}</span></button>)}
       </div>
     </div>
     <div className={styles.entryRow}>
-      <div ref={input} className={styles.amountEntry}>
+      <div ref={input} className={styles.amountEntry} style={{ '--entry-length': Math.max(shown.length, 4) + Number(dollars) } as CSSProperties}>
         {dollars && <span aria-hidden="true">$</span>}
         <DecimalInput id={id} value={shown} onValueChange={edit} onInvalidInput={setInputError}
-          placeholder="0.00" autoComplete="off" spellCheck={false} required data-precise={shown.length >= 13 || undefined}
+          placeholder="0.00" autoComplete="off" spellCheck={false} required title={preview ? shown : undefined}
           aria-label={`Amount in ${dollars ? 'US dollars' : symbol}`} aria-invalid={Boolean(issue)}
           aria-describedby={issue ? `${id}-error` : undefined} aria-errormessage={issue ? `${id}-error` : undefined} onKeyDown={event => {
             if (event.key === 'Enter' && !event.nativeEvent.isComposing && !event.altKey && !event.ctrlKey && !event.shiftKey && !event.metaKey) {
@@ -112,6 +118,7 @@ export function MoveAmountField({ amount, onChange, symbol, balance, network, as
               }
             }
           }} />
+        {preview && <span className={styles.entryPreview} aria-hidden="true" style={{ '--entry-length': preview.length } as CSSProperties}>{preview}</span>}
       </div>
       {asset}
     </div>
@@ -120,12 +127,12 @@ export function MoveAmountField({ amount, onChange, symbol, balance, network, as
         aria-label={dollars ? `Enter amount in ${symbol}` : 'Enter amount in US dollars'}
         aria-description={dollars ? `${amount || '0'} ${symbol}` : `Estimated value ${worth.estimate}`}
         onClick={() => { haptic('selection'); selectOnUnitChange.current = true; toggle(); }}>
-        <span data-amount-usd>{dollars ? `${formatBalanceDecimal(amount || '0')} ${symbol}` : worth.estimate}</span>
+        <span data-amount-usd>{dollars ? `${formatSignificantDecimal(amount || '0')} ${symbol}` : worth.estimate}</span>
         <ArrowUpDown size={12} aria-hidden="true" />
       </button> : <span data-amount-usd>{worth?.estimate ?? <MissingValue width="sm" status={prices.status === 'loading' ? 'loading' : 'unavailable'} label={prices.status === 'loading' ? 'Loading USD value' : 'USD value unavailable'} />}</span>}
       {available != null ? <button className={styles.balanceButton} type="button" disabled={!spendable}
-        onClick={() => applyPreset(presets[3])} title={`${available} ${symbol} · Use maximum`}>
-        Bal: {formatBalanceDecimal(available)} {symbol}
+        onClick={() => applyPreset(presets[3].value)} title={`${available} ${symbol} · Use maximum`}>
+        <span>Bal: {balanceDisplay} <span className={styles.balanceUnit}>{symbol}</span></span>
       </button> : showBalance && <span className={styles.balanceButton}>
         <MissingValue width="lg" loading={balance?.status === 'loading'} label={balance?.status === 'loading' ? 'Loading balance' : 'Balance unavailable'} />
       </span>}

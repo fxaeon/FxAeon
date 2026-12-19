@@ -38,7 +38,7 @@ export const usePathname = () => globalThis.__positionBorn.path; export const us
   '@/components/MarketChart': `import React from 'react'; export const TradeMarketChart = ({ market }) => <div aria-label="Market chart">{market}</div>;`,
   // Protocol explainers are covered by built-page tests; this fixture isolates
   // confirmed receipts and does not provide their network-query context.
-  '@/components/ProductSections': `export const TradeSections = () => null;`,
+  '@/components/ProductSections': `export const TradeSections = () => null; export const TradePositionsTitle = () => null;`,
   '@/components/BridgeTracker': `export const BridgeTracker = () => null;`,
   '@/components/ProtocolPositionProvider': `export const useProtocolPositions = () => globalThis.__positionBorn.shared;`,
   '@/components/PositionBrakeContext': `export function usePositionBrake(position) {

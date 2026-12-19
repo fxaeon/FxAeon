@@ -3,10 +3,10 @@
 import { TradeContext } from './TradeContext';
 
 import { ShieldAlert } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 
 
-import { ValueOrSkeleton } from '@/components/MissingValue';
+import { MissingValue, ValueOrSkeleton } from '@/components/MissingValue';
 
 import type { MarketSymbol } from '@/lib/marketData';
 import { Callout, PageSections, Section, StatGrid } from '@/components/PageSections';
@@ -26,13 +26,18 @@ const rebalancingNote = <Callout icon={ShieldAlert} title="A brake before liquid
   Automatic rebalancing can reduce leverage at protocol thresholds. Liquidation remains possible, so keep room between your position and the limits.
 </Callout>;
 
-/** Below the Trade ticket: protocol conditions, protection and existing exposure. */
-export function TradeSections(props: {
-  market: MarketSymbol; side: 'long' | 'short';
-  openPositions: number | null;
-  positionsStatus: 'disconnected' | 'loading' | 'unavailable' | 'ready';
+export const TradeSections = memo(TradeContext);
+
+export function TradePositionsTitle({ market, count, status }: {
+  market: MarketSymbol;
+  count: number;
+  status: 'idle' | 'loading' | 'ready' | 'partial' | 'unavailable';
 }) {
-  return <TradeContext market={props.market} side={props.side} openPositions={props.openPositions} positionsStatus={props.positionsStatus} />;
+  return <h2 id="trade-open-positions-title" className="inline-flex items-center gap-2 text-[15px] font-semibold">
+    {market} positions
+    {status === 'ready' && count > 0 && <span className="text-mut tabular-nums">{count}</span>}
+    {(status === 'idle' || status === 'loading') && <MissingValue status="loading" announce={false} width="sm" label="Loading positions" />}
+  </h2>;
 }
 
 /** Below the fxSAVE form: vault facts and where its yield comes from. */

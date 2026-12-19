@@ -44,8 +44,8 @@ const states: Array<[AdmissionScreenState, string, string]> = [
   ['verified', 'You’re on the waitlist.', 'Done'],
   ['invited', 'You’re invited.', 'Set up my wallet'],
   ['deferred', 'Your invite is saved.', 'Return to invitation'],
-  ['ready', 'You’re all set.', 'Open FxAeon'],
-  ['setup-error', 'Setup interrupted.', 'Try again'],
+  ['ready', 'Your wallet is ready.', 'Open FxAeon'],
+  ['setup-error', 'Wallet setup interrupted.', 'Try again'],
   ['join-error', 'Check your access.', 'Try again'],
 ];
 

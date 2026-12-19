@@ -66,11 +66,11 @@ test('disconnected fields show presets and keep a verified public maximum distin
 });
 
 test('the Available figure rounds down, so it never reads as more than the wallet holds', async () => {
-  assert.match((await field({ balanceState: { status: 'ready', amount: '0.123456789' } })).text, /Available: 0\.12345678 ETH/);
-  assert.match((await field({ balanceState: { status: 'ready', amount: '1.999999999999999999' } })).text, /Available: 1\.99999999 ETH/);
+  assert.match((await field({ balanceState: { status: 'ready', amount: '0.123456789' } })).text, /Available: 0\.12345 ETH/);
+  assert.match((await field({ balanceState: { status: 'ready', amount: '1.999999999999999999' } })).text, /Available: 1\.9999 ETH/);
   assert.match((await field({ balanceState: { status: 'ready', amount: '12500.5' }, symbol: 'USDC' })).text, /Available: 12,500\.5 USDC/);
   // A positive balance below the last place is named, never shown as zero.
-  assert.match((await field({ balanceState: { status: 'ready', amount: '0.000000000000000001' } })).text, /Available: <0\.00000001 ETH/);
+  assert.match((await field({ balanceState: { status: 'ready', amount: '0.000000000000000001' } })).text, /Available: <0\.000001 ETH/);
   assert.match((await field({ balanceState: { status: 'ready', amount: '0' } })).text, /Available: 0 ETH/);
   // The exact balance stays one hover away.
   assert.match((await field({ balanceState: { status: 'ready', amount: '0.123456789' } })).html, /title="0\.123456789 ETH"/);
@@ -80,7 +80,7 @@ test('product amount figures group exact digits and keep route presets and capac
   const result = await field({ referenceStyle: true, value: '6032.61007', shortcutContent: 'Target LTV options',
     balanceContent: 'Max 8,596.47 fxUSD', balanceState: { status: 'ready', amount: '12' } });
   assert.match(result.html, /value="6032\.61007"/);
-  assert.match(result.text, /6,032\.61007/);
+  assert.match(result.text, /6,032\.61/);
   assert.match(result.text, /Target LTV options/);
   assert.match(result.text, /Max 8,596\.47 fxUSD/);
   assert.doesNotMatch(result.text, /25%50%75%|Available: 12/);
@@ -148,11 +148,11 @@ test('whole-balance sentinel displays the exact known balance and stays selected
   assert.doesNotMatch(unavailable.html, /value="all"/);
 });
 
-test('an amount above the balance says how much is available and how to recover', async () => {
+test('an amount above the balance identifies the available amount with or without Max', async () => {
   const over = await field({ value: '2', balanceState: { status: 'ready', amount: '1.256789123' } });
-  assert.match(over.text, /Amount exceeds your available 1\.25678912 ETH\. Enter less or use Max\./);
+  assert.match(over.text, /Amount exceeds your available 1\.2567 ETH\./);
   const withoutMax = await field({ value: '2', showMax: false, balanceState: { status: 'ready', amount: '1.25' } });
-  assert.match(withoutMax.text, /Amount exceeds your available 1\.25 ETH\. Enter less\./);
+  assert.match(withoutMax.text, /Amount exceeds your available 1\.25 ETH\./);
   // The field and the form's own blocker compare the exact balance, not the rounded figure.
   assert.doesNotMatch((await field({ value: '1.256789123', balanceState: { status: 'ready', amount: '1.256789123' } })).text, /exceeds/);
 });
@@ -219,6 +219,7 @@ test('a shortened resting preview leaves the exact controlled amount in the inpu
   for (const [symbol, value, preview] of [
     ['ETH', '0.008793346701694145', '0.0087933'],
     ['fxUSD', '1.204548856269749526', '1.2045'],
+    ['ETH', '1.573275025765343', '1.5732'],
   ]) {
     const result = await field({ symbol, value });
     assert.ok(result.html.includes(`value="${value}"`));

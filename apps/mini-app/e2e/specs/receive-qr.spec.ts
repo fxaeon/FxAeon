@@ -18,4 +18,13 @@ test('Receive keeps a four-module quiet zone around the selected wallet QR', asy
     return Math.min(ink.x, ink.y, box.width - ink.x - ink.width, box.height - ink.y - ink.height);
   });
   expect(quietZone).toBeGreaterThanOrEqual(4);
+  const notice = main.getByRole('note');
+  const dock = page.locator('nav.mobile-tabbar');
+  await expect(dock).toBeVisible();
+  await expect(notice).toBeVisible();
+  await expect.poll(async () => {
+    const noticeBox = await notice.boundingBox();
+    const dockBox = await dock.boundingBox();
+    return noticeBox && dockBox && noticeBox.y + noticeBox.height <= dockBox.y;
+  }).toBe(true);
 });

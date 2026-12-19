@@ -91,6 +91,7 @@ test('display amounts keep significant digits, truncate toward zero, and name du
   assert.equal(formatSignificantDecimal('0.3472804925029102', 4), '0.3472');
   assert.equal(formatSignificantDecimal('0.0011331155648316', 4), '0.001133');
   // Whole numbers survive; two decimals once amounts reach 1,000.
+  assert.equal(formatSignificantDecimal('.123456789'), '0.12345');
   assert.equal(formatSignificantDecimal('1.23456789'), '1.2345');
   assert.equal(formatSignificantDecimal('2713.3149'), '2,713.31');
   assert.equal(formatSignificantDecimal('104000.129'), '104,000.12');

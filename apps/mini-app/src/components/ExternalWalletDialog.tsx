@@ -170,7 +170,7 @@ export function ExternalWalletDialog({ choices, pending = null, onChoose, onBack
           <h3 className="wallet-provider-attempt-title">{attemptTitle}</h3>
           <div className="wallet-provider-attempt-copy" role={pending.status === 'error' ? 'alert' : 'status'}>
             <p id="wallet-provider-attempt-message">{walletReady ? `${pending.name} is ready. Connect to continue.` : pending.message ?? (pending.status === 'pending'
-              ? `Approve the connection request in ${pending.name}. You can go back or close this window to stop waiting.`
+              ? `Approve the connection in ${pending.name}.`
               : pending.status === 'handoff'
                 ? `Opening ${pending.name}…`
                 : `Couldn’t connect to ${pending.name}. Try again or choose another wallet.`)}</p>

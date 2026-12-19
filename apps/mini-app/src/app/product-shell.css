@@ -7,9 +7,7 @@
 [data-product-ui='v2'] .app-topbar-actions { display: flex; align-items: center; gap: 8px; }
 [data-product-ui='v2'] .ui-card { border: 1px solid transparent; border-radius: var(--product-radius); background: var(--surface); box-shadow: none; }
 [data-product-ui='v2'] .button { border-radius: var(--radius-md); min-height: 48px; font-weight: 600; }
-[data-product-ui='v2'] .button-primary { min-height: 52px; border-radius: 26px; background: var(--mint); color: var(--on-accent); box-shadow: none; }
-[data-product-ui='v2'] .button:disabled:not([aria-busy='true']),
-[data-product-ui='v2'] .button[aria-disabled='true'] { background: var(--surface-2); color: var(--mut); box-shadow: none; filter: none; }
+[data-product-ui='v2'] .button-primary { min-height: 52px; border-radius: var(--radius-full); }
 [data-product-ui='v2'] .page-header { margin-bottom: 12px; }
 [data-product-ui='v2'] .page-header h1 { font-size: var(--fs-display); font-weight: 700; line-height: 1.12; letter-spacing: var(--tracking-display); }
 [data-product-ui='v2'] .trade-page-heading { margin-bottom: 6px; }

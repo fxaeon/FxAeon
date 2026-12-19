@@ -33,8 +33,11 @@
 
 .panelHead { display: flex; flex-wrap: wrap; min-height: 32px; align-items: center; justify-content: space-between; gap: 12px; }
 /* Reserve the network picker’s width while the amount sizes to the space left. */
-.amountRow { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
-.amountFit { display: flex; min-width: 0; flex: 1 1 5rem; container-type: inline-size; }
+.amountRow { display: flex; min-width: 0; align-items: center; gap: 8px; margin-top: 4px; }
+.amountFit { position: relative; display: flex; min-width: 0; flex: 1 1 5rem; container-type: inline-size; }
+.amountFit input:not(:focus):has(+ span) { color: transparent; }
+.amountFit > span { position: absolute; inset: 0; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
+.amountFit:focus-within > span { visibility: hidden; }
 .amountInput {
   width: 100%;
   min-width: 0;
@@ -173,9 +176,12 @@
 @media (min-width: 600px) {
   .card { padding: 22px; gap: 16px; }
 }
-@media (max-width: 359px) {
+
+@media (max-width: 360px) {
+  .card, .amountPanel, .recipientPanel, .recipientReview { padding-inline: 12px; }
   .panelHead { gap: 4px; }
-  .amountPanel, .recipientPanel, .recipientReview { padding-inline: 12px; }
+  .amountRow { gap: 6px; }
+  .amountRow > button { max-width: min(54%, 8rem); gap: 4px; padding-inline: 6px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
