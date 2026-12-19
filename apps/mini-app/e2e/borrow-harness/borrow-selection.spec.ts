@@ -1165,15 +1165,15 @@ test('styled Borrow outcome rows stay compact and wrap at 320px with 200% text',
     await expect(overview.getByText('Avg Funding Cost (1Y)', { exact: true })).toBeVisible();
     await expect(overview).not.toContainText(/max LTV/i);
     const collateralRow = page.getByRole('region', { name: 'Borrowing details', exact: true }).locator('dl > div').filter({ has: page.getByText('Collateral', { exact: true }) });
-    await expect(collateralRow.locator('dd')).toHaveText('ETH · WETH · stETH · wstETH');
-    await expectMetadataRow([collateralRow.locator('dt'), collateralRow.locator('dd')]);
-    for (const cell of [collateralRow.locator('dt'), collateralRow.getByText('ETH · WETH · stETH · wstETH', { exact: true })]) {
-      expect(await cell.evaluate(node => {
-        const range = document.createRange();
-        range.selectNodeContents(node);
-        return range.getClientRects().length;
-      })).toBe(1);
+    const logos = ['ETH', 'WETH', 'stETH', 'wstETH'].map(symbol =>
+      collateralRow.getByRole('img', { name: `${symbol} logo`, exact: true }));
+    await expect(collateralRow.locator('dd')).toHaveText('');
+    for (const logo of logos) {
+      await expect(logo).toBeVisible();
+      await expect.poll(() => logo.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     }
+    await expectMetadataRow([collateralRow.locator('dt'), ...logos]);
+    await collateralRow.screenshot({ path: info.outputPath(`borrow-collateral-${width}.png`) });
     const positions = page.getByRole('button', { name: 'Your positions', exact: true });
     const network = page.locator('header').filter({ has: positions }).getByText('Ethereum', { exact: true });
     const address = page.getByRole('link', { name: /View ETH borrowing pool contract on Etherscan/ });

@@ -548,7 +548,11 @@ test.describe("market price context", () => {
     test("preserves actions and markets without a value card", async ({ page, requests }) => {
       await page.goto("/portfolio", { waitUntil: "domcontentloaded" });
       const main = page.getByRole("main");
-      await expect(main.getByText("Wallet disconnected", { exact: true })).toBeVisible();
+      const markets = main.getByRole("region", { name: "Markets", exact: true });
+      await expect(markets).toBeVisible();
+      await expect(main.getByText("Wallet disconnected", { exact: true })).toHaveCount(0);
+      const explore = main.locator("[data-portfolio-explore]");
+      expect((await markets.boundingBox())!.y).toBeCloseTo((await explore.boundingBox())!.y, 0);
       await expect(page.locator(".app-topbar").getByRole("button", { name: "Connect wallet", exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "Connect wallet", exact: true })).toHaveCount(1);
       await expect(main.locator(".portfolio-value-metrics")).toHaveCount(0);
@@ -558,8 +562,6 @@ test.describe("market price context", () => {
       for (const label of ["Earn", "Borrow", "Move"]) {
         await expect(actions.getByRole("link", { name: new RegExp(label) })).toBeVisible();
       }
-      const markets = main.getByRole("region", { name: "Markets", exact: true });
-      await expect(markets).toBeVisible();
       await expect(markets.locator('[title="24-hour price change"]')).toHaveCount(2);
       await expect(markets.getByText("ETH", { exact: true })).toBeVisible();
       await expect(markets.getByText("BTC", { exact: true })).toBeVisible();
